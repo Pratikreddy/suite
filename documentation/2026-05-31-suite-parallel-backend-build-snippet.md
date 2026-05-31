@@ -31,6 +31,8 @@ The clean release branch uses only four top-level roots: `documentation/`, `agen
 - [x] P3-B05 complaint and correction pattern ingestion — Archimedes approved after raw-key/raw-language fixes; registering/committing now.
 - [x] P3-B06 Palimpsest RAG compatibility adapter — Hubble approved; registering/committing now.
 - [x] P3-B07 source reconciliation and migration proof — Chandrasekhar approved; registering/committing now.
+- [x] P4-B01 Switchboard backend ownership split — Planck approved; registering/committing now.
+- [x] P4-B03 Bric registry v2 adapter — Planck approved; registering/committing now.
 - [ ] Phase 3 Palimpsest/source brics, including Apple Note `Suite` wiki-layer bric: ask Pro how to integrate immutable `raw/`, generated `wiki/`, file links, and Obsidian-style graph visualization without making raw notes builder context.
 - [ ] Phase 4 Switchboard/backend-control brics.
 - [ ] End packaging only after all phases: create clean release branch with new surfaces only, then old/new parallel hosting plan, cleanup pass, human test gate, Claude review, and Pro review.
@@ -47,6 +49,7 @@ The clean release branch uses only four top-level roots: `documentation/`, `agen
 - **P3-B04/P3-B06:** built as the only parallel-safe Phase 3 pair. P3-B04 emits metadata-only AI ingest manifests from supplied refs and requires Suite `source_...` policy refs; artifact refs stay lineage only. P3-B06 emits redacted retrieval eligibility rows from SourceRecords and P3-B03 decisions. Hubble approved; local test slices passed: Agent Ops 9, Switchboard 42, Palimpsest 32. LOC: P3-B04 400, P3-B06 338.
 - **P3-B05:** complaint/correction pattern records are ref-only and cleaned: source/raw refs required, raw payload keys rejected even empty, raw venting language blocked from summary/guardrail fields, task-like candidates require work ledger refs. Archimedes approved; local test slices passed: Agent Ops 9, Switchboard 42, Palimpsest 41. LOC 382.
 - **P3-B07:** source reconciliation report is ref-only and in-memory only: supplied source records/maps, AI manifests, complaint patterns, and retrieval rows produce deterministic counts, refs, stale/missing refs, rejects, blockers, and input hash. Chandrasekhar approved; local test slices passed: Agent Ops 9, Switchboard 42, Palimpsest 46. LOC 398.
+- **P4-B01/P4-B03:** built as the first parallel-safe Phase 4 pair. P4-B01 adds pure route ownership metadata with generated evidence barred as endpoint truth. P4-B03 adds in-memory bric v2 semantic records, deterministic fingerprints, and legacy migration lineage without reading/writing registry evidence. Planck approved; local test slices passed: Agent Ops 9, Switchboard 53, Palimpsest 46. LOC: P4-B01 323, P4-B03 400.
 - **Apple Notes review 2026-05-31 19:45 IST:** latest note `Suite` recommends a reusable Wiki Layer; parked for Phase 3 Palimpsest schema/storage, not mixed into Phase 2 Git Gateway.
 
 ## 0. Source-of-truth block
@@ -281,7 +284,7 @@ Phase goal: make Switchboard a thin project/runtime/git/control backend over Sui
 - **Outputs/contracts:** route ownership map for manager state, project registry, runtime health, bric registry, Git Gateway, pull-bundle safety, and context packet status.
 - **Acceptance checks:** `api.py` is a shim, not a mixed feature landfill; every route maps to one wall/adapter owner; old endpoints have compatibility/deprecation map.
 - **Local tests:** `python3 -m unittest suite.tests.test_phase4_switchboard_api_boundaries`; existing `switchboard` backend tests that still apply.
-- **Reviewer note slot:** `Reviewer note: _pending_`.
+- **Builder/reviewer note:** implemented as pure metadata under `switchboard/switchboard/api_routes/ownership.py` plus schema/test only. No `api.py` rewrite, UI work, web framework, filesystem, or evidence read path. Every required route key maps to one owner/wall/adapter; generated evidence cannot be endpoint truth; legacy endpoints are compatibility/deprecated. Planck approved. LOC 323.
 - **Rollback/blocker rule:** block if route split requires UI redesign; rollback by restoring old API shim while leaving wall contracts intact.
 
 ### P4-B02 — Dynamic project injection and context assembler
@@ -305,7 +308,7 @@ Phase goal: make Switchboard a thin project/runtime/git/control backend over Sui
 - **Outputs/contracts:** bric records with id, owner, wall id, project id, intent, inputs, outputs, allowed/forbidden paths, tests, evidence refs, approval gate, rollback plan, drift budget, status.
 - **Acceptance checks:** bric cannot be registered without tests and rollback; agents cannot write computed fields; old registry rows migrate through adapter with lineage.
 - **Local tests:** `python3 -m unittest suite.tests.test_phase4_bric_registry`.
-- **Reviewer note slot:** `Reviewer note: _pending_`.
+- **Builder/reviewer note:** implemented as stdlib in-memory v2 registry and compatibility adapter. Agent semantic fields are validated; computed fields are rejected from input; fingerprint is deterministic; tests and rollback are mandatory; legacy rows migrate with lineage; no evidence read/write or second ledger. Planck approved. LOC 400.
 - **Rollback/blocker rule:** block if registry becomes a second task ledger; rollback by disabling v2 projection and reading v1 generator output read-only.
 
 ### P4-B04 — Task ledger bridge to Suite work ledger

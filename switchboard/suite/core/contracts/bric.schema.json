@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://suite.local/contracts/bric.schema.json",
+  "title": "Suite Bric v2 Record",
+  "description": "Semantic bric contract. Agents provide semantic fields only; adapters compute fingerprint and lineage.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "owner", "wall_id", "project_id", "intent", "inputs", "outputs", "allowed_paths", "forbidden_paths", "tests", "evidence_refs", "approval_gate", "rollback_plan", "drift_budget", "status", "fingerprint"],
+  "properties": {
+    "id": {"type": "string", "minLength": 1},
+    "owner": {"type": "string", "minLength": 1},
+    "wall_id": {"type": "string", "minLength": 1},
+    "project_id": {"type": "string", "minLength": 1},
+    "intent": {"type": "string", "minLength": 1},
+    "inputs": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+    "outputs": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+    "allowed_paths": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+    "forbidden_paths": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+    "tests": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+    "evidence_refs": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+    "approval_gate": {"type": "string", "minLength": 1},
+    "rollback_plan": {"type": "string", "minLength": 1},
+    "drift_budget": {
+      "type": "object",
+      "additionalProperties": {
+        "type": ["string", "number", "integer", "boolean", "null"]
+      }
+    },
+    "status": {"type": "string", "enum": ["new", "active", "blocked", "done", "superseded"]},
+    "lineage": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+    "fingerprint": {"type": "string", "pattern": "^[0-9a-f]{16}$"}
+  }
+}

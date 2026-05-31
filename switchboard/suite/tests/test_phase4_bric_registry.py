@@ -1,0 +1,98 @@
+from __future__ import annotations
+
+import json
+import unittest
+from unittest import mock
+
+from suite.tests.paths import contract_path
+from switchboard.bric_registry_adapter import bric_from_semantic, migrate_legacy_bric, registry_from_legacy_rows
+from switchboard.brics.registry_v2 import BricRegistryError, build_registry
+
+
+class Phase4BricRegistryTests(unittest.TestCase):
+    def semantic(self, **overrides):
+        data = {
+            "id": "suite-v1-p4-b03-bric-registry-v2-adapter",
+            "owner": "switchboard",
+            "wall_id": "suite-v1-switchboard-bric-registry",
+            "project_id": "switchboard",
+            "intent": "Register v2 brics without agent-controlled computed fields",
+            "inputs": ("semantic-bric-row",),
+            "outputs": ("suite-bric-registry-v2",),
+            "allowed_paths": ("switchboard/suite/core/contracts/bric.schema.json", "switchboard/switchboard/brics/registry_v2.py", "switchboard/switchboard/bric_registry_adapter.py", "switchboard/suite/tests/test_phase4_bric_registry.py"),
+            "forbidden_paths": ("switchboard/switchboard/evidence/brick-registry.json", "switchboard/switchboard/local/tasks-completed.md"),
+            "tests": ("suite.tests.test_phase4_bric_registry",),
+            "evidence_refs": ("test:phase4-bric-registry",),
+            "approval_gate": "P4-B03-only",
+            "rollback_plan": "Remove the four P4-B03 files from this branch.",
+            "drift_budget": {"max_files": 4, "stdlib_only": True},
+            "status": "active",
+        }
+        data.update(overrides)
+        return data
+
+    def legacy(self, **overrides):
+        data = {
+            "brick_id": "suite-v1-p2-b01-git-transaction-contract",
+            "project": "switchboard",
+            "family": "git-gateway",
+            "status": "done",
+            "source_record": "suite-v1-clean-branch-20260531",
+            "next_action": "Git transaction contract present under switchboard",
+            "wall_id": "suite-v1-switchboard-git",
+            "evidence_path": "switchboard/suite/walls/git_gateway/transactions.py",
+            "evidence_refs": ("switchboard/local/tasks-completed.md",),
+            "output_schema": "switchboard-brick-registry-v0",
+            "lineage_key": "0e853d092bda4e89",
+            "fingerprint": "2d865cd573fad299",
+        }
+        data.update(overrides)
+        return data
+
+    def test_schema_captures_v2_semantic_and_computed_boundary(self):
+        schema = json.loads(contract_path("bric.schema.json").read_text())
+        for field in ("id", "owner", "wall_id", "project_id", "intent", "tests", "rollback_plan", "fingerprint"):
+            self.assertIn(field, schema["required"])
+        self.assertEqual(schema["properties"]["fingerprint"]["pattern"], "^[0-9a-f]{16}$")
+
+    def test_registers_v2_record_with_deterministic_fingerprint(self):
+        bric = bric_from_semantic(self.semantic(), lineage=("source:p4-b03",))
+        again = bric_from_semantic(self.semantic(), lineage=("different-lineage",))
+        self.assertEqual(bric.fingerprint, again.fingerprint)
+        row = bric.to_mapping()
+        self.assertEqual(row["lineage"], ["source:p4-b03"])
+        self.assertEqual(row["fingerprint"], bric.fingerprint)
+        self.assertNotIn("computed_at", row)
+
+    def test_rejects_agent_supplied_computed_fields_missing_tests_and_missing_rollback(self):
+        with self.assertRaises(BricRegistryError):
+            bric_from_semantic(self.semantic(fingerprint="agent-picked"))
+        with self.assertRaises(BricRegistryError):
+            bric_from_semantic(self.semantic(tests=()))
+        with self.assertRaises(BricRegistryError):
+            bric_from_semantic(self.semantic(rollback_plan=""))
+
+    def test_migrates_legacy_rows_with_lineage_without_second_ledger(self):
+        bric = migrate_legacy_bric(self.legacy(), tests=("legacy-migration-test",), rollback_plan="Restore the v0 row.")
+        row = bric.to_mapping()
+        self.assertEqual(row["id"], self.legacy()["brick_id"])
+        self.assertEqual(row["status"], "done")
+        self.assertIn("legacy:brick_id:suite-v1-p2-b01-git-transaction-contract", row["lineage"])
+        self.assertIn("legacy:fingerprint:2d865cd573fad299", row["lineage"])
+        self.assertIn("switchboard/suite/walls/git_gateway/transactions.py", row["allowed_paths"])
+        self.assertEqual(row["tests"], ["legacy-migration-test"])
+
+    def test_registry_dedupes_and_sorts_without_io_or_subprocess(self):
+        with mock.patch("pathlib.Path.read_text", side_effect=AssertionError("no reads")):
+            with mock.patch("pathlib.Path.write_text", side_effect=AssertionError("no writes")):
+                with mock.patch("subprocess.run", side_effect=AssertionError("no subprocess")):
+                    registry = build_registry([bric_from_semantic(self.semantic(id="z")), bric_from_semantic(self.semantic(id="a"))])
+                    migrated = registry_from_legacy_rows([self.legacy()], tests=("legacy-test",), rollback_plan="Restore v0.")
+        self.assertEqual([row["id"] for row in registry["brics"]], ["a", "z"])
+        self.assertEqual(migrated["schema_version"], "suite-bric-registry-v2")
+        with self.assertRaises(BricRegistryError):
+            build_registry([bric_from_semantic(self.semantic(id="dup")), bric_from_semantic(self.semantic(id="dup"))])
+
+
+if __name__ == "__main__":
+    unittest.main()

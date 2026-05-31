@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://suite.local/contracts/route-ownership.schema.json",
+  "title": "Switchboard Route Ownership Record",
+  "description": "Pure ownership metadata for Switchboard backend route boundaries. Generated evidence may be a projection but never endpoint truth.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "route_key",
+    "owner",
+    "wall",
+    "adapter",
+    "endpoint_truth",
+    "evidence_role",
+    "compatibility_status",
+    "legacy_endpoints"
+  ],
+  "properties": {
+    "route_key": {
+      "type": "string",
+      "enum": [
+        "manager_state",
+        "project_registry",
+        "runtime_health",
+        "bric_registry",
+        "git_gateway",
+        "pull_bundle_safety",
+        "context_packet_status"
+      ]
+    },
+    "owner": {
+      "type": "string",
+      "minLength": 1
+    },
+    "wall": {
+      "type": "string",
+      "minLength": 1
+    },
+    "adapter": {
+      "type": "string",
+      "minLength": 1
+    },
+    "endpoint_truth": {
+      "type": "string",
+      "enum": ["adapter_runtime", "runtime_state", "source_module"],
+      "not": {
+        "const": "generated_evidence"
+      }
+    },
+    "evidence_role": {
+      "type": "string",
+      "enum": ["projection", "none"]
+    },
+    "compatibility_status": {
+      "type": "string",
+      "enum": ["current", "compatibility", "deprecated"]
+    },
+    "legacy_endpoints": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["endpoint", "status"],
+        "properties": {
+          "endpoint": {
+            "type": "string",
+            "pattern": "^/api/"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["compatibility", "deprecated"]
+          }
+        }
+      }
+    }
+  }
+}
