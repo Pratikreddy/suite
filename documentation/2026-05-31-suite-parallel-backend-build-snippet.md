@@ -28,6 +28,7 @@ The clean release branch uses only four top-level roots: `documentation/`, `agen
 - [x] P3-B01 Palimpsest source registry bridge — reviewer approved; registering/committing now.
 - [x] P3-B03 source policy enforcement — local tests passed; duplicate-ref reviewer blocker fixed; registering/committing now.
 - [x] P3-B04 AI conversation ingestion lanes — Hubble approved after Suite source-id policy fix; registering/committing now.
+- [x] P3-B05 complaint and correction pattern ingestion — Archimedes approved after raw-key/raw-language fixes; registering/committing now.
 - [x] P3-B06 Palimpsest RAG compatibility adapter — Hubble approved; registering/committing now.
 - [ ] Phase 3 Palimpsest/source brics, including Apple Note `Suite` wiki-layer bric: ask Pro how to integrate immutable `raw/`, generated `wiki/`, file links, and Obsidian-style graph visualization without making raw notes builder context.
 - [ ] Phase 4 Switchboard/backend-control brics.
@@ -43,6 +44,7 @@ The clean release branch uses only four top-level roots: `documentation/`, `agen
 - **P3-B01:** Palimpsest source bridge maps supplied source refs into Suite SourceRecords without file reads/raw text; manual/private/blocked lanes default-exclude; Erdos approved at 282 LOC.
 - **P3-B03:** Source policy wall centralizes default context, summary, raw review, migration, and public projection eligibility. Jason found duplicate `source_refs`; fixed by denying duplicates with unique refs. Local test slices passed: Agent Ops 9, Switchboard 42, Palimpsest 18. Bric LOC: 397 across schema/code/test.
 - **P3-B04/P3-B06:** built as the only parallel-safe Phase 3 pair. P3-B04 emits metadata-only AI ingest manifests from supplied refs and requires Suite `source_...` policy refs; artifact refs stay lineage only. P3-B06 emits redacted retrieval eligibility rows from SourceRecords and P3-B03 decisions. Hubble approved; local test slices passed: Agent Ops 9, Switchboard 42, Palimpsest 32. LOC: P3-B04 400, P3-B06 338.
+- **P3-B05:** complaint/correction pattern records are ref-only and cleaned: source/raw refs required, raw payload keys rejected even empty, raw venting language blocked from summary/guardrail fields, task-like candidates require work ledger refs. Archimedes approved; local test slices passed: Agent Ops 9, Switchboard 42, Palimpsest 41. LOC 382.
 - **Apple Notes review 2026-05-31 19:45 IST:** latest note `Suite` recommends a reusable Wiki Layer; parked for Phase 3 Palimpsest schema/storage, not mixed into Phase 2 Git Gateway.
 
 ## 0. Source-of-truth block
@@ -237,7 +239,7 @@ Phase goal: make Palimpsest the source/evidence memory root with source registry
 - **Outputs/contracts:** pattern records with raw source refs, summary, affected root, bloat/loop/autonomy/privacy label, recommended guardrail, confidence, reviewer id.
 - **Acceptance checks:** every pattern cites source refs; profanity or frustration is preserved in raw refs and not silently laundered; no pattern becomes a task without work ledger entry.
 - **Local tests:** `python3 -m unittest suite.tests.test_phase3_complaint_patterns`.
-- **Reviewer note slot:** `Reviewer note: _pending_`.
+- **Builder/reviewer note:** implemented as compact metadata extraction from supplied candidates only. Raw complaint language is preserved by `raw_source_refs`, while emitted `summary` and `recommended_guardrail` reject raw venting markers; forbidden raw payload keys are rejected even when empty; source refs, raw refs, reviewer id, strict label, confidence, duplicates, and task/work-ledger gate are enforced. Archimedes approved. LOC 382.
 - **Rollback/blocker rule:** block if extraction creates a second mistake ledger; rollback by deleting pattern projections and keeping source refs.
 
 ### P3-B06 — Palimpsest evidence and RAG compatibility adapter
