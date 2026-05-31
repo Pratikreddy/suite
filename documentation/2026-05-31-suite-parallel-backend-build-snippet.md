@@ -38,8 +38,9 @@ The clean release branch uses only four top-level roots: `documentation/`, `agen
 - [x] P4-B05 Approval gate enforcement in Switchboard actions — Lamport approved after gate-downgrade fixes; registering/committing now.
 - [x] P4-B06 Canonical edit path for backend mutations — Sartre approved after malformed-decision and projection-allowlist fixes; registering/committing now.
 - [x] P4-B07 Switchboard agent-control state, not hidden autonomy — Aristotle approved after schema/state explicitness fixes; registering/committing now.
+- [x] P4-B08 Backend compatibility and UI freeze verification — Noether approved; registering/committing now.
 - [ ] Phase 3 Palimpsest/source brics, including Apple Note `Suite` wiki-layer bric: ask Pro how to integrate immutable `raw/`, generated `wiki/`, file links, and Obsidian-style graph visualization without making raw notes builder context.
-- [ ] Phase 4 Switchboard/backend-control brics.
+- [x] Phase 4 Switchboard/backend-control brics.
 - [ ] End packaging only after all phases: create clean release branch with new surfaces only, then old/new parallel hosting plan, cleanup pass, human test gate, Claude review, and Pro review.
 
 ### Completed List
@@ -60,6 +61,7 @@ The clean release branch uses only four top-level roots: `documentation/`, `agen
 - **P4-B05:** approval gate decisions fail closed for completion, git write, source expansion, and destructive actions. Bacon blocked request-level and mixed-field gate downgrade paths; fixed with protected gate floors and highest-risk action classification. Lamport approved; local test slices passed: Agent Ops 9, Switchboard 73, Palimpsest 46. LOC 382.
 - **P4-B06:** canonical backend edit path wraps Phase 1 `validate_edit`, requires approved action-gate decisions, exact generated projection allowlist, generator metadata, and reviewer notes for allowlist-sensitive paths. Dijkstra blocked broad generated paths and malformed approval crashes; Sartre approved after fixes. Local test slices passed: Agent Ops 9, Switchboard 79, Palimpsest 46. LOC 219.
 - **P4-B07:** agent-control state is evidence-only with `execution_enabled=false`, explicit blocked command/browser/Chrome/scheduler/background/self-promotion/polluted-context actions, required refs, and schema-clean `state_ref`. Tarski blocked schema gaps; Aristotle approved after fixes. Local test slices passed: Agent Ops 9, Switchboard 85, Palimpsest 46. LOC 218.
+- **P4-B08:** backend compatibility tests verify route ownership, legacy endpoint compatibility/deprecation, generated evidence not being endpoint truth, old task ledger migration/reject behavior, and UI freeze/no generated client artifacts. Noether approved. Local test slices passed: Agent Ops 9, Switchboard 88, Palimpsest 46. LOC 85.
 - **Apple Notes review 2026-05-31 19:45 IST:** latest note `Suite` recommends a reusable Wiki Layer; parked for Phase 3 Palimpsest schema/storage, not mixed into Phase 2 Git Gateway.
 
 ### Open Review Notes For Final Old-vs-New Pass
@@ -375,7 +377,7 @@ Phase goal: make Switchboard a thin project/runtime/git/control backend over Sui
 - **Outputs/contracts:** agent control state with `assigned_role`, `allowed_actions`, `blocked_actions`, `requires_human_gate`, `context_packet_ref`, `ledger_refs`, `last_evidence_ref`.
 - **Acceptance checks:** blocked actions are explicit; no action executes merely because state exists; agents cannot self-promote scope; old polluted agent contexts are not reused for new work.
 - **Local tests:** `python3 -m unittest suite.tests.test_phase4_agent_control_state`.
-- **Reviewer note slot:** `Reviewer note: _pending_`.
+- **Builder/reviewer note:** implemented as compatibility tests only. It proves backend route ownership covers old consumers, generated evidence is not endpoint truth, old `tasks-completed.md` rows migrate or reject through P4-B04, and no UI/generated client files are part of the backend pass. Noether approved. LOC 85.
 - **Rollback/blocker rule:** block if adapter can launch/control agents without explicit approval; rollback by making the endpoint read-only evidence state.
 
 ### P4-B08 — Backend compatibility and UI freeze verification
