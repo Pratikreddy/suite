@@ -36,6 +36,7 @@ The clean release branch uses only four top-level roots: `documentation/`, `agen
 - [x] P4-B03 Bric registry v2 adapter — Planck approved; registering/committing now.
 - [x] P4-B04 Task ledger bridge to Suite work ledger — Curie approved; registering/committing now.
 - [x] P4-B05 Approval gate enforcement in Switchboard actions — Lamport approved after gate-downgrade fixes; registering/committing now.
+- [x] P4-B06 Canonical edit path for backend mutations — Sartre approved after malformed-decision and projection-allowlist fixes; registering/committing now.
 - [ ] Phase 3 Palimpsest/source brics, including Apple Note `Suite` wiki-layer bric: ask Pro how to integrate immutable `raw/`, generated `wiki/`, file links, and Obsidian-style graph visualization without making raw notes builder context.
 - [ ] Phase 4 Switchboard/backend-control brics.
 - [ ] End packaging only after all phases: create clean release branch with new surfaces only, then old/new parallel hosting plan, cleanup pass, human test gate, Claude review, and Pro review.
@@ -56,6 +57,7 @@ The clean release branch uses only four top-level roots: `documentation/`, `agen
 - **P4-B02:** context packet assembler is deterministic, ref-only, not durable truth, and has a thin Switchboard adapter. Private/raw sources are omitted unless explicitly approved; included sources require summary/policy/lineage evidence. Anscombe approved; local test slices passed: Agent Ops 9, Switchboard 59, Palimpsest 46. LOC 393.
 - **P4-B04:** task ledger bridge reads old Switchboard task rows as migration candidates only, rejects completed rows without approved completion and approval event matches, regenerates missing task-list projection from bridge records, and leaves the old ledger read-only. Curie approved; local test slices passed: Agent Ops 9, Switchboard 64, Palimpsest 46. LOC 334.
 - **P4-B05:** approval gate decisions fail closed for completion, git write, source expansion, and destructive actions. Bacon blocked request-level and mixed-field gate downgrade paths; fixed with protected gate floors and highest-risk action classification. Lamport approved; local test slices passed: Agent Ops 9, Switchboard 73, Palimpsest 46. LOC 382.
+- **P4-B06:** canonical backend edit path wraps Phase 1 `validate_edit`, requires approved action-gate decisions, exact generated projection allowlist, generator metadata, and reviewer notes for allowlist-sensitive paths. Dijkstra blocked broad generated paths and malformed approval crashes; Sartre approved after fixes. Local test slices passed: Agent Ops 9, Switchboard 79, Palimpsest 46. LOC 219.
 - **Apple Notes review 2026-05-31 19:45 IST:** latest note `Suite` recommends a reusable Wiki Layer; parked for Phase 3 Palimpsest schema/storage, not mixed into Phase 2 Git Gateway.
 
 ### Open Review Notes For Final Old-vs-New Pass
@@ -347,7 +349,7 @@ Phase goal: make Switchboard a thin project/runtime/git/control backend over Sui
 - **Outputs/contracts:** action decision with `allowed`, `blocked`, `required_gate`, `approval_ref`, `reviewer_id`, and evidence refs.
 - **Acceptance checks:** completion requires independent reviewer; G5 actions require CEO role; Git write/source expansion/destructive ops fail closed without approval.
 - **Local tests:** `python3 -m unittest suite.tests.test_phase4_switchboard_approval_gates`.
-- **Reviewer note slot:** `Reviewer note: _pending_`.
+- **Builder/reviewer note:** implemented as a thin backend mutation validator over Phase 1 canonical edit rules. It returns blocked decisions rather than crashing on malformed approvals, rejects broad generated projection paths, requires exact generated projection allowlist plus `generated_by`, and requires reviewer notes for contract/canonical-editor path classes. Dijkstra blocked two malformed/broad cases; Sartre approved after fixes. LOC 219.
 - **Rollback/blocker rule:** block if any Switchboard action can mark done or write remote state without approval; rollback by disabling action endpoint and keeping read-only state.
 
 ### P4-B06 — Canonical edit path for backend mutations
