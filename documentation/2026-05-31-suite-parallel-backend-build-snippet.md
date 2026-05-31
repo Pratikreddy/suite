@@ -37,6 +37,7 @@ The clean release branch uses only four top-level roots: `documentation/`, `agen
 - [x] P4-B04 Task ledger bridge to Suite work ledger — Curie approved; registering/committing now.
 - [x] P4-B05 Approval gate enforcement in Switchboard actions — Lamport approved after gate-downgrade fixes; registering/committing now.
 - [x] P4-B06 Canonical edit path for backend mutations — Sartre approved after malformed-decision and projection-allowlist fixes; registering/committing now.
+- [x] P4-B07 Switchboard agent-control state, not hidden autonomy — Aristotle approved after schema/state explicitness fixes; registering/committing now.
 - [ ] Phase 3 Palimpsest/source brics, including Apple Note `Suite` wiki-layer bric: ask Pro how to integrate immutable `raw/`, generated `wiki/`, file links, and Obsidian-style graph visualization without making raw notes builder context.
 - [ ] Phase 4 Switchboard/backend-control brics.
 - [ ] End packaging only after all phases: create clean release branch with new surfaces only, then old/new parallel hosting plan, cleanup pass, human test gate, Claude review, and Pro review.
@@ -58,6 +59,7 @@ The clean release branch uses only four top-level roots: `documentation/`, `agen
 - **P4-B04:** task ledger bridge reads old Switchboard task rows as migration candidates only, rejects completed rows without approved completion and approval event matches, regenerates missing task-list projection from bridge records, and leaves the old ledger read-only. Curie approved; local test slices passed: Agent Ops 9, Switchboard 64, Palimpsest 46. LOC 334.
 - **P4-B05:** approval gate decisions fail closed for completion, git write, source expansion, and destructive actions. Bacon blocked request-level and mixed-field gate downgrade paths; fixed with protected gate floors and highest-risk action classification. Lamport approved; local test slices passed: Agent Ops 9, Switchboard 73, Palimpsest 46. LOC 382.
 - **P4-B06:** canonical backend edit path wraps Phase 1 `validate_edit`, requires approved action-gate decisions, exact generated projection allowlist, generator metadata, and reviewer notes for allowlist-sensitive paths. Dijkstra blocked broad generated paths and malformed approval crashes; Sartre approved after fixes. Local test slices passed: Agent Ops 9, Switchboard 79, Palimpsest 46. LOC 219.
+- **P4-B07:** agent-control state is evidence-only with `execution_enabled=false`, explicit blocked command/browser/Chrome/scheduler/background/self-promotion/polluted-context actions, required refs, and schema-clean `state_ref`. Tarski blocked schema gaps; Aristotle approved after fixes. Local test slices passed: Agent Ops 9, Switchboard 85, Palimpsest 46. LOC 218.
 - **Apple Notes review 2026-05-31 19:45 IST:** latest note `Suite` recommends a reusable Wiki Layer; parked for Phase 3 Palimpsest schema/storage, not mixed into Phase 2 Git Gateway.
 
 ### Open Review Notes For Final Old-vs-New Pass
@@ -361,7 +363,7 @@ Phase goal: make Switchboard a thin project/runtime/git/control backend over Sui
 - **Outputs/contracts:** validated edit decision, normalized path, rejected reason, generated projection write request when applicable.
 - **Acceptance checks:** unsafe paths rejected; raw protected ranges rejected; generated projections can only be written by generator outputs; allowlist growth has reviewer note.
 - **Local tests:** `python3 -m unittest suite.tests.test_phase4_canonical_edit_path`; rerun Phase 1 canonical editor tests.
-- **Reviewer note slot:** `Reviewer note: _pending_`.
+- **Builder/reviewer note:** implemented as evidence-only state and schema, not a command harness. The adapter emits deterministic `state_ref`, role-scoped allowed actions, explicit blocked actions for spawn/browser/Chrome/scheduler/background/self-promotion/polluted context reuse, and always keeps `execution_enabled=false`. Tarski blocked schema gaps; Aristotle approved after fixes. LOC 218.
 - **Rollback/blocker rule:** block if canonical editor becomes a free-bloat pass; rollback by restoring Phase 1 allowlist and disabling new backend mutation adapter.
 
 ### P4-B07 — Switchboard agent-control state, not hidden autonomy
