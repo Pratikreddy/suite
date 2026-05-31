@@ -151,6 +151,12 @@ class Phase1GovernanceTests(unittest.TestCase):
         self.assertNotIn("work_phase1_b01: Build ledger schema", files["task-list.md"])
         self.assertIn("completion_phase1_b01", files["tasks-completed.md"])
 
+    def test_completed_projection_revalidates_approval_evidence(self):
+        item = self.work_item(status="approved_done", completion_event_id="completion_phase1_b01")
+        forged_event = self.completion_event(approval_status="approved")
+        with self.assertRaises(WorkLedgerError):
+            build_projection_files([item], [forged_event])
+
     def test_projection_drift_check(self):
         expected = build_projection_files([self.work_item()], [])
         actual = dict(expected)
@@ -188,8 +194,24 @@ class Phase1GovernanceTests(unittest.TestCase):
             validate_edit(EditCandidate("suite/walls/work_ledger/ledger.py", before, after)),
             "suite/walls/work_ledger/ledger.py",
         )
+        self.assertEqual(
+            validate_edit(EditCandidate("suite/core/contracts/work-item.schema.json", "{}", "{\"type\":\"object\"}")),
+            "suite/core/contracts/work-item.schema.json",
+        )
+        self.assertEqual(
+            validate_edit(EditCandidate("suite/projections/generated/task-list.md", "", "generated\n")),
+            "suite/projections/generated/task-list.md",
+        )
         with self.assertRaises(CanonicalEditorError):
             validate_edit(EditCandidate("switchboard/switchboard/api.py", "", "unsafe"))
+        for path in (
+            "suite/projections/generated/arbitrary.py",
+            "suite/core/contracts/arbitrary.py",
+            "suite/walls/work_ledger/sidecar.md",
+        ):
+            with self.subTest(path=path):
+                with self.assertRaises(CanonicalEditorError):
+                    validate_edit(EditCandidate(path, "", ""))
         with self.assertRaises(CanonicalEditorError):
             validate_edit(EditCandidate("suite/walls/work_ledger/ledger.py", before, before.replace("raw words", "changed")))
         with self.assertRaises(CanonicalEditorError):

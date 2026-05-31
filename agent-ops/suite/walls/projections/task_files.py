@@ -7,7 +7,13 @@ import json
 from dataclasses import asdict, is_dataclass
 from typing import Any, Iterable, Mapping
 
-from suite.walls.work_ledger.ledger import CompletionEvent, WorkItem, approved_completion_events, open_work_items
+from suite.walls.work_ledger.ledger import (
+    CompletionEvent,
+    WorkItem,
+    approved_completion_events,
+    open_work_items,
+    validate_completion_event,
+)
 
 GENERATOR = "suite.walls.projections.task_files.v1"
 
@@ -101,6 +107,7 @@ def projectable_completion_events(items: list[WorkItem], events: list[Completion
     item_by_id = {item.work_item_id: item for item in items}
     rows: list[CompletionEvent] = []
     for event in approved_completion_events(events):
+        validate_completion_event(event)
         item = item_by_id.get(event.work_item_id)
         if item is None:
             continue

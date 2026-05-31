@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 import unittest
 from unittest import mock
 
@@ -92,6 +93,41 @@ class Phase4BricRegistryTests(unittest.TestCase):
         self.assertEqual(migrated["schema_version"], "suite-bric-registry-v2")
         with self.assertRaises(BricRegistryError):
             build_registry([bric_from_semantic(self.semantic(id="dup")), bric_from_semantic(self.semantic(id="dup"))])
+
+    def test_generated_registry_has_backend_lineage_and_no_stale_rows(self):
+        root = Path(__file__).resolve().parents[3]
+        registry_path = root / "switchboard/switchboard/evidence/brick-registry.json"
+        payload = json.loads(registry_path.read_text())
+        brics = {row["brick_id"]: row for row in payload["bricks"]}
+
+        self.assertEqual(payload["summary"]["brick_count"], 23)
+        self.assertEqual(payload["summary"]["done_count"], 23)
+        self.assertEqual(payload["summary"]["stale_count"], 0)
+        self.assertEqual([row["brick_id"] for row in brics.values() if row["computed_status"] == "pending_commit"], [])
+
+        for brick_id in (
+            "suite-v1-p2-b02-git-account-routing",
+            "suite-v1-p2-b03-pull-bundle-sync-lane",
+            "suite-v1-p2-b04-commit-pr-lane",
+            "suite-v1-p2-b05-no-pull-push-back-to-back-gate",
+            "suite-v1-p2-b06-switchboard-git-gateway-adapter",
+        ):
+            row = brics[brick_id]
+            self.assertEqual(row["suite_root"], "Switchboard")
+            self.assertEqual(row["suite_layer"], "backend")
+            self.assertEqual(row["source_kind"], "git-gateway")
+            self.assertTrue(row["commit"])
+            self.assertTrue(row["commit_subject"])
+
+        for brick_id, row in brics.items():
+            if brick_id.startswith("suite-v1-p4-b"):
+                self.assertEqual(row["suite_root"], "Switchboard")
+                self.assertEqual(row["suite_layer"], "backend")
+                self.assertEqual(row["source_kind"], "switchboard-control")
+                self.assertTrue(row["commit"])
+                self.assertTrue(row["commit_subject"])
+
+        self.assertNotIn("ps41066", json.dumps(payload))
 
 
 if __name__ == "__main__":

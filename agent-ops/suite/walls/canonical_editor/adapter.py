@@ -14,15 +14,21 @@ from pathlib import PurePosixPath
 
 LEGACY_AGENT_OPS_CANONICAL_EDITOR = "agent-ops/tools/canonical_editor.py"
 
-ALLOWED_PREFIXES = frozenset(
+ALLOWED_PATHS = frozenset(
     {
-        "suite/core/contracts/",
-        "suite/walls/work_ledger/",
-        "suite/walls/approval_ledger/",
-        "suite/walls/canonical_editor/",
-        "suite/walls/projections/",
-        "suite/walls/source_registry/",
-        "suite/projections/generated/",
+        "suite/core/contracts/approval-event.schema.json",
+        "suite/core/contracts/completion-event.schema.json",
+        "suite/core/contracts/source-record.schema.json",
+        "suite/core/contracts/work-item.schema.json",
+        "suite/projections/generated/task-list.json",
+        "suite/projections/generated/task-list.md",
+        "suite/projections/generated/tasks-completed.json",
+        "suite/projections/generated/tasks-completed.md",
+        "suite/walls/approval_ledger/ledger.py",
+        "suite/walls/canonical_editor/adapter.py",
+        "suite/walls/projections/task_files.py",
+        "suite/walls/source_registry/registry.py",
+        "suite/walls/work_ledger/ledger.py",
     }
 )
 
@@ -58,7 +64,7 @@ def normalize_repo_path(path: str) -> str:
     if any(part in BLOCKED_PARTS for part in posix.parts):
         raise CanonicalEditorError("generated or dependency paths are not editable")
     normalized = posix.as_posix()
-    if not any(normalized.startswith(prefix) for prefix in ALLOWED_PREFIXES):
+    if normalized not in ALLOWED_PATHS:
         raise CanonicalEditorError("path is outside Phase 1 allowlist")
     suffix = PurePosixPath(normalized).suffix
     if suffix not in ALLOWED_SUFFIXES:

@@ -61,41 +61,42 @@ def _select_sources(
     included: list[dict[str, Any]] = []
     omitted: list[dict[str, Any]] = []
     for decision in sorted((dict(item) for item in decisions), key=_source_sort_key):
-        source_ref = _source_ref(decision)
+        source_refs = _source_refs(decision)
         privacy = str(decision.get("privacy") or "unknown").strip()
         policy_ref = str(decision.get("policy_ref") or decision.get("source_policy_ref") or decision.get("decision_ref") or "").strip()
-        reason = _omit_reason(decision, project_id, source_ref, privacy, approved)
-        if reason:
-            omitted.append(_clean({"source_ref": source_ref, "reason": reason, "privacy": privacy, "policy_ref": policy_ref}))
-            continue
-        if len(included) >= max_sources:
-            omitted.append(_clean({"source_ref": source_ref, "reason": "budget_limit", "privacy": privacy, "policy_ref": policy_ref}))
-            continue
-        redaction = "redacted_summary_only" if privacy in PRIVATE_PRIVACY else "reference_only"
-        if str(decision.get("prompt_use_policy") or "") == "summary_only":
-            redaction = "summary_ref_only"
         summary_ref = _summary_ref(decision)
         lineage_refs = _refs(decision.get("lineage_refs", ()))
-        if not (summary_ref or policy_ref or lineage_refs):
-            omitted.append(_clean({"source_ref": source_ref, "reason": "source_evidence_ref_required", "privacy": privacy}))
-            continue
-        included.append(
-            _clean(
-                {
-                    "source_ref": source_ref,
-                    "summary_ref": summary_ref,
-                    "policy_ref": policy_ref,
-                    "why_included": _why(decision, privacy),
-                    "privacy": privacy,
-                    "redaction_mode": redaction,
-                    "lineage_refs": lineage_refs,
-                }
+        for index, source_ref in enumerate(source_refs):
+            reason = _omit_reason(decision, project_id, source_ref, privacy, approved)
+            if reason:
+                omitted.append(_clean({"source_ref": source_ref, "reason": reason, "privacy": privacy, "policy_ref": policy_ref}))
+                continue
+            if len(included) >= max_sources:
+                omitted.append(_clean({"source_ref": source_ref, "reason": "budget_limit", "privacy": privacy, "policy_ref": policy_ref}))
+                continue
+            redaction = _redaction_mode(decision, privacy)
+            if not (summary_ref or policy_ref or lineage_refs):
+                omitted.append(_clean({"source_ref": source_ref, "reason": "source_evidence_ref_required", "privacy": privacy}))
+                continue
+            included.append(
+                _clean(
+                    {
+                        "source_ref": source_ref,
+                        "summary_ref": summary_ref,
+                        "policy_ref": policy_ref,
+                        "why_included": _why(decision, privacy, source_ref, index),
+                        "privacy": privacy,
+                        "redaction_mode": redaction,
+                        "lineage_refs": lineage_refs,
+                    }
+                )
             )
-        )
     return included, omitted
 
 
 def _omit_reason(decision: Mapping[str, Any], project_id: str, source_ref: str, privacy: str, approved: set[str]) -> str:
+    if decision.get("allowed") is False:
+        return str(decision.get("denied_reason") or "source_policy_denied").strip()
     source_project = str(decision.get("project_id") or project_id).strip()
     if source_project != project_id:
         return "project_mismatch"
@@ -150,6 +151,15 @@ def _approval_refs(records: Iterable[Mapping[str, Any]]) -> tuple[str, ...]:
     return tuple(sorted(dict.fromkeys(refs)))
 
 
+def _source_refs(decision: Mapping[str, Any]) -> tuple[str, ...]:
+    if "source_refs" in decision:
+        refs = tuple(_refs(decision.get("source_refs", ())))
+        if not refs:
+            raise ContextAssemblerError("source policy decision missing source_refs")
+        return refs
+    return (_source_ref(decision),)
+
+
 def _source_ref(decision: Mapping[str, Any]) -> str:
     value = str(decision.get("source_ref") or decision.get("source_record_id") or decision.get("id") or "").strip()
     if not value:
@@ -158,7 +168,9 @@ def _source_ref(decision: Mapping[str, Any]) -> str:
 
 
 def _source_sort_key(decision: Mapping[str, Any]) -> tuple[str, str]:
-    return (str(decision.get("project_id") or ""), str(decision.get("source_ref") or decision.get("source_record_id") or decision.get("id") or ""))
+    refs = _refs(decision.get("source_refs", ()))
+    source_ref = refs[0] if refs else str(decision.get("source_ref") or decision.get("source_record_id") or decision.get("id") or "")
+    return (str(decision.get("project_id") or ""), source_ref)
 
 
 def _summary_ref(decision: Mapping[str, Any]) -> str:
@@ -169,8 +181,26 @@ def _summary_ref(decision: Mapping[str, Any]) -> str:
     return ""
 
 
-def _why(decision: Mapping[str, Any], privacy: str) -> str:
-    supplied = str(decision.get("why_included") or decision.get("reason") or "").strip()
+def _redaction_mode(decision: Mapping[str, Any], privacy: str) -> str:
+    supplied = str(decision.get("redaction_mode") or "").strip()
+    if supplied and "source_refs" in decision:
+        return supplied
+    if str(decision.get("prompt_use_policy") or "") == "summary_only":
+        return "summary_ref_only"
+    return "redacted_summary_only" if privacy in PRIVATE_PRIVACY else "reference_only"
+
+
+def _why(decision: Mapping[str, Any], privacy: str, source_ref: str, index: int) -> str:
+    supplied = decision.get("why_included")
+    if isinstance(supplied, str):
+        supplied = supplied.strip()
+    else:
+        reasons = _refs(supplied or ())
+        for reason in reasons:
+            if source_ref and reason.startswith(f"{source_ref}:"):
+                return reason
+        supplied = reasons[index] if index < len(reasons) else (reasons[0] if reasons else "")
+    supplied = str(supplied or decision.get("reason") or "").strip()
     if supplied:
         return supplied
     return "approved redacted summary reference" if privacy in PRIVATE_PRIVACY else "default context source reference"

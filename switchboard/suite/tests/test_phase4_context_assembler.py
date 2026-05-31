@@ -6,6 +6,7 @@ from unittest import mock
 
 from suite.tests.paths import contract_path
 from suite.walls.context_assembler.assembler import assemble_context_packet
+from suite.walls.source_registry.policy import SourcePolicyDecision
 from switchboard.context_adapter import build_context_packet_from_evidence
 
 
@@ -119,6 +120,58 @@ class Phase4ContextAssemblerTests(unittest.TestCase):
         packet = self.packet(source_policy_decisions=({"source_record_id": "no-evidence", "project_id": "switchboard", "privacy": "internal", "prompt_use_policy": "default_context"},))
         self.assertEqual(packet["source_refs"], [])
         self.assertEqual(packet["omitted_sources"][0]["reason"], "source_evidence_ref_required")
+
+    def test_accepts_p3_source_policy_decision_mapping(self):
+        decision = SourcePolicyDecision(
+            allowed=True,
+            denied_reason=None,
+            required_gate=None,
+            source_refs=("source_palimpsest_public_001",),
+            lineage_refs=("manifest:public",),
+            redaction_mode="summary_only",
+            why_included=("source_palimpsest_public_001: eligible for default_context by source registry policy",),
+        ).to_mapping()
+
+        packet = self.packet(source_policy_decisions=(decision,), approval_records=())
+
+        self.assertEqual(
+            packet["source_refs"],
+            [
+                {
+                    "source_ref": "source_palimpsest_public_001",
+                    "why_included": "source_palimpsest_public_001: eligible for default_context by source registry policy",
+                    "privacy": "unknown",
+                    "redaction_mode": "summary_only",
+                    "lineage_refs": ["manifest:public"],
+                }
+            ],
+        )
+        self.assertEqual(packet["omitted_sources"], [])
+
+    def test_denied_p3_source_policy_decision_is_omitted(self):
+        denied = SourcePolicyDecision(
+            allowed=False,
+            denied_reason="ceo_gate_required",
+            required_gate="G5",
+            source_refs=("source_palimpsest_private_001",),
+            lineage_refs=("manifest:private",),
+            redaction_mode="summary_ref_only",
+            why_included=(),
+        ).to_mapping()
+
+        packet = self.packet(source_policy_decisions=(denied,), approval_records=())
+
+        self.assertEqual(packet["source_refs"], [])
+        self.assertEqual(
+            packet["omitted_sources"],
+            [
+                {
+                    "source_ref": "source_palimpsest_private_001",
+                    "reason": "ceo_gate_required",
+                    "privacy": "unknown",
+                }
+            ],
+        )
 
     def test_switchboard_adapter_is_thin_and_no_io(self):
         with mock.patch("pathlib.Path.read_text", side_effect=AssertionError("no reads")):
