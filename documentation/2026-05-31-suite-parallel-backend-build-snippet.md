@@ -73,6 +73,19 @@ The clean release branch uses only four top-level roots: `documentation/`, `agen
 - **`.47` deployment shape:** intended direction is Switchboard-only runtime on `.47`; Agent Ops and Palimpsest remain manager/source packages unless explicitly promoted. Final deploy review must prove Switchboard v2 can run without dragging old full-suite roots.
 - **Ultimate compatibility test:** feed representative old `tasks-completed.md` rows through P4-B04 and P4-B08 to prove phase-wise migration, approved completion projection, rejects, and UI-freeze compatibility before Claude/Pro review.
 
+### Final Backend Build Handoff — 2026-05-31 IST
+
+- Branch/repo evidence: `suite-v1` at `b32e4f304ee0ef5c99e8db6e4895371f33419b0f`, remote `https://github.com/Pratikreddy/suite.git`. `Pratikreddy/suite` resolves private when `gh` is switched to `Pratikreddy`; `ps41066/suite` did not resolve in CLI checks, so final reviewer must confirm whether `ps41066` is a label for `Pratikreddy` or a separate unavailable owner.
+- Clean-root evidence: top-level entries are only `.git`, `.gitignore`, `documentation`, `agent-ops`, `palimpsest`, `switchboard`. Tracked files: 81. No tracked media/env/cache/build/generated-client paths matched the cleanup scan.
+- Registry evidence: `switchboard/switchboard/evidence/brick-registry.json` has 23 brics and 23 done. Phase 4 registered brics are P4-B01 through P4-B08.
+- Test evidence: final clean-layout tests passed with `PYTHONPATH=agent-ops:switchboard:palimpsest`: Agent Ops 9, Switchboard 88, Palimpsest 46.
+- New branch stats: 77 tracked `.py/.json/.md` suite files under the three suite roots, 10,897 total lines. Old comparison surfaces before exclusions: Agent Ops 314 files / 129,166 lines; Palimpsest 196 files / 576,622 lines; Dashboard/Switchboard area 2,377 files / 1,448,555 lines. Treat these old numbers as rough review inputs, not deletion proof.
+- Similar-bric cleanliness claim to review: governance stays in Agent Ops, source registry in Palimpsest, and git/control in Switchboard. Shared concepts are adapters over contracts, not separate hand-written agent metadata systems.
+- Software-owned metadata claim to review: fingerprints, registries, migration decisions, context packets, gate decisions, and compatibility reports are computed by code from supplied records. Agent-written notes remain reasoning/checkoff only in this document.
+- `.47` deployment note: intended clean direction is Switchboard-only runtime on `.47`; Agent Ops/Palimpsest remain package/source layers unless explicitly promoted. Reviewer must verify Switchboard v2 can deploy without pulling old full-suite roots.
+- Old-to-new removal gate: not authorized by this build alone. Removal requires old task-ledger migration compatibility on representative real rows, old/new stats review, human tests, Claude review, and Pro review.
+- Review packet should include this document, `switchboard/switchboard/local/tasks-completed.md`, `switchboard/switchboard/evidence/brick-registry.json`, final commit list, old-vs-new stats above, and the P4-B08 tests proving old ledger rows migrate/project/reject through P4-B04.
+
 ## 0. Source-of-truth block
 
 1. **Pratik raw notes, complaints, corrections, and preserved source language are primary.** Do not soften them into polite generic requirements when the complaint itself is the signal.
