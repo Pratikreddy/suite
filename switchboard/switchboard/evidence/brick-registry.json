@@ -1,5 +1,5 @@
 {
-  "generated": "2026-05-31T16:24:24Z",
+  "generated": "2026-05-31T16:36:31Z",
   "schema_version": "switchboard-brick-registry-v0",
   "tool": {
     "name": "switchboard-brics",
@@ -270,24 +270,24 @@
     "candidate_entries": "separate_pending_gate_records"
   },
   "summary": {
-    "brick_count": 18,
-    "registered_bric_count": 18,
+    "brick_count": 19,
+    "registered_bric_count": 19,
     "candidate_count": 0,
     "candidate_needs_registration_count": 0,
     "seeded_count": 0,
-    "explicit_count": 17,
+    "explicit_count": 18,
     "task_derived_count": 1,
-    "task_ledger_count": 18,
-    "done_count": 18,
+    "task_ledger_count": 19,
+    "done_count": 19,
     "active_count": 0,
     "blocked_count": 0,
     "dependency_count": 0,
     "data_flow_count": 0,
     "data_flow_proven_count": 0,
     "used_by_count": 0,
-    "timeline_count": 18,
+    "timeline_count": 19,
     "version_count": 1,
-    "stale_count": 18,
+    "stale_count": 19,
     "needs_approval_count": 0
   },
   "bricks": [
@@ -1159,6 +1159,61 @@
       "serial_number": "SWITCHBOARD-BRICK-0016"
     },
     {
+      "brick_id": "suite-v1-p4-b04-task-ledger-bridge",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "project": "switchboard",
+      "family": "switchboard-control",
+      "mode": "programmatic",
+      "status": "done",
+      "source_record": "suite-v1-clean-branch-20260531",
+      "next_action": "Task ledger bridge present with approved completion and approval event matching before old rows project to Suite work truth",
+      "source_task_timestamp": "2026-05-31T20:46:00+05:30",
+      "source_task_title": "Suite v1 clean backend branch",
+      "seeded": false,
+      "entry_type": "explicit",
+      "input_format": "brick_id | family | mode | status | source_record | next_action [| wall_id=W1 | parent_wall_id=W0 | depends_on=id1,id2 | blocked_by=id3 | evidence_path=path | closeout_state=active | wall_membership=group]",
+      "output_schema": "switchboard-brick-registry-v0",
+      "evidence_refs": [
+        "switchboard/local/tasks-completed.md",
+        "switchboard/evidence/brick-registry.json"
+      ],
+      "flow_evidence": {},
+      "wall_id": "suite-v1-switchboard-control",
+      "parent_wall_id": "suite-v1-backend",
+      "evidence_path": "switchboard/suite/walls/work_ledger/switchboard_bridge.py",
+      "closeout_state": "green",
+      "depends_on": [
+        "suite-v1-phase1-governance-foundation",
+        "suite-v1-p4-b03-bric-registry-v2-adapter"
+      ],
+      "wall_membership": [
+        "phase4",
+        "switchboard"
+      ],
+      "category_key": "switchboard-control",
+      "variant_key": "suite-v1-p4-b04-task-ledger-bridge",
+      "surface": "switchboard",
+      "suite_root": "Switchboard",
+      "suite_layer": "ui",
+      "source_kind": "switchboard-control",
+      "compatibility_key": "switchboard-control:switchboard-control",
+      "lineage_key": "0e853d092bda4e89",
+      "fingerprint": "5dd28099d61858c3",
+      "date_created": "2026-05-31T20:46:00+05:30",
+      "commit": "",
+      "commit_subject": "",
+      "version_introduced": "",
+      "files_changed": 0,
+      "insertions": 0,
+      "deletions": 0,
+      "net_lines": 0,
+      "active_lines_after": 0,
+      "stale_lines_after": 0,
+      "computed_status": "pending_commit",
+      "serial_number": "SWITCHBOARD-BRICK-0017"
+    },
+    {
       "brick_id": "suite-v1-phase1-governance-foundation",
       "bric_version": 1,
       "contract_version": "2026-05-26",
@@ -1207,7 +1262,7 @@
       "active_lines_after": 0,
       "stale_lines_after": 0,
       "computed_status": "pending_commit",
-      "serial_number": "SWITCHBOARD-BRICK-0017"
+      "serial_number": "SWITCHBOARD-BRICK-0018"
     },
     {
       "brick_id": "switchboard-task-202605312046-suite-v1-clean-backend-branch",
@@ -1250,7 +1305,7 @@
       "active_lines_after": 0,
       "stale_lines_after": 0,
       "computed_status": "pending_commit",
-      "serial_number": "SWITCHBOARD-BRICK-0018"
+      "serial_number": "SWITCHBOARD-BRICK-0019"
     }
   ],
   "candidates": [],
@@ -1332,6 +1387,10 @@
     },
     {
       "brick_id": "suite-v1-p4-b03-bric-registry-v2-adapter",
+      "used_by_brick_ids": []
+    },
+    {
+      "brick_id": "suite-v1-p4-b04-task-ledger-bridge",
       "used_by_brick_ids": []
     }
   ],
@@ -1490,6 +1549,16 @@
       "timestamp": "2026-05-31T20:46:00+05:30",
       "event_type": "created",
       "brick_id": "suite-v1-p4-b03-bric-registry-v2-adapter",
+      "status": "done",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "source_record": "suite-v1-clean-branch-20260531",
+      "note": "Suite v1 clean backend branch"
+    },
+    {
+      "timestamp": "2026-05-31T20:46:00+05:30",
+      "event_type": "created",
+      "brick_id": "suite-v1-p4-b04-task-ledger-bridge",
       "status": "done",
       "bric_version": 1,
       "contract_version": "2026-05-26",

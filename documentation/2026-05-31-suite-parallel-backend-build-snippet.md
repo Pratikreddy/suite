@@ -34,6 +34,7 @@ The clean release branch uses only four top-level roots: `documentation/`, `agen
 - [x] P4-B01 Switchboard backend ownership split — Planck approved; registering/committing now.
 - [x] P4-B02 dynamic project injection and context assembler — Anscombe approved after evidence-ref gate fix; registering/committing now.
 - [x] P4-B03 Bric registry v2 adapter — Planck approved; registering/committing now.
+- [x] P4-B04 Task ledger bridge to Suite work ledger — Curie approved; registering/committing now.
 - [ ] Phase 3 Palimpsest/source brics, including Apple Note `Suite` wiki-layer bric: ask Pro how to integrate immutable `raw/`, generated `wiki/`, file links, and Obsidian-style graph visualization without making raw notes builder context.
 - [ ] Phase 4 Switchboard/backend-control brics.
 - [ ] End packaging only after all phases: create clean release branch with new surfaces only, then old/new parallel hosting plan, cleanup pass, human test gate, Claude review, and Pro review.
@@ -52,6 +53,7 @@ The clean release branch uses only four top-level roots: `documentation/`, `agen
 - **P3-B07:** source reconciliation report is ref-only and in-memory only: supplied source records/maps, AI manifests, complaint patterns, and retrieval rows produce deterministic counts, refs, stale/missing refs, rejects, blockers, and input hash. Chandrasekhar approved; local test slices passed: Agent Ops 9, Switchboard 42, Palimpsest 46. LOC 398.
 - **P4-B01/P4-B03:** built as the first parallel-safe Phase 4 pair. P4-B01 adds pure route ownership metadata with generated evidence barred as endpoint truth. P4-B03 adds in-memory bric v2 semantic records, deterministic fingerprints, and legacy migration lineage without reading/writing registry evidence. Planck approved; local test slices passed: Agent Ops 9, Switchboard 53, Palimpsest 46. LOC: P4-B01 323, P4-B03 400.
 - **P4-B02:** context packet assembler is deterministic, ref-only, not durable truth, and has a thin Switchboard adapter. Private/raw sources are omitted unless explicitly approved; included sources require summary/policy/lineage evidence. Anscombe approved; local test slices passed: Agent Ops 9, Switchboard 59, Palimpsest 46. LOC 393.
+- **P4-B04:** task ledger bridge reads old Switchboard task rows as migration candidates only, rejects completed rows without approved completion and approval event matches, regenerates missing task-list projection from bridge records, and leaves the old ledger read-only. Curie approved; local test slices passed: Agent Ops 9, Switchboard 64, Palimpsest 46. LOC 334.
 - **Apple Notes review 2026-05-31 19:45 IST:** latest note `Suite` recommends a reusable Wiki Layer; parked for Phase 3 Palimpsest schema/storage, not mixed into Phase 2 Git Gateway.
 
 ## 0. Source-of-truth block
@@ -210,7 +212,7 @@ Phase goal: make Palimpsest the source/evidence memory root with source registry
 - **Outputs/contracts:** raw source ref with private storage pointer, summary ref placeholder, lineage hash, prompt-use policy `manual_review` or `private_no_prompt` by default.
 - **Acceptance checks:** exact raw text can be referenced but not copied into builder context; missing media is recorded as omitted/gated, not inferred; summaries require reviewer approval.
 - **Local tests:** `python3 -m unittest suite.tests.test_phase3_raw_word_preservation`.
-- **Reviewer note slot:** `Reviewer note: _pending_`.
+- **Builder/reviewer note:** implemented as a ref-only compatibility bridge from existing Switchboard task rows into Suite work/completion/approval records. Completed rows require matching approved completion plus approval events; missing `task-list.md` is regenerated from bridge records, not guessed; no file IO, no direct ledger edits, no duplicate completion ledger. Curie approved. LOC 334.
 - **Rollback/blocker rule:** block if any implementation tries to sync live Notes or commit raw/private content; rollback by removing raw preservation adapter and keeping source refs external.
 
 ### P3-B03 — Lineage, privacy, and prompt-use enforcement
