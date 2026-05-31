@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://suite.local/contracts/source-policy-decision.schema.json",
+  "title": "Suite Source Policy Decision",
+  "description": "Git-safe decision emitted by the central source eligibility wall.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "allowed",
+    "denied_reason",
+    "required_gate",
+    "source_refs",
+    "lineage_refs",
+    "redaction_mode",
+    "why_included"
+  ],
+  "properties": {
+    "allowed": { "type": "boolean" },
+    "denied_reason": { "type": ["string", "null"] },
+    "required_gate": { "type": ["string", "null"], "enum": ["G5", null] },
+    "source_refs": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^source_[A-Za-z0-9][A-Za-z0-9._-]{2,}$" },
+      "uniqueItems": true
+    },
+    "lineage_refs": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true },
+    "redaction_mode": { "type": "string", "enum": ["standard", "summary_only", "summary_ref_only", "raw_ref_only", "public_only", "none"] },
+    "why_included": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "allowed": { "const": true }
+        },
+        "required": ["allowed"]
+      },
+      "then": {
+        "properties": {
+          "denied_reason": { "type": "null" },
+          "source_refs": { "minItems": 1 },
+          "why_included": { "minItems": 1 }
+        }
+      }
+    }
+  ]
+}

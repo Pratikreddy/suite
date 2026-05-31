@@ -1,9 +1,9 @@
 # Suite Parallel Backend Build Snippet
 
 Date: 2026-05-31 IST
-Branch baseline: `phase-1-build` at `7d64de8c9a4851db0ad1d2426c13656ff7f73707` before this planning commit
-Status: companion build-snippet plan only
-Canonical plan: `blank-slate-refactor-review/2026-05-31-suite-blank-slate-refactor-plan.md`
+Branch baseline: clean `suite-v1` branch at `2c13b9921d7b` before P3-B03
+Status: companion build-snippet plan plus builder checkoff
+Canonical plan: `documentation/2026-05-31-suite-blank-slate-refactor-plan.md`
 
 This file is a dense backend-only implementation checklist for Codex local after Phase 1. It does not replace the canonical blank-slate refactor plan. It exists so a builder can execute Phase 2 through Phase 4 in a sane order without rediscovering architecture from scattered ledgers.
 
@@ -26,6 +26,7 @@ The clean release branch uses only four top-level roots: `documentation/`, `agen
 - [x] P2-B05 no pull+push back-to-back gate — local manager checked; registering/committing now.
 - [x] P2-B06 Git Gateway compatibility adapter for Switchboard — reviewer approved; registering/committing now.
 - [x] P3-B01 Palimpsest source registry bridge — reviewer approved; registering/committing now.
+- [x] P3-B03 source policy enforcement — local tests passed; duplicate-ref reviewer blocker fixed; registering/committing now.
 - [ ] Phase 3 Palimpsest/source brics, including Apple Note `Suite` wiki-layer bric: ask Pro how to integrate immutable `raw/`, generated `wiki/`, file links, and Obsidian-style graph visualization without making raw notes builder context.
 - [ ] Phase 4 Switchboard/backend-control brics.
 - [ ] End packaging only after all phases: create clean release branch with new surfaces only, then old/new parallel hosting plan, cleanup pass, human test gate, Claude review, and Pro review.
@@ -38,6 +39,7 @@ The clean release branch uses only four top-level roots: `documentation/`, `agen
 - **P2-B05:** sync/commit cross-lane transitions require an explicit human gate; same-lane read-only inspection remains allowed; sync-lane write-shaped metadata is blocked; local slice passed at 395 LOC across code/test/schema.
 - **P2-B06:** Switchboard compatibility adapter is a thin supplied-evidence wrapper over existing Git Gateway walls; inspect/sync/commit/status covered; Sagan approved and local cumulative tests passed at 364 LOC.
 - **P3-B01:** Palimpsest source bridge maps supplied source refs into Suite SourceRecords without file reads/raw text; manual/private/blocked lanes default-exclude; Erdos approved at 282 LOC.
+- **P3-B03:** Source policy wall centralizes default context, summary, raw review, migration, and public projection eligibility. Jason found duplicate `source_refs`; fixed by denying duplicates with unique refs. Local test slices passed: Agent Ops 9, Switchboard 42, Palimpsest 18. Bric LOC: 397 across schema/code/test.
 - **Apple Notes review 2026-05-31 19:45 IST:** latest note `Suite` recommends a reusable Wiki Layer; parked for Phase 3 Palimpsest schema/storage, not mixed into Phase 2 Git Gateway.
 
 ## 0. Source-of-truth block
@@ -52,7 +54,7 @@ The clean release branch uses only four top-level roots: `documentation/`, `agen
 
 ## 1. Phase 1 baseline summary
 
-Phase 1 is the governance foundation now present on `phase-1-build`.
+Phase 1 governance foundation is now carried forward on clean `suite-v1` under `agent-ops/suite`.
 
 - Governance walls now exist under `suite/walls/`: work ledger, approval ledger, canonical editor adapter, task projections, and source registry.
 - Contract schemas now exist under `suite/core/contracts/`: work item, completion event, approval event, and source record.
@@ -101,7 +103,7 @@ Phase goal: split source synchronization, pull bundles, GitHub commit/push, arch
 
 - **Goal:** define the canonical Git transaction object before writing Git behavior.
 - **Files likely touched:** `suite/core/contracts/git-transaction.schema.json`; `suite/walls/git_gateway/transactions.py`; `suite/tests/test_phase2_git_gateway_transactions.py`.
-- **Files forbidden:** `switchboard/src/**`; `switchboard/switchboard/api.py`; `blank-slate-refactor-review/2026-05-31-suite-blank-slate-refactor-plan.md`; generated evidence JSON dumps.
+- **Files forbidden:** `switchboard/src/**`; `switchboard/switchboard/api.py`; `documentation/2026-05-31-suite-blank-slate-refactor-plan.md`; generated evidence JSON dumps.
 - **Inputs:** Phase 1 work/approval/source schemas; canonical plan Git Architecture section; existing Switchboard pull-bundle evidence as read-only examples.
 - **Outputs/contracts:** `git_transaction_id`, `project_id`, `repo`, `account_id`, `lane`, `operation`, `input_artifact_refs`, `preflight_status`, `exposure_status`, `approval_ref`, `result_refs`, `rollback_plan`, `created_at`.
 - **Acceptance checks:** schema rejects missing account/lane/approval refs; only allowed lanes are `sync`, `commit`, `archive`, `account`; every write-capable operation has a rollback plan.
@@ -208,7 +210,7 @@ Phase goal: make Palimpsest the source/evidence memory root with source registry
 - **Outputs/contracts:** policy decision with `allowed`, `denied_reason`, `required_gate`, `source_refs`, `lineage_refs`, `redaction_mode`.
 - **Acceptance checks:** private/manual/blocked sources are denied by default; G5-only sources require CEO gate; every allowed snippet has source ref and why-included reason.
 - **Local tests:** `python3 -m unittest suite.tests.test_phase3_source_policy`.
-- **Reviewer note slot:** `Reviewer note: _pending_`.
+- **Builder/reviewer note:** implemented as a pure policy decision wall with no raw file reads and no raw text/content fields. Private/manual/blocked and raw review require G5 before use; public projection is public-only; allowed snippets include source refs, lineage refs, and why-included text. Jason blocked duplicate refs against schema `uniqueItems`; fixed with duplicate denial and regression test. Newton's remaining block used an invalid test path; canonical clean-layout test command passed with `PYTHONPATH=agent-ops:switchboard:palimpsest`. LOC 397.
 - **Rollback/blocker rule:** block downstream context/ingest brics if this policy layer is not the only eligibility path; rollback by disabling adapters that bypass it.
 
 ### P3-B04 — AI conversation ingestion lanes
