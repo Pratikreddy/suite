@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://suite.local/contracts/retrieval-eligibility.schema.json",
+  "title": "Palimpsest Retrieval Eligibility",
+  "description": "Git-safe retrieval eligibility row for redacted Palimpsest RAG inputs.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "retrieval_eligibility_id",
+    "source_record_id",
+    "source_refs",
+    "lineage_refs",
+    "summary_ref",
+    "eligible",
+    "blocked_reason",
+    "redaction_mode",
+    "policy_decision",
+    "generator"
+  ],
+  "properties": {
+    "retrieval_eligibility_id": {
+      "type": "string",
+      "pattern": "^retrieval_source_[A-Za-z0-9][A-Za-z0-9._-]{2,}$"
+    },
+    "source_record_id": {
+      "type": "string",
+      "pattern": "^source_[A-Za-z0-9][A-Za-z0-9._-]{2,}$"
+    },
+    "source_refs": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "lineage_refs": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "uniqueItems": true
+    },
+    "summary_ref": { "type": ["string", "null"] },
+    "eligible": { "type": "boolean" },
+    "blocked_reason": { "type": ["string", "null"] },
+    "redaction_mode": {
+      "type": "string",
+      "enum": ["standard", "summary_only", "summary_ref_only", "raw_ref_only", "public_only", "none"]
+    },
+    "policy_decision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["allowed", "denied_reason", "required_gate"],
+      "properties": {
+        "allowed": { "type": "boolean" },
+        "denied_reason": { "type": ["string", "null"] },
+        "required_gate": { "type": ["string", "null"] }
+      }
+    },
+    "generator": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version", "bric_id"],
+      "properties": {
+        "name": { "type": "string", "const": "palimpsest_rag_policy" },
+        "version": { "type": "string", "minLength": 1 },
+        "bric_id": { "type": "string", "const": "P3-B06" }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "eligible": { "const": true } }, "required": ["eligible"] },
+      "then": {
+        "properties": {
+          "blocked_reason": { "type": "null" },
+          "summary_ref": { "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://suite.local/contracts/ai-conversation-source.schema.json",
+  "title": "AI Conversation Ingest Manifest",
+  "description": "Git-safe manifest for supplied AI conversation export/session refs and metadata-only rows.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "provider",
+    "project_id",
+    "counts",
+    "earliest_timestamp",
+    "latest_timestamp",
+    "parser_version",
+    "lineage_hash",
+    "lineage_refs",
+    "privacy_mode",
+    "source_policy_ref",
+    "conversation_refs"
+  ],
+  "properties": {
+    "provider": { "type": "string", "minLength": 1 },
+    "project_id": { "type": "string", "minLength": 1 },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["discovered", "parsed", "rejected", "blocked", "ingested"],
+      "properties": {
+        "discovered": { "type": "integer", "minimum": 0 },
+        "parsed": { "type": "integer", "minimum": 0 },
+        "rejected": { "type": "integer", "minimum": 0 },
+        "blocked": { "type": "integer", "minimum": 0 },
+        "ingested": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "earliest_timestamp": { "type": ["string", "null"] },
+    "latest_timestamp": { "type": ["string", "null"] },
+    "parser_version": { "type": "string", "minLength": 1 },
+    "lineage_hash": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
+    "lineage_refs": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+    "privacy_mode": { "type": "string", "minLength": 1 },
+    "source_policy_ref": { "type": "string", "minLength": 1 },
+    "conversation_refs": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+  },
+  "not": {
+    "anyOf": [
+      { "required": ["raw_text"] },
+      { "required": ["content"] },
+      { "required": ["body"] },
+      { "required": ["transcript"] },
+      { "required": ["messages"] },
+      { "required": ["text"] }
+    ]
+  }
+}

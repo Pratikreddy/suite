@@ -27,6 +27,8 @@ The clean release branch uses only four top-level roots: `documentation/`, `agen
 - [x] P2-B06 Git Gateway compatibility adapter for Switchboard — reviewer approved; registering/committing now.
 - [x] P3-B01 Palimpsest source registry bridge — reviewer approved; registering/committing now.
 - [x] P3-B03 source policy enforcement — local tests passed; duplicate-ref reviewer blocker fixed; registering/committing now.
+- [x] P3-B04 AI conversation ingestion lanes — Hubble approved after Suite source-id policy fix; registering/committing now.
+- [x] P3-B06 Palimpsest RAG compatibility adapter — Hubble approved; registering/committing now.
 - [ ] Phase 3 Palimpsest/source brics, including Apple Note `Suite` wiki-layer bric: ask Pro how to integrate immutable `raw/`, generated `wiki/`, file links, and Obsidian-style graph visualization without making raw notes builder context.
 - [ ] Phase 4 Switchboard/backend-control brics.
 - [ ] End packaging only after all phases: create clean release branch with new surfaces only, then old/new parallel hosting plan, cleanup pass, human test gate, Claude review, and Pro review.
@@ -40,6 +42,7 @@ The clean release branch uses only four top-level roots: `documentation/`, `agen
 - **P2-B06:** Switchboard compatibility adapter is a thin supplied-evidence wrapper over existing Git Gateway walls; inspect/sync/commit/status covered; Sagan approved and local cumulative tests passed at 364 LOC.
 - **P3-B01:** Palimpsest source bridge maps supplied source refs into Suite SourceRecords without file reads/raw text; manual/private/blocked lanes default-exclude; Erdos approved at 282 LOC.
 - **P3-B03:** Source policy wall centralizes default context, summary, raw review, migration, and public projection eligibility. Jason found duplicate `source_refs`; fixed by denying duplicates with unique refs. Local test slices passed: Agent Ops 9, Switchboard 42, Palimpsest 18. Bric LOC: 397 across schema/code/test.
+- **P3-B04/P3-B06:** built as the only parallel-safe Phase 3 pair. P3-B04 emits metadata-only AI ingest manifests from supplied refs and requires Suite `source_...` policy refs; artifact refs stay lineage only. P3-B06 emits redacted retrieval eligibility rows from SourceRecords and P3-B03 decisions. Hubble approved; local test slices passed: Agent Ops 9, Switchboard 42, Palimpsest 32. LOC: P3-B04 400, P3-B06 338.
 - **Apple Notes review 2026-05-31 19:45 IST:** latest note `Suite` recommends a reusable Wiki Layer; parked for Phase 3 Palimpsest schema/storage, not mixed into Phase 2 Git Gateway.
 
 ## 0. Source-of-truth block
@@ -222,7 +225,7 @@ Phase goal: make Palimpsest the source/evidence memory root with source registry
 - **Outputs/contracts:** per-provider manifest with discovered, parsed, rejected, blocked, ingested, earliest/latest timestamp, parser version, lineage hash, privacy mode.
 - **Acceptance checks:** non-chat sidecar files become rejects; zero-ingest closeout is invalid when parseable exports exist; every record has provider/source path/parser status.
 - **Local tests:** `python3 -m unittest suite.tests.test_phase3_ai_conversation_ingest`.
-- **Reviewer note slot:** `Reviewer note: _pending_`.
+- **Builder/reviewer note:** implemented as metadata-only manifest helpers: supplied export/session refs and conversation metadata rows only; sidecars rejected, raw transcript/content/messages blocked, parseable rows require an allowed source policy decision, and Suite `source_...` ids are enforced separately from artifact refs. Hubble approved after this boundary fix. LOC 400.
 - **Rollback/blocker rule:** block if ingestion cannot reconcile counts; rollback by deleting only generated manifests/chunks and keeping raw export refs untouched.
 
 ### P3-B05 — Complaint and correction pattern ingestion
@@ -246,7 +249,7 @@ Phase goal: make Palimpsest the source/evidence memory root with source registry
 - **Outputs/contracts:** redacted summary projection refs, retrieval eligibility manifest, reject/block ledger with reasons.
 - **Acceptance checks:** retrieval uses summaries/refs, not raw dumps; blocked `.47` and private sources remain blocked; Switchboard registry facts are references only.
 - **Local tests:** `python3 -m unittest suite.tests.test_phase3_palimpsest_rag_adapter`.
-- **Reviewer note slot:** `Reviewer note: _pending_`.
+- **Builder/reviewer note:** implemented as redacted retrieval eligibility rows and manifest from supplied SourceRecords plus P3-B03 policy decisions. Missing/denied policy, duplicate decisions, missing summaries, and raw-review redaction are blocked. Hubble approved; no source tree scanning, chunks, raw text, or Switchboard registry truth copying. LOC 338.
 - **Rollback/blocker rule:** block if RAG path can bypass source registry policy; rollback by disabling adapter and retaining existing Palimpsest manifests read-only.
 
 ### P3-B07 — Source reconciliation and migration proof
