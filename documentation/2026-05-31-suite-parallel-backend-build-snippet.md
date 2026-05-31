@@ -30,6 +30,7 @@ The clean release branch uses only four top-level roots: `documentation/`, `agen
 - [x] P3-B04 AI conversation ingestion lanes — Hubble approved after Suite source-id policy fix; registering/committing now.
 - [x] P3-B05 complaint and correction pattern ingestion — Archimedes approved after raw-key/raw-language fixes; registering/committing now.
 - [x] P3-B06 Palimpsest RAG compatibility adapter — Hubble approved; registering/committing now.
+- [x] P3-B07 source reconciliation and migration proof — Chandrasekhar approved; registering/committing now.
 - [ ] Phase 3 Palimpsest/source brics, including Apple Note `Suite` wiki-layer bric: ask Pro how to integrate immutable `raw/`, generated `wiki/`, file links, and Obsidian-style graph visualization without making raw notes builder context.
 - [ ] Phase 4 Switchboard/backend-control brics.
 - [ ] End packaging only after all phases: create clean release branch with new surfaces only, then old/new parallel hosting plan, cleanup pass, human test gate, Claude review, and Pro review.
@@ -45,6 +46,7 @@ The clean release branch uses only four top-level roots: `documentation/`, `agen
 - **P3-B03:** Source policy wall centralizes default context, summary, raw review, migration, and public projection eligibility. Jason found duplicate `source_refs`; fixed by denying duplicates with unique refs. Local test slices passed: Agent Ops 9, Switchboard 42, Palimpsest 18. Bric LOC: 397 across schema/code/test.
 - **P3-B04/P3-B06:** built as the only parallel-safe Phase 3 pair. P3-B04 emits metadata-only AI ingest manifests from supplied refs and requires Suite `source_...` policy refs; artifact refs stay lineage only. P3-B06 emits redacted retrieval eligibility rows from SourceRecords and P3-B03 decisions. Hubble approved; local test slices passed: Agent Ops 9, Switchboard 42, Palimpsest 32. LOC: P3-B04 400, P3-B06 338.
 - **P3-B05:** complaint/correction pattern records are ref-only and cleaned: source/raw refs required, raw payload keys rejected even empty, raw venting language blocked from summary/guardrail fields, task-like candidates require work ledger refs. Archimedes approved; local test slices passed: Agent Ops 9, Switchboard 42, Palimpsest 41. LOC 382.
+- **P3-B07:** source reconciliation report is ref-only and in-memory only: supplied source records/maps, AI manifests, complaint patterns, and retrieval rows produce deterministic counts, refs, stale/missing refs, rejects, blockers, and input hash. Chandrasekhar approved; local test slices passed: Agent Ops 9, Switchboard 42, Palimpsest 46. LOC 398.
 - **Apple Notes review 2026-05-31 19:45 IST:** latest note `Suite` recommends a reusable Wiki Layer; parked for Phase 3 Palimpsest schema/storage, not mixed into Phase 2 Git Gateway.
 
 ## 0. Source-of-truth block
@@ -263,7 +265,7 @@ Phase goal: make Palimpsest the source/evidence memory root with source registry
 - **Outputs/contracts:** generated reconciliation report with counts by source type, privacy, prompt-use policy, rejects, blockers, stale refs, generator metadata.
 - **Acceptance checks:** counts reconcile or explain rejects; blocked/private default-deny counts are visible; report regeneration is deterministic.
 - **Local tests:** `python3 -m unittest suite.tests.test_phase3_source_reconciliation`; `git diff --check`.
-- **Reviewer note slot:** `Reviewer note: _pending_`.
+- **Builder/reviewer note:** implemented as deterministic in-memory reconciliation only, with no generated JSON report committed. Supplied source records/maps, AI ingest manifests, complaint pattern records, and retrieval manifests/rows produce counts, sorted refs, missing/stale refs, rejects, blockers, and stable `input_hash`; raw payload keys are rejected even when empty. Chandrasekhar approved. LOC 398.
 - **Rollback/blocker rule:** block Phase 4 dynamic context if reconciliation is stale or hand-edited; rollback by deleting generated report and regenerating from canonical source records.
 
 ## 6. Phase 4 backend checklist: Switchboard control and canonical backend paths

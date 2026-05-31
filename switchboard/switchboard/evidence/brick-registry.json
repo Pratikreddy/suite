@@ -1,5 +1,5 @@
 {
-  "generated": "2026-05-31T15:52:08Z",
+  "generated": "2026-05-31T15:59:03Z",
   "schema_version": "switchboard-brick-registry-v0",
   "tool": {
     "name": "switchboard-brics",
@@ -270,24 +270,24 @@
     "candidate_entries": "separate_pending_gate_records"
   },
   "summary": {
-    "brick_count": 14,
-    "registered_bric_count": 14,
+    "brick_count": 15,
+    "registered_bric_count": 15,
     "candidate_count": 0,
     "candidate_needs_registration_count": 0,
     "seeded_count": 0,
-    "explicit_count": 13,
+    "explicit_count": 14,
     "task_derived_count": 1,
-    "task_ledger_count": 14,
-    "done_count": 14,
+    "task_ledger_count": 15,
+    "done_count": 15,
     "active_count": 0,
     "blocked_count": 0,
     "dependency_count": 0,
     "data_flow_count": 0,
     "data_flow_proven_count": 0,
     "used_by_count": 0,
-    "timeline_count": 14,
+    "timeline_count": 15,
     "version_count": 1,
-    "stale_count": 14,
+    "stale_count": 15,
     "needs_approval_count": 0
   },
   "bricks": [
@@ -940,6 +940,62 @@
       "serial_number": "SWITCHBOARD-BRICK-0012"
     },
     {
+      "brick_id": "suite-v1-p3-b07-source-reconciliation",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "project": "switchboard",
+      "family": "source-registry",
+      "mode": "programmatic",
+      "status": "done",
+      "source_record": "suite-v1-clean-branch-20260531",
+      "next_action": "Source reconciliation proof present with deterministic counts, refs, blockers, rejects, stale refs, and input hash",
+      "source_task_timestamp": "2026-05-31T20:46:00+05:30",
+      "source_task_title": "Suite v1 clean backend branch",
+      "seeded": false,
+      "entry_type": "explicit",
+      "input_format": "brick_id | family | mode | status | source_record | next_action [| wall_id=W1 | parent_wall_id=W0 | depends_on=id1,id2 | blocked_by=id3 | evidence_path=path | closeout_state=active | wall_membership=group]",
+      "output_schema": "switchboard-brick-registry-v0",
+      "evidence_refs": [
+        "switchboard/local/tasks-completed.md",
+        "switchboard/evidence/brick-registry.json"
+      ],
+      "flow_evidence": {},
+      "wall_id": "suite-v1-palimpsest-source",
+      "parent_wall_id": "suite-v1-backend",
+      "evidence_path": "palimpsest/suite/walls/source_registry/reconcile.py",
+      "closeout_state": "green",
+      "depends_on": [
+        "suite-v1-p3-b04-ai-conversation-ingest",
+        "suite-v1-p3-b05-complaint-pattern-ingest",
+        "suite-v1-p3-b06-palimpsest-rag-compatibility"
+      ],
+      "wall_membership": [
+        "phase3",
+        "palimpsest"
+      ],
+      "category_key": "source-registry",
+      "variant_key": "suite-v1-p3-b07-source-reconciliation",
+      "surface": "switchboard",
+      "suite_root": "Switchboard",
+      "suite_layer": "bric-registry",
+      "source_kind": "source-registry",
+      "compatibility_key": "source-registry:source-registry",
+      "lineage_key": "0e853d092bda4e89",
+      "fingerprint": "de7ff587f850f1fe",
+      "date_created": "2026-05-31T20:46:00+05:30",
+      "commit": "",
+      "commit_subject": "",
+      "version_introduced": "",
+      "files_changed": 0,
+      "insertions": 0,
+      "deletions": 0,
+      "net_lines": 0,
+      "active_lines_after": 0,
+      "stale_lines_after": 0,
+      "computed_status": "pending_commit",
+      "serial_number": "SWITCHBOARD-BRICK-0013"
+    },
+    {
       "brick_id": "suite-v1-phase1-governance-foundation",
       "bric_version": 1,
       "contract_version": "2026-05-26",
@@ -988,7 +1044,7 @@
       "active_lines_after": 0,
       "stale_lines_after": 0,
       "computed_status": "pending_commit",
-      "serial_number": "SWITCHBOARD-BRICK-0013"
+      "serial_number": "SWITCHBOARD-BRICK-0014"
     },
     {
       "brick_id": "switchboard-task-202605312046-suite-v1-clean-backend-branch",
@@ -1031,7 +1087,7 @@
       "active_lines_after": 0,
       "stale_lines_after": 0,
       "computed_status": "pending_commit",
-      "serial_number": "SWITCHBOARD-BRICK-0014"
+      "serial_number": "SWITCHBOARD-BRICK-0015"
     }
   ],
   "candidates": [],
@@ -1097,6 +1153,10 @@
     },
     {
       "brick_id": "suite-v1-p3-b06-palimpsest-rag-compatibility",
+      "used_by_brick_ids": []
+    },
+    {
+      "brick_id": "suite-v1-p3-b07-source-reconciliation",
       "used_by_brick_ids": []
     }
   ],
@@ -1215,6 +1275,16 @@
       "timestamp": "2026-05-31T20:46:00+05:30",
       "event_type": "created",
       "brick_id": "suite-v1-p3-b06-palimpsest-rag-compatibility",
+      "status": "done",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "source_record": "suite-v1-clean-branch-20260531",
+      "note": "Suite v1 clean backend branch"
+    },
+    {
+      "timestamp": "2026-05-31T20:46:00+05:30",
+      "event_type": "created",
+      "brick_id": "suite-v1-p3-b07-source-reconciliation",
       "status": "done",
       "bric_version": 1,
       "contract_version": "2026-05-26",
