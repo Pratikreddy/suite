@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://suite.local/contracts/context-packet.schema.json",
+  "title": "Suite Context Packet",
+  "description": "Reference-only dynamic context packet. It is generated from supplied facts and is not durable truth.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "project_id", "bric_id", "active_work_item", "budget_tier", "durable_truth", "privacy", "source_refs", "omitted_sources", "approval_refs", "complaint_patterns", "mistake_guardrail_refs", "generated"],
+  "properties": {
+    "schema_version": {"type": "string", "const": "suite-context-packet-v1"},
+    "project_id": {"type": "string", "minLength": 1},
+    "bric_id": {"type": "string", "minLength": 1},
+    "active_work_item": {"type": "object", "additionalProperties": false, "required": ["work_item_id", "status", "intent", "evidence_refs"], "properties": {"work_item_id": {"type": "string"}, "status": {"type": "string"}, "intent": {"type": "string"}, "approval_gate": {"type": "string"}, "source_record_id": {"type": "string"}, "evidence_refs": {"type": "array", "items": {"type": "string"}}}},
+    "budget_tier": {"type": "string"},
+    "durable_truth": {"type": "boolean", "const": false},
+    "privacy": {"type": "object", "additionalProperties": false, "required": ["mode", "raw_text_included", "palimpsest_raw_reads"], "properties": {"mode": {"type": "string"}, "raw_text_included": {"type": "boolean", "const": false}, "palimpsest_raw_reads": {"type": "boolean", "const": false}}},
+    "source_refs": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["source_ref", "why_included", "privacy", "redaction_mode"], "properties": {"source_ref": {"type": "string"}, "summary_ref": {"type": "string"}, "policy_ref": {"type": "string"}, "why_included": {"type": "string"}, "privacy": {"type": "string"}, "redaction_mode": {"type": "string"}, "lineage_refs": {"type": "array", "items": {"type": "string"}}}}},
+    "omitted_sources": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["source_ref", "reason"], "properties": {"source_ref": {"type": "string"}, "reason": {"type": "string"}, "privacy": {"type": "string"}, "policy_ref": {"type": "string"}}}},
+    "approval_refs": {"type": "array", "items": {"type": "string"}},
+    "complaint_patterns": {"type": "array", "items": {"type": "object"}},
+    "mistake_guardrail_refs": {"type": "array", "items": {"type": "string"}},
+    "generated": {"type": "object", "additionalProperties": false, "required": ["generator", "input_fingerprint", "deterministic", "not_durable_truth"], "properties": {"generator": {"type": "string"}, "input_fingerprint": {"type": "string", "pattern": "^[0-9a-f]{16}$"}, "deterministic": {"type": "boolean", "const": true}, "not_durable_truth": {"type": "boolean", "const": true}}}
+  }
+}

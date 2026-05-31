@@ -32,6 +32,7 @@ The clean release branch uses only four top-level roots: `documentation/`, `agen
 - [x] P3-B06 Palimpsest RAG compatibility adapter — Hubble approved; registering/committing now.
 - [x] P3-B07 source reconciliation and migration proof — Chandrasekhar approved; registering/committing now.
 - [x] P4-B01 Switchboard backend ownership split — Planck approved; registering/committing now.
+- [x] P4-B02 dynamic project injection and context assembler — Anscombe approved after evidence-ref gate fix; registering/committing now.
 - [x] P4-B03 Bric registry v2 adapter — Planck approved; registering/committing now.
 - [ ] Phase 3 Palimpsest/source brics, including Apple Note `Suite` wiki-layer bric: ask Pro how to integrate immutable `raw/`, generated `wiki/`, file links, and Obsidian-style graph visualization without making raw notes builder context.
 - [ ] Phase 4 Switchboard/backend-control brics.
@@ -50,6 +51,7 @@ The clean release branch uses only four top-level roots: `documentation/`, `agen
 - **P3-B05:** complaint/correction pattern records are ref-only and cleaned: source/raw refs required, raw payload keys rejected even empty, raw venting language blocked from summary/guardrail fields, task-like candidates require work ledger refs. Archimedes approved; local test slices passed: Agent Ops 9, Switchboard 42, Palimpsest 41. LOC 382.
 - **P3-B07:** source reconciliation report is ref-only and in-memory only: supplied source records/maps, AI manifests, complaint patterns, and retrieval rows produce deterministic counts, refs, stale/missing refs, rejects, blockers, and input hash. Chandrasekhar approved; local test slices passed: Agent Ops 9, Switchboard 42, Palimpsest 46. LOC 398.
 - **P4-B01/P4-B03:** built as the first parallel-safe Phase 4 pair. P4-B01 adds pure route ownership metadata with generated evidence barred as endpoint truth. P4-B03 adds in-memory bric v2 semantic records, deterministic fingerprints, and legacy migration lineage without reading/writing registry evidence. Planck approved; local test slices passed: Agent Ops 9, Switchboard 53, Palimpsest 46. LOC: P4-B01 323, P4-B03 400.
+- **P4-B02:** context packet assembler is deterministic, ref-only, not durable truth, and has a thin Switchboard adapter. Private/raw sources are omitted unless explicitly approved; included sources require summary/policy/lineage evidence. Anscombe approved; local test slices passed: Agent Ops 9, Switchboard 59, Palimpsest 46. LOC 393.
 - **Apple Notes review 2026-05-31 19:45 IST:** latest note `Suite` recommends a reusable Wiki Layer; parked for Phase 3 Palimpsest schema/storage, not mixed into Phase 2 Git Gateway.
 
 ## 0. Source-of-truth block
@@ -296,7 +298,7 @@ Phase goal: make Switchboard a thin project/runtime/git/control backend over Sui
 - **Outputs/contracts:** context packet with source refs, why-included reasons, privacy mode, budget tier, omitted/blocked source list, generated metadata.
 - **Acceptance checks:** blocked/private raw sources are excluded; packet is deterministic for same inputs; every included snippet has lineage and reason; packet is not durable truth.
 - **Local tests:** `python3 -m unittest suite.tests.test_phase4_context_assembler`; rerun Phase 3 source policy tests.
-- **Reviewer note slot:** `Reviewer note: _pending_`.
+- **Builder/reviewer note:** implemented as a reference-only context packet assembler plus thin Switchboard adapter. Packet uses supplied work item, bric id, source policy decisions, approval refs, complaint pattern summaries, and guardrail refs; `durable_truth` is false; raw/private sources are omitted by default; included sources require at least one summary, policy, or lineage ref. Anscombe approved. LOC 393.
 - **Rollback/blocker rule:** block if context assembler can include raw private text by default; rollback to existing hook context compatibility wrapper.
 
 ### P4-B03 — Bric registry v2 adapter
