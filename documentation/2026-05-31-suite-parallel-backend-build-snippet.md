@@ -35,6 +35,7 @@ The clean release branch uses only four top-level roots: `documentation/`, `agen
 - [x] P4-B02 dynamic project injection and context assembler — Anscombe approved after evidence-ref gate fix; registering/committing now.
 - [x] P4-B03 Bric registry v2 adapter — Planck approved; registering/committing now.
 - [x] P4-B04 Task ledger bridge to Suite work ledger — Curie approved; registering/committing now.
+- [x] P4-B05 Approval gate enforcement in Switchboard actions — Lamport approved after gate-downgrade fixes; registering/committing now.
 - [ ] Phase 3 Palimpsest/source brics, including Apple Note `Suite` wiki-layer bric: ask Pro how to integrate immutable `raw/`, generated `wiki/`, file links, and Obsidian-style graph visualization without making raw notes builder context.
 - [ ] Phase 4 Switchboard/backend-control brics.
 - [ ] End packaging only after all phases: create clean release branch with new surfaces only, then old/new parallel hosting plan, cleanup pass, human test gate, Claude review, and Pro review.
@@ -54,7 +55,17 @@ The clean release branch uses only four top-level roots: `documentation/`, `agen
 - **P4-B01/P4-B03:** built as the first parallel-safe Phase 4 pair. P4-B01 adds pure route ownership metadata with generated evidence barred as endpoint truth. P4-B03 adds in-memory bric v2 semantic records, deterministic fingerprints, and legacy migration lineage without reading/writing registry evidence. Planck approved; local test slices passed: Agent Ops 9, Switchboard 53, Palimpsest 46. LOC: P4-B01 323, P4-B03 400.
 - **P4-B02:** context packet assembler is deterministic, ref-only, not durable truth, and has a thin Switchboard adapter. Private/raw sources are omitted unless explicitly approved; included sources require summary/policy/lineage evidence. Anscombe approved; local test slices passed: Agent Ops 9, Switchboard 59, Palimpsest 46. LOC 393.
 - **P4-B04:** task ledger bridge reads old Switchboard task rows as migration candidates only, rejects completed rows without approved completion and approval event matches, regenerates missing task-list projection from bridge records, and leaves the old ledger read-only. Curie approved; local test slices passed: Agent Ops 9, Switchboard 64, Palimpsest 46. LOC 334.
+- **P4-B05:** approval gate decisions fail closed for completion, git write, source expansion, and destructive actions. Bacon blocked request-level and mixed-field gate downgrade paths; fixed with protected gate floors and highest-risk action classification. Lamport approved; local test slices passed: Agent Ops 9, Switchboard 73, Palimpsest 46. LOC 382.
 - **Apple Notes review 2026-05-31 19:45 IST:** latest note `Suite` recommends a reusable Wiki Layer; parked for Phase 3 Palimpsest schema/storage, not mixed into Phase 2 Git Gateway.
+
+### Open Review Notes For Final Old-vs-New Pass
+
+- **Git target/account:** active build remote is `https://github.com/Pratikreddy/suite.git` on branch `suite-v1`. `gh` is restored to `pratikreddy9` after pushes only because Agent Ops routing says that is the default CLI account. Final review must confirm whether Pratik's `ps41066` label maps to `Pratikreddy/suite` before any release handoff language is finalized.
+- **Sub-suite cleanliness:** Agent Ops owns governance/manager walls, Palimpsest owns source registry walls, and Switchboard owns git/control walls. Final review must check that duplicated concepts stayed as thin adapters over the same contracts, not copied agent-written metadata.
+- **Software-owned metadata:** registry, bridge, context, policy, and approval outputs should be computed from supplied records and validators. Agents may write semantic notes, but fingerprints, projections, migration decisions, and gate results should come from code.
+- **Old-to-new removal gate:** old suite code can only be retired after P4-B08 proves compatibility, old task rows migrate or reject with reasons, old/new stats are compared, and human tests pass. Until then, the new branch is a clean backend candidate, not the deletion authority.
+- **`.47` deployment shape:** intended direction is Switchboard-only runtime on `.47`; Agent Ops and Palimpsest remain manager/source packages unless explicitly promoted. Final deploy review must prove Switchboard v2 can run without dragging old full-suite roots.
+- **Ultimate compatibility test:** feed representative old `tasks-completed.md` rows through P4-B04 and P4-B08 to prove phase-wise migration, approved completion projection, rejects, and UI-freeze compatibility before Claude/Pro review.
 
 ## 0. Source-of-truth block
 
@@ -324,7 +335,7 @@ Phase goal: make Switchboard a thin project/runtime/git/control backend over Sui
 - **Outputs/contracts:** bridge records mapping old ledger rows to work/completion/approval records with migration status and rejects.
 - **Acceptance checks:** no completed row projects without approved approval event; missing old `task-list.md` is regenerated, not guessed; old ledger remains readable.
 - **Local tests:** `python3 -m unittest suite.tests.test_phase4_task_ledger_bridge`; rerun `python3 -m unittest suite.tests.test_phase1_governance`.
-- **Reviewer note slot:** `Reviewer note: _pending_`.
+- **Builder/reviewer note:** implemented as an in-memory action gate wall plus thin Switchboard adapter. Protected actions cannot downgrade gates through request `required_gate`, gate maps, or mixed `action_type`/`operation`; destructive/source/git risk wins classification. Completion requires independent approval, G5 requires CEO, and git/source/destructive actions fail closed without approval. Bacon blocked two downgrade paths; both fixed; Lamport approved. LOC 382.
 - **Rollback/blocker rule:** block if old ledger migration loses evidence refs; rollback by disabling bridge and keeping old ledger read-only.
 
 ### P4-B05 — Approval gate enforcement in Switchboard actions
