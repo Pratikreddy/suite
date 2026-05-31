@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://suite.local/contracts/raw-source-ref.schema.json",
+  "title": "Raw Source Ref",
+  "description": "Git-safe reference to private raw source words; raw text and binary media are never embedded.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "raw_source_ref_id",
+    "project_id",
+    "source_owner_id",
+    "source_type",
+    "privacy",
+    "prompt_use_policy",
+    "manual_review_required",
+    "raw_storage_ref",
+    "summary_ref",
+    "summary_review_status",
+    "lineage_refs",
+    "media_omitted",
+    "media_omitted_reason",
+    "created_at"
+  ],
+  "properties": {
+    "raw_source_ref_id": {
+      "type": "string",
+      "pattern": "^raw_[A-Za-z0-9][A-Za-z0-9._-]+$"
+    },
+    "project_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_owner_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_type": {
+      "type": "string",
+      "enum": ["notes", "manual_export", "other"]
+    },
+    "privacy": {
+      "type": "string",
+      "enum": ["private", "private_default", "restricted", "blocked"]
+    },
+    "prompt_use_policy": {
+      "type": "string",
+      "enum": ["manual_review", "private_no_prompt", "blocked"]
+    },
+    "manual_review_required": {
+      "type": "boolean",
+      "const": true
+    },
+    "raw_storage_ref": {
+      "type": "string",
+      "minLength": 1
+    },
+    "content_hash": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$"
+    },
+    "line_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "char_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "summary_ref": {
+      "type": "string"
+    },
+    "summary_review_status": {
+      "type": "string",
+      "enum": ["pending", "approved", "rejected"]
+    },
+    "lineage_refs": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "media_omitted": {
+      "type": "boolean"
+    },
+    "media_omitted_reason": {
+      "type": "string"
+    },
+    "created_at": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "not": {
+    "anyOf": [
+      { "required": ["raw_text"] },
+      { "required": ["content"] },
+      { "required": ["body"] },
+      { "required": ["transcript"] },
+      { "required": ["binary_media"] }
+    ]
+  }
+}

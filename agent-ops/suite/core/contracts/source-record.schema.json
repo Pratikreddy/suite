@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://suite.local/contracts/source-record.schema.json",
+  "title": "Suite Source Record",
+  "description": "Minimal source registry record. AI conversations are sources, not chatbot UI features.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "source_record_id",
+    "project_id",
+    "source_type",
+    "display_name",
+    "source_owner_id",
+    "privacy",
+    "prompt_use_policy",
+    "sync_status",
+    "exposure",
+    "manual_review_required",
+    "created_at"
+  ],
+  "properties": {
+    "source_record_id": {
+      "type": "string",
+      "pattern": "^source_[A-Za-z0-9][A-Za-z0-9._-]{2,}$"
+    },
+    "project_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_type": {
+      "type": "string",
+      "enum": [
+        "ai_conversation",
+        "chatgpt_export",
+        "claude_export",
+        "codex_session",
+        "notes",
+        "meeting",
+        "code_repo",
+        "manual_export",
+        "switchboard_projection",
+        "palimpsest_source",
+        "other"
+      ]
+    },
+    "display_name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_owner_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "privacy": {
+      "type": "string",
+      "enum": ["public", "internal", "private", "private_default", "restricted", "blocked"]
+    },
+    "prompt_use_policy": {
+      "type": "string",
+      "enum": ["default_context", "summary_only", "manual_review", "private_no_prompt", "blocked"]
+    },
+    "sync_status": {
+      "type": "string",
+      "enum": ["ready", "ready_to_normalize", "manual", "partial", "blocked", "archived"]
+    },
+    "exposure": {
+      "type": "string",
+      "enum": ["public_allowed", "internal_only", "private_default", "blocked_public"]
+    },
+    "manual_review_required": {
+      "type": "boolean"
+    },
+    "uri": {
+      "type": ["string", "null"]
+    },
+    "raw_storage_ref": {
+      "type": ["string", "null"]
+    },
+    "summary_ref": {
+      "type": ["string", "null"]
+    },
+    "lineage_refs": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true
+    },
+    "ai_provider": {
+      "type": ["string", "null"],
+      "enum": ["chatgpt", "claude", "codex", "other", null]
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": {
+        "type": ["string", "number", "boolean", "null"]
+      }
+    }
+  }
+}

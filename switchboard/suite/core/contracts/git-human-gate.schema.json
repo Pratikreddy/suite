@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://suite.local/contracts/git-human-gate.schema.json",
+  "title": "Suite Git Human Gate",
+  "description": "Explicit human approval for Git Gateway lane transitions; record only, no execution.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["gate_id", "status", "from_lane", "to_lane", "operation", "explicit", "evidence_refs", "created_at"],
+  "properties": {
+    "gate_id": {"type": "string", "minLength": 1},
+    "status": {"type": "string", "enum": ["not_requested", "approved", "pending", "blocked"]},
+    "from_lane": {"type": "string", "enum": ["sync", "commit", "archive", "account"]},
+    "to_lane": {"type": "string", "enum": ["sync", "commit", "archive", "account"]},
+    "operation": {"type": "string", "enum": ["inspect_repo", "pull_bundle", "sync_sources", "prepare_commit", "commit", "push", "prepare_archive", "archive", "account_preflight"]},
+    "explicit": {"type": "boolean"},
+    "approval_ref": {"type": ["string", "null"], "minLength": 1},
+    "override_name": {"type": ["string", "null"], "minLength": 1},
+    "evidence_refs": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+    "created_at": {"type": "string", "format": "date-time"}
+  },
+  "allOf": [
+    {"if": {"properties": {"status": {"const": "approved"}}, "required": ["status"]}, "then": {"required": ["approval_ref"], "properties": {"explicit": {"const": true}, "approval_ref": {"type": "string", "minLength": 1}}}}
+  ]
+}

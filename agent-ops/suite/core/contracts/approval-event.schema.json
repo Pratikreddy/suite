@@ -1,0 +1,160 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://suite.local/contracts/approval-event.schema.json",
+  "title": "Suite Approval Event",
+  "description": "Independent reviewer decision record for completion and explicit gates.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "approval_event_id",
+    "work_item_id",
+    "project_id",
+    "reviewer_id",
+    "reviewer_role",
+    "work_owner_id",
+    "completed_by",
+    "reviewed_at",
+    "decision",
+    "gate",
+    "ceo_gate",
+    "approval_ref",
+    "evidence_refs"
+  ],
+  "properties": {
+    "approval_event_id": {
+      "type": "string",
+      "pattern": "^approval_[A-Za-z0-9][A-Za-z0-9._-]{2,}$"
+    },
+    "work_item_id": {
+      "type": "string",
+      "pattern": "^work_[A-Za-z0-9][A-Za-z0-9._-]{2,}$"
+    },
+    "completion_event_id": {
+      "type": ["string", "null"],
+      "pattern": "^completion_[A-Za-z0-9][A-Za-z0-9._-]{2,}$"
+    },
+    "project_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "reviewer_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "reviewer_role": {
+      "type": "string",
+      "enum": ["ceo", "manager", "reviewer", "canonical_editor", "other"]
+    },
+    "work_owner_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "completed_by": {
+      "type": "string",
+      "minLength": 1
+    },
+    "reviewed_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "decision": {
+      "type": "string",
+      "enum": ["approved", "rejected", "needs_changes", "blocked"]
+    },
+    "gate": {
+      "type": "string",
+      "enum": ["G0", "G1", "G2", "G3", "G4", "G5", "G6", "G7"]
+    },
+    "ceo_gate": {
+      "type": "boolean"
+    },
+    "approval_ref": {
+      "type": "string"
+    },
+    "explicit_gate_ref": {
+      "type": ["string", "null"],
+      "minLength": 1
+    },
+    "evidence_refs": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true
+    },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": {
+        "type": ["string", "number", "boolean", "null"]
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "decision": {
+            "const": "approved"
+          }
+        },
+        "required": ["decision"]
+      },
+      "then": {
+        "required": ["completion_event_id"],
+        "properties": {
+          "completion_event_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "approval_ref": {
+            "minLength": 1
+          },
+          "evidence_refs": {
+            "minItems": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "gate": {
+            "const": "G5"
+          }
+        },
+        "required": ["gate"]
+      },
+      "then": {
+        "properties": {
+          "reviewer_role": {
+            "const": "ceo"
+          },
+          "ceo_gate": {
+            "const": true
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "ceo_gate": {
+            "const": true
+          }
+        },
+        "required": ["ceo_gate"]
+      },
+      "then": {
+        "properties": {
+          "gate": {
+            "const": "G5"
+          },
+          "reviewer_role": {
+            "const": "ceo"
+          }
+        }
+      }
+    }
+  ]
+}
