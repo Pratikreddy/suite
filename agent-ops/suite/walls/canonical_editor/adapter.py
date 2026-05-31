@@ -14,7 +14,7 @@ from pathlib import PurePosixPath
 
 LEGACY_AGENT_OPS_CANONICAL_EDITOR = "agent-ops/tools/canonical_editor.py"
 
-ALLOWED_PATHS = frozenset(
+ALLOWED_EXACT_PATHS = frozenset(
     {
         "suite/core/contracts/approval-event.schema.json",
         "suite/core/contracts/completion-event.schema.json",
@@ -26,9 +26,11 @@ ALLOWED_PATHS = frozenset(
         "suite/projections/generated/tasks-completed.md",
         "suite/walls/approval_ledger/ledger.py",
         "suite/walls/canonical_editor/adapter.py",
+        "suite/walls/canonical_editor/backend_paths.py",
         "suite/walls/projections/task_files.py",
         "suite/walls/source_registry/registry.py",
         "suite/walls/work_ledger/ledger.py",
+        "suite/walls/work_ledger/switchboard_bridge.py",
     }
 )
 
@@ -64,7 +66,7 @@ def normalize_repo_path(path: str) -> str:
     if any(part in BLOCKED_PARTS for part in posix.parts):
         raise CanonicalEditorError("generated or dependency paths are not editable")
     normalized = posix.as_posix()
-    if normalized not in ALLOWED_PATHS:
+    if normalized not in ALLOWED_EXACT_PATHS:
         raise CanonicalEditorError("path is outside Phase 1 allowlist")
     suffix = PurePosixPath(normalized).suffix
     if suffix not in ALLOWED_SUFFIXES:

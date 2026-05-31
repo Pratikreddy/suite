@@ -377,8 +377,8 @@ Phase goal: make Switchboard a thin project/runtime/git/control backend over Sui
 - **Inputs:** edit candidate, allowed path class, before/after text, work item, approval ref, source refs.
 - **Outputs/contracts:** validated edit decision, normalized path, rejected reason, generated projection write request when applicable.
 - **Acceptance checks:** unsafe paths rejected; raw protected ranges rejected; generated projections can only be written by generator outputs; allowlist growth has reviewer note.
-- **Local tests:** `python3 -m unittest suite.tests.test_phase4_canonical_edit_path`; rerun Phase 1 canonical editor tests.
-- **Builder/reviewer note:** implemented as evidence-only state and schema, not a command harness. The adapter emits deterministic `state_ref`, role-scoped allowed actions, explicit blocked actions for spawn/browser/Chrome/scheduler/background/self-promotion/polluted context reuse, and always keeps `execution_enabled=false`. Tarski blocked schema gaps; Aristotle approved after fixes. LOC 218.
+- **Local tests:** `PYTHONPATH=agent-ops:switchboard:palimpsest pytest switchboard/suite/tests/test_phase4_canonical_edit_path.py -q`; `PYTHONPATH=agent-ops:switchboard:palimpsest pytest agent-ops/suite/tests -q`; `PYTHONPATH=agent-ops:switchboard:palimpsest pytest switchboard/suite/tests -q`; `PYTHONPATH=agent-ops:switchboard:palimpsest pytest -q` (147 passed).
+- **Builder/reviewer note:** tightened the canonical edit allowlist only for required backend mutation files (`switchboard_bridge.py`, `backend_paths.py`) and mapped generated-projection allowlist failures to explicit reject reasons before generic allowlist messages. Dijkstra rejected earlier malformed broad-path behavior; Sartre approved after the adapter-shim fix. LOC 10 on this commit.
 - **Rollback/blocker rule:** block if canonical editor becomes a free-bloat pass; rollback by restoring Phase 1 allowlist and disabling new backend mutation adapter.
 
 ### P4-B07 — Switchboard agent-control state, not hidden autonomy

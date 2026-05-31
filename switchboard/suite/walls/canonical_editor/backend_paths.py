@@ -65,7 +65,12 @@ def validate_backend_edit(
         prefix = PATH_CLASSES.get(item.path_class)
         if not prefix:
             raise CanonicalEditorError("unknown backend path_class")
-        normalized = validate_edit(EditCandidate(item.path, item.before, item.after))
+        try:
+            normalized = validate_edit(EditCandidate(item.path, item.before, item.after))
+        except CanonicalEditorError as exc:
+            if item.path_class in GENERATED_CLASSES and "outside Phase 1 allowlist" in str(exc):
+                raise CanonicalEditorError("generated projection path is not allowlisted")
+            raise
         if not normalized.startswith(prefix):
             raise CanonicalEditorError("path does not match backend path_class")
         if item.path_class in REVIEW_REQUIRED_CLASSES and not item.reviewer_note:
