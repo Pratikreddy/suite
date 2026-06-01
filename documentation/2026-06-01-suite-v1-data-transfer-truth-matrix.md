@@ -24,6 +24,19 @@ Actual transfer into Suite v1 is narrow:
 
 Everything else is either smoke-tested, inventoried-only, blocked, or obsolete/do-not-transfer.
 
+The safe ref-index layer is now present in
+`documentation/2026-06-01-suite-v1-local-source-ref-index.json`.
+It records 23 local old-data refs as paths, hashes, counts, privacy/status, and next brics:
+
+- Palimpsest: 8 refs
+- Switchboard: 9 refs
+- Agent Ops: 6 refs
+- Safe ref-indexed: 16
+- Obsolete ref-indexed: 6
+- Blocked ref-indexed: 1
+
+This is not raw payload import. It is the new Suite v1 map for what can be imported next.
+
 ## Palimpsest v1
 
 | Lane | Old local data | New Suite v1 state | Status | What is left |
