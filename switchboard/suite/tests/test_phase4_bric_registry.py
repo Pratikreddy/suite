@@ -101,11 +101,11 @@ class Phase4BricRegistryTests(unittest.TestCase):
         brics = {row["brick_id"]: row for row in payload["bricks"]}
 
         self.assertEqual(payload["summary"]["brick_count"], len(payload["bricks"]))
-        self.assertEqual(payload["summary"]["registered_bric_count"], 30)
-        self.assertEqual(payload["summary"]["code_backed_bric_count"], 30)
+        self.assertEqual(payload["summary"]["registered_bric_count"], 31)
+        self.assertEqual(payload["summary"]["code_backed_bric_count"], 31)
         self.assertEqual(payload["summary"]["branch_event_count"], 1)
         self.assertEqual(payload["summary"]["member_path_count"], 5)
-        self.assertEqual(payload["summary"]["done_count"], 31)
+        self.assertEqual(payload["summary"]["done_count"], 32)
         self.assertEqual(payload["summary"]["stale_count"], 0)
         self.assertEqual([row["brick_id"] for row in brics.values() if row["computed_status"] == "pending_commit"], [])
 
@@ -152,6 +152,7 @@ class Phase4BricRegistryTests(unittest.TestCase):
             "suite-v1-switchboard-hook-injector-provider-gate": "switchboard/suite/walls/hook_injector/injector.py",
             "suite-v1-switchboard-control-file-node-actions": "switchboard/suite/walls/control_file/control_file.py",
             "suite-v1-palimpsest-git-event-timeline-importer": "palimpsest/suite/walls/timeline_import_git.py",
+            "suite-v1-palimpsest-switchboard-project-tree-sync": "palimpsest/suite/walls/timeline_import_trees.py",
         }
         for brick_id, evidence_path in newly_registered.items():
             self.assertIn(brick_id, brics)
