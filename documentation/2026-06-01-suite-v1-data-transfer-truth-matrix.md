@@ -18,7 +18,7 @@ Backend brics are built and registered. That does not mean all old data is trans
 
 Actual transfer into Suite v1 is narrow:
 
-- Palimpsest: two newest Desktop meetings were processed and represented as Suite source records/raw refs/count evidence.
+- Palimpsest: all 8 local meeting manifests are represented as Suite source records/raw refs/count evidence.
 - Switchboard: current Suite v1 backend bric registry is transferred as new truth; old Switchboard bric rows are not.
 - Agent Ops: typed work/completion/approval mechanics are transferred; old manager rows are not bulk-promoted.
 
@@ -37,14 +37,16 @@ It records 23 local old-data refs as paths, hashes, counts, privacy/status, and 
 
 This is not raw payload import. It is the new Suite v1 map for what can be imported next.
 
+The Pratik-name-first feature map for UI planning lives in
+`documentation/2026-06-01-suite-v1-feature-tree-readiness.md`.
+
 ## Palimpsest v1
 
 | Lane | Old local data | New Suite v1 state | Status | What is left |
 | --- | --- | --- | --- | --- |
-| Two newest meetings | 2 Desktop recordings; 2 manifests; 2 raw archive refs | `meeting_metadata.py`, tests, registry row, evidence JSON | transferred | Summary review only |
-| Remaining meeting library | 8 folders total; 6 not in Suite evidence | P3-B08 adapter exists | inventoried-only | `suite-v1-p3-b09-meeting-library-full-sweep` |
+| Meeting Transcriber / full meeting library | 8 local meeting manifests across current and legacy completed meeting runs | `meeting_metadata.py`, tests, registry row, local backfill evidence, full-sweep JSON with 8 records and 0 rejects | transferred | Reviewed summaries only; raw media/transcripts stay local |
 | Meeting runtime/artifacts | extractor scripts/docs/state/library, 1,391 library files | Suite stores refs/counts, not runtime | smoke-tested | Package runner only if Palimpsest runtime is promoted |
-| Raw archive ledgers | 4 archived videos; 4 archive rows; 4 deletion-ledger rows | raw refs for 2 transferred meetings | inventoried-only | archive-ledger source-ref importer |
+| Raw archive ledgers | 4 archived videos; 4 archive rows; 4 deletion-ledger rows | raw refs for all 8 meeting manifests where present | inventoried-only | archive-ledger source-ref importer |
 | Source registry bridge | 18 source rows; source-map has 14 local repos, 8 primary sources, 17 reservoir files, 16 outputs | bridge and reconciliation modules exist | smoke-tested | redacted source-map projection with accepts/rejects |
 | X/Twit reservoir | 1,239 personal rows; 7,574 X archive rows | policy/reconcile modules exist | inventoried-only | X/Twit redacted manifest importer |
 | RAG/retrieval | 12-source RAG manifest; 1 ready retrieval row | eligibility adapter exists | smoke-tested | retrieval manifest import with policy decisions |
@@ -57,7 +59,7 @@ This is not raw payload import. It is the new Suite v1 map for what can be impor
 | Tool configs | Gemini/Qwen/opencode configs | ignored `.local-runtime` only | transferred-local-only | human review before any tracked note |
 | External/future lanes | Gmail, Drive, finance, `.47` rows | blocked by policy | blocked | human-gated export/import plan |
 
-Palimpsest bottom line: only the two latest meetings are actually transferred. The rest is counted and routed to explicit import brics.
+Palimpsest bottom line: Meeting Transcriber manifest metadata is transferred for all 8 local meetings. The other Palimpsest lanes are counted/indexed and routed to explicit import brics.
 
 ## Switchboard v2
 
@@ -114,20 +116,19 @@ Do not build UI screens that imply all old Agent Ops, Palimpsest, or Switchboard
 
 ## Required Next Transfer Brics
 
-1. `suite-v1-p3-b09-meeting-library-full-sweep`
-2. `suite-v1-p3-b10-palimpsest-source-map-projection`
-3. `suite-v1-p3-b11-x-twit-redacted-manifest-import`
-4. `suite-v1-p3-b12-rag-retrieval-manifest-import`
-5. `suite-v1-p3-b13-ai-conversation-local-export-import`
-6. `suite-v1-p3-b14-notes-and-raw-source-ref-index`
-7. `suite-v1-p3-b15-timeline-record-adapter`
-8. `suite-v1-p4-b09-switchboard-approval-backfill-policy`
-9. `suite-v1-p4-b10-switchboard-runtime-manifest-redaction`
-10. `suite-v1-p4-b11-switchboard-ui-api-compatibility-shim`
-11. `suite-v1-p1-b02-agentops-intake-row-bridge`
-12. `suite-v1-p1-b03-agentops-canonical-log-import`
-13. `suite-v1-p1-b04-agentops-mistakes-pattern-import`
-14. `suite-v1-p1-b05-agentops-session-ref-import`
-15. `suite-v1-p1-b06-agentops-lane-classifier`
+1. `suite-v1-p3-b10-palimpsest-source-map-projection`
+2. `suite-v1-p3-b11-x-twit-redacted-manifest-import`
+3. `suite-v1-p3-b12-rag-retrieval-manifest-import`
+4. `suite-v1-p3-b13-ai-conversation-local-export-import`
+5. `suite-v1-p3-b14-notes-and-raw-source-ref-index`
+6. `suite-v1-p3-b15-timeline-record-adapter`
+7. `suite-v1-p4-b09-switchboard-approval-backfill-policy`
+8. `suite-v1-p4-b10-switchboard-runtime-manifest-redaction`
+9. `suite-v1-p4-b11-switchboard-ui-api-compatibility-shim`
+10. `suite-v1-p1-b02-agentops-intake-row-bridge`
+11. `suite-v1-p1-b03-agentops-canonical-log-import`
+12. `suite-v1-p1-b04-agentops-mistakes-pattern-import`
+13. `suite-v1-p1-b05-agentops-session-ref-import`
+14. `suite-v1-p1-b06-agentops-lane-classifier`
 
 These are transfer/import brics, not old bric resurrection.

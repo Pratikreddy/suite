@@ -9,6 +9,7 @@ Generated: 2026-06-01 IST
 - Worktree: `/Users/p/Desktop/suite-v1-build`
 - Audience: UI planning agent.
 - Purpose: show how each sub-suite stores data now, what old data exists, what is imported, what is only indexed, and what is still not done.
+- Pratik-name-first feature tree lives in `documentation/2026-06-01-suite-v1-feature-tree-readiness.md`; use that file as the UI planner's primary product map.
 - Status terms:
   - `imported`: new Suite v1 has usable records/metadata for this lane.
   - `safe-indexed`: new Suite v1 has path/hash/count/status refs only; raw payload is not imported.
@@ -24,7 +25,7 @@ The UI must not imply that all old Agent Ops, Palimpsest, or Switchboard data is
 
 Current import truth:
 
-- Palimpsest: the two newest meetings are imported as metadata/source refs. Most other old Palimpsest data is safe-indexed only.
+- Palimpsest: all 8 local meeting manifests are imported as metadata/source refs. Most other old Palimpsest data is safe-indexed only.
 - Switchboard: the new v2 backend registry/control/Git contracts are active. Old Switchboard ledgers and old brics are not imported as truth.
 - Agent Ops: the new v1 work/completion/approval/canonical mechanics are active. Old manager rows are safe-indexed and need classification/import policy.
 
@@ -32,8 +33,7 @@ Current import truth:
 
 | Main thing | Old data/source | New Suite v1 storage | Current state | What UI can display now | What is not done |
 | --- | --- | --- | --- | --- | --- |
-| Meeting metadata | 2 newest Desktop recordings processed through old meeting extractor | `SourceRecord`, `raw_source_ref`, reconciliation counts, `meeting_metadata.py`, backfill evidence JSON | imported | meeting cards with title/id/date, duration, transcript status, frame count, screenshot count, transcript char count, local raw ref, privacy/review status | reviewed summaries are still pending; raw media/transcript content is not in Suite |
-| Remaining meeting library | 8 meeting folders total; 6 older folders not in Suite evidence | path/hash/count refs in local source index; P3-B08 adapter exists | safe-indexed | "available for import" list with local folder refs and blocked/raw-local badges | full sweep importer for all old meeting manifests |
+| Meeting metadata | 8 local meeting manifests across current and legacy completed meeting runs | `SourceRecord`, `raw_source_ref`, reconciliation counts, `meeting_metadata.py`, backfill evidence JSON, full-sweep JSON | imported | meeting cards with title/id/date, duration, transcript status, frame count, screenshot count, transcript char count, local raw ref, privacy/review status | reviewed summaries are still pending; raw media/transcript content is not in Suite |
 | Raw archive and deletion ledgers | 4 archive rows and 4 deletion/archive rows | path/hash/count refs only | safe-indexed | archive policy/audit status, counts, local-only warning | archive-ledger importer and reviewed retention/deletion policy |
 | Source registry/source map | 18 old source rows; source-map has local repos, primary sources, reservoir files, outputs | `palimpsest_bridge.py`, reconciliation wall, ref index | smoke-tested | source inventory with accepted/reject/pending buckets | persisted redacted projection of all 18 rows plus source-map accepts/rejects |
 | X/Twit and personal reservoir | 1,239 personal reservoir rows; 7,574 X archive rows | path/hash/count refs only | safe-indexed | high-level corpus counts and "not imported" badge | redacted row manifest/importer; privacy review; summary/index strategy |
@@ -95,10 +95,9 @@ Current import truth:
 | --- | --- | --- |
 | 1 | `suite-v1-p1-b02-agentops-intake-row-bridge` | classify/import active Agent Ops rows into typed WorkItems or rejects |
 | 2 | `suite-v1-p4-b09-switchboard-approval-backfill-policy` | decide old done-row proof rules |
-| 3 | `suite-v1-p3-b09-meeting-library-full-sweep` | index/import remaining meeting manifests |
-| 4 | `suite-v1-p3-b10-palimpsest-source-map-projection` | persist redacted old source-map accepts/rejects |
-| 5 | `suite-v1-p3-b11-x-twit-redacted-manifest-import` | make X/Twit reservoir visible without raw row dumps |
-| 6 | `suite-v1-p3-b13-ai-conversation-local-export-import` | register local chat exports/sessions as private summaries/refs |
-| 7 | `suite-v1-p1-b04-agentops-mistakes-pattern-import` | convert MISTAKES into cleaned guardrail records |
-| 8 | `suite-v1-p4-b10-switchboard-runtime-manifest-redaction` | show local runtime config safely |
-| 9 | `suite-v1-p4-b11-switchboard-ui-api-compatibility-shim` | provide UI-ready read endpoints/contracts |
+| 3 | `suite-v1-p3-b10-palimpsest-source-map-projection` | persist redacted old source-map accepts/rejects |
+| 4 | `suite-v1-p3-b11-x-twit-redacted-manifest-import` | make X/Twit reservoir visible without raw row dumps |
+| 5 | `suite-v1-p3-b13-ai-conversation-local-export-import` | register local chat exports/sessions as private summaries/refs |
+| 6 | `suite-v1-p1-b04-agentops-mistakes-pattern-import` | convert MISTAKES into cleaned guardrail records |
+| 7 | `suite-v1-p4-b10-switchboard-runtime-manifest-redaction` | show local runtime config safely |
+| 8 | `suite-v1-p4-b11-switchboard-ui-api-compatibility-shim` | provide UI-ready read endpoints/contracts |

@@ -32,6 +32,14 @@ Generated: 2026-06-01T11:55:00+05:30
 | `Screen Recording 2026-06-01 at 11.03.57 AM.mov` | done | Extracted through Palimpsest meeting bric; 99 frames, 100 breakdown rows, 32 screenshots, 11,997 transcript chars; original moved off Desktop into Palimpsest raw archive; permanent delete blocked. |
 | `Screen Recording 2026-05-29 at 11.08.26 AM.mov` | done | Initial stale proxy was only 203s while source is 1164s; run was stopped and restarted with `--force`. Final run produced 116 frames, 117 breakdown rows, 32 screenshots, 14,550 transcript chars; original moved off Desktop into Palimpsest raw archive; permanent delete blocked. |
 
+## Meeting Library Full Sweep
+
+- Added `documentation/2026-06-01-suite-v1-meeting-library-full-sweep.json`.
+- All 8 local Palimpsest meeting manifests are represented as Suite source records/raw refs/count metadata.
+- Rejects: 0.
+- Status counts: `transcript_complete_whisper_fallback=6`, `legacy_import_complete_raw_deleted=2`.
+- Raw videos, audio, screenshots, transcripts, frame files, and full breakdown payloads remain local and are not committed.
+
 ## Local Runtime Config
 
 - Copied locally and ignored:
