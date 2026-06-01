@@ -270,30 +270,30 @@
     "candidate_entries": "separate_pending_gate_records"
   },
   "summary": {
-    "brick_count": 23,
-    "registered_bric_count": 22,
+    "brick_count": 24,
+    "registered_bric_count": 23,
     "candidate_count": 0,
     "candidate_needs_registration_count": 0,
     "seeded_count": 0,
-    "explicit_count": 22,
+    "explicit_count": 23,
     "task_derived_count": 1,
-    "task_ledger_count": 23,
-    "done_count": 23,
+    "task_ledger_count": 24,
+    "done_count": 24,
     "active_count": 0,
     "blocked_count": 0,
-    "dependency_count": 34,
-    "data_flow_count": 34,
-    "data_flow_proven_count": 34,
-    "used_by_count": 34,
-    "timeline_count": 23,
+    "dependency_count": 36,
+    "data_flow_count": 36,
+    "data_flow_proven_count": 36,
+    "used_by_count": 36,
+    "timeline_count": 24,
     "version_count": 1,
     "stale_count": 0,
     "needs_approval_count": 0,
     "branch_event_count": 1,
-    "code_backed_bric_count": 22,
+    "code_backed_bric_count": 23,
     "member_path_count": 5,
-    "depends_on_count": 34,
-    "depends_on_entry_count": 20,
+    "depends_on_count": 36,
+    "depends_on_entry_count": 21,
     "used_by_entry_count": 21
   },
   "bricks": [
@@ -1509,6 +1509,63 @@
       "serial_number": "SWITCHBOARD-BRICK-0022"
     },
     {
+      "brick_id": "suite-v1-p3-b08-meeting-metadata-backfill",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "project": "switchboard",
+      "family": "source-registry",
+      "mode": "programmatic",
+      "status": "done",
+      "source_record": "suite-v1-backfill-20260601",
+      "next_action": "Meeting manifests backfill to Suite source records/raw refs without transcript or media payloads",
+      "source_task_timestamp": "2026-06-01T11:50:00+05:30",
+      "source_task_title": "Suite v1 local data backfill",
+      "seeded": false,
+      "entry_type": "explicit",
+      "input_format": "brick_id | family | mode | status | source_record | next_action [| wall_id=W1 | parent_wall_id=W0 | depends_on=id1,id2 | blocked_by=id3 | evidence_path=path | closeout_state=active | wall_membership=group]",
+      "output_schema": "switchboard-brick-registry-v0",
+      "evidence_refs": [
+        "switchboard/local/tasks-completed.md",
+        "switchboard/evidence/brick-registry.json",
+        "commit:b725e8c",
+        "palimpsest/suite/tests/test_phase3_meeting_metadata.py"
+      ],
+      "flow_evidence": {},
+      "wall_id": "suite-v1-palimpsest-source",
+      "parent_wall_id": "suite-v1-backend",
+      "evidence_path": "palimpsest/suite/walls/source_registry/meeting_metadata.py",
+      "closeout_state": "green",
+      "depends_on": [
+        "suite-v1-p3-b02-raw-word-preservation",
+        "suite-v1-p3-b07-source-reconciliation"
+      ],
+      "wall_membership": [
+        "phase3",
+        "palimpsest"
+      ],
+      "category_key": "source-registry",
+      "variant_key": "suite-v1-p3-b08-meeting-metadata-backfill",
+      "surface": "palimpsest",
+      "suite_root": "Palimpsest",
+      "suite_layer": "source-registry",
+      "source_kind": "source-registry",
+      "compatibility_key": "source-registry:source-registry",
+      "lineage_key": "suite-v1-backfill-20260601",
+      "fingerprint": "b1eac91b124330e5",
+      "date_created": "2026-06-01T11:50:00+05:30",
+      "commit": "b725e8ce0671c78ac41161a01d33d919133aea86",
+      "commit_subject": "2026-06-01 11:50 IST - Add meeting metadata backfill bric",
+      "version_introduced": "",
+      "files_changed": 3,
+      "insertions": 262,
+      "deletions": 0,
+      "net_lines": 262,
+      "active_lines_after": 0,
+      "stale_lines_after": 0,
+      "computed_status": "ok",
+      "serial_number": "SWITCHBOARD-BRICK-0024"
+    },
+    {
       "brick_id": "switchboard-task-202605312046-suite-v1-clean-backend-branch",
       "bric_version": 1,
       "contract_version": "2026-05-26",
@@ -1643,6 +1700,13 @@
       ]
     },
     {
+      "brick_id": "suite-v1-p3-b08-meeting-metadata-backfill",
+      "depends_on_brick_ids": [
+        "suite-v1-p3-b02-raw-word-preservation",
+        "suite-v1-p3-b07-source-reconciliation"
+      ]
+    },
+    {
       "brick_id": "suite-v1-p4-b01-switchboard-backend-ownership",
       "depends_on_brick_ids": [
         "suite-v1-p3-b07-source-reconciliation"
@@ -1737,6 +1801,11 @@
       "relation": "depends_on"
     },
     {
+      "from_brick_id": "suite-v1-p2-b05-no-pull-push-back-to-back-gate",
+      "to_brick_id": "suite-v1-p4-b05-approval-gate-enforcement",
+      "relation": "depends_on"
+    },
+    {
       "from_brick_id": "suite-v1-p2-b06-switchboard-git-gateway-adapter",
       "to_brick_id": "suite-v1-p3-b01-palimpsest-source-registry-bridge",
       "relation": "depends_on"
@@ -1757,18 +1826,28 @@
       "relation": "depends_on"
     },
     {
+      "from_brick_id": "suite-v1-p3-b02-raw-word-preservation",
+      "to_brick_id": "suite-v1-p3-b08-meeting-metadata-backfill",
+      "relation": "depends_on"
+    },
+    {
       "from_brick_id": "suite-v1-p3-b03-source-policy-enforcement",
       "to_brick_id": "suite-v1-p3-b04-ai-conversation-ingest",
       "relation": "depends_on"
     },
     {
-      "from_brick_id": "suite-v1-p3-b04-ai-conversation-ingest",
-      "to_brick_id": "suite-v1-p3-b05-complaint-pattern-ingest",
+      "from_brick_id": "suite-v1-p3-b03-source-policy-enforcement",
+      "to_brick_id": "suite-v1-p3-b06-palimpsest-rag-compatibility",
       "relation": "depends_on"
     },
     {
       "from_brick_id": "suite-v1-p3-b03-source-policy-enforcement",
-      "to_brick_id": "suite-v1-p3-b06-palimpsest-rag-compatibility",
+      "to_brick_id": "suite-v1-p4-b05-approval-gate-enforcement",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-p3-b04-ai-conversation-ingest",
+      "to_brick_id": "suite-v1-p3-b05-complaint-pattern-ingest",
       "relation": "depends_on"
     },
     {
@@ -1788,6 +1867,11 @@
     },
     {
       "from_brick_id": "suite-v1-p3-b07-source-reconciliation",
+      "to_brick_id": "suite-v1-p3-b08-meeting-metadata-backfill",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-p3-b07-source-reconciliation",
       "to_brick_id": "suite-v1-p4-b01-switchboard-backend-ownership",
       "relation": "depends_on"
     },
@@ -1797,18 +1881,23 @@
       "relation": "depends_on"
     },
     {
-      "from_brick_id": "suite-v1-p4-b01-switchboard-backend-ownership",
-      "to_brick_id": "suite-v1-p4-b02-context-assembler",
-      "relation": "depends_on"
-    },
-    {
       "from_brick_id": "suite-v1-p3-b07-source-reconciliation",
       "to_brick_id": "suite-v1-p4-b03-bric-registry-v2-adapter",
       "relation": "depends_on"
     },
     {
-      "from_brick_id": "suite-v1-phase1-governance-foundation",
-      "to_brick_id": "suite-v1-p4-b04-task-ledger-bridge",
+      "from_brick_id": "suite-v1-p4-b01-switchboard-backend-ownership",
+      "to_brick_id": "suite-v1-p4-b02-context-assembler",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-p4-b01-switchboard-backend-ownership",
+      "to_brick_id": "suite-v1-p4-b08-backend-compatibility-ui-freeze",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-p4-b02-context-assembler",
+      "to_brick_id": "suite-v1-p4-b07-agent-control-state",
       "relation": "depends_on"
     },
     {
@@ -1817,33 +1906,13 @@
       "relation": "depends_on"
     },
     {
-      "from_brick_id": "suite-v1-phase1-governance-foundation",
-      "to_brick_id": "suite-v1-p4-b05-approval-gate-enforcement",
-      "relation": "depends_on"
-    },
-    {
-      "from_brick_id": "suite-v1-p2-b05-no-pull-push-back-to-back-gate",
-      "to_brick_id": "suite-v1-p4-b05-approval-gate-enforcement",
-      "relation": "depends_on"
-    },
-    {
-      "from_brick_id": "suite-v1-p3-b03-source-policy-enforcement",
-      "to_brick_id": "suite-v1-p4-b05-approval-gate-enforcement",
-      "relation": "depends_on"
-    },
-    {
-      "from_brick_id": "suite-v1-phase1-governance-foundation",
-      "to_brick_id": "suite-v1-p4-b06-canonical-backend-edit-path",
+      "from_brick_id": "suite-v1-p4-b04-task-ledger-bridge",
+      "to_brick_id": "suite-v1-p4-b08-backend-compatibility-ui-freeze",
       "relation": "depends_on"
     },
     {
       "from_brick_id": "suite-v1-p4-b05-approval-gate-enforcement",
       "to_brick_id": "suite-v1-p4-b06-canonical-backend-edit-path",
-      "relation": "depends_on"
-    },
-    {
-      "from_brick_id": "suite-v1-p4-b02-context-assembler",
-      "to_brick_id": "suite-v1-p4-b07-agent-control-state",
       "relation": "depends_on"
     },
     {
@@ -1857,18 +1926,23 @@
       "relation": "depends_on"
     },
     {
-      "from_brick_id": "suite-v1-p4-b01-switchboard-backend-ownership",
-      "to_brick_id": "suite-v1-p4-b08-backend-compatibility-ui-freeze",
-      "relation": "depends_on"
-    },
-    {
-      "from_brick_id": "suite-v1-p4-b04-task-ledger-bridge",
-      "to_brick_id": "suite-v1-p4-b08-backend-compatibility-ui-freeze",
-      "relation": "depends_on"
-    },
-    {
       "from_brick_id": "suite-v1-p4-b07-agent-control-state",
       "to_brick_id": "suite-v1-p4-b08-backend-compatibility-ui-freeze",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-phase1-governance-foundation",
+      "to_brick_id": "suite-v1-p4-b04-task-ledger-bridge",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-phase1-governance-foundation",
+      "to_brick_id": "suite-v1-p4-b05-approval-gate-enforcement",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-phase1-governance-foundation",
+      "to_brick_id": "suite-v1-p4-b06-canonical-backend-edit-path",
       "relation": "depends_on"
     }
   ],
@@ -1922,7 +1996,8 @@
     {
       "brick_id": "suite-v1-p3-b02-raw-word-preservation",
       "used_by_brick_ids": [
-        "suite-v1-p3-b03-source-policy-enforcement"
+        "suite-v1-p3-b03-source-policy-enforcement",
+        "suite-v1-p3-b08-meeting-metadata-backfill"
       ]
     },
     {
@@ -1955,10 +2030,15 @@
     {
       "brick_id": "suite-v1-p3-b07-source-reconciliation",
       "used_by_brick_ids": [
+        "suite-v1-p3-b08-meeting-metadata-backfill",
         "suite-v1-p4-b01-switchboard-backend-ownership",
         "suite-v1-p4-b02-context-assembler",
         "suite-v1-p4-b03-bric-registry-v2-adapter"
       ]
+    },
+    {
+      "brick_id": "suite-v1-p3-b08-meeting-metadata-backfill",
+      "used_by_brick_ids": []
     },
     {
       "brick_id": "suite-v1-p4-b01-switchboard-backend-ownership",
@@ -2251,6 +2331,16 @@
       "contract_version": "2026-05-26",
       "source_record": "Suite v1 clean backend branch",
       "note": "Suite v1 clean backend branch"
+    },
+    {
+      "timestamp": "2026-06-01T11:50:00+05:30",
+      "event_type": "created",
+      "brick_id": "suite-v1-p3-b08-meeting-metadata-backfill",
+      "status": "done",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "source_record": "suite-v1-backfill-20260601",
+      "note": "Suite v1 local data backfill"
     }
   ]
 }

@@ -101,11 +101,11 @@ class Phase4BricRegistryTests(unittest.TestCase):
         brics = {row["brick_id"]: row for row in payload["bricks"]}
 
         self.assertEqual(payload["summary"]["brick_count"], len(payload["bricks"]))
-        self.assertEqual(payload["summary"]["registered_bric_count"], 22)
-        self.assertEqual(payload["summary"]["code_backed_bric_count"], 22)
+        self.assertEqual(payload["summary"]["registered_bric_count"], 23)
+        self.assertEqual(payload["summary"]["code_backed_bric_count"], 23)
         self.assertEqual(payload["summary"]["branch_event_count"], 1)
         self.assertEqual(payload["summary"]["member_path_count"], 5)
-        self.assertEqual(payload["summary"]["done_count"], 23)
+        self.assertEqual(payload["summary"]["done_count"], 24)
         self.assertEqual(payload["summary"]["stale_count"], 0)
         self.assertEqual([row["brick_id"] for row in brics.values() if row["computed_status"] == "pending_commit"], [])
 
@@ -135,6 +135,14 @@ class Phase4BricRegistryTests(unittest.TestCase):
         for row in brics.values():
             if row["source_kind"] != "branch-event":
                 self.assertTrue(row.get("evidence_path"), row["brick_id"])
+
+        meeting = brics["suite-v1-p3-b08-meeting-metadata-backfill"]
+        self.assertEqual(meeting["suite_root"], "Palimpsest")
+        self.assertEqual(meeting["evidence_path"], "palimpsest/suite/walls/source_registry/meeting_metadata.py")
+        self.assertEqual(
+            meeting["depends_on"],
+            ["suite-v1-p3-b02-raw-word-preservation", "suite-v1-p3-b07-source-reconciliation"],
+        )
 
         for brick_id in (
             "suite-v1-p2-b02-git-account-routing",
