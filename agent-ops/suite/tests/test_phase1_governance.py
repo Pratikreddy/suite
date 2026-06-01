@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import unittest
 
 from suite.walls.approval_ledger.ledger import (
@@ -163,6 +164,14 @@ class Phase1GovernanceTests(unittest.TestCase):
         self.assertIn("No approved completion events.", files["tasks-completed.md"])
         files = build_projection_files([item], [event], [self.approval_event()])
         self.assertIn("completion_phase1_b01", files["tasks-completed.md"])
+
+    def test_task_list_json_metadata_matches_task_list_inputs(self):
+        files = build_projection_files([self.work_item()], [self.completion_event()])
+        companion = json.loads(files["task-list.json"])
+        input_hash = next(line.split(": ", 1)[1] for line in files["task-list.md"].splitlines() if line.startswith("input_hash: "))
+        self.assertEqual(companion["metadata"]["input_hash"], input_hash)
+        self.assertEqual(companion["metadata"]["work_item_count"], 1)
+        self.assertEqual(companion["metadata"]["completion_event_count"], 1)
 
     def test_completed_projection_revalidates_approval_evidence(self):
         item = self.work_item(status="approved_done", completion_event_id="completion_phase1_b01")

@@ -164,7 +164,7 @@ def build_projection_files(
 ) -> dict[str, str]:
     return {
         "task-list.md": render_task_list(items, events),
-        "task-list.json": render_json_companion(items, []),
+        "task-list.json": render_json_companion(items, events),
         "tasks-completed.md": render_tasks_completed(items, events, approvals),
         "tasks-completed.json": render_json_companion(items, events, approvals),
     }
