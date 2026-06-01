@@ -5,8 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Iterable, Mapping
 
-from suite.walls.approval_ledger.ledger import ApprovalEvent, validate_approval_event
-from suite.walls.work_ledger.ledger import CompletionEvent, validate_completion_event
+from suite.walls.approval_ledger.ledger import ApprovalEvent, ApprovalLedgerError, validate_approval_event
+from suite.walls.work_ledger.ledger import CompletionEvent, WorkLedgerError, validate_completion_event
 
 
 DONE_STATUSES = frozenset({"done", "completed", "approved_done"})
@@ -163,6 +163,8 @@ def _index_completions(items: Iterable[CompletionEvent | Mapping[str, Any]]) -> 
     for item in items:
         event = item if isinstance(item, CompletionEvent) else CompletionEvent.from_mapping(item)
         validate_completion_event(event)
+        if event.completion_event_id in indexed:
+            raise WorkLedgerError(f"duplicate completion_event_id: {event.completion_event_id}")
         indexed[event.completion_event_id] = event
     return indexed
 
@@ -172,6 +174,8 @@ def _index_approvals(items: Iterable[ApprovalEvent | Mapping[str, Any]]) -> dict
     for item in items:
         event = item if isinstance(item, ApprovalEvent) else ApprovalEvent.from_mapping(item)
         validate_approval_event(event)
+        if event.approval_event_id in indexed:
+            raise ApprovalLedgerError(f"duplicate approval_event_id: {event.approval_event_id}")
         indexed[event.approval_event_id] = event
     return indexed
 

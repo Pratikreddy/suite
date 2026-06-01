@@ -84,6 +84,16 @@ class Phase4TaskLedgerBridgeTests(unittest.TestCase):
         wrong_work = bridge_legacy_tasks([self.legacy_row()], [self.completion()], [self.approval(work_item_id="other")])
         self.assertEqual(wrong_work["rejects"][0]["reason"], "work_or_project_mismatch")
 
+    def test_duplicate_completion_or_approval_ids_reject_before_projection(self):
+        with self.assertRaises(ValueError):
+            bridge_legacy_tasks([self.legacy_row()], [self.completion(), self.completion(summary="forged")], [self.approval()])
+        with self.assertRaises(ValueError):
+            bridge_legacy_tasks(
+                [self.legacy_row()],
+                [self.completion()],
+                [self.approval(), self.approval(reviewer_id="reviewer:other")],
+            )
+
     def test_missing_task_list_is_regenerated_not_guessed(self):
         report = bridge_legacy_tasks([self.legacy_row(status="active", completion_event_id=None, approval_event_id=None)], [], [])
         self.assertEqual(report["task_list_origin"], "regenerated_from_bridge")
