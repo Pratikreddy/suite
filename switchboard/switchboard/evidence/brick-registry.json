@@ -271,7 +271,7 @@
   },
   "summary": {
     "brick_count": 23,
-    "registered_bric_count": 23,
+    "registered_bric_count": 22,
     "candidate_count": 0,
     "candidate_needs_registration_count": 0,
     "seeded_count": 0,
@@ -281,14 +281,19 @@
     "done_count": 23,
     "active_count": 0,
     "blocked_count": 0,
-    "dependency_count": 0,
-    "data_flow_count": 0,
-    "data_flow_proven_count": 0,
-    "used_by_count": 0,
+    "dependency_count": 34,
+    "data_flow_count": 34,
+    "data_flow_proven_count": 34,
+    "used_by_count": 34,
     "timeline_count": 23,
     "version_count": 1,
     "stale_count": 0,
-    "needs_approval_count": 0
+    "needs_approval_count": 0,
+    "branch_event_count": 1,
+    "code_backed_bric_count": 22,
+    "depends_on_count": 34,
+    "depends_on_entry_count": 20,
+    "used_by_entry_count": 21
   },
   "bricks": [
     {
@@ -740,7 +745,9 @@
       "output_schema": "switchboard-brick-registry-v0",
       "evidence_refs": [
         "switchboard/local/tasks-completed.md",
-        "switchboard/evidence/brick-registry.json"
+        "switchboard/evidence/brick-registry.json",
+        "commit:85c7e76",
+        "documentation/2026-06-01-suite-v1-round2-goals.md"
       ],
       "flow_evidence": {},
       "wall_id": "suite-v1-palimpsest-source",
@@ -765,13 +772,13 @@
       "lineage_key": "0e853d092bda4e89",
       "fingerprint": "20231f63cef40c19",
       "date_created": "2026-05-31T20:46:00+05:30",
-      "commit": "12aefd39181960ff7e75fbc66a14ac44ed27c585",
-      "commit_subject": "2026-05-31 IST - Add P3-B03 source policy enforcement",
+      "commit": "85c7e76bc77e2794689160063fce71a808db04cd",
+      "commit_subject": "2026-06-01 09:22 IST - Harden approval validation",
       "version_introduced": "",
-      "files_changed": 6,
-      "insertions": 485,
-      "deletions": 16,
-      "net_lines": 469,
+      "files_changed": 4,
+      "insertions": 75,
+      "deletions": 11,
+      "net_lines": 64,
       "active_lines_after": 0,
       "stale_lines_after": 0,
       "computed_status": "ok",
@@ -1067,7 +1074,9 @@
       "output_schema": "switchboard-brick-registry-v0",
       "evidence_refs": [
         "switchboard/local/tasks-completed.md",
-        "switchboard/evidence/brick-registry.json"
+        "switchboard/evidence/brick-registry.json",
+        "commit:85c7e76",
+        "documentation/2026-06-01-suite-v1-round2-goals.md"
       ],
       "flow_evidence": {},
       "wall_id": "suite-v1-switchboard-control",
@@ -1092,13 +1101,13 @@
       "lineage_key": "0e853d092bda4e89",
       "fingerprint": "794058ad79bb158a",
       "date_created": "2026-05-31T20:46:00+05:30",
-      "commit": "145b8547cee5c5091edd6f090e7d9805865d74e2",
-      "commit_subject": "2026-05-31 IST - Add P4-B02 context assembler",
+      "commit": "85c7e76bc77e2794689160063fce71a808db04cd",
+      "commit_subject": "2026-06-01 09:22 IST - Harden approval validation",
       "version_introduced": "",
-      "files_changed": 7,
-      "insertions": 477,
-      "deletions": 12,
-      "net_lines": 465,
+      "files_changed": 4,
+      "insertions": 75,
+      "deletions": 11,
+      "net_lines": 64,
       "active_lines_after": 0,
       "stale_lines_after": 0,
       "computed_status": "ok",
@@ -1176,7 +1185,9 @@
       "output_schema": "switchboard-brick-registry-v0",
       "evidence_refs": [
         "switchboard/local/tasks-completed.md",
-        "switchboard/evidence/brick-registry.json"
+        "switchboard/evidence/brick-registry.json",
+        "commit:0693ff6",
+        "documentation/2026-06-01-suite-v1-round2-goals.md"
       ],
       "flow_evidence": {},
       "wall_id": "suite-v1-switchboard-control",
@@ -1201,13 +1212,13 @@
       "lineage_key": "0e853d092bda4e89",
       "fingerprint": "5dd28099d61858c3",
       "date_created": "2026-05-31T20:46:00+05:30",
-      "commit": "4981f72ccd8b2460f3974f9086ca28e97e3d714c",
-      "commit_subject": "2026-05-31 IST - Add P4-B04 task ledger bridge",
+      "commit": "0693ff6e1134af90384b9d396f0f134b969e475e",
+      "commit_subject": "2026-06-01 09:23 IST - Reject duplicate bridge events",
       "version_introduced": "",
-      "files_changed": 6,
-      "insertions": 417,
-      "deletions": 11,
-      "net_lines": 406,
+      "files_changed": 2,
+      "insertions": 16,
+      "deletions": 2,
+      "net_lines": 14,
       "active_lines_after": 0,
       "stale_lines_after": 0,
       "computed_status": "ok",
@@ -1454,7 +1465,9 @@
       "output_schema": "switchboard-brick-registry-v0",
       "evidence_refs": [
         "switchboard/local/tasks-completed.md",
-        "switchboard/evidence/brick-registry.json"
+        "switchboard/evidence/brick-registry.json",
+        "commit:c13b9d3",
+        "documentation/2026-06-01-suite-v1-round2-goals.md"
       ],
       "flow_evidence": {},
       "wall_id": "suite-v1-agent-ops",
@@ -1475,13 +1488,13 @@
       "lineage_key": "0e853d092bda4e89",
       "fingerprint": "62aa7c09a17fe04d",
       "date_created": "2026-05-31T20:46:00+05:30",
-      "commit": "cfad67db8d65b3431ae91356e14de03bf41b7e84",
-      "commit_subject": "2026-05-31 IST - Create clean suite-v1 backend branch",
+      "commit": "c13b9d3f0b6179ec00ab4afd384c2d64e18f1047",
+      "commit_subject": "2026-06-01 09:24 IST - Align task list metadata",
       "version_introduced": "",
-      "files_changed": 40,
-      "insertions": 6091,
-      "deletions": 0,
-      "net_lines": 6091,
+      "files_changed": 2,
+      "insertions": 10,
+      "deletions": 1,
+      "net_lines": 9,
       "active_lines_after": 0,
       "stale_lines_after": 0,
       "computed_status": "ok",
@@ -1492,7 +1505,7 @@
       "bric_version": 1,
       "contract_version": "2026-05-26",
       "project": "switchboard",
-      "family": "product-code",
+      "family": "branch-event",
       "mode": "programmatic",
       "status": "done",
       "source_record": "Suite v1 clean backend branch",
@@ -1508,13 +1521,13 @@
         "switchboard/evidence/brick-registry.json"
       ],
       "flow_evidence": {},
-      "category_key": "product-code",
+      "category_key": "branch-event",
       "variant_key": "task-202605312046-suite-v1-clean-backend-branch",
       "surface": "switchboard",
       "suite_root": "Agent Ops",
       "suite_layer": "manager-records",
-      "source_kind": "product-code",
-      "compatibility_key": "product-code:product-code",
+      "source_kind": "branch-event",
+      "compatibility_key": "branch-event:branch-event",
       "lineage_key": "c7f9f8e25f5a6a08",
       "fingerprint": "2407da79bbea2ac5",
       "date_created": "2026-05-31T20:46:00+05:30",
@@ -1528,7 +1541,13 @@
       "active_lines_after": 0,
       "stale_lines_after": 0,
       "computed_status": "ok",
-      "serial_number": "SWITCHBOARD-BRICK-0023"
+      "serial_number": "SWITCHBOARD-BRICK-0023",
+      "evidence_path": "switchboard/switchboard/local/tasks-completed.md",
+      "closeout_state": "green",
+      "wall_membership": [
+        "release",
+        "branch-event"
+      ]
     }
   ],
   "candidates": [],
@@ -1537,99 +1556,460 @@
     "Agents read the same generated evidence file; no raw payloads or side ledgers are exposed.",
     "`Candidate Entries:` are pending-gate records only and are not counted as accepted brics."
   ],
-  "dependencies": [],
-  "data_flow": [],
-  "used_by": [
-    {
-      "brick_id": "suite-v1-p2-b01-git-transaction-contract",
-      "used_by_brick_ids": []
-    },
+  "dependencies": [
     {
       "brick_id": "suite-v1-p2-b02-git-account-routing",
-      "used_by_brick_ids": []
+      "depends_on_brick_ids": [
+        "suite-v1-p2-b01-git-transaction-contract"
+      ]
     },
     {
       "brick_id": "suite-v1-p2-b03-pull-bundle-sync-lane",
-      "used_by_brick_ids": []
+      "depends_on_brick_ids": [
+        "suite-v1-p2-b01-git-transaction-contract"
+      ]
     },
     {
       "brick_id": "suite-v1-p2-b04-commit-pr-lane",
-      "used_by_brick_ids": []
+      "depends_on_brick_ids": [
+        "suite-v1-p2-b01-git-transaction-contract",
+        "suite-v1-p2-b02-git-account-routing"
+      ]
     },
     {
       "brick_id": "suite-v1-p2-b05-no-pull-push-back-to-back-gate",
-      "used_by_brick_ids": []
+      "depends_on_brick_ids": [
+        "suite-v1-p2-b03-pull-bundle-sync-lane",
+        "suite-v1-p2-b04-commit-pr-lane"
+      ]
     },
     {
       "brick_id": "suite-v1-p2-b06-switchboard-git-gateway-adapter",
+      "depends_on_brick_ids": [
+        "suite-v1-p2-b05-no-pull-push-back-to-back-gate"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-p3-b01-palimpsest-source-registry-bridge",
+      "depends_on_brick_ids": [
+        "suite-v1-p2-b06-switchboard-git-gateway-adapter"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-p3-b02-raw-word-preservation",
+      "depends_on_brick_ids": [
+        "suite-v1-p3-b01-palimpsest-source-registry-bridge"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-p3-b03-source-policy-enforcement",
+      "depends_on_brick_ids": [
+        "suite-v1-p3-b01-palimpsest-source-registry-bridge",
+        "suite-v1-p3-b02-raw-word-preservation"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-p3-b04-ai-conversation-ingest",
+      "depends_on_brick_ids": [
+        "suite-v1-p3-b03-source-policy-enforcement"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-p3-b05-complaint-pattern-ingest",
+      "depends_on_brick_ids": [
+        "suite-v1-p3-b04-ai-conversation-ingest"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-p3-b06-palimpsest-rag-compatibility",
+      "depends_on_brick_ids": [
+        "suite-v1-p3-b03-source-policy-enforcement"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-p3-b07-source-reconciliation",
+      "depends_on_brick_ids": [
+        "suite-v1-p3-b04-ai-conversation-ingest",
+        "suite-v1-p3-b05-complaint-pattern-ingest",
+        "suite-v1-p3-b06-palimpsest-rag-compatibility"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-p4-b01-switchboard-backend-ownership",
+      "depends_on_brick_ids": [
+        "suite-v1-p3-b07-source-reconciliation"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-p4-b02-context-assembler",
+      "depends_on_brick_ids": [
+        "suite-v1-p3-b07-source-reconciliation",
+        "suite-v1-p4-b01-switchboard-backend-ownership"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-p4-b03-bric-registry-v2-adapter",
+      "depends_on_brick_ids": [
+        "suite-v1-p3-b07-source-reconciliation"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-p4-b04-task-ledger-bridge",
+      "depends_on_brick_ids": [
+        "suite-v1-phase1-governance-foundation",
+        "suite-v1-p4-b03-bric-registry-v2-adapter"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-p4-b05-approval-gate-enforcement",
+      "depends_on_brick_ids": [
+        "suite-v1-phase1-governance-foundation",
+        "suite-v1-p2-b05-no-pull-push-back-to-back-gate",
+        "suite-v1-p3-b03-source-policy-enforcement"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-p4-b06-canonical-backend-edit-path",
+      "depends_on_brick_ids": [
+        "suite-v1-phase1-governance-foundation",
+        "suite-v1-p4-b05-approval-gate-enforcement"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-p4-b07-agent-control-state",
+      "depends_on_brick_ids": [
+        "suite-v1-p4-b02-context-assembler",
+        "suite-v1-p4-b05-approval-gate-enforcement",
+        "suite-v1-p4-b06-canonical-backend-edit-path"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-p4-b08-backend-compatibility-ui-freeze",
+      "depends_on_brick_ids": [
+        "suite-v1-p4-b01-switchboard-backend-ownership",
+        "suite-v1-p4-b04-task-ledger-bridge",
+        "suite-v1-p4-b07-agent-control-state"
+      ]
+    }
+  ],
+  "data_flow": [
+    {
+      "from_brick_id": "suite-v1-p2-b01-git-transaction-contract",
+      "to_brick_id": "suite-v1-p2-b02-git-account-routing",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-p2-b01-git-transaction-contract",
+      "to_brick_id": "suite-v1-p2-b03-pull-bundle-sync-lane",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-p2-b01-git-transaction-contract",
+      "to_brick_id": "suite-v1-p2-b04-commit-pr-lane",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-p2-b02-git-account-routing",
+      "to_brick_id": "suite-v1-p2-b04-commit-pr-lane",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-p2-b03-pull-bundle-sync-lane",
+      "to_brick_id": "suite-v1-p2-b05-no-pull-push-back-to-back-gate",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-p2-b04-commit-pr-lane",
+      "to_brick_id": "suite-v1-p2-b05-no-pull-push-back-to-back-gate",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-p2-b05-no-pull-push-back-to-back-gate",
+      "to_brick_id": "suite-v1-p2-b06-switchboard-git-gateway-adapter",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-p2-b06-switchboard-git-gateway-adapter",
+      "to_brick_id": "suite-v1-p3-b01-palimpsest-source-registry-bridge",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-p3-b01-palimpsest-source-registry-bridge",
+      "to_brick_id": "suite-v1-p3-b02-raw-word-preservation",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-p3-b01-palimpsest-source-registry-bridge",
+      "to_brick_id": "suite-v1-p3-b03-source-policy-enforcement",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-p3-b02-raw-word-preservation",
+      "to_brick_id": "suite-v1-p3-b03-source-policy-enforcement",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-p3-b03-source-policy-enforcement",
+      "to_brick_id": "suite-v1-p3-b04-ai-conversation-ingest",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-p3-b04-ai-conversation-ingest",
+      "to_brick_id": "suite-v1-p3-b05-complaint-pattern-ingest",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-p3-b03-source-policy-enforcement",
+      "to_brick_id": "suite-v1-p3-b06-palimpsest-rag-compatibility",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-p3-b04-ai-conversation-ingest",
+      "to_brick_id": "suite-v1-p3-b07-source-reconciliation",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-p3-b05-complaint-pattern-ingest",
+      "to_brick_id": "suite-v1-p3-b07-source-reconciliation",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-p3-b06-palimpsest-rag-compatibility",
+      "to_brick_id": "suite-v1-p3-b07-source-reconciliation",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-p3-b07-source-reconciliation",
+      "to_brick_id": "suite-v1-p4-b01-switchboard-backend-ownership",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-p3-b07-source-reconciliation",
+      "to_brick_id": "suite-v1-p4-b02-context-assembler",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-p4-b01-switchboard-backend-ownership",
+      "to_brick_id": "suite-v1-p4-b02-context-assembler",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-p3-b07-source-reconciliation",
+      "to_brick_id": "suite-v1-p4-b03-bric-registry-v2-adapter",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-phase1-governance-foundation",
+      "to_brick_id": "suite-v1-p4-b04-task-ledger-bridge",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-p4-b03-bric-registry-v2-adapter",
+      "to_brick_id": "suite-v1-p4-b04-task-ledger-bridge",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-phase1-governance-foundation",
+      "to_brick_id": "suite-v1-p4-b05-approval-gate-enforcement",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-p2-b05-no-pull-push-back-to-back-gate",
+      "to_brick_id": "suite-v1-p4-b05-approval-gate-enforcement",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-p3-b03-source-policy-enforcement",
+      "to_brick_id": "suite-v1-p4-b05-approval-gate-enforcement",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-phase1-governance-foundation",
+      "to_brick_id": "suite-v1-p4-b06-canonical-backend-edit-path",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-p4-b05-approval-gate-enforcement",
+      "to_brick_id": "suite-v1-p4-b06-canonical-backend-edit-path",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-p4-b02-context-assembler",
+      "to_brick_id": "suite-v1-p4-b07-agent-control-state",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-p4-b05-approval-gate-enforcement",
+      "to_brick_id": "suite-v1-p4-b07-agent-control-state",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-p4-b06-canonical-backend-edit-path",
+      "to_brick_id": "suite-v1-p4-b07-agent-control-state",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-p4-b01-switchboard-backend-ownership",
+      "to_brick_id": "suite-v1-p4-b08-backend-compatibility-ui-freeze",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-p4-b04-task-ledger-bridge",
+      "to_brick_id": "suite-v1-p4-b08-backend-compatibility-ui-freeze",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-p4-b07-agent-control-state",
+      "to_brick_id": "suite-v1-p4-b08-backend-compatibility-ui-freeze",
+      "relation": "depends_on"
+    }
+  ],
+  "used_by": [
+    {
+      "brick_id": "suite-v1-p2-b01-git-transaction-contract",
+      "used_by_brick_ids": [
+        "suite-v1-p2-b02-git-account-routing",
+        "suite-v1-p2-b03-pull-bundle-sync-lane",
+        "suite-v1-p2-b04-commit-pr-lane"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-p2-b02-git-account-routing",
+      "used_by_brick_ids": [
+        "suite-v1-p2-b04-commit-pr-lane"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-p2-b03-pull-bundle-sync-lane",
+      "used_by_brick_ids": [
+        "suite-v1-p2-b05-no-pull-push-back-to-back-gate"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-p2-b04-commit-pr-lane",
+      "used_by_brick_ids": [
+        "suite-v1-p2-b05-no-pull-push-back-to-back-gate"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-p2-b05-no-pull-push-back-to-back-gate",
+      "used_by_brick_ids": [
+        "suite-v1-p2-b06-switchboard-git-gateway-adapter",
+        "suite-v1-p4-b05-approval-gate-enforcement"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-p2-b06-switchboard-git-gateway-adapter",
+      "used_by_brick_ids": [
+        "suite-v1-p3-b01-palimpsest-source-registry-bridge"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-p3-b01-palimpsest-source-registry-bridge",
+      "used_by_brick_ids": [
+        "suite-v1-p3-b02-raw-word-preservation",
+        "suite-v1-p3-b03-source-policy-enforcement"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-p3-b02-raw-word-preservation",
+      "used_by_brick_ids": [
+        "suite-v1-p3-b03-source-policy-enforcement"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-p3-b03-source-policy-enforcement",
+      "used_by_brick_ids": [
+        "suite-v1-p3-b04-ai-conversation-ingest",
+        "suite-v1-p3-b06-palimpsest-rag-compatibility",
+        "suite-v1-p4-b05-approval-gate-enforcement"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-p3-b04-ai-conversation-ingest",
+      "used_by_brick_ids": [
+        "suite-v1-p3-b05-complaint-pattern-ingest",
+        "suite-v1-p3-b07-source-reconciliation"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-p3-b05-complaint-pattern-ingest",
+      "used_by_brick_ids": [
+        "suite-v1-p3-b07-source-reconciliation"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-p3-b06-palimpsest-rag-compatibility",
+      "used_by_brick_ids": [
+        "suite-v1-p3-b07-source-reconciliation"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-p3-b07-source-reconciliation",
+      "used_by_brick_ids": [
+        "suite-v1-p4-b01-switchboard-backend-ownership",
+        "suite-v1-p4-b02-context-assembler",
+        "suite-v1-p4-b03-bric-registry-v2-adapter"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-p4-b01-switchboard-backend-ownership",
+      "used_by_brick_ids": [
+        "suite-v1-p4-b02-context-assembler",
+        "suite-v1-p4-b08-backend-compatibility-ui-freeze"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-p4-b02-context-assembler",
+      "used_by_brick_ids": [
+        "suite-v1-p4-b07-agent-control-state"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-p4-b03-bric-registry-v2-adapter",
+      "used_by_brick_ids": [
+        "suite-v1-p4-b04-task-ledger-bridge"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-p4-b04-task-ledger-bridge",
+      "used_by_brick_ids": [
+        "suite-v1-p4-b08-backend-compatibility-ui-freeze"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-p4-b05-approval-gate-enforcement",
+      "used_by_brick_ids": [
+        "suite-v1-p4-b06-canonical-backend-edit-path",
+        "suite-v1-p4-b07-agent-control-state"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-p4-b06-canonical-backend-edit-path",
+      "used_by_brick_ids": [
+        "suite-v1-p4-b07-agent-control-state"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-p4-b07-agent-control-state",
+      "used_by_brick_ids": [
+        "suite-v1-p4-b08-backend-compatibility-ui-freeze"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-p4-b08-backend-compatibility-ui-freeze",
       "used_by_brick_ids": []
     },
     {
       "brick_id": "suite-v1-phase1-governance-foundation",
-      "used_by_brick_ids": []
+      "used_by_brick_ids": [
+        "suite-v1-p4-b04-task-ledger-bridge",
+        "suite-v1-p4-b05-approval-gate-enforcement",
+        "suite-v1-p4-b06-canonical-backend-edit-path"
+      ]
     },
     {
       "brick_id": "switchboard-task-202605312046-suite-v1-clean-backend-branch",
-      "used_by_brick_ids": []
-    },
-    {
-      "brick_id": "suite-v1-p3-b01-palimpsest-source-registry-bridge",
-      "used_by_brick_ids": []
-    },
-    {
-      "brick_id": "suite-v1-p3-b02-raw-word-preservation",
-      "used_by_brick_ids": []
-    },
-    {
-      "brick_id": "suite-v1-p3-b03-source-policy-enforcement",
-      "used_by_brick_ids": []
-    },
-    {
-      "brick_id": "suite-v1-p3-b04-ai-conversation-ingest",
-      "used_by_brick_ids": []
-    },
-    {
-      "brick_id": "suite-v1-p3-b05-complaint-pattern-ingest",
-      "used_by_brick_ids": []
-    },
-    {
-      "brick_id": "suite-v1-p3-b06-palimpsest-rag-compatibility",
-      "used_by_brick_ids": []
-    },
-    {
-      "brick_id": "suite-v1-p3-b07-source-reconciliation",
-      "used_by_brick_ids": []
-    },
-    {
-      "brick_id": "suite-v1-p4-b01-switchboard-backend-ownership",
-      "used_by_brick_ids": []
-    },
-    {
-      "brick_id": "suite-v1-p4-b02-context-assembler",
-      "used_by_brick_ids": []
-    },
-    {
-      "brick_id": "suite-v1-p4-b03-bric-registry-v2-adapter",
-      "used_by_brick_ids": []
-    },
-    {
-      "brick_id": "suite-v1-p4-b04-task-ledger-bridge",
-      "used_by_brick_ids": []
-    },
-    {
-      "brick_id": "suite-v1-p4-b05-approval-gate-enforcement",
-      "used_by_brick_ids": []
-    },
-    {
-      "brick_id": "suite-v1-p4-b06-canonical-backend-edit-path",
-      "used_by_brick_ids": []
-    },
-    {
-      "brick_id": "suite-v1-p4-b07-agent-control-state",
-      "used_by_brick_ids": []
-    },
-    {
-      "brick_id": "suite-v1-p4-b08-backend-compatibility-ui-freeze",
       "used_by_brick_ids": []
     }
   ],

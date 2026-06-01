@@ -100,10 +100,29 @@ class Phase4BricRegistryTests(unittest.TestCase):
         payload = json.loads(registry_path.read_text())
         brics = {row["brick_id"]: row for row in payload["bricks"]}
 
-        self.assertEqual(payload["summary"]["brick_count"], 23)
+        self.assertEqual(payload["summary"]["brick_count"], len(payload["bricks"]))
+        self.assertEqual(payload["summary"]["registered_bric_count"], 22)
+        self.assertEqual(payload["summary"]["code_backed_bric_count"], 22)
+        self.assertEqual(payload["summary"]["branch_event_count"], 1)
         self.assertEqual(payload["summary"]["done_count"], 23)
         self.assertEqual(payload["summary"]["stale_count"], 0)
         self.assertEqual([row["brick_id"] for row in brics.values() if row["computed_status"] == "pending_commit"], [])
+
+        edge_count = sum(len(row.get("depends_on", ())) for row in brics.values())
+        self.assertEqual(payload["summary"]["depends_on_count"], edge_count)
+        self.assertEqual(payload["summary"]["dependency_count"], edge_count)
+        self.assertEqual(len(payload["data_flow"]), edge_count)
+        self.assertEqual(payload["summary"]["data_flow_count"], edge_count)
+        self.assertEqual(sum(len(row["used_by_brick_ids"]) for row in payload["used_by"]), edge_count)
+        self.assertEqual(payload["summary"]["used_by_count"], edge_count)
+
+        branch_event = brics["switchboard-task-202605312046-suite-v1-clean-backend-branch"]
+        self.assertEqual(branch_event["source_kind"], "branch-event")
+        self.assertEqual(branch_event["family"], "branch-event")
+        self.assertEqual(branch_event["evidence_path"], "switchboard/switchboard/local/tasks-completed.md")
+        for row in brics.values():
+            if row["source_kind"] != "branch-event":
+                self.assertTrue(row.get("evidence_path"), row["brick_id"])
 
         for brick_id in (
             "suite-v1-p2-b02-git-account-routing",
