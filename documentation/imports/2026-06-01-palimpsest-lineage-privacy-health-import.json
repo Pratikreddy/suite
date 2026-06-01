@@ -1,0 +1,191 @@
+{
+  "schema_version": "suite-v1-local-import.palimpsest-lineage-privacy-health.v1",
+  "generated_at": "2026-06-01T13:55:46+05:30",
+  "worktree": "/Users/p/Desktop/suite-v1-build",
+  "branch": "suite-v1",
+  "head_before_write": "1ffa49f69b4ecc796c485e944d3999b700d92804",
+  "team": "PALIMPSEST TEAM 4/5",
+  "lane": "lineage-privacy-data-health-source-map",
+  "mode": "local_metadata_only",
+  "taxonomy_status": "HOLD",
+  "taxonomy_hold_reason": "Old source maps, labels, catalogs, inbox counts, and media counts are useful refs, but final taxonomy labels were not promoted in this worker.",
+  "source_inputs": [
+    {
+      "kind": "palimpsest_source_state",
+      "local_ref": "/Users/p/Desktop/palimpsest/sources/source-state-v1.json",
+      "sha256": "sha256:d92afd38fa4f472d54af63e9e74df478f6088042a9e9cd9beaa7bb5cce4744f7",
+      "line_count": 303,
+      "generated_at": "2026-05-29T10:22:39+05:30",
+      "safe_use": "source ids, source types, status fields, privacy classes, confidence flags, and count aggregates only"
+    },
+    {
+      "kind": "palimpsest_source_map",
+      "local_ref": "/Users/p/Desktop/palimpsest/sources/source-map.json",
+      "sha256": "sha256:a7f25abdf4bd1e3812298dc0830206ac720086e6584a13744604ad6e7ce988f8",
+      "line_count": 425,
+      "generated_at": "2026-05-03",
+      "safe_use": "lineage ref buckets, source map status counts, and old menu health counts only"
+    },
+    {
+      "kind": "evidence_label_schema",
+      "local_ref": "/Users/p/Desktop/palimpsest/sources/evidence-label-schema.json",
+      "sha256": "sha256:f80ee4414d3553d58bb12b19dd44ac8324f174fe2c60e8cee9a14103ec8e4cde",
+      "line_count": 64,
+      "safe_use": "schema value counts only"
+    },
+    {
+      "kind": "label_catalog_refs",
+      "local_refs": [
+        "/Users/p/Desktop/palimpsest/catalog/evidence-labeling-guide.md",
+        "/Users/p/Desktop/palimpsest/catalog/media-and-book-assets.md",
+        "/Users/p/Desktop/palimpsest/labels/media-evidence.md"
+      ],
+      "sha256_refs": [
+        "sha256:cee27190543ec6bb26e343dc48adbf95d7ced39997649c33aede7450b0f56e9c",
+        "sha256:970eed6c06b7daf02482551cf42f8842b0c5c84e14e0404e6576fe937ed97619",
+        "sha256:5830d74eacf8155a1dba510ce4a5207fbd96d9ab25337ac0f76747ad0a39e84b"
+      ],
+      "safe_use": "file counts, line counts, and hashes only"
+    }
+  ],
+  "lineage_refs": {
+    "source_map_buckets": {
+      "primary_sources": 8,
+      "local_git_repos": 14,
+      "github_accounts": 2,
+      "reservoir_files": 17,
+      "outputs": 16,
+      "new_evidence_categories": 10,
+      "source_state_menu_rows": 8
+    },
+    "source_state_refs": {
+      "sources": 18,
+      "source_types": 18,
+      "adapter_channels": 16,
+      "storage_targets": 11
+    },
+    "ref_only_policy": "No source row payloads, private record text, chats, notes, media, or credentials are embedded."
+  },
+  "privacy_counts": {
+    "source_state_by_privacy": {
+      "private_default": 16,
+      "sensitive_candidate": 2
+    },
+    "source_state_by_exposure": {
+      "blocked_public": 6,
+      "private_default": 12
+    },
+    "source_map_menu_privacy_label_groups": {
+      "private_default": 4,
+      "private_default_sensitive_candidate": 1,
+      "private_default_sensitive_candidate_secret_candidate": 1,
+      "private_default_source_or_text_life_story_evidence": 1,
+      "sensitive_candidate_high_level_only": 1
+    },
+    "evidence_label_schema_value_counts": {
+      "required_fields": 11,
+      "inbox_lanes": 12,
+      "exposure_tag_values": 6,
+      "raw_public_status_values": 3,
+      "date_confidence_values": 5,
+      "id_prefixes": 11
+    }
+  },
+  "source_status_counts": {
+    "source_state_by_sync_status": {
+      "blocked": 5,
+      "manual": 1,
+      "partial": 1,
+      "pending": 1,
+      "ready": 4,
+      "ready_to_normalize": 5,
+      "stale": 1
+    },
+    "metadata_intake_rollup": {
+      "accepted_for_metadata": 12,
+      "rejected_or_blocked": 5,
+      "pending": 1,
+      "taxonomy_hold_sources": 7
+    },
+    "source_map_menu_statuses": {
+      "blocked": 3,
+      "partial_blocked": 1,
+      "ready_blocked": 1,
+      "stale": 1,
+      "stale_partial": 2
+    }
+  },
+  "data_health_flags": {
+    "source_state_confidence_counts": {
+      "exact": 10,
+      "inferred": 2,
+      "unclear": 5,
+      "year_level": 1
+    },
+    "source_state_freshness": {
+      "freshness_field_present": true,
+      "stale_old_or_not_active_mentions": 7,
+      "not_active_mentions": 4,
+      "latest_ready_or_indexed_mentions": 9
+    },
+    "source_map_timestamp_freshness": {
+      "rows_with_timestamp_freshness": 8,
+      "stale_old_or_not_active_mentions": 6
+    },
+    "health_interpretation": "Metadata health is mixed: useful refs exist, but stale/blocked/unclear rows keep taxonomy and UI use on HOLD."
+  },
+  "label_catalog_inbox_media_counts": {
+    "catalog_files": 22,
+    "label_files": 11,
+    "inbox_files": 12,
+    "website_book_media_inbox_files": 1,
+    "meeting_extractor_inbox_files": 1,
+    "catalog_label_inbox_md_files": 45,
+    "catalog_label_inbox_md_lines": 2496,
+    "local_media_candidate_files_counted": 1304,
+    "catalog_label_inbox_ref_hash": "sha256:2732f738da40e771d7223466ff3399d442b8ad515453c84827e7f248da1c8772",
+    "catalog_label_inbox_content_hash": "sha256:3b951517a32fc415b1f837ed472dc8454fc0fb042c06d0807227d6797d40cccc",
+    "imported": "counts_hashes_refs_only"
+  },
+  "aggregate_counts": {
+    "source_refs_indexed": 8,
+    "lineage_ref_buckets": 7,
+    "source_state_sources": 18,
+    "privacy_classes": 2,
+    "exposure_classes": 2,
+    "sync_status_classes": 7,
+    "metadata_sources_accepted": 12,
+    "metadata_sources_rejected_or_blocked": 5,
+    "metadata_sources_pending": 1,
+    "taxonomy_hold_sources": 7,
+    "label_catalog_inbox_files_counted": 45,
+    "local_media_candidate_files_counted": 1304,
+    "ui_go": 0,
+    "ui_hold": 1
+  },
+  "raw_secret_exclusion_proof": {
+    "raw_payloads_imported": false,
+    "private_record_text_imported": false,
+    "notes_or_private_conversation_imported": false,
+    "media_imported": false,
+    "credentials_imported": false,
+    "rows_embedded": false,
+    "safe_fields_only": [
+      "local refs",
+      "sha256 hashes",
+      "line counts",
+      "file counts",
+      "status counts",
+      "privacy class counts",
+      "confidence counts",
+      "lineage bucket counts",
+      "HOLD reasons"
+    ]
+  },
+  "remaining_hold": [
+    "Final lineage/privacy/data-health taxonomy labels remain HOLD; this import does not promote old labels as current truth.",
+    "Rows with blocked, pending, stale, or unclear confidence status require review before UI GO or prompt/RAG inclusion.",
+    "Media candidates were counted only; media files and private source rows stay local and out of Git.",
+    ".47, remotes, browser capture, and credential-backed sources were not touched."
+  ]
+}

@@ -1,0 +1,212 @@
+{
+  "schema_version": "suite-v1-agent-ops-manager-files-import-v0",
+  "generated_at": "2026-06-01T13:55:11+05:30",
+  "import_name": "AGENT OPS TEAM 1/2 - agentops.md + research.md + mistakes.md + insultbench.md",
+  "source_system": "local-agent-ops",
+  "source_root": "/Users/p/Desktop/agent-ops",
+  "target_worktree": "/Users/p/Desktop/suite-v1-build",
+  "target_branch": "suite-v1",
+  "head_before_write": "1ffa49f69b4ecc796c485e944d3999b700d92804",
+  "local_only": true,
+  "network_or_remote_access": false,
+  "web_or_browser_opened": false,
+  "remote_or_ssh_touched": false,
+  "raw_payload_committed": false,
+  "raw_pratik_words_committed": false,
+  "secret_or_env_value_committed": false,
+  "import_policy": {
+    "include": [
+      "local path refs",
+      "sha256 hashes",
+      "file sizes",
+      "line counts",
+      "section counts",
+      "table row counts",
+      "safe status counts",
+      "checklist counts",
+      "active/HOLD gates"
+    ],
+    "exclude": [
+      "raw Pratik words",
+      "long chat dumps",
+      "raw notes",
+      "archive packet bodies",
+      "old ledger row bodies",
+      "secrets",
+      "keys",
+      "tokens",
+      "env values"
+    ],
+    "proof": "This import stores computed metadata and source refs only. Raw Pratik language remains in /Users/p/Desktop/agent-ops source files or archives by reference and is not copied into Git."
+  },
+  "features": [
+    {
+      "feature_id": "agentops-md",
+      "feature_name": "agentops.md",
+      "source_ref": "/Users/p/Desktop/agent-ops/AGENT_OPS.md",
+      "source_display_name": "AGENT_OPS.md",
+      "import_status": "active_import_metadata_only",
+      "truth_gate": "ACTIVE_FOR_CURRENT_MANAGER_CONTRACT_AND_COUNTS",
+      "hold_gate": "HOLD_OLD_ROWS_AS_HISTORICAL_REFS",
+      "hold_reason": "Current compact contract and computed row/status counts are safe metadata. Historic intake rows and source-language bodies are not re-imported as new suite-v1 active truth.",
+      "source_metadata": {
+        "exists": true,
+        "size_bytes": 267432,
+        "line_count": 815,
+        "section_count": 16,
+        "table_row_count": 670,
+        "fenced_block_count": 1,
+        "sha256": "sha256:1ddcd72ab4aaefb31f81a2b26e05cc3651d616b1b0c6ec0ad336764d2e7a1476"
+      },
+      "counts": {
+        "intake_record_rows": 314,
+        "intake_record_status_counts": {
+          "active": 174,
+          "blocked": 2,
+          "done": 137,
+          "superseded": 1
+        },
+        "bric_mirror_rows": 97,
+        "bric_mirror_status_counts": {
+          "active": 15,
+          "blocked": 1,
+          "done": 76,
+          "parked": 5
+        }
+      },
+      "raw_content_committed": false,
+      "imported": "path_hash_counts_status_counts_only"
+    },
+    {
+      "feature_id": "research-md",
+      "feature_name": "research.md",
+      "source_ref": "/Users/p/Desktop/agent-ops/research.md",
+      "source_display_name": "research.md",
+      "import_status": "active_import_metadata_only",
+      "truth_gate": "ACTIVE_FOR_POINTER_INDEX_COUNTS",
+      "hold_gate": "HOLD_ARCHIVE_PACKET_BODIES",
+      "hold_reason": "The compact pointer index is safe to count. Long research packets remain by archive ref only and are not copied.",
+      "source_metadata": {
+        "exists": true,
+        "size_bytes": 978,
+        "line_count": 11,
+        "section_count": 1,
+        "table_row_count": 6,
+        "fenced_block_count": 0,
+        "sha256": "sha256:96488c02ea22242e643155788cba1c4866dac203e1b6379c46d10ea440638501"
+      },
+      "counts": {
+        "research_index_rows": 5,
+        "status_counts": {
+          "archived packet": 2,
+          "indexed in AGENT_OPS.md": 2,
+          "two-lane scope only; no dataset until CEO notes": 1
+        }
+      },
+      "raw_content_committed": false,
+      "imported": "path_hash_counts_status_counts_only"
+    },
+    {
+      "feature_id": "mistakes-md",
+      "feature_name": "mistakes.md",
+      "source_ref": "/Users/p/Desktop/agent-ops/MISTAKES.md",
+      "source_display_name": "MISTAKES.md",
+      "import_status": "active_import_metadata_only",
+      "truth_gate": "ACTIVE_FOR_CANONICAL_LEDGER_REF_AND_COUNTS",
+      "hold_gate": "HOLD_LEDGER_TEXT_BODY",
+      "hold_reason": "The canonical ledger file is safe to reference and count. Operational rule text remains in the source file and is not duplicated here.",
+      "source_metadata": {
+        "exists": true,
+        "size_bytes": 10475,
+        "line_count": 100,
+        "section_count": 14,
+        "table_row_count": 0,
+        "fenced_block_count": 0,
+        "sha256": "sha256:b1eba8d0b7a65e6c9d17ebdfe6efce11b1754d07dc88bc6103d9792933173802"
+      },
+      "counts": {
+        "mistake_entry_count": 13,
+        "correction_bullet_count": 14
+      },
+      "raw_content_committed": false,
+      "imported": "path_hash_counts_only"
+    },
+    {
+      "feature_id": "insultbench-md",
+      "feature_name": "insultbench.md",
+      "source_ref": "/Users/p/Desktop/agent-ops/plans/2026-05-29-suite/23-insult-benchmark.md",
+      "source_display_name": "plans/2026-05-29-suite/23-insult-benchmark.md",
+      "import_status": "hold_metadata_only",
+      "truth_gate": "HOLD_FOR_CEO_NOTES_BEFORE_DATASET_OR_PRODUCT_TRUTH",
+      "hold_gate": "HOLD_NO_DATASET_NO_SCANNER_INTEGRATION",
+      "hold_reason": "The plan records a two-lane benchmark scope, but no dataset/build is active until CEO notes provide labels, examples, and scoring policy.",
+      "source_metadata": {
+        "exists": true,
+        "size_bytes": 3048,
+        "line_count": 40,
+        "section_count": 7,
+        "table_row_count": 0,
+        "fenced_block_count": 0,
+        "sha256": "sha256:d063e11ffde67a7c106f696fb79dfe7e17253e6f6591bb92ac3a696bc3532220"
+      },
+      "counts": {
+        "checklist_done": 5,
+        "checklist_open": 0,
+        "lane_count": 2,
+        "open_question_count": 1
+      },
+      "raw_content_committed": false,
+      "imported": "path_hash_counts_scope_gate_only"
+    }
+  ],
+  "aggregate_counts": {
+    "features_indexed": 4,
+    "active_metadata_imports": 3,
+    "hold_metadata_imports": 1,
+    "source_refs_indexed": 4,
+    "hashes_recorded": 4,
+    "source_lines_counted": 966,
+    "sections_counted": 38,
+    "table_rows_counted": 676,
+    "agentops_intake_rows_counted": 314,
+    "agentops_bric_mirror_rows_counted": 97,
+    "research_index_rows_counted": 5,
+    "mistake_entries_counted": 13,
+    "insultbench_lanes_counted": 2,
+    "raw_payloads_imported": 0,
+    "secret_values_imported": 0
+  },
+  "secret_scan": {
+    "method": "case-insensitive marker count over the four source files plus metadata-only manual review of matches",
+    "source_marker_counts": {
+      "agentops.md": {
+        "secret": 3,
+        "token": 34
+      },
+      "research.md": {
+        "token": 3
+      },
+      "mistakes.md": {},
+      "insultbench.md": {}
+    },
+    "result": "No key blocks, env assignments, or secret/token values were imported. Marker hits are source-file wording counts only and source text was not copied."
+  },
+  "remaining_hold": [
+    {
+      "feature_id": "agentops-md",
+      "reason": "Old intake rows and archived source-language bodies stay historical by ref; do not bulk-import as new active truth."
+    },
+    {
+      "feature_id": "research-md",
+      "reason": "Archive packet bodies stay private/source-local by ref."
+    },
+    {
+      "feature_id": "mistakes-md",
+      "reason": "Ledger text remains canonical in /Users/p/Desktop/agent-ops/MISTAKES.md; this import only stores metadata."
+    },
+    {
+      "feature_id": "insultbench-md",
+      "reason": "Benchmark dataset, labels, scanner integration, and automatic MISTAKES.md verdict wiring remain gated on CEO notes."
+    }
+  ]
+}

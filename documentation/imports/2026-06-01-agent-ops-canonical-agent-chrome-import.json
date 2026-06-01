@@ -1,0 +1,246 @@
+{
+  "schema_version": "suite-v1-agent-ops-local-import-v0",
+  "generated_at": "2026-06-01T13:58:42+05:30",
+  "worktree": "/Users/p/Desktop/suite-v1-build",
+  "branch": "suite-v1",
+  "head_before_write": "1ffa49f69b4ecc796c485e944d3999b700d92804",
+  "team": "AGENT OPS TEAM 2/2",
+  "local_only": true,
+  "network_or_remote_access": false,
+  "chrome_or_web_opened": false,
+  "raw_payload_committed": false,
+  "raw_session_text_committed": false,
+  "raw_chrome_or_gpt_content_committed": false,
+  "cookies_tokens_envs_or_secrets_committed": false,
+  "purpose": "Import safe local metadata for Agent Ops Canonical Editor, Talk to Agent, Talk to Chrome, agent names/timestamps, and start.md lanes using path/hash/count refs only.",
+  "git_safety": {
+    "allowed_write_paths": [
+      "documentation/imports/2026-06-01-agent-ops-canonical-agent-chrome-import.json",
+      "agent-ops/suite/tests/test_local_import_agent_ops_routes.py"
+    ],
+    "excluded_payload_classes": [
+      "raw session text",
+      "raw Chrome/GPT content",
+      "conversation payloads",
+      "prompt payloads",
+      "cookies",
+      "tokens",
+      "environment variables",
+      "secrets"
+    ],
+    "proof": "This import stores only local path refs, line/byte counts, SHA-256 hashes, statuses, and aggregate JSONL counts. Raw conversation/session/browser payloads remain outside Git and are not copied."
+  },
+  "features": [
+    {
+      "feature_id": "agentops-canonical-editor",
+      "feature_name": "Agent Ops Canonical Editor",
+      "import_status": "imported_metadata_only",
+      "ui_gate": "GO_FOR_METADATA",
+      "status_note": "Existing deterministic editor is referenced as the shared canonical editor; no source payloads were imported.",
+      "counts": {
+        "plan_refs": 2,
+        "notes_source_refs": 2,
+        "tool_files_indexed": 1,
+        "old_jsonl_rows": 24,
+        "old_jsonl_bad_rows": 0,
+        "old_jsonl_targets_total": 42,
+        "old_jsonl_kind_counts": {
+          "instruction": 1,
+          "task": 12,
+          "blocker": 1,
+          "handoff": 6,
+          "correction": 4
+        },
+        "old_jsonl_status_counts": {
+          "active": 15,
+          "blocked": 2,
+          "done": 7
+        },
+        "switchboard_registry_matching_rows": 1,
+        "completed_task_refs_matching_canonical_editor": 6
+      },
+      "source_status": [
+        {
+          "source_ref": "/Users/p/Desktop/agent-ops/plans/2026-05-29-suite/19-canonical-editor.md",
+          "status": "GO_FOR_METADATA",
+          "hash": "sha256:207bd3143d409f6c1cba2df1524a88d375b8dd91f7bdab8e9669f168e7e7db79",
+          "line_count": 39,
+          "size_bytes": 3245,
+          "imported": "path_hash_count_only"
+        },
+        {
+          "source_ref": "/Users/p/Desktop/agent-ops/plans/2026-05-29-suite/24-canonical-editor-reuse.md",
+          "status": "GO_FOR_METADATA",
+          "hash": "sha256:8c9450f09db7b67478275ff32b52eebd713aee943dc8c7626077f234fd314013",
+          "line_count": 33,
+          "size_bytes": 2281,
+          "imported": "path_hash_count_only"
+        },
+        {
+          "source_ref": "/Users/p/Desktop/agent-ops/tools/canonical_editor.py",
+          "status": "GO_FOR_TOOL_REF",
+          "hash": "sha256:917f0ee5cabb9f03e06f4d60835d7258cbb310da98ccbe205ebfc7e7f423345b",
+          "line_count": 827,
+          "size_bytes": 30357,
+          "imported": "path_hash_count_only"
+        },
+        {
+          "source_ref": "/Users/p/Desktop/agent-ops/canonical-edits/suite-edit-log.jsonl",
+          "status": "GO_FOR_COUNTS",
+          "hash": "sha256:e5c03217f6f376e0153393787279c37f7d9dcb99b8ba932748077f66598fc2ff",
+          "line_count": 24,
+          "size_bytes": 26760,
+          "imported": "jsonl_counts_only"
+        }
+      ]
+    },
+    {
+      "feature_id": "agentops-talk-to-agent",
+      "feature_name": "Talk to Agent",
+      "import_status": "imported_metadata_only",
+      "ui_gate": "HOLD",
+      "status_note": "Plan-only wrapper exists; live agent round-trip and exact skill-bric registration were not proven in this pass.",
+      "counts": {
+        "plan_refs": 1,
+        "notes_source_refs": 1,
+        "planned_bricks": 4,
+        "checked_bricks": 1,
+        "blocked_or_unchecked_bricks": 3,
+        "live_round_trips_proven": 0
+      },
+      "source_status": [
+        {
+          "source_ref": "/Users/p/Desktop/agent-ops/plans/2026-05-29-suite/25-talk-to-agent.md",
+          "status": "HOLD_FOR_LIVE_PROOF",
+          "hash": "sha256:87f56df696f73c84d4ea9c8201a21c8547954b127ee3c9b687d2a5fa302c1a07",
+          "line_count": 36,
+          "size_bytes": 2805,
+          "imported": "path_hash_count_only"
+        },
+        {
+          "source_ref": "/Users/p/Desktop/agent-ops/plans/2026-05-29-suite/notes-source/25-talk-to-agent.html",
+          "status": "GO_FOR_SOURCE_REF",
+          "hash": "sha256:1366288234bb32cdc2038b1b3adad4a8dc3e39277b53c9d238fbd4b0046fd46f",
+          "line_count": 14,
+          "size_bytes": 984,
+          "imported": "path_hash_count_only"
+        }
+      ]
+    },
+    {
+      "feature_id": "agentops-talk-to-chrome",
+      "feature_name": "Talk to Chrome",
+      "import_status": "imported_metadata_only",
+      "ui_gate": "HOLD",
+      "status_note": "Chrome/GPT-Pro route is recorded as a prime directive, but Chrome proof was not run here and remains HOLD.",
+      "counts": {
+        "plan_refs": 1,
+        "notes_source_refs": 1,
+        "planned_bricks": 4,
+        "checked_bricks": 2,
+        "blocked_or_unchecked_bricks": 2,
+        "chrome_plugin_proof_runs": 0,
+        "chrome_or_web_sessions_opened_this_import": 0,
+        "switchboard_registry_prime_directive_rows": 1,
+        "completed_task_refs_matching_chrome": 25
+      },
+      "source_status": [
+        {
+          "source_ref": "/Users/p/Desktop/agent-ops/plans/2026-05-29-suite/26-talk-to-chrome.md",
+          "status": "HOLD_FOR_CHROME_PLUGIN_PROOF",
+          "hash": "sha256:42e297c6587a328966d5161ae9d659c2e9d0c64306f9521411efaa8c0f9110f8",
+          "line_count": 36,
+          "size_bytes": 2996,
+          "imported": "path_hash_count_only"
+        },
+        {
+          "source_ref": "/Users/p/Desktop/agent-ops/plans/2026-05-29-suite/notes-source/26-talk-to-chrome.html",
+          "status": "GO_FOR_SOURCE_REF",
+          "hash": "sha256:b7092fc87c8f45379c2f02d7167e39947390ed1e6c41aa6fd6175c53cf4e6033",
+          "line_count": 15,
+          "size_bytes": 1138,
+          "imported": "path_hash_count_only"
+        }
+      ]
+    },
+    {
+      "feature_id": "agentops-agent-names-timestamps",
+      "feature_name": "Agent Names And Timestamps",
+      "import_status": "imported_metadata_only",
+      "ui_gate": "GO_FOR_METADATA",
+      "status_note": "Imported aggregate owner/approval-agent/timestamp counts from the canonical edit log only.",
+      "counts": {
+        "canonical_log_rows": 24,
+        "timestamped_rows": 24,
+        "unique_owner_labels": 6,
+        "unique_approval_agent_labels": 6,
+        "earliest_timestamp": "2026-05-31T10:56:22+05:30",
+        "latest_timestamp": "2026-06-01T07:30:03+05:30",
+        "agent_ops_completed_task_timestamp_refs": 251
+      },
+      "source_status": [
+        {
+          "source_ref": "/Users/p/Desktop/agent-ops/canonical-edits/suite-edit-log.jsonl",
+          "status": "GO_FOR_COUNTS",
+          "hash": "sha256:e5c03217f6f376e0153393787279c37f7d9dcb99b8ba932748077f66598fc2ff",
+          "line_count": 24,
+          "size_bytes": 26760,
+          "imported": "agent_label_and_timestamp_counts_only"
+        }
+      ]
+    },
+    {
+      "feature_id": "agentops-start-md",
+      "feature_name": "start.md",
+      "import_status": "imported_metadata_only",
+      "ui_gate": "GO_FOR_METADATA",
+      "status_note": "start.md is a pointer to AGENT_OPS.md, not a second manager record.",
+      "counts": {
+        "plan_refs": 1,
+        "notes_source_refs": 1,
+        "pointer_files_indexed": 1,
+        "start_md_lines": 5,
+        "completed_task_refs_matching_start_md": 2
+      },
+      "source_status": [
+        {
+          "source_ref": "/Users/p/Desktop/agent-ops/plans/2026-05-29-suite/20-start-md.md",
+          "status": "GO_FOR_METADATA",
+          "hash": "sha256:ba42443818b18b984e9f7ff80a6dd86f83e91842551a3c4bc31a77b32f0dc467",
+          "line_count": 37,
+          "size_bytes": 2142,
+          "imported": "path_hash_count_only"
+        },
+        {
+          "source_ref": "/Users/p/Desktop/agent-ops/start.md",
+          "status": "GO_FOR_POINTER_REF",
+          "hash": "sha256:fd6966530e4acdda2d419177cc0839fb139c03a284a69ac1f0cf30eec8450de1",
+          "line_count": 5,
+          "size_bytes": 214,
+          "imported": "path_hash_count_only"
+        }
+      ]
+    }
+  ],
+  "aggregate_counts": {
+    "features_imported": 5,
+    "source_refs_indexed": 11,
+    "metadata_rows_or_entries_counted": 323,
+    "hashes_recorded": 11,
+    "ui_go": 3,
+    "ui_hold": 2,
+    "old_jsonl_rows_counted": 24,
+    "raw_payloads_imported": 0,
+    "chrome_proof_runs": 0
+  },
+  "remaining_hold": [
+    {
+      "feature_id": "agentops-talk-to-agent",
+      "reason": "Live Codex-to-agent round-trip was not run, and no exact Talk-to-Agent skill bric was promoted."
+    },
+    {
+      "feature_id": "agentops-talk-to-chrome",
+      "reason": "Chrome was not opened and no Chrome-plugin proof run confirmed reuse of an existing GPT-Pro conversation."
+    }
+  ]
+}

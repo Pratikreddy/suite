@@ -1122,5 +1122,24 @@
     },
     "schema_version": "meeting-metadata-backfill-v0"
   },
-  "schema_version": "suite-v1-meeting-library-full-sweep-v1"
+  "schema_version": "suite-v1-meeting-library-full-sweep-v1",
+  "ui_data_gate": {
+    "status": "GO_WITH_HOLDS",
+    "feature": "Palimpsest Meeting Transcriber",
+    "go": [
+      "Display meeting metadata cards, source refs, manifest status counts, artifact counts, and raw/local-only warnings.",
+      "Use the 8 imported source records and 0 rejects as UI planner truth for metadata coverage."
+    ],
+    "hold": [
+      "Do not display raw media, audio, screenshots, frame files, transcript text, transcript JSON, or full breakdown payloads from this Git manifest.",
+      "Do not treat reviewed summaries or transcript snippets as imported; they remain future review work."
+    ],
+    "imported": {
+      "kind": "metadata_refs_counts_hashes_only",
+      "record_count": 8,
+      "reject_count": 0,
+      "media_committed": false,
+      "raw_content_committed": false
+    }
+  }
 }

@@ -36,9 +36,19 @@ Generated: 2026-06-01T11:55:00+05:30
 
 - Added `documentation/2026-06-01-suite-v1-meeting-library-full-sweep.json`.
 - All 8 local Palimpsest meeting manifests are represented as Suite source records/raw refs/count metadata.
+- UI/data gate is `GO_WITH_HOLDS`: metadata cards are allowed; raw media, audio, screenshots, frames, transcripts, and breakdown payloads remain local/HOLD.
 - Rejects: 0.
 - Status counts: `transcript_complete_whisper_fallback=6`, `legacy_import_complete_raw_deleted=2`.
 - Raw videos, audio, screenshots, transcripts, frame files, and full breakdown payloads remain local and are not committed.
+
+## Local Import Integration
+
+- Added `documentation/2026-06-01-suite-v1-local-import-rollup.md`.
+- Updated UI planner truth docs so local metadata imports are `GO_WITH_HOLDS`, not full raw-data GO.
+- Compressed `documentation/imports/2026-06-01-switchboard-project-trees-import.json` from a verbose per-item manifest into a summary manifest preserving counts, section digests/hashes, status counts, and gates.
+- Palimpsest metadata now covers Meeting Transcriber, X Scraper counts, RAG/AI Chat provider refs, Timeline/Project Tree refs, and provisional Lineage/Privacy/Data Health counts.
+- Switchboard metadata now covers Project Trees, Hooks Record/Ingest, Pull Bundles dry-run lane shape, and current Brickboard registry counts.
+- Agent Ops metadata now covers manager files, Canonical Editor, Talk to Agent/Chrome refs, agent names/timestamps, and start.md pointer counts.
 
 ## Local Runtime Config
 
