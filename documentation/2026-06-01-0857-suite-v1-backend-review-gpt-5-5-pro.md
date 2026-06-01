@@ -35,6 +35,25 @@
       - The current `suite-v1` commit should not contain old repo dumps.
       - It contains the new backend release plus docs and evidence refs.
       - Old roots are comparison sources only.
+  - BRANCH BOUNDARY - IMPORTANT:
+    - Review old vs new across branches in the same private repo.
+    - OLD / BASELINE:
+      - Repo: `Pratikreddy/suite`
+      - Branch: `main`
+      - Expected SHA: `be28c4c4f818830a3bec54e8f243cd0ef0af0e0f`
+      - This branch contains the old packaged suite roots: `agent-ops/`, `palimpsest/`, `switchboard/`, `archives/`, and `docs/`.
+    - NEW / RELEASE CANDIDATE:
+      - Repo: `Pratikreddy/suite`
+      - Branch: `suite-v1`
+      - Expected SHA before this review document was added: `cc6e2b4ebd528d1f8d1f569200c66acdf27dcf25`
+      - Current `suite-v1` may be ahead by documentation-only review commits.
+      - This branch contains the new clean release: `agent-ops/` = Agent Ops v1, `palimpsest/` = Palimpsest v1, `switchboard/` = Switchboard v2, `documentation/` = build/review/test evidence.
+    - TRANSITIONAL / DO NOT TREAT AS RELEASE:
+      - Branch: `phase-1-build`
+      - Expected SHA: `bd19fea5eed2a7d4c6a5b16be9e438732f21d4a2`
+      - Use only if Phase 1 history/provenance is needed.
+    - Do not confuse same-named folders across branches: `main/agent-ops` is old; `suite-v1/agent-ops` is new; same for Palimpsest and Switchboard.
+    - For GPT Pro / connector-based reviewers: inspect both branches explicitly. If the connector opens the default branch first, it will see `main`, which is old packaged suite code/evidence. The release candidate is `suite-v1`, not `main`.
 - Required fixes, if any:
   - Harden approval-shaped mappings used by Palimpsest source policy and Switchboard context approvals:
     ```python
@@ -391,6 +410,7 @@
     ```
 - Next action:
   - After fixes pass: allow Claude/GPT UI planning against backend contracts only; do not authorize UI implementation until UI agents consume the explicit old-vs-new boundary and current backend route/contract maps.
+  - Before any Pro or UI-planning reviewer begins, explicitly instruct it to inspect both `main` and `suite-v1`; default-branch-only review will inspect old code and produce invalid conclusions.
 
 ## FINAL RUBRIC
 
