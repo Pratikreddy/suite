@@ -43,17 +43,11 @@ Use this as a checklist. Do not write product code.
    - meeting video raw ref;
    - Twit manifest and local repo pull package;
    - old task-ledger migration sample.
-10. Output exactly 10 snippets:
-   - verdict: PASS / WARN / BLOCK;
-   - blockers;
-   - warnings;
-   - test gaps;
-   - bloat assessment;
-   - cross-suite consistency;
-   - registry truth;
-   - `.47` readiness for Agent Ops + Switchboard only;
-   - UI-readiness status;
-   - next actions.
+10. Return one dense backend review, not a forced snippet format:
+   - lead with verdict: PASS / WARN / BLOCK;
+   - include blockers, warnings, test gaps, bloat assessment, cross-suite consistency, registry truth, `.47` readiness for Agent Ops + Switchboard only, UI-readiness status, and next actions;
+   - cite exact files, commits, branches, and failing/passing commands;
+   - be strict enough to block UI/build promotion if any backend truth is weak.
 
 Write one review doc under `documentation/` with timestamp in the filename. Do not touch product code.
 
@@ -100,16 +94,10 @@ Use this as a connector-safe checklist. Do not write product code. If you can wr
 9. Check tests:
    - expected current local evidence: `154 passed`;
    - identify any missing tests before UI planning or `.47` package work.
-10. Output exactly 10 snippets:
-   - verdict;
-   - backend blockers;
-   - UI planning gate;
-   - contract consistency;
-   - code consistency/reuse;
-   - bric registry/accounting;
-   - test adequacy;
-   - bloat/LOC;
-   - old-remnant migration confidence;
-   - next build/review actions.
+10. Return one dense backend review, not a forced snippet format:
+   - lead with verdict: PASS / WARN / BLOCK;
+   - cover backend blockers, UI planning gate, contract consistency, code consistency/reuse, bric registry/accounting, test adequacy, bloat/LOC, old-remnant migration confidence, and next build/review actions;
+   - cite exact files, commits, branches, and commands;
+   - be strict enough to block UI/build promotion if evidence is weak.
 
 If connector writing is flaky, return the review in chat as one markdown document and do not attempt multiple small writes.
