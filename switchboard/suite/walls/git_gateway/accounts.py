@@ -1,8 +1,4 @@
-"""Git Gateway account routing contract for Suite Phase 2.
-
-The module validates supplied identity evidence only. It never calls git, gh,
-the network, or the filesystem.
-"""
+"""Git Gateway account routing contract; validates identity evidence without IO."""
 
 from __future__ import annotations
 
@@ -46,8 +42,7 @@ SECRET_PATTERNS = (
 )
 
 
-class GitAccountRouteError(ValueError):
-    """Raised when a Git Gateway account route violates the contract."""
+class GitAccountRouteError(ValueError): pass
 
 
 @dataclass(frozen=True)
