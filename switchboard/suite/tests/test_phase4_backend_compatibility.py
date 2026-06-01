@@ -2,9 +2,12 @@ from __future__ import annotations
 
 import unittest
 
+from suite.walls.source_registry.policy import decide_source_policy
+from suite.walls.source_registry.registry import SourceRecord
 from suite.walls.approval_ledger.ledger import ApprovalEvent
 from suite.walls.work_ledger.ledger import CompletionEvent
 from suite.walls.work_ledger.switchboard_bridge import bridge_legacy_tasks, parse_tasks_completed_rows
+from suite.walls.context_assembler.assembler import assemble_context_packet
 from switchboard.api_routes.ownership import ROUTE_KEYS, route_ownership_records, validate_route_ownership
 
 
@@ -41,6 +44,38 @@ class Phase4BackendCompatibilityTests(unittest.TestCase):
             completion_event_id="completion:p4-b08",
             evidence_refs=("review:p4-b08",),
         )
+
+    def test_cross_root_policy_to_context_packet_flow(self):
+        source = SourceRecord(
+            source_record_id="source_cross_root_001",
+            project_id="switchboard",
+            source_type="manual_export",
+            display_name="Cross root source",
+            source_owner_id="manager",
+            privacy="internal",
+            prompt_use_policy="summary_only",
+            sync_status="ready",
+            exposure="internal_only",
+            manual_review_required=False,
+            created_at="2026-05-31T23:20:00+05:30",
+            summary_ref="summary:cross-root",
+            lineage_refs=("manifest:cross-root",),
+        )
+        decision = decide_source_policy([source], project_id="switchboard", requested_use="default_context")
+        packet = assemble_context_packet(
+            project_id="switchboard",
+            active_work_item={
+                "work_item_id": "work:cross-root",
+                "status": "active",
+                "intent": "prove cross-root backend flow",
+                "approval_gate": "G4",
+                "evidence_refs": ("work-ledger:cross-root",),
+            },
+            bric_id="suite-v1-cross-root-smoke",
+            source_policy_decisions=(decision.to_mapping(),),
+        )
+        self.assertEqual(packet["source_refs"][0]["source_ref"], "source_cross_root_001")
+        self.assertFalse(packet["privacy"]["raw_text_included"])
 
     def test_backend_route_ownership_covers_old_consumers_without_generated_truth(self):
         validate_route_ownership()
