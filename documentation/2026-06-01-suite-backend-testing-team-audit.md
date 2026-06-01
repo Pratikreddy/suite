@@ -2,6 +2,16 @@
 
 Prepared: 2026-06-01 IST
 
+## Closeout Update (2026-06-01 IST)
+
+- The earlier full-discovery blocker below is superseded.
+- Canonical root command now passes:
+  `PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=agent-ops:switchboard:palimpsest pytest -q -p no:cacheprovider`
+- Current result: `148 passed`.
+- Root split: Agent Ops `11 passed`, Palimpsest `46 passed`, Switchboard `91 passed`.
+- Fresh testers were used because builder and tester roles must stay separate, and the user asked for old-data, import, security, bloat, and branch-layout proof after backend brics passed. This was not new build scope and did not authorize UI work.
+- The final reviewer packet is `documentation/2026-06-01-suite-v1-final-reviewer-packet.md`.
+
 ## Scope
 - Branch: `suite-v1`
 - Base worktree: `/Users/p/Desktop/suite-v1-build`
@@ -34,15 +44,20 @@ Prepared: 2026-06-01 IST
   - File changes: `switchboard/switchboard/evidence/brick-registry.json`, `switchboard/suite/tests/test_phase4_bric_registry.py`.
 
 ## Remaining Verified Risk
-- `test_phase4_canonical_edit_path.py` still reports 6 failures during full discovery runs.
-- The failures are outside the files this coding workers owned and were previously traced to residual legacy `agent-ops` canonical-edit stack behavior on `PYTHONPATH`.
+- The earlier `test_phase4_canonical_edit_path.py` full-discovery failures are resolved by the canonical clean-layout test command above.
+- Remaining product gates are not unit-test failures: Claude review, GPT Pro review, `.47` deploy proof, old approval backfill, and Palimpsest meeting metadata adapter.
 
 ## Evidence Commands Run in Review Session
 - Backend unit suites were re-run by reviewers/workers per scope.
 - Targeted suite runs after the fixes: all phase1/assembler/registry focused tests passed under the reported worker scope.
-- Full-suite discovery was partially blocked by unrelated failures in `test_phase4_canonical_edit_path.py`.
+- Final full-suite command passed: `148 passed`.
 
 ## Current Branch Files Changed During this Cycle
+- Closeout pass:
+  - `agent-ops/suite/walls/projections/task_files.py`
+  - `agent-ops/suite/tests/test_phase1_governance.py`
+  - `documentation/2026-06-01-suite-v1-final-reviewer-packet.md`
+- Earlier backend testing/fix cycle:
 - `agent-ops/suite/walls/projections/task_files.py`
 - `agent-ops/suite/walls/canonical_editor/adapter.py`
 - `agent-ops/suite/tests/test_phase1_governance.py`
@@ -52,6 +67,6 @@ Prepared: 2026-06-01 IST
 - `switchboard/suite/tests/test_phase4_bric_registry.py`
 
 ## Next Action for You
-1) If you want, I’ll create the next commit pack now that contains only fixes above.
-2) Then I’ll run the required branch-gate checks and prepare a single Claude/Pro handoff packet.
-3) Only after that will I run the GitHub routing/push step, after explicit owner-auth email/remote verification on `Pratikreddy/suite`.
+1) Commit the closeout projection fix plus reviewer packet after route checks.
+2) Push to `Pratikreddy/suite` branch `suite-v1`.
+3) Send Claude and GPT Pro the reviewer prompts in the final packet.

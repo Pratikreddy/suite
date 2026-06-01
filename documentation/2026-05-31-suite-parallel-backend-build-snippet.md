@@ -17,6 +17,14 @@ The clean release branch uses only four top-level roots: `documentation/`, `agen
 - **Task/plan rule:** one bric at a time; register or block each bric; keep builder/reviewer agents separate; close inactive agents; reasoning, task/completed lists, and LOC notes go only here.
 - **No-drift/LOC rule:** no UI, broad scraping, generated history rewrites, or GitHub mutation without origin/`gh auth`/email checks; record added/deleted LOC before commit and pause on unexpected growth.
 
+### 2026-06-01 Closeout Reasoning Notes
+
+- Fresh read-only tester agents were launched after backend brics passed because the user asked for independent old-data/import/security/bloat/branch-layout proof. This did not mean prior tests were ignored; it was the required builder/tester separation gate.
+- The final tester blocker found in Phase 1 projections was real: a completed projection could trust an approved `CompletionEvent` without requiring a matching independent `ApprovalEvent`. The closeout fix makes approval events part of the projection input, hash, and validation path.
+- The top-level `pytest.ini` workaround was removed because the clean branch rule permits only `.git`, `.gitignore`, `documentation`, `agent-ops`, `palimpsest`, and `switchboard`. The canonical test command stays explicit: `PYTHONPATH=agent-ops:switchboard:palimpsest pytest -q -p no:cacheprovider`.
+- Final reviewer context is now consolidated in `documentation/2026-06-01-suite-v1-final-reviewer-packet.md`. Raw chat/private notes are referenced by local paths only, not copied into the repo.
+- Current local verification after the closeout fix: Agent Ops `11 passed`, Palimpsest `46 passed`, Switchboard `91 passed`, root total `148 passed`.
+
 ### Active Task List
 
 - [x] P2-B01 Git Gateway transaction contract — pushed `cbe8629`; registered `suite-phase2-p2-b01-git-transaction-contract`.
@@ -73,7 +81,7 @@ The clean release branch uses only four top-level roots: `documentation/`, `agen
 - **`.47` deployment shape:** intended direction is Switchboard-only runtime on `.47`; Agent Ops and Palimpsest remain manager/source packages unless explicitly promoted. Final deploy review must prove Switchboard v2 can run without dragging old full-suite roots.
 - **Ultimate compatibility test:** feed representative old `tasks-completed.md` rows through P4-B04 and P4-B08 to prove phase-wise migration, approved completion projection, rejects, and UI-freeze compatibility before Claude/Pro review.
 
-### Final Backend Build Handoff — 2026-05-31 IST
+### Final Backend Build Handoff - 2026-05-31 IST
 
 - Branch/repo evidence: `suite-v1` at `b32e4f304ee0ef5c99e8db6e4895371f33419b0f`, remote `https://github.com/Pratikreddy/suite.git`. `Pratikreddy/suite` resolves private when `gh` is switched to `Pratikreddy`; `ps41066/suite` did not resolve in CLI checks, so final reviewer must confirm whether `ps41066` is a label for `Pratikreddy` or a separate unavailable owner.
 - Clean-root evidence: top-level entries are only `.git`, `.gitignore`, `documentation`, `agent-ops`, `palimpsest`, `switchboard`. Tracked files: 81. No tracked media/env/cache/build/generated-client paths matched the cleanup scan.
@@ -85,6 +93,17 @@ The clean release branch uses only four top-level roots: `documentation/`, `agen
 - `.47` deployment note: intended clean direction is Switchboard-only runtime on `.47`; Agent Ops/Palimpsest remain package/source layers unless explicitly promoted. Reviewer must verify Switchboard v2 can deploy without pulling old full-suite roots.
 - Old-to-new removal gate: not authorized by this build alone. Removal requires old task-ledger migration compatibility on representative real rows, old/new stats review, human tests, Claude review, and Pro review.
 - Review packet should include this document, `switchboard/switchboard/local/tasks-completed.md`, `switchboard/switchboard/evidence/brick-registry.json`, final commit list, old-vs-new stats above, and the P4-B08 tests proving old ledger rows migrate/project/reject through P4-B04.
+
+### Final Backend Closeout Update - 2026-06-01 IST
+
+- Latest verified release root remains `/Users/p/Desktop/suite-v1-build` on branch `suite-v1`, remote `https://github.com/Pratikreddy/suite.git`.
+- Clean-root evidence remains only `.git`, `.gitignore`, `documentation`, `agent-ops`, `palimpsest`, and `switchboard`.
+- Closeout fix: Phase 1 completed-task projection now requires matching `ApprovalEvent` evidence before `tasks-completed` rows render.
+- Latest clean-layout tests passed with `PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=agent-ops:switchboard:palimpsest pytest -q -p no:cacheprovider`: `148 passed`.
+- Root split after the fix: Agent Ops `11 passed`, Switchboard `91 passed`, Palimpsest `46 passed`.
+- New branch stats after the fix: 77 tracked `.py/.json/.md` files under the three suite roots, 11,104 total lines; runtime Python 4,890 lines; tests 2,805 lines.
+- Old sampled root stats after cache/dependency exclusions: Agent Ops 307 files / 126,780 lines; Palimpsest 195 files / 576,614 lines; Dashboard/Switchboard 181 files / 80,646 lines.
+- Final reviewer packet: `documentation/2026-06-01-suite-v1-final-reviewer-packet.md`.
 
 ## 0. Source-of-truth block
 

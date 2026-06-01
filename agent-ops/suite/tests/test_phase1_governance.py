@@ -147,8 +147,21 @@ class Phase1GovernanceTests(unittest.TestCase):
             reviewer_id="reviewer",
             approval_ref="review:abc123",
         )
-        files = build_projection_files([item], [event])
+        files = build_projection_files([item], [event], [self.approval_event()])
         self.assertNotIn("work_phase1_b01: Build ledger schema", files["task-list.md"])
+        self.assertIn("completion_phase1_b01", files["tasks-completed.md"])
+
+    def test_completed_projection_requires_matching_approval_event(self):
+        item = self.work_item(status="approved_done", completion_event_id="completion_phase1_b01")
+        event = self.completion_event(
+            approval_status="approved",
+            approval_event_id="approval_phase1_b01",
+            reviewer_id="reviewer",
+            approval_ref="review:abc123",
+        )
+        files = build_projection_files([item], [event])
+        self.assertIn("No approved completion events.", files["tasks-completed.md"])
+        files = build_projection_files([item], [event], [self.approval_event()])
         self.assertIn("completion_phase1_b01", files["tasks-completed.md"])
 
     def test_completed_projection_revalidates_approval_evidence(self):
