@@ -58,7 +58,24 @@ class Phase4ContextAssemblerTests(unittest.TestCase):
         )
 
     def approvals(self):
-        return ({"approval_ref": "approval:private-note", "source_record_id": "private-note", "decision": "approved"},)
+        return (
+            {
+                "approval_event_id": "approval-event:private-note",
+                "work_item_id": "work:p4-b02",
+                "project_id": "switchboard",
+                "reviewer_id": "reviewer:p4-b02",
+                "reviewer_role": "reviewer",
+                "work_owner_id": "manager",
+                "completed_by": "builder",
+                "reviewed_at": "2026-05-31T23:00:00+05:30",
+                "decision": "approved",
+                "gate": "G4",
+                "ceo_gate": False,
+                "approval_ref": "approval:private-note",
+                "completion_event_id": "completion:p4-b02",
+                "evidence_refs": ("review:p4-b02",),
+            },
+        )
 
     def packet(self, **overrides):
         args = {
@@ -98,6 +115,18 @@ class Phase4ContextAssemblerTests(unittest.TestCase):
         self.assertEqual(omitted["source:private-note"], "private_requires_explicit_approval")
         self.assertEqual(omitted["source:blocked-raw"], "blocked_source")
         self.assertNotIn("palimpsest:raw:file", json.dumps(packet, sort_keys=True))
+
+    def test_partial_approval_records_do_not_unlock_private_context(self):
+        missing_decision = dict(self.approvals()[0])
+        missing_decision.pop("decision")
+        missing_evidence = dict(self.approvals()[0], evidence_refs=())
+        for approval_record in (missing_decision, missing_evidence):
+            with self.subTest(approval_record=approval_record):
+                packet = self.packet(approval_records=(approval_record,))
+                included = {row["source_ref"] for row in packet["source_refs"]}
+                omitted = {row["source_ref"]: row["reason"] for row in packet["omitted_sources"]}
+                self.assertNotIn("source:private-note", included)
+                self.assertEqual(omitted["source:private-note"], "private_requires_explicit_approval")
 
     def test_budget_tier_limits_sources_and_patterns(self):
         packet = self.packet(

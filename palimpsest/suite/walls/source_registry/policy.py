@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Mapping, Sequence
 
+from suite.walls.approval_ledger.ledger import ApprovalEvent, ApprovalLedgerError, validate_approval_event
 from suite.walls.source_registry.registry import SourceRecord, SourceRegistryError, validate_source_record
 
 
@@ -149,14 +150,15 @@ def _is_private_or_review(record: SourceRecord) -> bool:
 
 def _has_g5_ceo_approval(approval_refs: Sequence[str | Mapping[str, Any]]) -> bool:
     for ref in approval_refs:
-        if isinstance(ref, Mapping):
-            approved = ref.get("decision", "approved") == "approved"
-            if approved and ref.get("gate") == "G5" and (ref.get("ceo_gate") is True or ref.get("reviewer_role") == "ceo"):
+        if not isinstance(ref, Mapping):
+            continue
+        try:
+            event = ApprovalEvent.from_mapping(ref)
+            validate_approval_event(event)
+            if event.decision == "approved" and event.gate == "G5" and event.ceo_gate and event.reviewer_role == "ceo":
                 return True
-        else:
-            text = str(ref).lower()
-            if "g5" in text and "ceo" in text and "approved" in text:
-                return True
+        except ApprovalLedgerError:
+            continue
     return False
 
 

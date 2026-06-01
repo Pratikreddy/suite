@@ -6,6 +6,8 @@ import hashlib
 import json
 from typing import Any, Iterable, Mapping
 
+from suite.walls.approval_ledger.ledger import ApprovalEvent, ApprovalLedgerError, validate_approval_event
+
 
 SCHEMA_VERSION = "suite-context-packet-v1"
 PRIVATE_PRIVACY = frozenset({"private", "private_default", "restricted"})
@@ -145,9 +147,13 @@ def _complaint_patterns(patterns: Iterable[Mapping[str, Any]], limit: int) -> li
 def _approval_refs(records: Iterable[Mapping[str, Any]]) -> tuple[str, ...]:
     refs = []
     for record in records:
-        decision = str(record.get("decision") or "approved").strip()
-        if decision == "approved":
-            refs.extend(_refs((record.get("approval_ref"), record.get("source_ref"), record.get("source_record_id"))))
+        try:
+            event = ApprovalEvent.from_mapping(record)
+            validate_approval_event(event)
+        except (ApprovalLedgerError, TypeError, ValueError):
+            continue
+        if event.decision == "approved":
+            refs.extend(_refs((event.approval_ref,)))
     return tuple(sorted(dict.fromkeys(refs)))
 
 

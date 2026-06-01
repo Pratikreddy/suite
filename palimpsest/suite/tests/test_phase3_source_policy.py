@@ -9,7 +9,16 @@ from suite.walls.source_registry.registry import SourceRecord
 
 
 G5_APPROVAL = {
+    "approval_event_id": "approval:p3-b03:ceo-raw-review",
+    "work_item_id": "work:p3-b03",
+    "project_id": "palimpsest",
+    "reviewer_id": "pratik",
+    "work_owner_id": "manager",
+    "completed_by": "builder",
+    "reviewed_at": "2026-05-31T00:30:00+05:30",
     "approval_ref": "approval:p3-b03:ceo-raw-review",
+    "completion_event_id": "completion:p3-b03",
+    "evidence_refs": ("review:p3-b03",),
     "decision": "approved",
     "gate": "G5",
     "ceo_gate": True,
@@ -112,6 +121,24 @@ class Phase3SourcePolicyTests(unittest.TestCase):
         self.assertEqual(allowed.required_gate, "G5")
         self.assertEqual(allowed.redaction_mode, "raw_ref_only")
         self.assertEqual(allowed.source_refs, (record.source_record_id,))
+
+    def test_raw_review_rejects_partial_or_string_g5_approval_refs(self):
+        record = source_record(privacy="private", prompt_use_policy="private_no_prompt", exposure="private_default")
+
+        missing_decision = dict(G5_APPROVAL)
+        missing_decision.pop("decision")
+        missing_evidence = dict(G5_APPROVAL, evidence_refs=())
+
+        for approval_ref in (missing_decision, missing_evidence, "G5 CEO approved"):
+            with self.subTest(approval_ref=approval_ref):
+                decision = decide_source_policy(
+                    [record],
+                    approval_refs=[approval_ref],
+                    project_id="palimpsest",
+                    requested_use="raw_review",
+                )
+                self.assertFalse(decision.allowed)
+                self.assertEqual(decision.denied_reason, "ceo_gate_required")
 
     def test_public_projection_does_not_use_switchboard_ad_hoc_privacy(self):
         public_record = source_record(
