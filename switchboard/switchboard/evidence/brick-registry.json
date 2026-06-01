@@ -1,5 +1,5 @@
 {
-  "generated": "2026-05-31T17:43:17Z",
+  "generated": "2026-06-01T19:00:34Z",
   "schema_version": "switchboard-brick-registry-v0",
   "tool": {
     "name": "switchboard-brics",
@@ -270,31 +270,31 @@
     "candidate_entries": "separate_pending_gate_records"
   },
   "summary": {
-    "brick_count": 24,
-    "registered_bric_count": 23,
+    "brick_count": 31,
+    "registered_bric_count": 30,
     "candidate_count": 0,
     "candidate_needs_registration_count": 0,
     "seeded_count": 0,
-    "explicit_count": 23,
+    "explicit_count": 30,
     "task_derived_count": 1,
-    "task_ledger_count": 24,
-    "done_count": 24,
+    "task_ledger_count": 31,
+    "done_count": 31,
     "active_count": 0,
     "blocked_count": 0,
-    "dependency_count": 36,
-    "data_flow_count": 36,
-    "data_flow_proven_count": 36,
-    "used_by_count": 36,
-    "timeline_count": 24,
+    "dependency_count": 44,
+    "data_flow_count": 44,
+    "data_flow_proven_count": 44,
+    "used_by_count": 44,
+    "timeline_count": 31,
     "version_count": 1,
     "stale_count": 0,
     "needs_approval_count": 0,
     "branch_event_count": 1,
-    "code_backed_bric_count": 23,
+    "code_backed_bric_count": 30,
     "member_path_count": 5,
-    "depends_on_count": 36,
-    "depends_on_entry_count": 21,
-    "used_by_entry_count": 21
+    "depends_on_count": 44,
+    "depends_on_entry_count": 27,
+    "used_by_entry_count": 23
   },
   "bricks": [
     {
@@ -1566,6 +1566,391 @@
       "serial_number": "SWITCHBOARD-BRICK-0024"
     },
     {
+      "brick_id": "suite-v1-common-line-counter",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "project": "switchboard",
+      "family": "common-tooling",
+      "mode": "programmatic",
+      "status": "done",
+      "source_record": "suite-v1-registry-integration-20260602",
+      "next_action": "Common line counter wall present under agent-ops suite tooling",
+      "source_task_timestamp": "2026-06-02T00:30:34+05:30",
+      "source_task_title": "Suite v1 registry integration",
+      "seeded": false,
+      "entry_type": "explicit",
+      "input_format": "brick_id | family | mode | status | source_record | next_action [| wall_id=W1 | parent_wall_id=W0 | depends_on=id1,id2 | blocked_by=id3 | evidence_path=path | closeout_state=active | wall_membership=group]",
+      "output_schema": "switchboard-brick-registry-v0",
+      "evidence_refs": [
+        "switchboard/local/tasks-completed.md",
+        "switchboard/evidence/brick-registry.json",
+        "agent-ops/suite/tests/test_common_line_counter.py"
+      ],
+      "flow_evidence": {},
+      "wall_id": "suite-v1-common-tooling",
+      "parent_wall_id": "suite-v1-backend",
+      "evidence_path": "agent-ops/suite/walls/common_line_counter.py",
+      "closeout_state": "green",
+      "wall_membership": [
+        "common",
+        "tooling",
+        "agent-ops"
+      ],
+      "category_key": "common-tooling",
+      "variant_key": "suite-v1-common-line-counter",
+      "surface": "agent-ops",
+      "suite_root": "Agent Ops",
+      "suite_layer": "common-tooling",
+      "source_kind": "common-tooling",
+      "compatibility_key": "common-tooling:common-tooling",
+      "lineage_key": "e20c0b97f73746d2",
+      "fingerprint": "da95799ba3600dc3",
+      "date_created": "2026-06-02T00:30:34+05:30",
+      "commit": "",
+      "commit_subject": "pending commit: local registry integration per no-commit instruction",
+      "version_introduced": "",
+      "files_changed": 0,
+      "insertions": 0,
+      "deletions": 0,
+      "net_lines": 0,
+      "active_lines_after": 0,
+      "stale_lines_after": 0,
+      "computed_status": "ok",
+      "serial_number": "SWITCHBOARD-BRICK-0025"
+    },
+    {
+      "brick_id": "suite-v1-p2-b07-pull-bundle-secret-scan",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "project": "switchboard",
+      "family": "git-gateway",
+      "mode": "programmatic",
+      "status": "done",
+      "source_record": "suite-v1-registry-integration-20260602",
+      "next_action": "Pull-bundle secret scan wall present under Switchboard git gateway",
+      "source_task_timestamp": "2026-06-02T00:30:34+05:30",
+      "source_task_title": "Suite v1 registry integration",
+      "seeded": false,
+      "entry_type": "explicit",
+      "input_format": "brick_id | family | mode | status | source_record | next_action [| wall_id=W1 | parent_wall_id=W0 | depends_on=id1,id2 | blocked_by=id3 | evidence_path=path | closeout_state=active | wall_membership=group]",
+      "output_schema": "switchboard-brick-registry-v0",
+      "evidence_refs": [
+        "switchboard/local/tasks-completed.md",
+        "switchboard/evidence/brick-registry.json",
+        "switchboard/suite/tests/test_phase2_pull_bundle_secret_scan.py"
+      ],
+      "flow_evidence": {},
+      "wall_id": "suite-v1-switchboard-git",
+      "parent_wall_id": "suite-v1-backend",
+      "evidence_path": "switchboard/suite/walls/git_gateway/secret_scan.py",
+      "closeout_state": "green",
+      "depends_on": [
+        "suite-v1-p2-b03-pull-bundle-sync-lane"
+      ],
+      "wall_membership": [
+        "phase2",
+        "switchboard"
+      ],
+      "category_key": "git-gateway",
+      "variant_key": "suite-v1-p2-b07-pull-bundle-secret-scan",
+      "surface": "switchboard",
+      "suite_root": "Switchboard",
+      "suite_layer": "backend",
+      "source_kind": "git-gateway",
+      "compatibility_key": "git-gateway:git-gateway",
+      "lineage_key": "e20c0b97f73746d2",
+      "fingerprint": "298b0528889cb9bf",
+      "date_created": "2026-06-02T00:30:34+05:30",
+      "commit": "",
+      "commit_subject": "pending commit: local registry integration per no-commit instruction",
+      "version_introduced": "",
+      "files_changed": 0,
+      "insertions": 0,
+      "deletions": 0,
+      "net_lines": 0,
+      "active_lines_after": 0,
+      "stale_lines_after": 0,
+      "computed_status": "ok",
+      "serial_number": "SWITCHBOARD-BRICK-0026"
+    },
+    {
+      "brick_id": "suite-v1-switchboard-project-tree-contract",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "project": "switchboard",
+      "family": "switchboard-control",
+      "mode": "programmatic",
+      "status": "done",
+      "source_record": "suite-v1-registry-integration-20260602",
+      "next_action": "Switchboard project tree contract wall present",
+      "source_task_timestamp": "2026-06-02T00:30:34+05:30",
+      "source_task_title": "Suite v1 registry integration",
+      "seeded": false,
+      "entry_type": "explicit",
+      "input_format": "brick_id | family | mode | status | source_record | next_action [| wall_id=W1 | parent_wall_id=W0 | depends_on=id1,id2 | blocked_by=id3 | evidence_path=path | closeout_state=active | wall_membership=group]",
+      "output_schema": "switchboard-brick-registry-v0",
+      "evidence_refs": [
+        "switchboard/local/tasks-completed.md",
+        "switchboard/evidence/brick-registry.json",
+        "switchboard/suite/tests/test_project_tree_contract.py"
+      ],
+      "flow_evidence": {},
+      "wall_id": "suite-v1-switchboard-control",
+      "parent_wall_id": "suite-v1-backend",
+      "evidence_path": "switchboard/suite/walls/project_tree/project_tree.py",
+      "closeout_state": "green",
+      "depends_on": [
+        "suite-v1-p2-b07-pull-bundle-secret-scan"
+      ],
+      "wall_membership": [
+        "phase4",
+        "switchboard"
+      ],
+      "category_key": "switchboard-control",
+      "variant_key": "suite-v1-switchboard-project-tree-contract",
+      "surface": "switchboard",
+      "suite_root": "Switchboard",
+      "suite_layer": "backend",
+      "source_kind": "switchboard-control",
+      "compatibility_key": "switchboard-control:switchboard-control",
+      "lineage_key": "e20c0b97f73746d2",
+      "fingerprint": "3f40e7a231e9ddf5",
+      "date_created": "2026-06-02T00:30:34+05:30",
+      "commit": "",
+      "commit_subject": "pending commit: local registry integration per no-commit instruction",
+      "version_introduced": "",
+      "files_changed": 0,
+      "insertions": 0,
+      "deletions": 0,
+      "net_lines": 0,
+      "active_lines_after": 0,
+      "stale_lines_after": 0,
+      "computed_status": "ok",
+      "serial_number": "SWITCHBOARD-BRICK-0027"
+    },
+    {
+      "brick_id": "suite-v1-switchboard-task-activity-rollup",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "project": "switchboard",
+      "family": "switchboard-control",
+      "mode": "programmatic",
+      "status": "done",
+      "source_record": "suite-v1-registry-integration-20260602",
+      "next_action": "Switchboard task activity rollup wall present",
+      "source_task_timestamp": "2026-06-02T00:30:34+05:30",
+      "source_task_title": "Suite v1 registry integration",
+      "seeded": false,
+      "entry_type": "explicit",
+      "input_format": "brick_id | family | mode | status | source_record | next_action [| wall_id=W1 | parent_wall_id=W0 | depends_on=id1,id2 | blocked_by=id3 | evidence_path=path | closeout_state=active | wall_membership=group]",
+      "output_schema": "switchboard-brick-registry-v0",
+      "evidence_refs": [
+        "switchboard/local/tasks-completed.md",
+        "switchboard/evidence/brick-registry.json",
+        "switchboard/suite/tests/test_work_ledger_rollup.py"
+      ],
+      "flow_evidence": {},
+      "wall_id": "suite-v1-switchboard-control",
+      "parent_wall_id": "suite-v1-backend",
+      "evidence_path": "switchboard/suite/walls/work_ledger/rollup.py",
+      "closeout_state": "green",
+      "depends_on": [
+        "suite-v1-p4-b04-task-ledger-bridge"
+      ],
+      "wall_membership": [
+        "phase4",
+        "switchboard"
+      ],
+      "category_key": "switchboard-control",
+      "variant_key": "suite-v1-switchboard-task-activity-rollup",
+      "surface": "switchboard",
+      "suite_root": "Switchboard",
+      "suite_layer": "backend",
+      "source_kind": "switchboard-control",
+      "compatibility_key": "switchboard-control:switchboard-control",
+      "lineage_key": "e20c0b97f73746d2",
+      "fingerprint": "53e881ab38f1a180",
+      "date_created": "2026-06-02T00:30:34+05:30",
+      "commit": "",
+      "commit_subject": "pending commit: local registry integration per no-commit instruction",
+      "version_introduced": "",
+      "files_changed": 0,
+      "insertions": 0,
+      "deletions": 0,
+      "net_lines": 0,
+      "active_lines_after": 0,
+      "stale_lines_after": 0,
+      "computed_status": "ok",
+      "serial_number": "SWITCHBOARD-BRICK-0028"
+    },
+    {
+      "brick_id": "suite-v1-switchboard-hook-injector-provider-gate",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "project": "switchboard",
+      "family": "switchboard-control",
+      "mode": "programmatic",
+      "status": "done",
+      "source_record": "suite-v1-registry-integration-20260602",
+      "next_action": "Switchboard hook injector provider gate wall present",
+      "source_task_timestamp": "2026-06-02T00:30:34+05:30",
+      "source_task_title": "Suite v1 registry integration",
+      "seeded": false,
+      "entry_type": "explicit",
+      "input_format": "brick_id | family | mode | status | source_record | next_action [| wall_id=W1 | parent_wall_id=W0 | depends_on=id1,id2 | blocked_by=id3 | evidence_path=path | closeout_state=active | wall_membership=group]",
+      "output_schema": "switchboard-brick-registry-v0",
+      "evidence_refs": [
+        "switchboard/local/tasks-completed.md",
+        "switchboard/evidence/brick-registry.json",
+        "switchboard/suite/tests/test_hook_injector_contract.py"
+      ],
+      "flow_evidence": {},
+      "wall_id": "suite-v1-switchboard-control",
+      "parent_wall_id": "suite-v1-backend",
+      "evidence_path": "switchboard/suite/walls/hook_injector/injector.py",
+      "closeout_state": "green",
+      "depends_on": [
+        "suite-v1-p4-b02-context-assembler"
+      ],
+      "wall_membership": [
+        "phase4",
+        "switchboard"
+      ],
+      "category_key": "switchboard-control",
+      "variant_key": "suite-v1-switchboard-hook-injector-provider-gate",
+      "surface": "switchboard",
+      "suite_root": "Switchboard",
+      "suite_layer": "backend",
+      "source_kind": "switchboard-control",
+      "compatibility_key": "switchboard-control:switchboard-control",
+      "lineage_key": "e20c0b97f73746d2",
+      "fingerprint": "0b97f282518011aa",
+      "date_created": "2026-06-02T00:30:34+05:30",
+      "commit": "",
+      "commit_subject": "pending commit: local registry integration per no-commit instruction",
+      "version_introduced": "",
+      "files_changed": 0,
+      "insertions": 0,
+      "deletions": 0,
+      "net_lines": 0,
+      "active_lines_after": 0,
+      "stale_lines_after": 0,
+      "computed_status": "ok",
+      "serial_number": "SWITCHBOARD-BRICK-0029"
+    },
+    {
+      "brick_id": "suite-v1-switchboard-control-file-node-actions",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "project": "switchboard",
+      "family": "switchboard-control",
+      "mode": "programmatic",
+      "status": "done",
+      "source_record": "suite-v1-registry-integration-20260602",
+      "next_action": "Switchboard control file node actions wall present with project-tree and approval-gate dependency",
+      "source_task_timestamp": "2026-06-02T00:30:34+05:30",
+      "source_task_title": "Suite v1 registry integration",
+      "seeded": false,
+      "entry_type": "explicit",
+      "input_format": "brick_id | family | mode | status | source_record | next_action [| wall_id=W1 | parent_wall_id=W0 | depends_on=id1,id2 | blocked_by=id3 | evidence_path=path | closeout_state=active | wall_membership=group]",
+      "output_schema": "switchboard-brick-registry-v0",
+      "evidence_refs": [
+        "switchboard/local/tasks-completed.md",
+        "switchboard/evidence/brick-registry.json",
+        "switchboard/suite/tests/test_control_file_contract.py"
+      ],
+      "flow_evidence": {},
+      "wall_id": "suite-v1-switchboard-control",
+      "parent_wall_id": "suite-v1-backend",
+      "evidence_path": "switchboard/suite/walls/control_file/control_file.py",
+      "closeout_state": "green",
+      "depends_on": [
+        "suite-v1-switchboard-project-tree-contract",
+        "suite-v1-p4-b05-approval-gate-enforcement"
+      ],
+      "wall_membership": [
+        "phase4",
+        "switchboard"
+      ],
+      "category_key": "switchboard-control",
+      "variant_key": "suite-v1-switchboard-control-file-node-actions",
+      "surface": "switchboard",
+      "suite_root": "Switchboard",
+      "suite_layer": "backend",
+      "source_kind": "switchboard-control",
+      "compatibility_key": "switchboard-control:switchboard-control",
+      "lineage_key": "e20c0b97f73746d2",
+      "fingerprint": "4ef53e9e4d508810",
+      "date_created": "2026-06-02T00:30:34+05:30",
+      "commit": "",
+      "commit_subject": "pending commit: local registry integration per no-commit instruction",
+      "version_introduced": "",
+      "files_changed": 0,
+      "insertions": 0,
+      "deletions": 0,
+      "net_lines": 0,
+      "active_lines_after": 0,
+      "stale_lines_after": 0,
+      "computed_status": "ok",
+      "serial_number": "SWITCHBOARD-BRICK-0030"
+    },
+    {
+      "brick_id": "suite-v1-palimpsest-git-event-timeline-importer",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "project": "switchboard",
+      "family": "timeline",
+      "mode": "programmatic",
+      "status": "done",
+      "source_record": "suite-v1-registry-integration-20260602",
+      "next_action": "Palimpsest git event timeline importer wall present",
+      "source_task_timestamp": "2026-06-02T00:30:34+05:30",
+      "source_task_title": "Suite v1 registry integration",
+      "seeded": false,
+      "entry_type": "explicit",
+      "input_format": "brick_id | family | mode | status | source_record | next_action [| wall_id=W1 | parent_wall_id=W0 | depends_on=id1,id2 | blocked_by=id3 | evidence_path=path | closeout_state=active | wall_membership=group]",
+      "output_schema": "switchboard-brick-registry-v0",
+      "evidence_refs": [
+        "switchboard/local/tasks-completed.md",
+        "switchboard/evidence/brick-registry.json",
+        "palimpsest/suite/tests/test_timeline_import_git.py"
+      ],
+      "flow_evidence": {},
+      "wall_id": "suite-v1-palimpsest-timeline",
+      "parent_wall_id": "suite-v1-backend",
+      "evidence_path": "palimpsest/suite/walls/timeline_import_git.py",
+      "closeout_state": "green",
+      "depends_on": [
+        "suite-v1-p2-b07-pull-bundle-secret-scan",
+        "suite-v1-switchboard-project-tree-contract"
+      ],
+      "wall_membership": [
+        "timeline",
+        "palimpsest"
+      ],
+      "category_key": "timeline",
+      "variant_key": "suite-v1-palimpsest-git-event-timeline-importer",
+      "surface": "palimpsest",
+      "suite_root": "Palimpsest",
+      "suite_layer": "timeline",
+      "source_kind": "timeline",
+      "compatibility_key": "timeline:timeline",
+      "lineage_key": "e20c0b97f73746d2",
+      "fingerprint": "bf1fe0a6b23a6de4",
+      "date_created": "2026-06-02T00:30:34+05:30",
+      "commit": "",
+      "commit_subject": "pending commit: local registry integration per no-commit instruction",
+      "version_introduced": "",
+      "files_changed": 0,
+      "insertions": 0,
+      "deletions": 0,
+      "net_lines": 0,
+      "active_lines_after": 0,
+      "stale_lines_after": 0,
+      "computed_status": "ok",
+      "serial_number": "SWITCHBOARD-BRICK-0031"
+    },
+    {
       "brick_id": "switchboard-task-202605312046-suite-v1-clean-backend-branch",
       "bric_version": 1,
       "contract_version": "2026-05-26",
@@ -1700,13 +2085,6 @@
       ]
     },
     {
-      "brick_id": "suite-v1-p3-b08-meeting-metadata-backfill",
-      "depends_on_brick_ids": [
-        "suite-v1-p3-b02-raw-word-preservation",
-        "suite-v1-p3-b07-source-reconciliation"
-      ]
-    },
-    {
       "brick_id": "suite-v1-p4-b01-switchboard-backend-ownership",
       "depends_on_brick_ids": [
         "suite-v1-p3-b07-source-reconciliation"
@@ -1762,6 +2140,51 @@
         "suite-v1-p4-b04-task-ledger-bridge",
         "suite-v1-p4-b07-agent-control-state"
       ]
+    },
+    {
+      "brick_id": "suite-v1-p3-b08-meeting-metadata-backfill",
+      "depends_on_brick_ids": [
+        "suite-v1-p3-b02-raw-word-preservation",
+        "suite-v1-p3-b07-source-reconciliation"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-p2-b07-pull-bundle-secret-scan",
+      "depends_on_brick_ids": [
+        "suite-v1-p2-b03-pull-bundle-sync-lane"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-switchboard-project-tree-contract",
+      "depends_on_brick_ids": [
+        "suite-v1-p2-b07-pull-bundle-secret-scan"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-switchboard-task-activity-rollup",
+      "depends_on_brick_ids": [
+        "suite-v1-p4-b04-task-ledger-bridge"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-switchboard-hook-injector-provider-gate",
+      "depends_on_brick_ids": [
+        "suite-v1-p4-b02-context-assembler"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-switchboard-control-file-node-actions",
+      "depends_on_brick_ids": [
+        "suite-v1-switchboard-project-tree-contract",
+        "suite-v1-p4-b05-approval-gate-enforcement"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-palimpsest-git-event-timeline-importer",
+      "depends_on_brick_ids": [
+        "suite-v1-p2-b07-pull-bundle-secret-scan",
+        "suite-v1-switchboard-project-tree-contract"
+      ]
     }
   ],
   "data_flow": [
@@ -1791,6 +2214,11 @@
       "relation": "depends_on"
     },
     {
+      "from_brick_id": "suite-v1-p2-b03-pull-bundle-sync-lane",
+      "to_brick_id": "suite-v1-p2-b07-pull-bundle-secret-scan",
+      "relation": "depends_on"
+    },
+    {
       "from_brick_id": "suite-v1-p2-b04-commit-pr-lane",
       "to_brick_id": "suite-v1-p2-b05-no-pull-push-back-to-back-gate",
       "relation": "depends_on"
@@ -1808,6 +2236,16 @@
     {
       "from_brick_id": "suite-v1-p2-b06-switchboard-git-gateway-adapter",
       "to_brick_id": "suite-v1-p3-b01-palimpsest-source-registry-bridge",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-p2-b07-pull-bundle-secret-scan",
+      "to_brick_id": "suite-v1-palimpsest-git-event-timeline-importer",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-p2-b07-pull-bundle-secret-scan",
+      "to_brick_id": "suite-v1-switchboard-project-tree-contract",
       "relation": "depends_on"
     },
     {
@@ -1901,6 +2339,11 @@
       "relation": "depends_on"
     },
     {
+      "from_brick_id": "suite-v1-p4-b02-context-assembler",
+      "to_brick_id": "suite-v1-switchboard-hook-injector-provider-gate",
+      "relation": "depends_on"
+    },
+    {
       "from_brick_id": "suite-v1-p4-b03-bric-registry-v2-adapter",
       "to_brick_id": "suite-v1-p4-b04-task-ledger-bridge",
       "relation": "depends_on"
@@ -1911,6 +2354,11 @@
       "relation": "depends_on"
     },
     {
+      "from_brick_id": "suite-v1-p4-b04-task-ledger-bridge",
+      "to_brick_id": "suite-v1-switchboard-task-activity-rollup",
+      "relation": "depends_on"
+    },
+    {
       "from_brick_id": "suite-v1-p4-b05-approval-gate-enforcement",
       "to_brick_id": "suite-v1-p4-b06-canonical-backend-edit-path",
       "relation": "depends_on"
@@ -1918,6 +2366,11 @@
     {
       "from_brick_id": "suite-v1-p4-b05-approval-gate-enforcement",
       "to_brick_id": "suite-v1-p4-b07-agent-control-state",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-p4-b05-approval-gate-enforcement",
+      "to_brick_id": "suite-v1-switchboard-control-file-node-actions",
       "relation": "depends_on"
     },
     {
@@ -1944,6 +2397,16 @@
       "from_brick_id": "suite-v1-phase1-governance-foundation",
       "to_brick_id": "suite-v1-p4-b06-canonical-backend-edit-path",
       "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-switchboard-project-tree-contract",
+      "to_brick_id": "suite-v1-palimpsest-git-event-timeline-importer",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-switchboard-project-tree-contract",
+      "to_brick_id": "suite-v1-switchboard-control-file-node-actions",
+      "relation": "depends_on"
     }
   ],
   "used_by": [
@@ -1964,7 +2427,8 @@
     {
       "brick_id": "suite-v1-p2-b03-pull-bundle-sync-lane",
       "used_by_brick_ids": [
-        "suite-v1-p2-b05-no-pull-push-back-to-back-gate"
+        "suite-v1-p2-b05-no-pull-push-back-to-back-gate",
+        "suite-v1-p2-b07-pull-bundle-secret-scan"
       ]
     },
     {
@@ -2037,10 +2501,6 @@
       ]
     },
     {
-      "brick_id": "suite-v1-p3-b08-meeting-metadata-backfill",
-      "used_by_brick_ids": []
-    },
-    {
       "brick_id": "suite-v1-p4-b01-switchboard-backend-ownership",
       "used_by_brick_ids": [
         "suite-v1-p4-b02-context-assembler",
@@ -2050,7 +2510,8 @@
     {
       "brick_id": "suite-v1-p4-b02-context-assembler",
       "used_by_brick_ids": [
-        "suite-v1-p4-b07-agent-control-state"
+        "suite-v1-p4-b07-agent-control-state",
+        "suite-v1-switchboard-hook-injector-provider-gate"
       ]
     },
     {
@@ -2062,14 +2523,16 @@
     {
       "brick_id": "suite-v1-p4-b04-task-ledger-bridge",
       "used_by_brick_ids": [
-        "suite-v1-p4-b08-backend-compatibility-ui-freeze"
+        "suite-v1-p4-b08-backend-compatibility-ui-freeze",
+        "suite-v1-switchboard-task-activity-rollup"
       ]
     },
     {
       "brick_id": "suite-v1-p4-b05-approval-gate-enforcement",
       "used_by_brick_ids": [
         "suite-v1-p4-b06-canonical-backend-edit-path",
-        "suite-v1-p4-b07-agent-control-state"
+        "suite-v1-p4-b07-agent-control-state",
+        "suite-v1-switchboard-control-file-node-actions"
       ]
     },
     {
@@ -2095,6 +2558,44 @@
         "suite-v1-p4-b05-approval-gate-enforcement",
         "suite-v1-p4-b06-canonical-backend-edit-path"
       ]
+    },
+    {
+      "brick_id": "suite-v1-p3-b08-meeting-metadata-backfill",
+      "used_by_brick_ids": []
+    },
+    {
+      "brick_id": "suite-v1-common-line-counter",
+      "used_by_brick_ids": []
+    },
+    {
+      "brick_id": "suite-v1-p2-b07-pull-bundle-secret-scan",
+      "used_by_brick_ids": [
+        "suite-v1-palimpsest-git-event-timeline-importer",
+        "suite-v1-switchboard-project-tree-contract"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-switchboard-project-tree-contract",
+      "used_by_brick_ids": [
+        "suite-v1-palimpsest-git-event-timeline-importer",
+        "suite-v1-switchboard-control-file-node-actions"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-switchboard-task-activity-rollup",
+      "used_by_brick_ids": []
+    },
+    {
+      "brick_id": "suite-v1-switchboard-hook-injector-provider-gate",
+      "used_by_brick_ids": []
+    },
+    {
+      "brick_id": "suite-v1-switchboard-control-file-node-actions",
+      "used_by_brick_ids": []
+    },
+    {
+      "brick_id": "suite-v1-palimpsest-git-event-timeline-importer",
+      "used_by_brick_ids": []
     },
     {
       "brick_id": "switchboard-task-202605312046-suite-v1-clean-backend-branch",
@@ -2323,16 +2824,6 @@
       "note": "Suite v1 clean backend branch"
     },
     {
-      "timestamp": "2026-05-31T20:46:00+05:30",
-      "event_type": "created",
-      "brick_id": "switchboard-task-202605312046-suite-v1-clean-backend-branch",
-      "status": "done",
-      "bric_version": 1,
-      "contract_version": "2026-05-26",
-      "source_record": "Suite v1 clean backend branch",
-      "note": "Suite v1 clean backend branch"
-    },
-    {
       "timestamp": "2026-06-01T11:50:00+05:30",
       "event_type": "created",
       "brick_id": "suite-v1-p3-b08-meeting-metadata-backfill",
@@ -2341,6 +2832,86 @@
       "contract_version": "2026-05-26",
       "source_record": "suite-v1-backfill-20260601",
       "note": "Suite v1 local data backfill"
+    },
+    {
+      "timestamp": "2026-06-02T00:30:34+05:30",
+      "event_type": "created",
+      "brick_id": "suite-v1-common-line-counter",
+      "status": "done",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "source_record": "suite-v1-registry-integration-20260602",
+      "note": "Suite v1 registry integration"
+    },
+    {
+      "timestamp": "2026-06-02T00:30:34+05:30",
+      "event_type": "created",
+      "brick_id": "suite-v1-p2-b07-pull-bundle-secret-scan",
+      "status": "done",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "source_record": "suite-v1-registry-integration-20260602",
+      "note": "Suite v1 registry integration"
+    },
+    {
+      "timestamp": "2026-06-02T00:30:34+05:30",
+      "event_type": "created",
+      "brick_id": "suite-v1-switchboard-project-tree-contract",
+      "status": "done",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "source_record": "suite-v1-registry-integration-20260602",
+      "note": "Suite v1 registry integration"
+    },
+    {
+      "timestamp": "2026-06-02T00:30:34+05:30",
+      "event_type": "created",
+      "brick_id": "suite-v1-switchboard-task-activity-rollup",
+      "status": "done",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "source_record": "suite-v1-registry-integration-20260602",
+      "note": "Suite v1 registry integration"
+    },
+    {
+      "timestamp": "2026-06-02T00:30:34+05:30",
+      "event_type": "created",
+      "brick_id": "suite-v1-switchboard-hook-injector-provider-gate",
+      "status": "done",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "source_record": "suite-v1-registry-integration-20260602",
+      "note": "Suite v1 registry integration"
+    },
+    {
+      "timestamp": "2026-06-02T00:30:34+05:30",
+      "event_type": "created",
+      "brick_id": "suite-v1-switchboard-control-file-node-actions",
+      "status": "done",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "source_record": "suite-v1-registry-integration-20260602",
+      "note": "Suite v1 registry integration"
+    },
+    {
+      "timestamp": "2026-06-02T00:30:34+05:30",
+      "event_type": "created",
+      "brick_id": "suite-v1-palimpsest-git-event-timeline-importer",
+      "status": "done",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "source_record": "suite-v1-registry-integration-20260602",
+      "note": "Suite v1 registry integration"
+    },
+    {
+      "timestamp": "2026-05-31T20:46:00+05:30",
+      "event_type": "created",
+      "brick_id": "switchboard-task-202605312046-suite-v1-clean-backend-branch",
+      "status": "done",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "source_record": "Suite v1 clean backend branch",
+      "note": "Suite v1 clean backend branch"
     }
   ]
 }
