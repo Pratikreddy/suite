@@ -104,6 +104,7 @@ class Phase4BricRegistryTests(unittest.TestCase):
         self.assertEqual(payload["summary"]["registered_bric_count"], 22)
         self.assertEqual(payload["summary"]["code_backed_bric_count"], 22)
         self.assertEqual(payload["summary"]["branch_event_count"], 1)
+        self.assertEqual(payload["summary"]["member_path_count"], 5)
         self.assertEqual(payload["summary"]["done_count"], 23)
         self.assertEqual(payload["summary"]["stale_count"], 0)
         self.assertEqual([row["brick_id"] for row in brics.values() if row["computed_status"] == "pending_commit"], [])
@@ -120,6 +121,17 @@ class Phase4BricRegistryTests(unittest.TestCase):
         self.assertEqual(branch_event["source_kind"], "branch-event")
         self.assertEqual(branch_event["family"], "branch-event")
         self.assertEqual(branch_event["evidence_path"], "switchboard/switchboard/local/tasks-completed.md")
+        phase1 = brics["suite-v1-phase1-governance-foundation"]
+        self.assertEqual(
+            phase1["member_paths"],
+            [
+                "agent-ops/suite/walls/work_ledger/ledger.py",
+                "agent-ops/suite/walls/approval_ledger/ledger.py",
+                "agent-ops/suite/walls/canonical_editor/adapter.py",
+                "agent-ops/suite/walls/projections/task_files.py",
+                "agent-ops/suite/walls/source_registry/registry.py",
+            ],
+        )
         for row in brics.values():
             if row["source_kind"] != "branch-event":
                 self.assertTrue(row.get("evidence_path"), row["brick_id"])

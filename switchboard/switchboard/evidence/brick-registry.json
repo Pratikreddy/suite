@@ -291,6 +291,7 @@
     "needs_approval_count": 0,
     "branch_event_count": 1,
     "code_backed_bric_count": 22,
+    "member_path_count": 5,
     "depends_on_count": 34,
     "depends_on_entry_count": 20,
     "used_by_entry_count": 21
@@ -1473,6 +1474,13 @@
       "wall_id": "suite-v1-agent-ops",
       "parent_wall_id": "suite-v1-backend",
       "evidence_path": "agent-ops/suite/walls/work_ledger/ledger.py",
+      "member_paths": [
+        "agent-ops/suite/walls/work_ledger/ledger.py",
+        "agent-ops/suite/walls/approval_ledger/ledger.py",
+        "agent-ops/suite/walls/canonical_editor/adapter.py",
+        "agent-ops/suite/walls/projections/task_files.py",
+        "agent-ops/suite/walls/source_registry/registry.py"
+      ],
       "closeout_state": "green",
       "wall_membership": [
         "phase1",

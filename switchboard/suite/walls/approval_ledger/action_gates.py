@@ -32,7 +32,15 @@ class ActionGateDecision:
     evidence_refs: tuple[str, ...] = ()
 
     def to_mapping(self) -> dict[str, Any]:
-        return {"allowed": self.allowed, "blocked": self.blocked, "reason": self.reason, "required_gate": self.required_gate, "approval_ref": self.approval_ref, "reviewer_id": self.reviewer_id, "evidence_refs": list(self.evidence_refs)}
+        return {
+            "allowed": self.allowed,
+            "blocked": self.blocked,
+            "reason": self.reason,
+            "required_gate": self.required_gate,
+            "approval_ref": self.approval_ref,
+            "reviewer_id": self.reviewer_id,
+            "evidence_refs": list(self.evidence_refs),
+        }
 
 def decide_action_gate(
     *,
@@ -66,7 +74,8 @@ def decide_action_gate(
             approval = _approval(approval_event)
         except (ApprovalLedgerError, ValueError, TypeError) as exc:
             return _block(required_gate, str(exc), evidence_refs=evidence)
-        if approval is None: return _block(required_gate, "approval_event is required", evidence_refs=evidence)
+        if approval is None:
+            return _block(required_gate, "approval_event is required", evidence_refs=evidence)
         evidence = _refs(evidence, approval.approval_ref, approval.evidence_refs)
         approval_error = _approval_error(approval, work, completion, required_gate)
         if approval_error:
@@ -77,7 +86,8 @@ def decide_action_gate(
 
 def _action(value: Mapping[str, Any]) -> dict[str, Any]:
     unknown = sorted(set(value) - ACTION_FIELDS)
-    if unknown: raise ActionGateError(f"action request has unknown fields: {', '.join(unknown)}")
+    if unknown:
+        raise ActionGateError(f"action request has unknown fields: {', '.join(unknown)}")
     keys = ("action_type", "operation", "project_id", "work_item_id", "completion_event_id", "required_gate")
     action = {key: _text(value.get(key)) for key in keys}
     action["action_id"] = _text(value.get("action_id") or value.get("id"))
@@ -87,10 +97,14 @@ def _action(value: Mapping[str, Any]) -> dict[str, Any]:
 
 def _action_kind(action: Mapping[str, Any]) -> str:
     tokens = {action["action_type"], action["operation"]}
-    if tokens & DESTRUCTIVE_ACTIONS: return "destructive"
-    if tokens & SOURCE_EXPANSION_ACTIONS: return "source_expansion"
-    if tokens & GIT_WRITE_ACTIONS: return "git_write"
-    if tokens & COMPLETION_ACTIONS: return "completion"
+    if tokens & DESTRUCTIVE_ACTIONS:
+        return "destructive"
+    if tokens & SOURCE_EXPANSION_ACTIONS:
+        return "source_expansion"
+    if tokens & GIT_WRITE_ACTIONS:
+        return "git_write"
+    if tokens & COMPLETION_ACTIONS:
+        return "completion"
     return ""
 
 
@@ -98,26 +112,32 @@ def _required_gate(action: Mapping[str, Any], kind: str, work: Mapping[str, Any]
     floor = DEFAULT_GATES[kind]
     for key in (action["action_id"], f"{action['action_type']}:{action['operation']}", action["action_type"], action["operation"], kind):
         gate = _text(gate_map.get(key))
-        if gate: return _higher_gate(gate, floor)
-    if action["required_gate"]: return _higher_gate(action["required_gate"], floor)
-    if kind == "completion" and work["approval_gate"]: return _higher_gate(work["approval_gate"], floor)
+        if gate:
+            return _higher_gate(gate, floor)
+    if action["required_gate"]:
+        return _higher_gate(action["required_gate"], floor)
+    if kind == "completion" and work["approval_gate"]:
+        return _higher_gate(work["approval_gate"], floor)
     return floor
 
 
 def _work(value: Mapping[str, Any] | Any) -> dict[str, Any]:
-    if value is None: raise ActionGateError("work_item is required")
+    if value is None:
+        raise ActionGateError("work_item is required")
     return {"work_item_id": _field(value, "work_item_id", "id"), "project_id": _field(value, "project_id"), "owner": _field(value, "owner", "work_owner_id"), "approval_gate": _field(value, "approval_gate", "gate"), "completion_event_id": _optional(_raw(value, "completion_event_id")), "evidence_refs": _refs(_raw(value, "evidence_refs"))}
 
 
 def _completion(value: CompletionEvent | Mapping[str, Any]) -> CompletionEvent:
-    if value is None: raise ActionGateError("completion_event is required")
+    if value is None:
+        raise ActionGateError("completion_event is required")
     event = value if isinstance(value, CompletionEvent) else CompletionEvent.from_mapping(value)
     validate_completion_event(event)
     return event
 
 
 def _approval(value: ApprovalEvent | Mapping[str, Any] | None) -> ApprovalEvent | None:
-    if value is None: return None
+    if value is None:
+        return None
     event = value if isinstance(value, ApprovalEvent) else ApprovalEvent.from_mapping(value)
     validate_approval_event(event)
     return event
@@ -179,8 +199,10 @@ def _policy_evidence(decisions: Any) -> tuple[str, ...]:
 
 
 def _rows(value: Any) -> tuple[Mapping[str, Any], ...]:
-    if not value: return ()
-    if isinstance(value, Mapping): return (value,)
+    if not value:
+        return ()
+    if isinstance(value, Mapping):
+        return (value,)
     return tuple(row for row in value if isinstance(row, Mapping))
 
 
@@ -213,7 +235,8 @@ def _text(value: Any) -> str:
 def _refs(*groups: Any) -> tuple[str, ...]:
     refs: list[str] = []
     for group in groups:
-        if group is None: continue
+        if group is None:
+            continue
         items = (group,) if isinstance(group, str) else tuple(group)
         for item in items:
             text = _text(item)

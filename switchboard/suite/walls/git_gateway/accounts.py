@@ -1,4 +1,4 @@
-"""Git Gateway account routing contract; validates identity evidence without IO."""
+"""Validates Git account identity evidence; never calls git, gh, network, or filesystem."""
 
 from __future__ import annotations
 
