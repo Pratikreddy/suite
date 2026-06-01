@@ -8,6 +8,8 @@ __pycache__/
 node_modules/
 dist/
 build/
+**/.local-runtime/
+**/.ssh/
 *.mp4
 *.mov
 *.m4a
@@ -20,3 +22,8 @@ build/
 *.gif
 *.env
 .env*
+*.pem
+*.key
+*.p12
+*.crt
+*.cert
