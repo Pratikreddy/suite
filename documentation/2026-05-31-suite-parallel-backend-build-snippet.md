@@ -456,3 +456,13 @@ Reviewers should reject a future implementation commit if any answer is missing.
 ## 9. Exact handoff instruction
 
 Codex will implement and test locally after Phase 1. GPT Pro should review future commits only. Claude/GPT may plan, critique, and approve/reject; they must not silently become builders in this backend phase lane. Current UIs remain frozen and may be rebuilt later by Claude UI agents after backend contracts are stable.
+
+## 10. 2026-06-01 Round 2 Fix Notes
+
+- `85c7e76` hardened G5/private-source approvals because the first-pass reviewers found partial approval-shaped mappings could unlock private/raw context. Source policy and context assembly now require full `ApprovalEvent` validation.
+- `0693ff6` rejects duplicate completion and approval ids before old Switchboard task rows are projected, because dict indexing was silently overwriting duplicate event ids.
+- `c13b9d3` aligns `task-list.json` metadata with `task-list.md`, because the JSON companion was hashing empty events while the Markdown projection hashed real inputs.
+- `a58e1f8` refreshes registry truth: 22 code-backed brics plus 1 branch event, computed `depends_on`, `used_by`, and data-flow edges, and no product-code row without evidence path.
+- `ce7bf47` adds namespace and cross-root integration tests so Agent Ops, Palimpsest, and Switchboard reuse shared `suite.*` contracts without duplicate module paths.
+- `32420c1` trims `git_gateway/accounts.py` to exactly 250 lines to keep the bloat guard active before second review.
+- Verification after the fixes: Agent Ops 12 passed, Palimpsest 47 passed, Switchboard 95 passed, full clean-layout suite 154 passed. Old-remnant smoke covered ChatGPT export metadata, Desktop meeting video ref, Twit manifest ref, local twit repo pull-package metadata, and old task-ledger sample rows without committing raw payloads.
