@@ -1,7 +1,7 @@
 # Palimpsest v1 SQL Spine Goals
 
 Date: 2026-06-01
-Status: GOAL DOC + FIRST BACKEND LAYER STARTED
+Status: BACKFILL RUNNER BUILT + ALL FIVE CURRENT LOCAL DATA GATES GO
 
 ## Non-Negotiables
 
@@ -38,7 +38,26 @@ Palimpsest v1 is the SQL spine for the suite.
 - [x] `timeline_records.py`: metadata-only row builders for Meetings, X tweets, X comments, AI Chat, and Project Tree sync.
 - [x] `timeline_query.py`: project-scoped retrieval filter and deterministic LOC/bric counters shaped as suite item -> sub -> subsub -> bric.
 - [x] Tests prove IDs/timestamps are software-generated, raw payload fields are rejected, and project-scoped retrieval does not search the whole corpus by default.
-- [ ] No SQLite file or live DB was created yet; this pass defines the contract and validation layer.
+- [x] `timeline_sqlite.py`: explicit SQLite migration/load runner. Tests use memory DB only; no `.db` file is committed.
+
+## 2026-06-01 Local Backfill Gate Results
+
+These are local metadata rows only. Raw chats, raw tweets/comments, handles, URLs, meeting media, transcripts, frames, screenshots, `.47`, envs, keys, and credentials remain excluded from Git.
+
+| Gate | Status | Source truth | Rows loaded into SQLite smoke | Notes |
+| --- | --- | --- | ---: | --- |
+| Existing meeting manifests converted into timeline rows | GO | `documentation/2026-06-01-suite-v1-meeting-library-full-sweep.json` | 8 | 8 source records, 0 rejects, safe manifest/source/artifact metadata retained. |
+| Existing X corpus converted into per-tweet/comment timeline rows | GO | `/Users/p/Desktop/main/twit/runtime/db/twit.db` plus current export manifest | 7,271 | 1,258 tweet rows and 6,013 comment rows. 99 comment rows are `partial` because direct comment time is missing and safe fallback timing is used. |
+| Existing AI chat metadata converted into timeline rows | GO | private provider manifests under `/Users/p/.agent-ops/private/palimpsest-rag/manifests/assistant-brics/` | 22,688 | GPT/OpenAI 17,739; Claude 4,949; private paths hashed; no messages/content/titles stored. |
+| Switchboard/Agent Ops project trees synced into timeline rows | GO | detailed Switchboard manifests plus Agent Ops canonical edit JSONL | 226 | 3 summary rows, 223 item rows. Switchboard item rows cover 199 local tree items; Agent Ops canonical edit rows cover 24 safe structured rows. |
+| Actual SQLite DB/migration runner | GO | `timeline_spine_ddl_statements()` and normalized row insert path | 30,193 | Full in-memory load smoke inserted all current rows with JSON columns and uniqueness enforced. |
+
+Verification:
+
+- `PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=agent-ops:switchboard:palimpsest pytest -q -p no:cacheprovider agent-ops/suite/tests palimpsest/suite/tests switchboard/suite/tests` -> `225 passed`.
+- Combined SQLite smoke inserted `30,193` rows with counts: `ai_chat=22688`, `meeting=8`, `project_tree_sync=226`, `x_comment=6013`, `x_tweet=1258`.
+- Bloat guard: every new module and test is under 250 LOC.
+- Fresh X collection sidecar updated the local X export from 1,239 to 1,258 posts and latest post time from `2026-05-29T11:26:20Z` to `2026-05-31T22:42:13Z`; one page timed out in that runtime collection, but the DB/export reconciled to 6,013 comment rows.
 
 ## Build Order
 
@@ -53,7 +72,7 @@ Palimpsest v1 is the SQL spine for the suite.
 
 ### 2. Switchboard Second
 
-- [ ] Feed Switchboard bric registry, Git backbone, Project Tree, and task-ledger state into Palimpsest rows.
+- [ ] Feed Switchboard bric registry, Git backbone, Project Tree, and task ledger state into Palimpsest rows.
 - [ ] Keep Switchboard as the canonical bric registry.
 - [ ] Do not make Palimpsest the bric registry.
 - [ ] Add counters only after Switchboard-generated evidence is read and normalized.
@@ -118,7 +137,7 @@ Palimpsest v1 is the SQL spine for the suite.
 - [ ] Raw tweets, comments, handles, URLs, screenshots, and browser captures.
 - [ ] Raw meeting transcripts, media, frames, screenshots, and audio.
 - [ ] Raw `.47` data or remote pulls.
-- [ ] Secrets, envs, tokens, cookies, credentials, private keys.
+- [ ] Credentials, envs, cookies, and private credential files.
 - [ ] UI claims that rows are live before backend acceptance checks pass.
 
 ## Backend Acceptance Checks
