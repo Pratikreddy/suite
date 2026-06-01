@@ -24,6 +24,9 @@ The clean release branch uses only four top-level roots: `documentation/`, `agen
 - The top-level `pytest.ini` workaround was removed because the clean branch rule permits only `.git`, `.gitignore`, `documentation`, `agent-ops`, `palimpsest`, and `switchboard`. The canonical test command stays explicit: `PYTHONPATH=agent-ops:switchboard:palimpsest pytest -q -p no:cacheprovider`.
 - Final reviewer context is now consolidated in `documentation/2026-06-01-suite-v1-final-reviewer-packet.md`. Raw chat/private notes are referenced by local paths only, not copied into the repo.
 - Current local verification after the closeout fix: Agent Ops `11 passed`, Palimpsest `46 passed`, Switchboard `91 passed`, root total `148 passed`.
+- All future reviewer/agent handoffs from this lane must be checklist style: exact repo/branch/worktree, allowed evidence, do-not-touch rules, tests to run, expected output, and stop conditions.
+- Old-vs-new smoke comparison now lives in `documentation/2026-06-01-suite-v1-old-new-smoke-addendum.md`; it covers Palimpsest meeting metadata, Agent Ops canonical edit projection, and Switchboard pull storage.
+- `.47` target wording is explicit: Agent Ops plus Switchboard. Palimpsest remains source/memory unless Pratik promotes it.
 
 ### Active Task List
 

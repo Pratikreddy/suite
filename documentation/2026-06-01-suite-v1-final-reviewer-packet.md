@@ -10,8 +10,10 @@ Prepared: 2026-06-01 IST
 - Intended GitHub target: `Pratikreddy/suite` only. Do not review or push `pratikreddy9/suite`.
 - Clean top-level layout rule: only `.git`, `.gitignore`, `documentation`, `agent-ops`, `palimpsest`, and `switchboard`.
 - Current release shape: Agent Ops v1, Palimpsest v1, Switchboard v2 backend candidate.
+- Version boundary: old Agent Ops and Palimpsest roots used during this build are version-0 evidence/tool roots; Switchboard is moving to v2 because its development started earlier.
 - UI status: frozen. No UI work is approved until backend review passes.
 - Private data status: raw private notes, raw chat transcripts, audio/video, and secrets are not committed.
+- Old-vs-new smoke addendum: `documentation/2026-06-01-suite-v1-old-new-smoke-addendum.md`
 
 ## Repo / Branch / Account Routing
 
@@ -176,7 +178,7 @@ Not done in this backend pass:
 - Claude review.
 - GPT Pro review.
 - Frontend/UI rebuild.
-- `.47` deployment proof.
+- `.47` deployment proof for Agent Ops plus Switchboard.
 - Full old-data migration into active truth.
 - Approval backfill for old Agent Ops/Switchboard completed rows.
 - Palimpsest dedicated meeting metadata adapter.
@@ -184,6 +186,23 @@ Not done in this backend pass:
 - Human deletion of old repos or old local archives.
 
 The old suite can be retired only after representative old data imports, human tests, Claude review, and GPT Pro review all pass.
+
+## Old vs New Smoke Addendum
+
+Before scoring, reviewers should also read `documentation/2026-06-01-suite-v1-old-new-smoke-addendum.md`.
+
+That addendum compares three concrete old/new behaviors:
+
+- Palimpsest meeting metadata: old extraction artifacts vs new source/ref/reconciliation metadata.
+- Agent Ops canonical edit: old canonical log dry-run vs new typed work/approval records and generated projections.
+- Switchboard pull storage: old per-file bundle/history shape vs new Git Gateway sync package with `no_downstream_write=true`.
+
+Reviewer interpretation:
+
+- Passing unit tests is not enough.
+- The backend should be smaller, cleaner, and more software-owned than the old roots.
+- The risk is not merely bloat; the risk is losing old data migration paths, approval history, or `.47` deployment hooks.
+- `.47` package shape should be Agent Ops plus Switchboard. Palimpsest remains source/memory/input infrastructure unless explicitly promoted by Pratik.
 
 ## Privacy And Raw Data Exclusions
 
@@ -210,6 +229,7 @@ Allowed evidence form:
 The full current Codex chat is not committed into this repo. It is referenced by local Codex session JSONL so a private reviewer with machine access can inspect it if explicitly allowed:
 
 - Main thread JSONL: `/Users/p/.codex/sessions/2026/05/31/rollout-2026-05-31T09-05-12-019e7c19-957e-74d1-92ea-359e1780de06.jsonl`
+- Prior Pro-builder orchestration thread: `/Users/p/.codex/sessions/2026/05/31/rollout-2026-05-31T15-29-58-019e7d79-dc3c-7540-9cdb-c5db076ee985.jsonl`
 
 Known subagent/session refs from this closeout cycle:
 
@@ -217,6 +237,8 @@ Known subagent/session refs from this closeout cycle:
 - Switchboard old-data audit: `/Users/p/.codex/sessions/2026/06/01/rollout-2026-06-01T07-43-48-019e80f5-6c4d-74e0-88a3-0577e3211bf6.jsonl`
 - Palimpsest old-data audit: `/Users/p/.codex/sessions/2026/06/01/rollout-2026-06-01T07-43-48-019e80f5-6b60-71b0-aa78-066665c97ace.jsonl`
 - Final doc-gap agent: `019e810e-dd52-70e0-b989-3e6206e80e98`
+- LOC-gap checker: `019e8118-2f65-76a2-bc1b-10058c16243f`
+- Old-vs-new roundup agent: `019e8122-5ab3-7380-a3e7-b6c5ec007087`
 
 Reviewer instruction: use these paths only as private local references. Do not paste raw chat into repo docs or prompts unless the user explicitly exports and attaches it for a private review run.
 
@@ -229,7 +251,9 @@ Scope:
 - Backend only.
 - No UI work.
 - Agent Ops v1, Palimpsest v1, Switchboard v2.
+- `.47` target is Agent Ops plus Switchboard; Palimpsest is source/memory unless explicitly promoted.
 - Review the plan docs, registry evidence, task rows, tests, and the final reviewer packet.
+- Review the old-vs-new smoke addendum.
 - Verify all 23 backend brics are registered, tested, and still cleanly separated by owner.
 
 Critical checks:
@@ -240,6 +264,7 @@ Critical checks:
 - Phase 4 Switchboard: control state must be evidence/state only, not hidden agent autonomy; APIs should be thin adapters, not a new god backend.
 - Bloat: flag any module over the intended responsibility boundary, any generated data treated as code, and any duplicate metadata system.
 - Migration: old rows should either migrate with approval proof or reject with reason.
+- Old-vs-new smoke: verify storage shape, timestamp behavior, generated-data treatment, and whether metadata is code-owned rather than agent-written.
 
 Return:
 
@@ -257,6 +282,7 @@ You are reviewing the private `Pratikreddy/suite` repo, branch `suite-v1`, as th
 Read these first:
 
 - `documentation/2026-06-01-suite-v1-final-reviewer-packet.md`
+- `documentation/2026-06-01-suite-v1-old-new-smoke-addendum.md`
 - `documentation/2026-05-31-suite-parallel-backend-build-snippet.md`
 - `documentation/2026-05-31-suite-blank-slate-refactor-plan.md`
 - `documentation/2026-06-01-suite-backend-testing-team-audit.md`
@@ -271,6 +297,8 @@ Review goals:
 - Check whether this version is software-reliant for counts, projections, gates, hashes, and registry facts instead of agent-written truth.
 - Check whether old data migration is proof-backed enough for human tests, especially old task ledgers and Palimpsest source records.
 - Check whether `.47` can receive Switchboard-only runtime later without dragging old Agent Ops/Palimpsest product code.
+- Update `.47` expectation: Agent Ops plus Switchboard should go to `.47`; Palimpsest stays source/memory unless explicitly promoted.
+- Check the three old-vs-new smoke tests for storage bloat, timestamp handling, and code-owned metadata.
 
 Known facts:
 
