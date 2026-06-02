@@ -8,6 +8,7 @@ Generated: 2026-06-01 IST
 - UI planning can start for rows marked `GO` or `GO_WITH_HOLDS`, but held payloads must stay visibly gated.
 - Rows marked `HOLD` need import/code/policy work before UI can present them as live.
 - Old brics are not migrated as truth. They are obsolete evidence or lineage refs.
+- Brickboard active items are only `switchboard/switchboard/evidence/brick-registry.json.bricks` from Suite v1. Project Trees, runtime inventory, old registries, and import candidates render outside Brickboard as HOLD/lineage metadata unless promoted by a Suite v1 bric.
 - Raw media, raw transcripts, raw notes, raw chats, envs, keys, and `.47` material stay out of Git.
 - No more agents should be spawned in this clogged thread except a final verifier if explicitly needed.
 
@@ -29,7 +30,7 @@ Generated: 2026-06-01 IST
 | --- | --- | --- | --- | --- | --- |
 | Switchboard Pull Bundles | bundle creation, checksums, diffs, exposure/leak findings, backup bridge | old API/code exists; old pull history has no active bundle rows | metadata imported: old history has 0 real bundles; dry-run lane shape has 2 blocked runs, 136 files/run, 115 unresolved exposure findings/run | GO_WITH_HOLDS for lane shape and dry-run metadata | real bundle history remains HOLD because old history has 0 real bundles |
 | Switchboard Project Trees | per-project trees, services, workspaces, servers, project manifests | old manifests have services, servers, projects, workspaces, envs | redacted local metadata imported: 4 workspaces, 18 services, 4 servers, 14 projects, 9 environments; summary manifest only | GO_WITH_HOLDS for redacted local metadata | `.47`, live remote verification, env/host/user/command bodies remain HOLD |
-| Switchboard Brickboard | Bric Board, bric registry, current brics, evidence, done/green/stale | old brics are obsolete; old registry should not become truth | current Suite v1 registry is imported: 24 rows, 23 code-backed, 0 stale | GO | old bric rows stay lineage/reject only |
+| Switchboard Brickboard | Bric Board, bric registry, current brics, evidence, done/green/stale | old brics are obsolete; old registry should not become truth | current Suite v1 registry is imported: 32 rows, 31 code-backed, 1 branch event, 0 stale, 0 candidates | GO | old bric rows stay lineage/reject only |
 | Switchboard Hooks Record | human record, agent side record, prompt dump tagging, session records, hook history | old hooks registry and hook files exist locally | safe metadata imported: hook counts, event counts, prompt-label counts, refs/hashes only | GO_WITH_HOLDS for safe metadata | raw prompts/session payloads/live ingest remain HOLD |
 | Switchboard Hooks Ingest | inject context, RAG summaries, source refs, GPT/Claude/Codex session refs | old hook runtime exists; old prompt/context records are not imported | safe metadata imported: hook contract names/counts, booleans, source refs; no prompt bodies | GO_WITH_HOLDS for safe metadata | raw/session/live ingest and prompt injection remain HOLD |
 | Switchboard Canonical Editor | one editor, inspect, validate, dry-run, apply, timestamps, generated projections | old tool existed in Agent Ops; old edit log safe-indexed | v1 canonical edit path exists and tests pass | GO for new edits; HOLD for old log migration | import old canonical edit log as refs/work items |

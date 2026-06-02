@@ -52,9 +52,13 @@ This is the only product-code fix in this closeout pass.
 
 - Registry file: `switchboard/switchboard/evidence/brick-registry.json`
 - Source task file: `switchboard/switchboard/local/tasks-completed.md`
-- Registered backend brics: 23
-- Done brics: 23
+- Current registry rows: 32
+- Registered/code-backed Suite v1 brics: 31
+- Branch-event row: 1
+- Done rows: 32
+- Candidate rows: 0
 - Stale brics in this release registry: 0
+- Brickboard active items are only current Suite v1 rows from `brick-registry.json.bricks`; old registries, Project Trees, runtime inventory, and import candidates stay outside Brickboard unless promoted by a Suite v1 bric.
 - Phase 2: P2-B01 through P2-B06 Git Gateway brics.
 - Phase 3: P3-B01 through P3-B07 Palimpsest source/privacy/migration brics.
 - Phase 4: P4-B01 through P4-B08 Switchboard control/compatibility brics.
@@ -254,7 +258,8 @@ Scope:
 - `.47` target is Agent Ops plus Switchboard; Palimpsest is source/memory unless explicitly promoted.
 - Review the plan docs, registry evidence, task rows, tests, and the final reviewer packet.
 - Review the old-vs-new smoke addendum.
-- Verify all 23 backend brics are registered, tested, and still cleanly separated by owner.
+- Verify all 32 current registry rows are Suite v1 only: 31 registered/code-backed Suite v1 brics plus 1 branch event, with no old/external/project inventory rows promoted into Brickboard.
+- Verify Brickboard renders only `switchboard/switchboard/evidence/brick-registry.json.bricks`; Project Trees, runtime inventory, old registries, and import candidates must stay outside Brickboard as HOLD/lineage metadata unless promoted by a Suite v1 bric.
 
 Critical checks:
 
@@ -303,7 +308,8 @@ Review goals:
 Known facts:
 
 - Current local root test command passes: `148 passed`.
-- Registry claims 23/23 backend brics done.
+- Registry claims 32 current rows done: 31 registered/code-backed Suite v1 brics plus 1 branch event; stale=0 and candidates=0.
+- Brickboard active scope is Suite v1 brics only; old registries/project inventory/import candidates are not active Brickboard items.
 - Old full migration is not done.
 - `.47` deploy proof is not done.
 - UI rebuild is not started.

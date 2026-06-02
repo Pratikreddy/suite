@@ -7,6 +7,7 @@ Generated: 2026-06-01 IST
 - Scope: UI-planner truth state from local import files only.
 - Status rule: `GO_WITH_HOLDS` means metadata/ref/count UI is allowed; raw payloads, live remote proof, promoted records, and final policy decisions remain held.
 - Git policy: no raw notes, chats, tweets, transcripts, media, session payloads, envs, keys, cookies, tokens, or `.47` remote material are imported here.
+- Brickboard active items are only current Suite v1 rows from `switchboard/switchboard/evidence/brick-registry.json.bricks`. Old registries, Project Trees, runtime inventory, and import candidates stay outside Brickboard unless promoted by a Suite v1 bric.
 
 ## Feature Rollup
 
@@ -23,7 +24,7 @@ Generated: 2026-06-01 IST
 | Switchboard Hooks Record | `imports/2026-06-01-switchboard-hooks-brickboard-import.json` | GO_WITH_HOLDS | 5 registered hook brics; 5 dashboard hooks; 4 Agent Ops mirror hooks; 5,045 timeline events; 109 context packets; prompt label counts imported | raw prompt text and session payloads |
 | Switchboard Hooks Ingest | `imports/2026-06-01-switchboard-hooks-brickboard-import.json` | GO_WITH_HOLDS | 5 hook contract names; 4 budget tiers; direct hook/CLI prompt/CLI fallback/Desktop hook booleans indexed | live ingest, prompt injection, raw/session payloads |
 | Switchboard Pull Bundles | `imports/2026-06-01-switchboard-pull-git-import.json` | GO_WITH_HOLDS | 4 old evidence files; 0 real old bundles; 2 blocked dry-runs; 136 included files/run; 115 unresolved exposure findings/run; 5 Suite v2 refs | real bundle history, exposure details, commit/push/PR/.47 execution |
-| Switchboard Brickboard | `imports/2026-06-01-switchboard-hooks-brickboard-import.json` | GO_WITH_HOLDS | 24 current Suite brics; 23 registered/code-backed; 36 dependency/data-flow/used-by edges; 24 timeline rows; old 254 dashboard + 371 Agent Ops rows lineage-only | old bric row promotion |
+| Switchboard Brickboard | `imports/2026-06-01-switchboard-hooks-brickboard-import.json` | GO_WITH_HOLDS | 32 current Suite v1 rows; 31 registered/code-backed; 1 branch event; 45 dependency/data-flow/used-by edges; 32 timeline rows; old 254 dashboard + 371 Agent Ops rows lineage-only | old bric row promotion |
 | Agent Ops manager files | `imports/2026-06-01-agent-ops-manager-files-import.json` | GO_WITH_HOLDS | 4 features indexed; 314 intake rows; 97 bric mirror rows; 5 research rows; 13 mistake entries; 2 insultbench lanes | old row bodies, raw Pratik words, archive packet bodies, dataset/scanner promotion |
 | Agent Ops Canonical Editor | `imports/2026-06-01-agent-ops-canonical-agent-chrome-import.json` | GO_WITH_HOLDS | 24 old JSONL rows; 42 targets; 6 completed-task refs; tool/source refs hashed | JSONL payload promotion into typed records |
 | Agent Ops Talk to Agent | `imports/2026-06-01-agent-ops-canonical-agent-chrome-import.json` | GO_WITH_HOLDS | 1 plan ref; 1 notes-source ref; 4 planned bricks; 0 live round trips proven | agent round-trip proof and promoted skill bric |

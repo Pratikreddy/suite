@@ -69,7 +69,7 @@ Palimpsest bottom line: metadata/ref/count views are ready under `GO_WITH_HOLDS`
 | Pull-bundle/Git Gateway sync | old API has pull/git endpoints; old history has 0 bundles; dry-run evidence has 2 blocked runs | sync transaction, `no_downstream_write=true`, dry-run metadata refs | GO_WITH_HOLDS / lane metadata transferred | real bundle history remains HOLD because old history has 0 real bundles |
 | Account routing | scattered old evidence; old dashboard remotes differ | account contract and validation | smoke-tested | live preflight record before writes |
 | Commit/push/PR lane | old direct action endpoints | validation-only commit lane and human gates | smoke-tested | future release transaction runner |
-| Current bric registry | old registry 254 brics plus 2 candidates | new registry has 24 rows, 23 code-backed brics, 0 stale | transferred | none for current backend registry |
+| Current bric registry | old registry 254 brics plus 2 candidates | new registry has 32 rows, 31 code-backed brics, 1 branch event, 0 stale, 0 candidates; Brickboard active items are Suite v1 `brick-registry.json.bricks` only | transferred | none for current backend registry |
 | Obsolete old bric rows | old registry rows, old markdown bric-style rows | no active truth destination | obsolete/do-not-transfer | lineage/reject only by lane |
 | Task ledger rows | old task markdown 3,543 lines; 96 headings; 210 parseable rows | bridge exists | smoke-tested | approval-backfill policy/import |
 | Route ownership | old API 70 endpoints; old node API 23 routes | 7 route ownership keys | smoke-tested | thin runtime API shim/UI compatibility |

@@ -24,6 +24,8 @@ Full old-data import is **not done**. Local metadata import is now broad enough 
 
 The UI must not imply that all old Agent Ops, Palimpsest, or Switchboard data is already live in Suite v1. The UI should show lane status explicitly: imported, indexed, smoke-tested, blocked, obsolete.
 
+Brickboard active items are only `switchboard/switchboard/evidence/brick-registry.json.bricks` from Suite v1. Project Trees, runtime inventory, old registries, and import candidates render outside Brickboard as HOLD/lineage metadata unless promoted by a Suite v1 bric.
+
 Current import truth:
 
 - Palimpsest: all 8 local meeting manifests are imported as metadata/source refs; X, RAG/AI Chat, Timeline/Project Tree, and Lineage/Privacy/Data Health now have metadata/count/ref imports with raw payload HOLDs.
@@ -52,7 +54,7 @@ Current import truth:
 | Git Gateway transactions | old API had direct git/pull/push endpoints | transaction contract, sync lane, commit lane, human gates | smoke-tested | transaction intent/review screens with lane, operation, no-downstream-write, blocked reasons | real transaction runner remains future and human-gated |
 | Pull-bundle sync | old pull-bundle history has 0 actual bundles; dry-run evidence has 2 blocked runs | `PullBundleSyncPackage`, `no_downstream_write=true`, dry-run metadata refs | GO_WITH_HOLDS / lane shape imported | pull package lane shape, dry-run status, 0 real old bundles, blocked-run metadata | real bundle history, exposure details, live local/.47 pull proof |
 | Account routing | old account evidence scattered across Agent Ops and dashboard remotes | `accounts.py`, git-account contract | smoke-tested | preflight/account route panel showing owner/email/remote verification requirements | live preflight records before any write |
-| Current bric registry | new Suite v1 registry has 24 rows, 23 code-backed brics, 0 stale | `switchboard/evidence/brick-registry.json`, registry v2 adapter | imported | Bric Board for current Suite v1 backend brics | none for current backend brics |
+| Current bric registry | new Suite v1 registry has 32 rows, 31 code-backed brics, 1 branch event, 0 stale, 0 candidates | `switchboard/evidence/brick-registry.json`, registry v2 adapter | imported | Bric Board for current Suite v1 backend brics only | none for current backend brics |
 | Obsolete old brics | old Switchboard registry 254 brics plus candidates; old task markdown bric rows | lineage/reject only | obsolete | legacy evidence count and "do not import as truth" badge | only targeted lineage imports if reviewer approves |
 | Task ledger bridge | old task markdown and completed JSON rows | `switchboard_bridge.py`, task ledger adapter | smoke-tested/blocked | migration candidate table with accepted/rejected/missing approval columns | approval-backfill policy for old done rows |
 | Route ownership | old API 70 endpoints and node API 23 routes | 7 route ownership keys | smoke-tested | backend capability map by route family | thin runtime API shim and UI compatibility checks |
