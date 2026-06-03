@@ -8,18 +8,17 @@ Run:  /Users/p/Desktop/suite-v1-ui-venv/bin/python -m streamlit run switchboard/
 """
 
 import json
-import os
 from collections import Counter
 from datetime import date, datetime, timedelta
+from pathlib import Path
 
 import streamlit as st
 
 # ============================ ONE control block ============================
 DATA_MODE = "suite-v1-projection"
-PROJECTION = os.path.join(os.path.dirname(__file__), "..", "switchboard",
-                          "switchboard", "evidence", "project-tree-projection.json")
-BRIC_REGISTRY = os.path.join(os.path.dirname(__file__), "..", "switchboard",
-                             "switchboard", "evidence", "brick-registry.json")
+SWITCHBOARD_ROOT = Path(__file__).resolve().parents[1]
+PROJECTION = SWITCHBOARD_ROOT / "switchboard" / "evidence" / "project-tree-projection.json"
+BRIC_REGISTRY = SWITCHBOARD_ROOT / "switchboard" / "evidence" / "brick-registry.json"
 GREEN, YELLOW = "#22c55e", "#eab308"
 CARD_H = 184
 
