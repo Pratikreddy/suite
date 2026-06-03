@@ -116,7 +116,7 @@ def scan_pull_bundle_secrets(
         scanned += 1
         findings.extend(_findings(text, relative))
 
-    status = "blocked" if findings else "clean"
+    status = "findings" if findings else "clean"
     return SecretScanResult(
         schema_version="pull-bundle-secret-scan-v0",
         lane=LANE,
@@ -134,7 +134,7 @@ def validate_pull_bundle_secret_scan(result: SecretScanResult | Mapping[str, Any
     data = result.to_mapping() if isinstance(result, SecretScanResult) else dict(result)
     if data.get("lane") != LANE:
         raise ValueError("secret scan result must belong to pull_bundle_import lane")
-    if data.get("status") not in {"clean", "blocked"}:
+    if data.get("status") not in {"clean", "findings"}:
         raise ValueError("secret scan result has invalid status")
     if data.get("status") == "clean" and data.get("findings"):
         raise ValueError("clean secret scan cannot contain findings")

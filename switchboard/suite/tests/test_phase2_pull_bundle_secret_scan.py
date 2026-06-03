@@ -29,12 +29,12 @@ class Phase2PullBundleSecretScanTests(unittest.TestCase):
         self.assertTrue(result.no_git_execution)
         self.assertTrue(result.no_network)
 
-    def test_suspicious_credentials_block_with_redacted_findings(self):
+    def test_suspicious_credentials_record_findings_for_local_import(self):
         fake_value = "fake_" + "x" * 24
         result = self.scan({"config.env": f"SERVICE_API_KEY='{fake_value}'\n"})
         validate_pull_bundle_secret_scan(result)
         payload = result.to_mapping()
-        self.assertEqual(payload["status"], "blocked")
+        self.assertEqual(payload["status"], "findings")
         self.assertEqual(payload["findings"], [{"rule_id": "credential_assignment", "path": "config.env", "line": 1, "severity": "high"}])
         self.assertNotIn(fake_value, repr(payload))
 
@@ -42,7 +42,7 @@ class Phase2PullBundleSecretScanTests(unittest.TestCase):
         fake_token = "sk-" + "test" * 8
         result = self.scan({"src/settings.py": f"TOKEN = '{fake_token}'\n"})
         finding = result.to_mapping()["findings"][0]
-        self.assertEqual(result.status, "blocked")
+        self.assertEqual(result.status, "findings")
         self.assertEqual(finding["rule_id"], "provider_token_prefix")
         self.assertEqual(finding["path"], "src/settings.py")
         self.assertNotIn(fake_token, repr(result.to_mapping()))

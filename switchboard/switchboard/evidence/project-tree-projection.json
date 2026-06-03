@@ -1,0 +1,2023 @@
+{
+  "companies": [
+    {
+      "company_id": "company:excelcare",
+      "counts": {
+        "missing_service_ref_count": 0,
+        "project_count": 0,
+        "server_ref_count": 0,
+        "service_only_count": 1,
+        "service_ref_count": 1
+      },
+      "favorite_tier": "primary",
+      "legacy_workspace_id": "4",
+      "missing_service_refs": [],
+      "name": "excelcare",
+      "notes_status": "omitted",
+      "projects": [],
+      "server_refs": [],
+      "service_only_refs": [
+        {
+          "company_id": "company:excelcare",
+          "name": "excelcarechatbot",
+          "project_id": "service-only:excelcare:c",
+          "server_labels": [],
+          "service_id": "c",
+          "source_kind": "old_switchboard_service_only_ref",
+          "tags": []
+        }
+      ],
+      "service_refs": [
+        {
+          "favorite_tier": "none",
+          "name": "excelcarechatbot",
+          "service_id": "c",
+          "source_kind": "old_switchboard_service_manifest",
+          "tags": [],
+          "workspace_id": "4"
+        }
+      ],
+      "status": "hold_classification",
+      "tags": [
+        "company"
+      ]
+    },
+    {
+      "company_id": "company:p",
+      "counts": {
+        "missing_service_ref_count": 5,
+        "project_count": 4,
+        "server_ref_count": 0,
+        "service_only_count": 2,
+        "service_ref_count": 6
+      },
+      "favorite_tier": "primary",
+      "legacy_workspace_id": "1",
+      "missing_service_refs": [
+        {
+          "project_id": "project:p:palimpsest-reservoir",
+          "reason": "missing_service_manifest",
+          "service_id": "gmail-day-to-day"
+        },
+        {
+          "project_id": "project:p:palimpsest-reservoir",
+          "reason": "missing_service_manifest",
+          "service_id": "gmail-finance"
+        },
+        {
+          "project_id": "project:p:palimpsest-reservoir",
+          "reason": "missing_service_manifest",
+          "service_id": "google-drive-metadata"
+        },
+        {
+          "project_id": "project:p:union-bank-finance",
+          "reason": "missing_service_manifest",
+          "service_id": "unionbank-service"
+        },
+        {
+          "project_id": "project:p:080-clothing",
+          "reason": "missing_service_manifest",
+          "service_id": "080-clothing"
+        }
+      ],
+      "name": "P",
+      "notes_status": "omitted",
+      "projects": [
+        {
+          "company_id": "company:p",
+          "legacy_project_id": "080_clothing_project",
+          "name": "080 Clothing",
+          "notes_status": "omitted",
+          "project_id": "project:p:080-clothing",
+          "server_labels": [],
+          "service_ids": [
+            "080-clothing"
+          ],
+          "source_kind": "old_switchboard_project_manifest",
+          "tags": [
+            "080",
+            "clothing",
+            "mixed-project",
+            "machines",
+            "parked-placeholder",
+            "missing-service-ref"
+          ]
+        },
+        {
+          "company_id": "company:p",
+          "legacy_project_id": "agent_ops_project",
+          "name": "Agent Ops",
+          "notes_status": "omitted",
+          "project_id": "project:p:agent-ops",
+          "server_labels": [],
+          "service_ids": [
+            "agent-ops"
+          ],
+          "source_kind": "old_switchboard_project_manifest",
+          "tags": [
+            "agent-management",
+            "projection-sync"
+          ]
+        },
+        {
+          "company_id": "company:p",
+          "legacy_project_id": "palimpsest_reservoir_project",
+          "name": "Palimpsest Reservoir",
+          "notes_status": "omitted",
+          "project_id": "project:p:palimpsest-reservoir",
+          "server_labels": [],
+          "service_ids": [
+            "palimpsest",
+            "x-collector",
+            "gmail-day-to-day",
+            "gmail-finance",
+            "google-drive-metadata"
+          ],
+          "source_kind": "old_switchboard_project_manifest",
+          "tags": [
+            "palimpsest",
+            "source-lanes",
+            "private-data",
+            "parked-placeholders",
+            "missing-service-refs"
+          ]
+        },
+        {
+          "company_id": "company:p",
+          "legacy_project_id": "unionbank_finance_project",
+          "name": "Union Bank Finance",
+          "notes_status": "omitted",
+          "project_id": "project:p:union-bank-finance",
+          "server_labels": [],
+          "service_ids": [
+            "unionbank-service",
+            "finance"
+          ],
+          "source_kind": "old_switchboard_project_manifest",
+          "tags": [
+            "finance",
+            "sensitive_candidate",
+            "palimpsest-source",
+            "parked-placeholder",
+            "missing-service-ref"
+          ]
+        }
+      ],
+      "server_refs": [],
+      "service_only_refs": [
+        {
+          "company_id": "company:p",
+          "name": "switchboard",
+          "project_id": "service-only:p:switch",
+          "server_labels": [],
+          "service_id": "switch",
+          "source_kind": "old_switchboard_service_only_ref",
+          "tags": []
+        },
+        {
+          "company_id": "company:p",
+          "name": "sys_docs",
+          "project_id": "service-only:p:syspriv",
+          "server_labels": [],
+          "service_id": "syspriv",
+          "source_kind": "old_switchboard_service_only_ref",
+          "tags": []
+        }
+      ],
+      "service_refs": [
+        {
+          "favorite_tier": "none",
+          "name": "switchboard",
+          "service_id": "switch",
+          "source_kind": "old_switchboard_service_manifest",
+          "tags": [],
+          "workspace_id": "1"
+        },
+        {
+          "favorite_tier": "none",
+          "name": "financedash",
+          "service_id": "finance",
+          "source_kind": "old_switchboard_service_manifest",
+          "tags": [],
+          "workspace_id": "1"
+        },
+        {
+          "favorite_tier": "none",
+          "name": "sys_docs",
+          "service_id": "syspriv",
+          "source_kind": "old_switchboard_service_manifest",
+          "tags": [],
+          "workspace_id": "1"
+        },
+        {
+          "favorite_tier": "secondary",
+          "name": "Agent Ops",
+          "service_id": "agent-ops",
+          "source_kind": "old_switchboard_service_manifest",
+          "tags": [
+            "agent-management",
+            "switchboard",
+            "palimpsest",
+            "projection-sync"
+          ],
+          "workspace_id": "1"
+        },
+        {
+          "favorite_tier": "primary",
+          "name": "Palimpsest",
+          "service_id": "palimpsest",
+          "source_kind": "old_switchboard_service_manifest",
+          "tags": [
+            "palimpsest",
+            "reservoir",
+            "personal-data",
+            "projection-sync"
+          ],
+          "workspace_id": "1"
+        },
+        {
+          "favorite_tier": "secondary",
+          "name": "X Collector",
+          "service_id": "x-collector",
+          "source_kind": "old_switchboard_service_manifest",
+          "tags": [
+            "palimpsest-source",
+            "x",
+            "twitter",
+            "local-private"
+          ],
+          "workspace_id": "1"
+        }
+      ],
+      "status": "active",
+      "tags": [
+        "company",
+        "personal-systems",
+        "palimpsest",
+        "switchboard"
+      ]
+    },
+    {
+      "company_id": "company:pesu",
+      "counts": {
+        "missing_service_ref_count": 1,
+        "project_count": 9,
+        "server_ref_count": 2,
+        "service_only_count": 1,
+        "service_ref_count": 9
+      },
+      "favorite_tier": "primary",
+      "legacy_workspace_id": "pesu",
+      "missing_service_refs": [
+        {
+          "project_id": "project:pesu:rag",
+          "reason": "missing_service_manifest",
+          "service_id": "rag"
+        }
+      ],
+      "name": "PESU",
+      "notes_status": "omitted",
+      "projects": [
+        {
+          "company_id": "company:pesu",
+          "legacy_project_id": "adminchat_project",
+          "name": "adminchat",
+          "notes_status": "omitted",
+          "project_id": "project:pesu:adminchat",
+          "server_labels": [
+            "local",
+            ".47"
+          ],
+          "service_ids": [
+            "adminchat"
+          ],
+          "source_kind": "old_switchboard_project_manifest",
+          "tags": [
+            "pesu",
+            "runtime"
+          ]
+        },
+        {
+          "company_id": "company:pesu",
+          "legacy_project_id": "aichat_project",
+          "name": "aichat",
+          "notes_status": "omitted",
+          "project_id": "project:pesu:aichat",
+          "server_labels": [
+            "local",
+            ".47"
+          ],
+          "service_ids": [
+            "aichat"
+          ],
+          "source_kind": "old_switchboard_project_manifest",
+          "tags": [
+            "pesu",
+            "runtime"
+          ]
+        },
+        {
+          "company_id": "company:pesu",
+          "legacy_project_id": "aichat_ingestion_project",
+          "name": "aichat_ingestion",
+          "notes_status": "omitted",
+          "project_id": "project:pesu:aichat-ingestion",
+          "server_labels": [
+            "local",
+            ".47"
+          ],
+          "service_ids": [
+            "aichat_ingestion"
+          ],
+          "source_kind": "old_switchboard_project_manifest",
+          "tags": [
+            "pesu",
+            "runtime",
+            "ingestion"
+          ]
+        },
+        {
+          "company_id": "company:pesu",
+          "legacy_project_id": "aichat_test_project",
+          "name": "aichat_test",
+          "notes_status": "omitted",
+          "project_id": "project:pesu:aichat-test",
+          "server_labels": [
+            "local",
+            ".47"
+          ],
+          "service_ids": [
+            "aichat_test"
+          ],
+          "source_kind": "old_switchboard_project_manifest",
+          "tags": [
+            "pesu",
+            "runtime"
+          ]
+        },
+        {
+          "company_id": "company:pesu",
+          "legacy_project_id": "compareanswers_project",
+          "name": "compareanswers",
+          "notes_status": "omitted",
+          "project_id": "project:pesu:compareanswers",
+          "server_labels": [
+            "local",
+            ".47"
+          ],
+          "service_ids": [
+            "compareanswers"
+          ],
+          "source_kind": "old_switchboard_project_manifest",
+          "tags": [
+            "pesu",
+            "runtime"
+          ]
+        },
+        {
+          "company_id": "company:pesu",
+          "legacy_project_id": "emailagent_project",
+          "name": "emailagent",
+          "notes_status": "omitted",
+          "project_id": "project:pesu:emailagent",
+          "server_labels": [
+            "local",
+            ".47"
+          ],
+          "service_ids": [
+            "emailagent"
+          ],
+          "source_kind": "old_switchboard_project_manifest",
+          "tags": [
+            "pesu",
+            "runtime"
+          ]
+        },
+        {
+          "company_id": "company:pesu",
+          "legacy_project_id": "ingest_service_project",
+          "name": "process documents",
+          "notes_status": "omitted",
+          "project_id": "project:pesu:process-documents",
+          "server_labels": [
+            "local",
+            ".47"
+          ],
+          "service_ids": [
+            "ingest_service"
+          ],
+          "source_kind": "old_switchboard_project_manifest",
+          "tags": [
+            "pesu",
+            "runtime"
+          ]
+        },
+        {
+          "company_id": "company:pesu",
+          "legacy_project_id": "rag_project",
+          "name": "RAG",
+          "notes_status": "omitted",
+          "project_id": "project:pesu:rag",
+          "server_labels": [
+            "local",
+            ".47"
+          ],
+          "service_ids": [
+            "rag"
+          ],
+          "source_kind": "old_switchboard_project_manifest",
+          "tags": [
+            "pesu",
+            "runtime"
+          ]
+        },
+        {
+          "company_id": "company:pesu",
+          "legacy_project_id": "sys_docs_project",
+          "name": "sys_docs",
+          "notes_status": "omitted",
+          "project_id": "project:pesu:sys-docs",
+          "server_labels": [
+            "local",
+            ".47"
+          ],
+          "service_ids": [
+            "sys_docs"
+          ],
+          "source_kind": "old_switchboard_project_manifest",
+          "tags": [
+            "pesu",
+            "runtime"
+          ]
+        }
+      ],
+      "server_refs": [
+        {
+          "display_label": "local",
+          "raw_host_redacted": true,
+          "role": "local",
+          "server_id": "local_mac",
+          "vpn_required": false
+        },
+        {
+          "display_label": ".47",
+          "raw_host_redacted": true,
+          "role": "dev",
+          "server_id": "pesu_dev_47",
+          "vpn_required": true
+        }
+      ],
+      "service_only_refs": [
+        {
+          "company_id": "company:pesu",
+          "name": "adaptivelearning",
+          "project_id": "service-only:pesu:adaptive",
+          "server_labels": [
+            "local",
+            ".47"
+          ],
+          "service_id": "adaptive",
+          "source_kind": "old_switchboard_service_only_ref",
+          "tags": []
+        }
+      ],
+      "service_refs": [
+        {
+          "favorite_tier": "none",
+          "name": "aichat",
+          "service_id": "aichat",
+          "source_kind": "old_switchboard_service_manifest",
+          "tags": [],
+          "workspace_id": "pesu"
+        },
+        {
+          "favorite_tier": "none",
+          "name": "sys_docs",
+          "service_id": "sys_docs",
+          "source_kind": "old_switchboard_service_manifest",
+          "tags": [],
+          "workspace_id": "pesu"
+        },
+        {
+          "favorite_tier": "none",
+          "name": "emailagent",
+          "service_id": "emailagent",
+          "source_kind": "old_switchboard_service_manifest",
+          "tags": [
+            "pesu"
+          ],
+          "workspace_id": "pesu"
+        },
+        {
+          "favorite_tier": "none",
+          "name": "compareanswers",
+          "service_id": "compareanswers",
+          "source_kind": "old_switchboard_service_manifest",
+          "tags": [
+            "pesu"
+          ],
+          "workspace_id": "pesu"
+        },
+        {
+          "favorite_tier": "none",
+          "name": "aichat_test",
+          "service_id": "aichat_test",
+          "source_kind": "old_switchboard_service_manifest",
+          "tags": [
+            "pesu"
+          ],
+          "workspace_id": "pesu"
+        },
+        {
+          "favorite_tier": "none",
+          "name": "process documents",
+          "service_id": "ingest_service",
+          "source_kind": "old_switchboard_service_manifest",
+          "tags": [
+            "pesu"
+          ],
+          "workspace_id": "pesu"
+        },
+        {
+          "favorite_tier": "none",
+          "name": "adminchat",
+          "service_id": "adminchat",
+          "source_kind": "old_switchboard_service_manifest",
+          "tags": [
+            "pesu"
+          ],
+          "workspace_id": "pesu"
+        },
+        {
+          "favorite_tier": "none",
+          "name": "aichat_ingestion",
+          "service_id": "aichat_ingestion",
+          "source_kind": "old_switchboard_service_manifest",
+          "tags": [
+            "pesu",
+            "ingestion"
+          ],
+          "workspace_id": "pesu"
+        },
+        {
+          "favorite_tier": "none",
+          "name": "adaptivelearning",
+          "service_id": "adaptive",
+          "source_kind": "old_switchboard_service_manifest",
+          "tags": [],
+          "workspace_id": "pesu"
+        }
+      ],
+      "status": "active",
+      "tags": [
+        "umbrella",
+        "seed"
+      ]
+    },
+    {
+      "company_id": "company:zapp",
+      "counts": {
+        "missing_service_ref_count": 1,
+        "project_count": 1,
+        "server_ref_count": 3,
+        "service_only_count": 2,
+        "service_ref_count": 2
+      },
+      "favorite_tier": "primary",
+      "legacy_workspace_id": "zapp",
+      "missing_service_refs": [
+        {
+          "project_id": "project:zapp:documentgenerator",
+          "reason": "missing_service_manifest",
+          "service_id": "docgen"
+        }
+      ],
+      "name": "ZAPP",
+      "notes_status": "omitted",
+      "projects": [
+        {
+          "company_id": "company:zapp",
+          "legacy_project_id": "docgen",
+          "name": "documentgenerator",
+          "notes_status": "omitted",
+          "project_id": "project:zapp:documentgenerator",
+          "server_labels": [
+            "local",
+            ".253",
+            ".114"
+          ],
+          "service_ids": [
+            "docgen"
+          ],
+          "source_kind": "old_switchboard_project_manifest",
+          "tags": [
+            "pdfgenerator"
+          ]
+        }
+      ],
+      "server_refs": [
+        {
+          "display_label": "local",
+          "raw_host_redacted": true,
+          "role": "local",
+          "server_id": "local_mac",
+          "vpn_required": false
+        },
+        {
+          "display_label": ".253",
+          "raw_host_redacted": true,
+          "role": "prod",
+          "server_id": "zapp_prod_253",
+          "vpn_required": false
+        },
+        {
+          "display_label": ".114",
+          "raw_host_redacted": true,
+          "role": "test",
+          "server_id": "zapp_test_114",
+          "vpn_required": false
+        }
+      ],
+      "service_only_refs": [
+        {
+          "company_id": "company:zapp",
+          "name": "lambdascripts",
+          "project_id": "service-only:zapp:lambdascripts",
+          "server_labels": [
+            "local",
+            ".253",
+            ".114"
+          ],
+          "service_id": "lambdascripts",
+          "source_kind": "old_switchboard_service_only_ref",
+          "tags": []
+        },
+        {
+          "company_id": "company:zapp",
+          "name": "lambdalogger",
+          "project_id": "service-only:zapp:lambdalogger",
+          "server_labels": [
+            "local",
+            ".253",
+            ".114"
+          ],
+          "service_id": "lambdalogger",
+          "source_kind": "old_switchboard_service_only_ref",
+          "tags": []
+        }
+      ],
+      "service_refs": [
+        {
+          "favorite_tier": "none",
+          "name": "lambdascripts",
+          "service_id": "lambdascripts",
+          "source_kind": "old_switchboard_service_manifest",
+          "tags": [],
+          "workspace_id": "zapp"
+        },
+        {
+          "favorite_tier": "none",
+          "name": "lambdalogger",
+          "service_id": "lambdalogger",
+          "source_kind": "old_switchboard_service_manifest",
+          "tags": [],
+          "workspace_id": "zapp"
+        }
+      ],
+      "status": "active",
+      "tags": [
+        "umbrella",
+        "seed"
+      ]
+    }
+  ],
+  "generated_at": "2026-06-03T20:52:00+05:30",
+  "mode": "old_switchboard_redacted_projection",
+  "policy": {
+    "bric_board_scope": "suite_v1_brics_only",
+    "dot47_live_normalization": "deferred_human_gated",
+    "github_commit_push_pr_with_secret_findings": "blocked_until_human_gate",
+    "local_pull_import_with_secret_findings": "allowed_as_local_review_package",
+    "raw_env": "omitted",
+    "raw_hosts": "redacted_to_dot_labels",
+    "raw_hosts_users_env_logs_secrets": "omitted",
+    "raw_users": "omitted",
+    "remote_mutation": "blocked"
+  },
+  "schema_version": "switchboard-ui-project-projection-v1",
+  "source_refs": [
+    {
+      "path": "dashboard/switchboard/manifests/workspaces.json",
+      "sha256": "b942cb2e0d3d31f977ab5e4948f52f45edfcfdba3b6e508df276f13c5ecb8331",
+      "source_id": "old-workspaces"
+    },
+    {
+      "path": "dashboard/switchboard/manifests/projects.json",
+      "sha256": "5cdb97b3a562ff2d37119260c57a32095888459d09ac0792ca2f8188130b81a5",
+      "source_id": "old-projects"
+    },
+    {
+      "path": "dashboard/switchboard/manifests/services.json",
+      "sha256": "a0ebd10979687eeb60b505f003d413b4b2feba51c1af7c38f3cc69f1673e343f",
+      "source_id": "old-services"
+    },
+    {
+      "path": "dashboard/switchboard/local/tasks-completed.md",
+      "sha256": "ed7ec2feac74e7f909b21ed32e56e794f2b74bdb44fecc7636884cdff3ebcf74",
+      "source_id": "old-task-ledger"
+    },
+    {
+      "path": "dashboard/switchboard/evidence/completed-tasks.json",
+      "sha256": "c71c5424df2d8d35ce89764fbd0685c8f2cfa0aa1eb52ef72c9f133d175d631d",
+      "source_id": "old-task-ledger-parsed"
+    }
+  ],
+  "summary": {
+    "company_count": 4,
+    "missing_service_ref_count": 7,
+    "old_switchboard_task_count": 96,
+    "project_count": 14,
+    "server_ref_count": 5,
+    "service_only_count": 6,
+    "service_ref_count": 18
+  },
+  "task_activity": {
+    "companies": [
+      {
+        "company_id": "company:p",
+        "status_counts": {
+          "done": 96
+        },
+        "total": 96
+      }
+    ],
+    "global": {
+      "status_counts": {
+        "done": 96
+      },
+      "total": 96
+    },
+    "projects": [
+      {
+        "company_id": "company:p",
+        "project_id": "project:p:switchboard",
+        "status_counts": {
+          "done": 96
+        },
+        "total": 96
+      }
+    ],
+    "schema_version": "switchboard-task-activity-history-v1",
+    "tasks": [
+      {
+        "changed_path_count": 11,
+        "company_id": "company:p",
+        "legacy_index": 1,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 5,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-04-06T15:30:38+00:00",
+        "title": "Fix self-conflicting sync and bundle locks",
+        "work_item_id": "old-switchboard-001-fix-self-conflicting-sync-and-bundle-locks"
+      },
+      {
+        "changed_path_count": 17,
+        "company_id": "company:p",
+        "legacy_index": 2,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 6,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-04-07T04:01:16Z",
+        "title": "Recenter service pages on the tracked project",
+        "work_item_id": "old-switchboard-002-recenter-service-pages-on-the-tracked-project"
+      },
+      {
+        "changed_path_count": 5,
+        "company_id": "company:p",
+        "legacy_index": 3,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 3,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-04-29T08:57:34Z",
+        "title": "Add Switchboard agent update gate",
+        "work_item_id": "old-switchboard-003-add-switchboard-agent-update-gate"
+      },
+      {
+        "changed_path_count": 6,
+        "company_id": "company:p",
+        "legacy_index": 4,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 4,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-04-30T06:13:45Z",
+        "title": "Add manager-node cutover foundation",
+        "work_item_id": "old-switchboard-004-add-manager-node-cutover-foundation"
+      },
+      {
+        "changed_path_count": 5,
+        "company_id": "company:p",
+        "legacy_index": 5,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 3,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-04-30T09:04:05Z",
+        "title": "Repair roadmap and project UX",
+        "work_item_id": "old-switchboard-005-repair-roadmap-and-project-ux"
+      },
+      {
+        "changed_path_count": 19,
+        "company_id": "company:p",
+        "legacy_index": 6,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 5,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-01T05:57:30Z",
+        "title": "Close April 29 Switchboard gaps",
+        "work_item_id": "old-switchboard-006-close-april-29-switchboard-gaps"
+      },
+      {
+        "changed_path_count": 9,
+        "company_id": "company:p",
+        "legacy_index": 7,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 3,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-03T04:10:18Z",
+        "title": "Normalize local Mac manager node",
+        "work_item_id": "old-switchboard-007-normalize-local-mac-manager-node"
+      },
+      {
+        "changed_path_count": 23,
+        "company_id": "company:p",
+        "legacy_index": 8,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 4,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-05T07:01:00Z",
+        "title": "Release manager normalization path",
+        "work_item_id": "old-switchboard-008-release-manager-normalization-path"
+      },
+      {
+        "changed_path_count": 15,
+        "company_id": "company:p",
+        "legacy_index": 9,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 3,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-05T07:24:34Z",
+        "title": "Release manager-wide normalization",
+        "work_item_id": "old-switchboard-009-release-manager-wide-normalization"
+      },
+      {
+        "changed_path_count": 30,
+        "company_id": "company:p",
+        "legacy_index": 10,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 2,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-10T04:58:42+00:00",
+        "title": "Normalize Switchboard product surface",
+        "work_item_id": "old-switchboard-010-normalize-switchboard-product-surface"
+      },
+      {
+        "changed_path_count": 9,
+        "company_id": "company:p",
+        "legacy_index": 11,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 4,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-13T11:58:10+00:00",
+        "title": "Repair freshness and VPN-blocked state",
+        "work_item_id": "old-switchboard-011-repair-freshness-and-vpn-blocked-state"
+      },
+      {
+        "changed_path_count": 7,
+        "company_id": "company:p",
+        "legacy_index": 12,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 5,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-14T01:34:00+00:00",
+        "title": "Model Palimpsest projection and personal source lanes",
+        "work_item_id": "old-switchboard-012-model-palimpsest-projection-and-personal-source-"
+      },
+      {
+        "changed_path_count": 8,
+        "company_id": "company:p",
+        "legacy_index": 13,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 5,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-14T01:44:45+00:00",
+        "title": "Record manager boundary correction for Palimpsest export",
+        "work_item_id": "old-switchboard-013-record-manager-boundary-correction-for-palimpses"
+      },
+      {
+        "changed_path_count": 7,
+        "company_id": "company:p",
+        "legacy_index": 14,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 3,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-14T01:49:11+00:00",
+        "title": "Register X collector manager node",
+        "work_item_id": "old-switchboard-014-register-x-collector-manager-node"
+      },
+      {
+        "changed_path_count": 9,
+        "company_id": "company:p",
+        "legacy_index": 15,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 8,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-14T01:53:22+00:00",
+        "title": "Fix `.47` pull-scope freshness import",
+        "work_item_id": "old-switchboard-015-fix-47-pull-scope-freshness-import"
+      },
+      {
+        "changed_path_count": 3,
+        "company_id": "company:p",
+        "legacy_index": 16,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 3,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-14T02:07:09+00:00",
+        "title": "Record Agent Ops manager presence",
+        "work_item_id": "old-switchboard-016-record-agent-ops-manager-presence"
+      },
+      {
+        "changed_path_count": 3,
+        "company_id": "company:p",
+        "legacy_index": 17,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 3,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-14T02:11:30+00:00",
+        "title": "Make manager rules durable in agent contract",
+        "work_item_id": "old-switchboard-017-make-manager-rules-durable-in-agent-contract"
+      },
+      {
+        "changed_path_count": 4,
+        "company_id": "company:p",
+        "legacy_index": 18,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 3,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-14T02:20:00+00:00",
+        "title": "Record CEO/PM Agent Ops sync model",
+        "work_item_id": "old-switchboard-018-record-ceo-pm-agent-ops-sync-model"
+      },
+      {
+        "changed_path_count": 34,
+        "company_id": "company:p",
+        "legacy_index": 19,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 0,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-14T02:21:21Z",
+        "title": "Ship 1.12.6 freshness and collect release",
+        "work_item_id": "old-switchboard-019-ship-1-12-6-freshness-and-collect-release"
+      },
+      {
+        "changed_path_count": 9,
+        "company_id": "company:p",
+        "legacy_index": 20,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 11,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-16T09:39:23Z",
+        "title": "Record read-only cross-dependency drift audit",
+        "work_item_id": "old-switchboard-020-record-read-only-cross-dependency-drift-audit"
+      },
+      {
+        "changed_path_count": 2,
+        "company_id": "company:p",
+        "legacy_index": 21,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 0,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-14T02:24:33Z",
+        "title": "Read-only .47 1.12.6 bootstrap preflight",
+        "work_item_id": "old-switchboard-021-read-only-47-1-12-6-bootstrap-preflight"
+      },
+      {
+        "changed_path_count": 6,
+        "company_id": "company:p",
+        "legacy_index": 22,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 3,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-14T02:20:14+00:00",
+        "title": "Record CEO prompt factory and Notes intake",
+        "work_item_id": "old-switchboard-022-record-ceo-prompt-factory-and-notes-intake"
+      },
+      {
+        "changed_path_count": 6,
+        "company_id": "company:p",
+        "legacy_index": 23,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 3,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-15T05:45:53+00:00",
+        "title": "Record Pratik-language source-of-truth rule",
+        "work_item_id": "old-switchboard-023-record-pratik-language-source-of-truth-rule"
+      },
+      {
+        "changed_path_count": 9,
+        "company_id": "company:p",
+        "legacy_index": 24,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 4,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-14T02:22:59Z",
+        "title": "Finalize 1.12.6 release verification",
+        "work_item_id": "old-switchboard-024-finalize-1-12-6-release-verification"
+      },
+      {
+        "changed_path_count": 10,
+        "company_id": "company:p",
+        "legacy_index": 25,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 3,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-14T02:25:17Z",
+        "title": "Close 1.12.6 local release and .47 preflight",
+        "work_item_id": "old-switchboard-025-close-1-12-6-local-release-and-47-preflight"
+      },
+      {
+        "changed_path_count": 9,
+        "company_id": "company:p",
+        "legacy_index": 26,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 18,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-16T15:09:30+05:30",
+        "title": "Record read-only Switchboard manual_consolidation verification",
+        "work_item_id": "old-switchboard-026-record-read-only-switchboard-manual-consolidatio"
+      },
+      {
+        "changed_path_count": 8,
+        "company_id": "company:p",
+        "legacy_index": 27,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 8,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-16T15:12:25+05:30",
+        "title": "Record read-only backend/API drift index",
+        "work_item_id": "old-switchboard-027-record-read-only-backend-api-drift-index"
+      },
+      {
+        "changed_path_count": 9,
+        "company_id": "company:p",
+        "legacy_index": 28,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 9,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-16T09:43:19Z",
+        "title": "Finalize read-only cross-dependency drift audit ledger update",
+        "work_item_id": "old-switchboard-028-finalize-read-only-cross-dependency-drift-audit-"
+      },
+      {
+        "changed_path_count": 15,
+        "company_id": "company:p",
+        "legacy_index": 29,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 17,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-16T15:25:09+05:30",
+        "title": "Implement no-stale-truth dashboard freshness gate",
+        "work_item_id": "old-switchboard-029-implement-no-stale-truth-dashboard-freshness-gat"
+      },
+      {
+        "changed_path_count": 6,
+        "company_id": "company:p",
+        "legacy_index": 30,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 15,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-18T13:55:55+05:30",
+        "title": "Fix project grouping parent and rename basics",
+        "work_item_id": "old-switchboard-030-fix-project-grouping-parent-and-rename-basics"
+      },
+      {
+        "changed_path_count": 7,
+        "company_id": "company:p",
+        "legacy_index": 31,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 0,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-18T16:30:18+05:30",
+        "title": "Finalize Switchboard local release metadata cleanup",
+        "work_item_id": "old-switchboard-031-finalize-switchboard-local-release-metadata-clea"
+      },
+      {
+        "changed_path_count": 6,
+        "company_id": "company:p",
+        "legacy_index": 32,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 20,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-20T12:25:29+05:30",
+        "title": "Dogfood pull-bundle preflight clarity",
+        "work_item_id": "old-switchboard-032-dogfood-pull-bundle-preflight-clarity"
+      },
+      {
+        "changed_path_count": 9,
+        "company_id": "company:p",
+        "legacy_index": 33,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 24,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-20T15:33:28+05:30",
+        "title": "Local 8020 manager runtime and fresh self-bundle proof",
+        "work_item_id": "old-switchboard-033-local-8020-manager-runtime-and-fresh-self-bundle"
+      },
+      {
+        "changed_path_count": 6,
+        "company_id": "company:p",
+        "legacy_index": 34,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 24,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-20T16:33:52+05:30",
+        "title": "Backup-clean pull-bundle scope and stale Ready invalidation",
+        "work_item_id": "old-switchboard-034-backup-clean-pull-bundle-scope-and-stale-ready-i"
+      },
+      {
+        "changed_path_count": 7,
+        "company_id": "company:p",
+        "legacy_index": 35,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 18,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-20T17:29:06+05:30",
+        "title": "Persist pull-bundle readiness review labels",
+        "work_item_id": "old-switchboard-035-persist-pull-bundle-readiness-review-labels"
+      },
+      {
+        "changed_path_count": 15,
+        "company_id": "company:p",
+        "legacy_index": 36,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 0,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-22T00:59:18+05:30",
+        "title": "Repair runtime authority UI truth",
+        "work_item_id": "old-switchboard-036-repair-runtime-authority-ui-truth"
+      },
+      {
+        "changed_path_count": 9,
+        "company_id": "company:p",
+        "legacy_index": 37,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 0,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-22T01:31:52+05:30",
+        "title": "Add pull-bundle exposure review classification",
+        "work_item_id": "old-switchboard-037-add-pull-bundle-exposure-review-classification"
+      },
+      {
+        "changed_path_count": 11,
+        "company_id": "company:p",
+        "legacy_index": 38,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 0,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-22T02:01:37+05:30",
+        "title": "Add report-only GitHub backup dry run",
+        "work_item_id": "old-switchboard-038-add-report-only-github-backup-dry-run"
+      },
+      {
+        "changed_path_count": 7,
+        "company_id": "company:p",
+        "legacy_index": 39,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 0,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-22T02:37:30+05:30",
+        "title": "Label stale GitHub backup dry-run reports",
+        "work_item_id": "old-switchboard-039-label-stale-github-backup-dry-run-reports"
+      },
+      {
+        "changed_path_count": 1,
+        "company_id": "company:p",
+        "legacy_index": 40,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 4,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-22T09:18:15+05:30",
+        "title": "Park superseded main dashboard data-sync draft",
+        "work_item_id": "old-switchboard-040-park-superseded-main-dashboard-data-sync-draft"
+      },
+      {
+        "changed_path_count": 12,
+        "company_id": "company:p",
+        "legacy_index": 41,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 5,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-22T11:12:51+05:30",
+        "title": "Correct dashboard data-handoff framing",
+        "work_item_id": "old-switchboard-041-correct-dashboard-data-handoff-framing"
+      },
+      {
+        "changed_path_count": 4,
+        "company_id": "company:p",
+        "legacy_index": 42,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 0,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-22T12:41:36+05:30",
+        "title": "Register dashboard panel registry and remove hero band",
+        "work_item_id": "old-switchboard-042-register-dashboard-panel-registry-and-remove-her"
+      },
+      {
+        "changed_path_count": 4,
+        "company_id": "company:p",
+        "legacy_index": 43,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 4,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-23T10:01:48+05:30",
+        "title": "Task-ledger activity collector across local services",
+        "work_item_id": "old-switchboard-043-task-ledger-activity-collector-across-local-serv"
+      },
+      {
+        "changed_path_count": 6,
+        "company_id": "company:p",
+        "legacy_index": 44,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 4,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-24T00:57:31+05:30",
+        "title": "Add Pass 1 foundation projections",
+        "work_item_id": "old-switchboard-044-add-pass-1-foundation-projections"
+      },
+      {
+        "changed_path_count": 5,
+        "company_id": "company:p",
+        "legacy_index": 45,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 10,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-24T01:30:31+05:30",
+        "title": "Add Pass 2 foundation compression panel",
+        "work_item_id": "old-switchboard-045-add-pass-2-foundation-compression-panel"
+      },
+      {
+        "changed_path_count": 19,
+        "company_id": "company:p",
+        "legacy_index": 46,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 14,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-24T08:49:35+05:30",
+        "title": "Clean 1.12.7 front page and remove API Lab surface",
+        "work_item_id": "old-switchboard-046-clean-1-12-7-front-page-and-remove-api-lab-surfa"
+      },
+      {
+        "changed_path_count": 10,
+        "company_id": "company:p",
+        "legacy_index": 47,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 10,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-25T13:11:23+05:30",
+        "title": "Add suite brics package, registry evidence, and benchmark keyword contract",
+        "work_item_id": "old-switchboard-047-add-suite-brics-package-registry-evidence-and-be"
+      },
+      {
+        "changed_path_count": 8,
+        "company_id": "company:p",
+        "legacy_index": 48,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 5,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-25T17:26:18+05:30",
+        "title": "Add brics keyword registry core",
+        "work_item_id": "old-switchboard-048-add-brics-keyword-registry-core"
+      },
+      {
+        "changed_path_count": 15,
+        "company_id": "company:p",
+        "legacy_index": 49,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 8,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-26T00:26:34+05:30",
+        "title": "Add suite hooks source capture and existing Claude hook integration",
+        "work_item_id": "old-switchboard-049-add-suite-hooks-source-capture-and-existing-clau"
+      },
+      {
+        "changed_path_count": 6,
+        "company_id": "company:p",
+        "legacy_index": 50,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 5,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-26T01:04:45+05:30",
+        "title": "Backfill task-derived brics from completed ledger",
+        "work_item_id": "old-switchboard-050-backfill-task-derived-brics-from-completed-ledge"
+      },
+      {
+        "changed_path_count": 15,
+        "company_id": "company:p",
+        "legacy_index": 51,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 9,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-26T10:15:00+05:30",
+        "title": "Add Codex session prompt importer fallback",
+        "work_item_id": "old-switchboard-051-add-codex-session-prompt-importer-fallback"
+      },
+      {
+        "changed_path_count": 12,
+        "company_id": "company:p",
+        "legacy_index": 52,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 5,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-26T12:24:49+05:30",
+        "title": "Add compact Switchboard Bric Board UI",
+        "work_item_id": "old-switchboard-052-add-compact-switchboard-bric-board-ui"
+      },
+      {
+        "changed_path_count": 9,
+        "company_id": "company:p",
+        "legacy_index": 53,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 5,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-26T12:55:21+05:30",
+        "title": "Separate Bric Board page and hide Git metadata",
+        "work_item_id": "old-switchboard-053-separate-bric-board-page-and-hide-git-metadata"
+      },
+      {
+        "changed_path_count": 7,
+        "company_id": "company:p",
+        "legacy_index": 54,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 5,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-26T13:18:50+05:30",
+        "title": "Add activity dropdown and system project maintenance view",
+        "work_item_id": "old-switchboard-054-add-activity-dropdown-and-system-project-mainten"
+      },
+      {
+        "changed_path_count": 4,
+        "company_id": "company:p",
+        "legacy_index": 55,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 3,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-26T13:51:30+05:30",
+        "title": "Fix activity map loading truth and future zero cells",
+        "work_item_id": "old-switchboard-055-fix-activity-map-loading-truth-and-future-zero-c"
+      },
+      {
+        "changed_path_count": 12,
+        "company_id": "company:p",
+        "legacy_index": 56,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 3,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-26T13:58:11+05:30",
+        "title": "Implement Bric Board building-block registry",
+        "work_item_id": "old-switchboard-056-implement-bric-board-building-block-registry"
+      },
+      {
+        "changed_path_count": 3,
+        "company_id": "company:p",
+        "legacy_index": 57,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 3,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-26T14:07:15+05:30",
+        "title": "Add deterministic Bric Board dependency links",
+        "work_item_id": "old-switchboard-057-add-deterministic-bric-board-dependency-links"
+      },
+      {
+        "changed_path_count": 3,
+        "company_id": "company:p",
+        "legacy_index": 58,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 4,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-26T14:09:00+05:30",
+        "title": "Add Palimpsest RAG summary gate to hook context",
+        "work_item_id": "old-switchboard-058-add-palimpsest-rag-summary-gate-to-hook-context"
+      },
+      {
+        "changed_path_count": 3,
+        "company_id": "company:p",
+        "legacy_index": 59,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 3,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-26T21:20:00+05:30",
+        "title": "Clarify Switchboard as canonical bric home",
+        "work_item_id": "old-switchboard-059-clarify-switchboard-as-canonical-bric-home"
+      },
+      {
+        "changed_path_count": 1,
+        "company_id": "company:p",
+        "legacy_index": 60,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 2,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-26T21:24:00+05:30",
+        "title": "Register current Palimpsest brics in Switchboard",
+        "work_item_id": "old-switchboard-060-register-current-palimpsest-brics-in-switchboard"
+      },
+      {
+        "changed_path_count": 3,
+        "company_id": "company:p",
+        "legacy_index": 61,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 3,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-26T14:52:44+05:30",
+        "title": "Switch Bric Board visual correction",
+        "work_item_id": "old-switchboard-061-switch-bric-board-visual-correction"
+      },
+      {
+        "changed_path_count": 9,
+        "company_id": "company:p",
+        "legacy_index": 62,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 4,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-26T20:03:35+05:30",
+        "title": "Add Agent Ops hook context injector bric",
+        "work_item_id": "old-switchboard-062-add-agent-ops-hook-context-injector-bric"
+      },
+      {
+        "changed_path_count": 6,
+        "company_id": "company:p",
+        "legacy_index": 63,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 4,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-26T21:16:34+05:30",
+        "title": "Simplify Bric Board to four root layers",
+        "work_item_id": "old-switchboard-063-simplify-bric-board-to-four-root-layers"
+      },
+      {
+        "changed_path_count": 7,
+        "company_id": "company:p",
+        "legacy_index": 64,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 5,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-26T23:14:22+05:30",
+        "title": "Add hooks context mode toggle",
+        "work_item_id": "old-switchboard-064-add-hooks-context-mode-toggle"
+      },
+      {
+        "changed_path_count": 4,
+        "company_id": "company:p",
+        "legacy_index": 65,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 5,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-27T08:25:44+05:30",
+        "title": "Add Codex hook proof and limits to tools",
+        "work_item_id": "old-switchboard-065-add-codex-hook-proof-and-limits-to-tools"
+      },
+      {
+        "changed_path_count": 5,
+        "company_id": "company:p",
+        "legacy_index": 66,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 4,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-27T22:20:00+05:30",
+        "title": "Register hooks plan brics and tester rules",
+        "work_item_id": "old-switchboard-066-register-hooks-plan-brics-and-tester-rules"
+      },
+      {
+        "changed_path_count": 2,
+        "company_id": "company:p",
+        "legacy_index": 67,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 0,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-27T22:51:32+05:30",
+        "title": "Register remaining Agent Ops plan brics",
+        "work_item_id": "old-switchboard-067-register-remaining-agent-ops-plan-brics"
+      },
+      {
+        "changed_path_count": 3,
+        "company_id": "company:p",
+        "legacy_index": 68,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 0,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-27T22:59:38+05:30",
+        "title": "Register Sys Docs notes placeholder",
+        "work_item_id": "old-switchboard-068-register-sys-docs-notes-placeholder"
+      },
+      {
+        "changed_path_count": 4,
+        "company_id": "company:p",
+        "legacy_index": 69,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 4,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-27T23:26:07+05:30",
+        "title": "Close ready hooks provider packet ledger state",
+        "work_item_id": "old-switchboard-069-close-ready-hooks-provider-packet-ledger-state"
+      },
+      {
+        "changed_path_count": 4,
+        "company_id": "company:p",
+        "legacy_index": 70,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 5,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-27T23:32:38+05:30",
+        "title": "Close canonical editor and narrow current-thread proof status",
+        "work_item_id": "old-switchboard-070-close-canonical-editor-and-narrow-current-thread"
+      },
+      {
+        "changed_path_count": 2,
+        "company_id": "company:p",
+        "legacy_index": 71,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 3,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-28T12:35:29+05:30",
+        "title": "Backfill historical agent and wall brics",
+        "work_item_id": "old-switchboard-071-backfill-historical-agent-and-wall-brics"
+      },
+      {
+        "changed_path_count": 6,
+        "company_id": "company:p",
+        "legacy_index": 72,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 0,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-28T12:44:27+05:30",
+        "title": "Add ClaudeDesign plan-only wrapper",
+        "work_item_id": "old-switchboard-072-add-claudedesign-plan-only-wrapper"
+      },
+      {
+        "changed_path_count": 6,
+        "company_id": "company:p",
+        "legacy_index": 73,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 4,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-28T12:48:50+05:30",
+        "title": "ClaudeDesign wrapper implemented with Claude terms blocker",
+        "work_item_id": "old-switchboard-073-claudedesign-wrapper-implemented-with-claude-ter"
+      },
+      {
+        "changed_path_count": 2,
+        "company_id": "company:p",
+        "legacy_index": 74,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 3,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-28T13:47:32+05:30",
+        "title": "Register pratikreddy.com Claude-guided redesign brics",
+        "work_item_id": "old-switchboard-074-register-pratikreddy-com-claude-guided-redesign-"
+      },
+      {
+        "changed_path_count": 5,
+        "company_id": "company:p",
+        "legacy_index": 75,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 6,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-28T14:08:51+05:30",
+        "title": "Close pratikreddy.com Claude-guided redesign wall",
+        "work_item_id": "old-switchboard-075-close-pratikreddy-com-claude-guided-redesign-wal"
+      },
+      {
+        "changed_path_count": 2,
+        "company_id": "company:p",
+        "legacy_index": 76,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 3,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-28T15:26:19+05:30",
+        "title": "Register Claude Code hook twin brics beside Codex hooks",
+        "work_item_id": "old-switchboard-076-register-claude-code-hook-twin-brics-beside-code"
+      },
+      {
+        "changed_path_count": 2,
+        "company_id": "company:p",
+        "legacy_index": 77,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 3,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-28T15:33:02+05:30",
+        "title": "Register Bric Board integer version rule",
+        "work_item_id": "old-switchboard-077-register-bric-board-integer-version-rule"
+      },
+      {
+        "changed_path_count": 2,
+        "company_id": "company:p",
+        "legacy_index": 78,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 3,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-28T15:40:53+05:30",
+        "title": "Register Bric Board software authority and ClaudeDesign lock plan",
+        "work_item_id": "old-switchboard-078-register-bric-board-software-authority-and-claud"
+      },
+      {
+        "changed_path_count": 10,
+        "company_id": "company:p",
+        "legacy_index": 79,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 9,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-28T15:45:22+05:30",
+        "title": "Close Bric Board software authority and Claude hook twin proof pass",
+        "work_item_id": "old-switchboard-079-close-bric-board-software-authority-and-claude-h"
+      },
+      {
+        "changed_path_count": 2,
+        "company_id": "company:p",
+        "legacy_index": 80,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 3,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-28T16:09:53+05:30",
+        "title": "Plan ClaudeDesign standard planner prompt adapter",
+        "work_item_id": "old-switchboard-080-plan-claudedesign-standard-planner-prompt-adapte"
+      },
+      {
+        "changed_path_count": 9,
+        "company_id": "company:p",
+        "legacy_index": 81,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 8,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-28T16:18:48+05:30",
+        "title": "Register tested BricBoard candidate flow and Claude planner adapter brics",
+        "work_item_id": "old-switchboard-081-register-tested-bricboard-candidate-flow-and-cla"
+      },
+      {
+        "changed_path_count": 14,
+        "company_id": "company:p",
+        "legacy_index": 82,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 9,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-28T16:47:50+05:30",
+        "title": "Switchboard UI redesign planner-builder pass 1",
+        "work_item_id": "old-switchboard-082-switchboard-ui-redesign-planner-builder-pass-1"
+      },
+      {
+        "changed_path_count": 16,
+        "company_id": "company:p",
+        "legacy_index": 83,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 9,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-28T18:06:46+05:30",
+        "title": "Switchboard UI redesign worker pass 2",
+        "work_item_id": "old-switchboard-083-switchboard-ui-redesign-worker-pass-2"
+      },
+      {
+        "changed_path_count": 1,
+        "company_id": "company:p",
+        "legacy_index": 84,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 5,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-29T10:25:20+05:30",
+        "title": "Register assistant data four Palimpsest brics on Bric Board",
+        "work_item_id": "old-switchboard-084-register-assistant-data-four-palimpsest-brics-on"
+      },
+      {
+        "changed_path_count": 1,
+        "company_id": "company:p",
+        "legacy_index": 85,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 2,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-29T10:57:30+05:30",
+        "title": "Correct assistant ingestion wall state",
+        "work_item_id": "old-switchboard-085-correct-assistant-ingestion-wall-state"
+      },
+      {
+        "changed_path_count": 1,
+        "company_id": "company:p",
+        "legacy_index": 86,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 3,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-29T11:03:30+05:30",
+        "title": "Register corrected assistant ingestion brics done",
+        "work_item_id": "old-switchboard-086-register-corrected-assistant-ingestion-brics-don"
+      },
+      {
+        "changed_path_count": 1,
+        "company_id": "company:p",
+        "legacy_index": 87,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 2,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-29T13:17:30+05:30",
+        "title": "Reopen assistant ingestion wall after web export discovery miss",
+        "work_item_id": "old-switchboard-087-reopen-assistant-ingestion-wall-after-web-export"
+      },
+      {
+        "changed_path_count": 1,
+        "company_id": "company:p",
+        "legacy_index": 88,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 3,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-29T13:48:30+05:30",
+        "title": "Register assistant web export discovery fix done",
+        "work_item_id": "old-switchboard-088-register-assistant-web-export-discovery-fix-done"
+      },
+      {
+        "changed_path_count": 1,
+        "company_id": "company:p",
+        "legacy_index": 89,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 2,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-29T13:58:30+05:30",
+        "title": "Register two assistant provider brics done",
+        "work_item_id": "old-switchboard-089-register-two-assistant-provider-brics-done"
+      },
+      {
+        "changed_path_count": 10,
+        "company_id": "company:p",
+        "legacy_index": 90,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 4,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-29T22:32:54+05:30",
+        "title": "Switchboard core registry lane pass 1",
+        "work_item_id": "old-switchboard-090-switchboard-core-registry-lane-pass-1"
+      },
+      {
+        "changed_path_count": 7,
+        "company_id": "company:p",
+        "legacy_index": 91,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 4,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-29T22:51:41+05:30",
+        "title": "Dashboard suite LOC slimming pass",
+        "work_item_id": "old-switchboard-091-dashboard-suite-loc-slimming-pass"
+      },
+      {
+        "changed_path_count": 7,
+        "company_id": "company:p",
+        "legacy_index": 92,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 4,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-30T00:29:23+05:30",
+        "title": "Local port listener audit and cleanup",
+        "work_item_id": "old-switchboard-092-local-port-listener-audit-and-cleanup"
+      },
+      {
+        "changed_path_count": 3,
+        "company_id": "company:p",
+        "legacy_index": 93,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 4,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-30T00:56:37+05:30",
+        "title": "Suite include-tests LOC cap closure",
+        "work_item_id": "old-switchboard-093-suite-include-tests-loc-cap-closure"
+      },
+      {
+        "changed_path_count": 9,
+        "company_id": "company:p",
+        "legacy_index": 94,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 9,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-30T02:01:27+05:30",
+        "title": "Round 2 corrective trim and data-flow pass",
+        "work_item_id": "old-switchboard-094-round-2-corrective-trim-and-data-flow-pass"
+      },
+      {
+        "changed_path_count": 4,
+        "company_id": "company:p",
+        "legacy_index": 95,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 8,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-30T11:45:28+05:30",
+        "title": "Round 3 feature and trim accounting split",
+        "work_item_id": "old-switchboard-095-round-3-feature-and-trim-accounting-split"
+      },
+      {
+        "changed_path_count": 4,
+        "company_id": "company:p",
+        "legacy_index": 96,
+        "migration_status": "lineage_only_task_history",
+        "note_count": 5,
+        "project_id": "project:p:switchboard",
+        "source_ref": "old-switchboard/evidence/completed-tasks.json",
+        "status": "done",
+        "timestamp": "2026-05-31T02:57:26+05:30",
+        "title": "Phase 4 wall-state registry metadata",
+        "work_item_id": "old-switchboard-096-phase-4-wall-state-registry-metadata"
+      }
+    ],
+    "truth_status": "lineage_only_not_suite_completion_truth"
+  }
+}

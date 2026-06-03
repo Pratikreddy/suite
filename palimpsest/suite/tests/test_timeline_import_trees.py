@@ -5,6 +5,7 @@ import unittest
 from typing import Any
 
 from suite.walls.timeline_import_trees import build_project_tree_item_timeline_rows, build_project_tree_sync_timeline_rows
+from suite.walls.timeline_import_trees import AGENT_OPS_CANONICAL_LOG
 
 
 RAW_FIELD_KEYS = {
@@ -82,10 +83,14 @@ class TimelineImportTreesTests(unittest.TestCase):
     def test_item_rows_cover_detailed_switchboard_and_agent_ops_rows(self) -> None:
         counts = Counter(row["metadata"]["source_category"] for row in self.item_rows)
 
-        self.assertEqual(dict(counts), EXPECTED_ITEM_COUNTS)
-        self.assertEqual(sum(counts.values()), 223)
+        expected = dict(EXPECTED_ITEM_COUNTS)
+        if AGENT_OPS_CANONICAL_LOG.exists():
+            with AGENT_OPS_CANONICAL_LOG.open() as handle:
+                expected["agent_ops_canonical_edit"] = sum(1 for _ in handle)
+        self.assertEqual(dict(counts), expected)
+        self.assertEqual(sum(counts.values()), sum(expected.values()))
         self.assertEqual(len(self.rows), 3)
-        self.assertEqual(len(self.all_rows), 226)
+        self.assertEqual(len(self.all_rows), len(self.rows) + sum(expected.values()))
         self.assertEqual(len(self.item_rows), len({row["timeline_id"] for row in self.item_rows}))
         for row in self.item_rows:
             metadata = row["metadata"]

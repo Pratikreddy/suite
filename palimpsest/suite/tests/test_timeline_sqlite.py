@@ -55,8 +55,13 @@ def ai_chat_row(**overrides):
 
 
 class TimelineSqliteRunnerTests(unittest.TestCase):
-    def test_migrates_table_only_when_called(self) -> None:
+    def connection(self):
         connection = connect_timeline_db()
+        self.addCleanup(connection.close)
+        return connection
+
+    def test_migrates_table_only_when_called(self) -> None:
+        connection = self.connection()
         with self.assertRaises(sqlite3.OperationalError):
             count_timeline_rows(connection)
         migrate_timeline_db(connection)
@@ -68,14 +73,14 @@ class TimelineSqliteRunnerTests(unittest.TestCase):
         self.assertEqual(table["name"], TIMELINE_TABLE_NAME)
 
     def test_inserts_normalized_converter_rows_and_counts_total(self) -> None:
-        connection = connect_timeline_db()
+        connection = self.connection()
         migrate_timeline_db(connection)
         inserted = insert_timeline_rows(connection, [meeting_row(), ai_chat_row()])
         self.assertEqual(inserted, 2)
         self.assertEqual(count_timeline_rows(connection), 2)
 
     def test_duplicate_insert_raises_stable_integrity_error(self) -> None:
-        connection = connect_timeline_db()
+        connection = self.connection()
         migrate_timeline_db(connection)
         row = meeting_row()
         insert_timeline_row(connection, row)
@@ -84,7 +89,7 @@ class TimelineSqliteRunnerTests(unittest.TestCase):
         self.assertEqual(count_timeline_rows(connection), 1)
 
     def test_json_columns_are_valid_json_text(self) -> None:
-        connection = connect_timeline_db()
+        connection = self.connection()
         migrate_timeline_db(connection)
         timeline_id = insert_timeline_row(connection, meeting_row())
         stored = connection.execute(
@@ -97,7 +102,7 @@ class TimelineSqliteRunnerTests(unittest.TestCase):
         self.assertFalse(json.loads(stored["metadata"])["content_embedded"])
 
     def test_runner_rejects_raw_payload_fields_before_insert(self) -> None:
-        connection = connect_timeline_db()
+        connection = self.connection()
         migrate_timeline_db(connection)
         row = meeting_row()
         row["metadata"] = {"messages": ["do not store raw chat"]}
@@ -106,7 +111,7 @@ class TimelineSqliteRunnerTests(unittest.TestCase):
         self.assertEqual(count_timeline_rows(connection), 0)
 
     def test_counts_by_data_type_and_source_system(self) -> None:
-        connection = connect_timeline_db()
+        connection = self.connection()
         migrate_timeline_db(connection)
         insert_timeline_rows(
             connection,

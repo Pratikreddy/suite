@@ -57,3 +57,17 @@ This clean branch records only Suite v1 backend brics. Historical full-suite arc
 - Runtime:
   - healthcheck_command: PYTHONPATH=agent-ops:switchboard:palimpsest python3 -B -m unittest discover -s agent-ops/suite/tests -p 'test_*.py' && PYTHONPATH=agent-ops:switchboard:palimpsest python3 -B -m unittest discover -s switchboard/suite/tests -p 'test_*.py' && PYTHONPATH=agent-ops:switchboard:palimpsest python3 -B -m unittest discover -s palimpsest/suite/tests -p 'test_*.py'
   - monitoring_mode: clean suite-v1 backend branch
+
+## 2026-06-03T20:53:45+05:30 | Switchboard UI project projection
+- Tags: suite-v1, switchboard, ui-projection, old-data-bridge
+- Summary: Added a redacted Suite v1 projection for old Switchboard companies/projects/task activity so the Streamlit UI no longer reads incomplete seed data directly.
+- Changed Paths: switchboard/switchboard/project_projection_adapter.py, switchboard/switchboard/evidence/project-tree-projection.json, switchboard/suite/tests/test_switchboard_ui_project_projection.py, switchboard/suite/walls/git_gateway/secret_scan.py, switchboard/suite/tests/test_phase2_pull_bundle_secret_scan.py, ui/app.py, documentation/2026-06-03-switchboard-ui-data-sync-gap.md
+- Agent: Codex manager
+- Tool: unittest, projection adapter, Streamlit UI check
+- Read Back: `P` is Pratik's personal workspace and must appear in Switchboard project data; old project/task history is visible as redacted lineage data, not Bric Board truth.
+- Scope Check: No `.47` login or remote pull; no old pull-bundle format migration; no raw host/user/env/log/secret payload; Bric Board remains Suite v1 brics only.
+- Notes:
+  - Projection summary: companies=4, explicit_projects=14, service_only_refs=6, missing_service_refs=7, old_switchboard_task_history=96.
+  - Local pull/import policy now records secret findings as review metadata; GitHub commit/push/PR remains human-gated.
+- Brick Entries:
+  - suite-v1-switchboard-ui-project-projection | switchboard-control | programmatic | done | suite-v1-switchboard-ui-projection-20260603 | Redacted old Switchboard company/project/task activity projection present for Streamlit UI | wall_id=suite-v1-switchboard-control | parent_wall_id=suite-v1-backend | evidence_path=switchboard/switchboard/project_projection_adapter.py | closeout_state=green | wall_membership=phase4,switchboard,ui-projection

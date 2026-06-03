@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from contextlib import closing
 from pathlib import Path
 import sqlite3
 import unittest
@@ -62,7 +63,7 @@ def fixture_db() -> sqlite3.Connection:
 
 class XTimelineImportTests(unittest.TestCase):
     def test_in_memory_sqlite_converts_posts_and_comments(self) -> None:
-        with fixture_db() as db:
+        with closing(fixture_db()) as db:
             result = build_x_timeline_backfill(db, manifest=manifest())
         self.assertEqual(result.gate_status, "GO")
         self.assertEqual(len(result.tweet_rows), 2)
@@ -73,7 +74,7 @@ class XTimelineImportTests(unittest.TestCase):
         self.assertEqual(sum(row["data_health"] == "partial" for row in result.comment_rows), 1)
 
     def test_rows_preserve_safe_ids_lineage_privacy_and_health(self) -> None:
-        with fixture_db() as db:
+        with closing(fixture_db()) as db:
             result = build_x_timeline_backfill(db, manifest=manifest())
         tweet = result.tweet_rows[0]
         comment = result.comment_rows[1]
@@ -88,7 +89,7 @@ class XTimelineImportTests(unittest.TestCase):
         self.assertEqual(comment["data_health"], "partial")
 
     def test_raw_fields_are_excluded_from_emitted_rows(self) -> None:
-        with fixture_db() as db:
+        with closing(fixture_db()) as db:
             result = build_x_timeline_backfill(db, manifest=manifest())
         dumped = json.dumps(result.tweet_rows + result.comment_rows).lower()
         forbidden = (
@@ -108,7 +109,7 @@ class XTimelineImportTests(unittest.TestCase):
         self.assertIn("x-comment:rh-1", dumped)
 
     def test_count_mismatch_blocks_gate(self) -> None:
-        with fixture_db() as db:
+        with closing(fixture_db()) as db:
             result = build_x_timeline_backfill(db, manifest=manifest(posts=2, comments=4))
         self.assertEqual(result.gate_status, "BLOCKED")
         self.assertEqual(result.blocked_comment_count, 1)
