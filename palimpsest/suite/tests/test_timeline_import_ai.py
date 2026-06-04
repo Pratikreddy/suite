@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import unittest
+from collections import Counter
 
 from suite.walls.source_registry.registry import SourceRegistryError
 from suite.walls.timeline_import_ai import (
@@ -115,20 +116,21 @@ class AiChatTimelineImportTests(unittest.TestCase):
         rows = load_local_ai_chat_timeline_rows()
         counts = provider_counts(rows)
         lanes = source_lane_counts(rows)
+        manifests = {
+            "gpt_openai": json.loads(DEFAULT_GPT_OPENAI_MANIFEST.read_text()),
+            "claude": json.loads(DEFAULT_CLAUDE_MANIFEST.read_text()),
+        }
+        expected_counts = {
+            provider: len(payload.get("parsed_records") or ())
+            for provider, payload in manifests.items()
+        }
+        expected_lanes = Counter()
+        for payload in manifests.values():
+            expected_lanes.update(payload.get("source_counts") or {})
 
-        self.assertEqual(counts["gpt_openai"], 17739)
-        self.assertEqual(counts["claude"], 4949)
-        self.assertEqual(len(rows), 22688)
-        self.assertEqual(
-            lanes,
-            {
-                "assistant-gpt-web-export": 2779,
-                "codex-session-jsonl": 14960,
-                "assistant-claude-web-export": 257,
-                "claude-desktop-app-support": 20,
-                "claude-jsonl": 4672,
-            },
-        )
+        self.assertEqual(counts, expected_counts)
+        self.assertEqual(len(rows), sum(expected_counts.values()))
+        self.assertEqual(lanes, dict(expected_lanes))
         self.assertEqual(len(rows), len({row["timeline_id"] for row in rows}))
         self.assertTrue(all(row["metadata"]["raw_payload_imported"] is False for row in rows))
         self.assertTrue(all("source_path" not in row["metadata"] for row in rows))

@@ -33,14 +33,14 @@ EXPECTED_LANES = {
     },
     "agent_ops": {
         "agentops_md": ("Agent Ops agentops.md", "partial"),
-        "research_md": ("Agent Ops research.md", "hold"),
-        "mistakes_md": ("Agent Ops mistakes.md", "hold"),
-        "insultbench_md": ("Agent Ops insultbench.md", "hold"),
+        "research_md": ("Agent Ops research.md", "partial"),
+        "mistakes_md": ("Agent Ops mistakes.md", "partial"),
+        "insultbench_md": ("Agent Ops insultbench.md", "partial"),
         "canonical_editor": ("Agent Ops Canonical Editor", "partial"),
-        "talk_to_agent": ("Agent Ops Talk to Agent", "hold"),
-        "talk_to_chrome": ("Agent Ops Talk to Chrome", "hold"),
+        "talk_to_agent": ("Agent Ops Talk to Agent", "partial"),
+        "talk_to_chrome": ("Agent Ops Talk to Chrome", "partial"),
         "agent_timestamps": ("Agent Ops Agent names + timestamps", "partial"),
-        "start_md": ("Agent Ops start.md", "hold"),
+        "start_md": ("Agent Ops start.md", "partial"),
     },
 }
 
@@ -89,6 +89,19 @@ class SuiteReadApiTests(unittest.TestCase):
         self.assertTrue(payload["install_layout"]["documentation_root_exists"])
         self.assertTrue(payload["install_layout"]["agent_ops_files_lazy"])
         self.assertEqual(payload["freshness"]["database"]["path"], "runtime/suite-v1.sqlite3")
+
+    def test_status_explains_live_and_materialized_sources(self) -> None:
+        payload = self.payload("/api/status")
+        self.assertIn("source_modes", payload)
+        self.assertIn("live PID files", payload["source_modes"]["services"])
+        self.assertIn("suite-data-gate.json", payload["source_modes"]["lanes"])
+
+    def test_process_elapsed_parser_supports_macos_ps_etime(self) -> None:
+        self.assertEqual(api._parse_ps_elapsed("42"), 42)
+        self.assertEqual(api._parse_ps_elapsed("00:33"), 33)
+        self.assertEqual(api._parse_ps_elapsed("01:02:03"), 3723)
+        self.assertEqual(api._parse_ps_elapsed("2-01:02:03"), 176523)
+        self.assertEqual(api._format_duration(33), "33s")
 
     def test_all_original_lanes_are_served_from_contract(self) -> None:
         payload = self.payload("/api/lanes")
@@ -143,16 +156,105 @@ class SuiteReadApiTests(unittest.TestCase):
         streams = self.payload("/api/palimpsest/streams")
         activities = self.payload("/api/palimpsest/activities")
         calendar = self.payload("/api/palimpsest/calendar", {"year": ["2026"], "month": ["6"]})
-        self.assertIn("meeting", {item["key"] for item in streams["streams"]})
+        stream_keys = {item["key"] for item in streams["streams"]}
+        self.assertEqual(stream_keys, {"meeting", "x", "ai_chat", "code"})
+        self.assertEqual(
+            {item["mode"] for item in streams["streams"] if item["key"] in {"meeting", "x", "ai_chat"}},
+            {"dated"},
+        )
+        self.assertEqual(next(item["mode"] for item in streams["streams"] if item["key"] == "code"), "metric")
         self.assertGreaterEqual(len(activities["activities"]), 1)
         self.assertTrue(all("date" in item and "stream" in item for item in activities["activities"]))
+        self.assertTrue(all("token_sanity" in item for item in activities["activities"]))
+        self.assertTrue(all("source_type" in item for item in activities["activities"]))
         self.assertIsInstance(calendar["day_counts"], dict)
 
-    def test_tool_endpoint_holds_actions(self) -> None:
+    def test_x_activity_hides_status_id_from_visible_title(self) -> None:
+        activities = self.payload("/api/palimpsest/activities", {"date": ["2026-06-04"]})["activities"]
+        x_rows = [item for item in activities if item["stream"] == "x"]
+        self.assertTrue(x_rows)
+        indian_row = next(item for item in x_rows if item["source_record_id"] == "2062451270355746930")
+        self.assertEqual(indian_row["title"], "@Indianinfoguide post")
+        self.assertNotIn(indian_row["source_record_id"], indian_row["title"])
+        self.assertIn(indian_row["source_record_id"], indian_row["open_target"])
+        self.assertTrue(indian_row["event_at"])
+        self.assertTrue(indian_row["collected_at"])
+
+    def test_meeting_activities_do_not_expose_old_library_refs(self) -> None:
+        activities = self.payload("/api/palimpsest/activities", {"limit": ["2000"]})["activities"]
+        meeting_rows = [item for item in activities if item["stream"] == "meeting"]
+        self.assertTrue(meeting_rows)
+        for row in meeting_rows:
+            self.assertNotIn("old-palimpsest-meeting-library", row["source_path"])
+            self.assertNotIn("old-palimpsest-meeting-library", row["open_target"])
+        june_4 = [item for item in meeting_rows if item["source_record_id"].startswith("2026-06-04_")]
+        self.assertTrue(june_4)
+        self.assertIn("/palimpsest/meeting-extractor/library/", june_4[0]["source_path"])
+
+    def test_activity_endpoint_can_filter_by_stream(self) -> None:
+        payload = self.payload("/api/palimpsest/activities", {"stream": ["meeting"], "limit": ["200"]})
+        self.assertTrue(payload["activities"])
+        self.assertEqual({item["stream"] for item in payload["activities"]}, {"meeting"})
+
+    def test_ai_chat_records_are_read_from_local_palimpsest_private_store(self) -> None:
+        self.assertIn("/palimpsest/private/palimpsest-rag/", str(api.ASSISTANT_TIMELINE_RECORDS))
+        self.assertTrue(api.ASSISTANT_TIMELINE_RECORDS.exists())
+        activities = self.payload("/api/palimpsest/activities", {"date": ["2026-06-04"], "stream": ["ai_chat"]})["activities"]
+        self.assertTrue(activities)
+
+    def test_ai_usage_recovers_claude_nested_model_for_selected_day(self) -> None:
+        payload = self.payload("/api/palimpsest/ai-usage", {"date": ["2026-06-04"]})
+        self.assertEqual(payload["schema_version"], "suite-palimpsest-ai-period-usage-v2")
+        rows = [item for item in payload["models"] if item["source"] == "Claude local"]
+        self.assertTrue(rows)
+        self.assertIn("claude-opus-4-8", {item["model"] for item in rows})
+        self.assertNotIn(
+            ("Codex local", "model not recorded in source"),
+            {(item["source"], item["model"]) for item in payload["models"]},
+        )
+        self.assertEqual([item["source"] for item in payload["sources"]], ["Codex local", "Claude local", "ChatGPT web export", "Claude web export"])
+        self.assertGreaterEqual(payload["totals"]["input_messages"], 1)
+        self.assertGreaterEqual(payload["totals"]["output_messages"], 1)
+
+    def test_meeting_detail_exposes_real_output_artifacts(self) -> None:
+        meeting_id = "2026-06-04_screen-recording-2026-06-04-at-11-17-24-am"
+        payload = self.payload(f"/api/palimpsest/meeting/{meeting_id}")
+        self.assertTrue(payload["artifact_status"]["ok"])
+        targets = {item["key"]: item for item in payload["output_targets"]}
+        self.assertIn("compressed_proxy", targets)
+        self.assertTrue(targets["compressed_proxy"]["exists"])
+        self.assertGreater(targets["compressed_proxy"]["size_bytes"], 100_000_000)
+        self.assertEqual(payload["artifact_summary"]["selected_screenshots"], 32)
+        self.assertGreater(payload["artifact_summary"]["transcript_chars"], 1000)
+
+    def test_meeting_action_status_links_finished_process_to_output_video(self) -> None:
+        payload = self.payload("/api/palimpsest/actions")
+        meeting_actions = [item for item in payload["actions"] if item["action_type"] == "meeting-extract"]
+        self.assertTrue(meeting_actions)
+        latest = meeting_actions[0]
+        self.assertEqual(latest["status"], "finished")
+        self.assertEqual(latest["meeting_id"], "2026-06-04_screen-recording-2026-06-04-at-11-17-24-am")
+        self.assertTrue(latest["output_video_exists"])
+        self.assertTrue(latest["output_video"].endswith("/compressed/source_proxy.mp4"))
+
+    def test_ai_chat_token_rows_report_provider_totals_not_additive_details(self) -> None:
+        activities = self.payload("/api/palimpsest/activities")["activities"]
+        ai_rows = [item for item in activities if item["stream"] == "ai_chat" and item["token_count"]]
+        self.assertTrue(ai_rows)
+        for row in ai_rows[:100]:
+            components = row["input_token_count"] + row["output_token_count"] + row["tool_token_count"]
+            self.assertEqual(row["component_token_count"], components)
+            self.assertEqual(row["token_balance"], row["token_count"] - components)
+            self.assertIn(
+                row["token_sanity"],
+                {"reconciled", "provider_total_has_unclassified_tokens", "components_exceed_provider_total"},
+            )
+
+    def test_tool_endpoint_exposes_live_actions(self) -> None:
         payload = self.payload("/api/palimpsest/tool/meeting")
         self.assertEqual(payload["tool"], "meeting")
         self.assertTrue(payload["actions"])
-        self.assertEqual({item["state"] for item in payload["actions"]}, {"hold"})
+        self.assertEqual({item["state"] for item in payload["actions"]}, {"live"})
 
     def test_agent_ops_files_endpoint_exposes_lazy_creation_state(self) -> None:
         payload = self.payload("/api/agent-ops/files")
@@ -161,6 +263,28 @@ class SuiteReadApiTests(unittest.TestCase):
         keys = {item["key"] for item in payload["install_layout"]["files"]}
         self.assertIn("agentops_md", keys)
         self.assertIn("canonical_log", keys)
+
+    def test_code_lines_endpoint_tracks_three_products_and_global_counts(self) -> None:
+        payload = self.payload("/api/code-lines")
+        self.assertEqual(payload["schema_version"], "suite-code-lines-v1")
+        self.assertIn("switchboard", payload["products"])
+        self.assertIn("palimpsest", payload["products"])
+        self.assertIn("agent_ops", payload["products"])
+        self.assertNotIn("sysdocs", payload["products"])
+        self.assertGreater(payload["products"]["switchboard"]["backend"], 0)
+        self.assertGreater(payload["products"]["switchboard"]["frontend"], 0)
+        self.assertIn("project_trees", payload["lanes_by_product"]["switchboard"])
+        self.assertIn("ui", payload["lanes_by_product"]["switchboard"])
+        self.assertEqual(payload["products"]["agent_ops"]["backend"], 0)
+        self.assertEqual(payload["products"]["agent_ops"]["frontend"], 0)
+        self.assertGreater(payload["global"]["backend"], 0)
+        self.assertGreater(payload["global"]["frontend"], 0)
+
+    def test_status_endpoint_exposes_uptime_window(self) -> None:
+        payload = self.payload("/api/status")
+        self.assertEqual(payload["uptime_window"]["retention_days"], 7)
+        self.assertEqual(payload["uptime_window"]["poll_seconds"], 60)
+        self.assertIn("code_lines", payload)
 
     def test_unknown_endpoint_returns_404(self) -> None:
         status, payload = api.build_response("/api/nope", {})

@@ -129,7 +129,7 @@ request when the DB is missing or stale.
 
 ## HTTP API
 
-All documented HTTP points are in `API.md`. Every endpoint is local, read-only,
+All documented HTTP points are in `documentation/API.md`. Every endpoint is local, read-only,
 and accepts no request body. The main groups are:
 
 - Node and lane status: `/`, `/status`, `/api/status`, `/api/health`, `/api/node`, `/api/suite-data-gate`,

@@ -68,6 +68,8 @@ Returns the Suite Status HTML page. This page is intentionally separate from
 the Switchboard UI and contains:
 
 - service uptime/status rows for read API, Switchboard UI, and Palimpsest UI.
+- code-line totals by product/layer; `sysdocs` is support documentation, not a
+  fourth product.
 - aggregate live/partial/hold lane counts.
 - the full Suite lane table for all 23 root rows.
 - links to JSON endpoints under `/api/*`.
@@ -83,7 +85,8 @@ Body: none.
 Returns the JSON form of the Suite Status page.
 
 Core fields: `schema_version`, `generated_at`, `health`, `services`,
-`lane_totals`, `lane_summary`, `lanes`, `bric_summary`, and `storage`.
+`uptime_window`, `code_lines`, `lane_totals`, `lane_summary`, `lanes`,
+`bric_summary`, and `storage`.
 
 Example:
 
@@ -149,12 +152,33 @@ Example:
     "code_backed_bric_count": 61,
     "stale_count": 0
   },
+  "code_lines": {
+    "schema_version": "suite-code-lines-v1",
+    "products": {
+      "switchboard": {
+        "backend": 5748,
+        "frontend": 332,
+        "total": 6080
+      }
+    }
+  },
   "storage": {
     "engine": "sqlite",
     "path": "runtime/suite-v1.sqlite3"
   }
 }
 ```
+
+## GET /api/code-lines
+
+Body: none.
+
+Returns active code-line counts from the same SQLite backend used by the status
+page. Counts exclude `archive/`, `runtime/`, `logs/`, `sysdocs/`, and
+`documentation/`. `sysdocs` remains support documentation, not a product.
+
+The response includes product totals and finer `lanes_by_product` buckets for
+Switchboard, Palimpsest, Agent Ops, and Suite core runtime.
 
 ## GET /api/health
 

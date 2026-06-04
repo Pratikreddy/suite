@@ -30,6 +30,15 @@
     "documentation_root": "documentation",
     "sysdocs_root": "sysdocs/documentation"
   },
+  "support_roots": {
+    "sysdocs": {
+      "label": "Sys Docs",
+      "product_root": false,
+      "state": "support_only",
+      "gate": "ready_no_product_code",
+      "adapter_policy": "documentation_refs_only"
+    }
+  },
   "ports": {
     "switchboard_ui": 8787,
     "palimpsest_ui": 8788,
@@ -58,6 +67,7 @@
     "json_files_are_import_sources_only": true,
     "install_dirs_auto_created": true,
     "agent_ops_files_created_on_first_canonical_write": true,
+    "sysdocs_is_support_not_product": true,
     "raw_payloads_allowed": false,
     "secret_values_allowed": false,
     "remote_runner_actions_allowed": false,
@@ -272,6 +282,15 @@
       "gate": "partial",
       "exposure_state": "private",
       "materialized_files": [
+        "agent-ops/AGENT_OPS.md",
+        "agent-ops/research.md",
+        "agent-ops/MISTAKES.md",
+        "agent-ops/insultbench.md",
+        "agent-ops/start.md",
+        "agent-ops/canonical-edits/suite-edit-log.jsonl",
+        "agent-ops/generated/agent-timestamps.jsonl",
+        "agent-ops/proof/talk-to-agent.jsonl",
+        "agent-ops/proof/talk-to-chrome.jsonl",
         "sysdocs/documentation/imports/2026-06-01-agent-ops-manager-files-import.json",
         "sysdocs/documentation/imports/2026-06-01-agent-ops-canonical-agent-chrome-import.json"
       ],
@@ -283,45 +302,57 @@
           "gate": "partial",
           "exposure_state": "private",
           "ui_visible": true,
-          "blocker": "Suite v1 has metadata projection only, not raw manager text.",
-          "make_running_action": "Serve source-ref/status-count projection from intake rows.",
-          "materialized_files": ["sysdocs/documentation/imports/2026-06-01-agent-ops-manager-files-import.json"],
+          "blocker": "Old manager text is now ported privately; public/product serving remains held.",
+          "make_running_action": "Use the canonical editor for all future manager writes.",
+          "materialized_files": [
+            "agent-ops/AGENT_OPS.md",
+            "sysdocs/documentation/imports/2026-06-01-agent-ops-manager-files-import.json"
+          ],
           "actions": [{"action_id": "agentops_projection_refresh", "state": "hold"}]
         },
         "research_md": {
           "label": "Agent Ops research.md",
           "original_row": "Agent Ops research.md",
-          "state": "hold",
-          "gate": "hold",
-          "exposure_state": "hold",
+          "state": "partial",
+          "gate": "partial",
+          "exposure_state": "private",
           "ui_visible": true,
-          "blocker": "Research packets are refs/archives only.",
-          "make_running_action": "Add packet counts and source refs without packet bodies.",
-          "materialized_files": ["sysdocs/documentation/imports/2026-06-01-agent-ops-manager-files-import.json"],
+          "blocker": "Research packets are ported privately; Palimpsest pull contract is not final.",
+          "make_running_action": "Keep future research writes behind the canonical editor and timestamp refs.",
+          "materialized_files": [
+            "agent-ops/research.md",
+            "sysdocs/documentation/imports/2026-06-01-agent-ops-manager-files-import.json"
+          ],
           "actions": [{"action_id": "research_index_promote", "state": "hold"}]
         },
         "mistakes_md": {
           "label": "Agent Ops mistakes.md",
           "original_row": "Agent Ops mistakes.md",
-          "state": "hold",
-          "gate": "hold",
-          "exposure_state": "hold",
+          "state": "partial",
+          "gate": "partial",
+          "exposure_state": "private",
           "ui_visible": true,
-          "blocker": "Mistakes are manager guardrails, not a Suite v1 product payload.",
-          "make_running_action": "Add section counts and cleaned refs only.",
-          "materialized_files": ["sysdocs/documentation/imports/2026-06-01-agent-ops-manager-files-import.json"],
+          "blocker": "Mistake guardrails are ported privately; cleaned product patterns remain held.",
+          "make_running_action": "Use the canonical editor for future mistake entries, then promote cleaned refs only.",
+          "materialized_files": [
+            "agent-ops/MISTAKES.md",
+            "sysdocs/documentation/imports/2026-06-01-agent-ops-manager-files-import.json"
+          ],
           "actions": [{"action_id": "mistakes_index_promote", "state": "hold"}]
         },
         "insultbench_md": {
           "label": "Agent Ops insultbench.md",
           "original_row": "Agent Ops insultbench.md",
-          "state": "hold",
-          "gate": "hold",
-          "exposure_state": "hold",
+          "state": "partial",
+          "gate": "partial",
+          "exposure_state": "private",
           "ui_visible": true,
-          "blocker": "No real dataset imported.",
-          "make_running_action": "Define dataset and scoring labels before any import.",
-          "materialized_files": ["sysdocs/documentation/imports/2026-06-01-agent-ops-manager-files-import.json"],
+          "blocker": "Old insultbench planning text is ported; no scored dataset is live.",
+          "make_running_action": "Define dataset and scoring labels before treating it as a benchmark.",
+          "materialized_files": [
+            "agent-ops/insultbench.md",
+            "sysdocs/documentation/imports/2026-06-01-agent-ops-manager-files-import.json"
+          ],
           "actions": [{"action_id": "insultbench_import", "state": "hold"}]
         },
         "canonical_editor": {
@@ -331,33 +362,42 @@
           "gate": "partial",
           "exposure_state": "private",
           "ui_visible": true,
-          "blocker": "Old JSONL payloads are metadata refs only.",
-          "make_running_action": "Serve counts and targets while holding payload bodies.",
-          "materialized_files": ["sysdocs/documentation/imports/2026-06-01-agent-ops-canonical-agent-chrome-import.json"],
+          "blocker": "Old canonical JSONL is ported privately with secret-like values redacted.",
+          "make_running_action": "Keep using this canonical editor boundary for future Agent Ops writes.",
+          "materialized_files": [
+            "agent-ops/canonical-edits/suite-edit-log.jsonl",
+            "sysdocs/documentation/imports/2026-06-01-agent-ops-canonical-agent-chrome-import.json"
+          ],
           "actions": [{"action_id": "agentops_canonical_apply", "state": "hold"}]
         },
         "talk_to_agent": {
           "label": "Agent Ops Talk to Agent",
           "original_row": "Agent Ops Talk to Agent",
-          "state": "hold",
-          "gate": "hold",
-          "exposure_state": "hold",
+          "state": "partial",
+          "gate": "partial",
+          "exposure_state": "private",
           "ui_visible": true,
-          "blocker": "No live round trips proven in Suite v1.",
-          "make_running_action": "Add proof/status lane only after local evidence exists.",
-          "materialized_files": ["sysdocs/documentation/imports/2026-06-01-agent-ops-canonical-agent-chrome-import.json"],
+          "blocker": "Old proof/planning text is ported; no new Suite v1 live round trip is proven.",
+          "make_running_action": "Add live proof rows only after local evidence exists.",
+          "materialized_files": [
+            "agent-ops/proof/talk-to-agent.jsonl",
+            "sysdocs/documentation/imports/2026-06-01-agent-ops-canonical-agent-chrome-import.json"
+          ],
           "actions": [{"action_id": "talk_to_agent", "state": "hold"}]
         },
         "talk_to_chrome": {
           "label": "Agent Ops Talk to Chrome",
           "original_row": "Agent Ops Talk to Chrome",
-          "state": "hold",
-          "gate": "hold",
-          "exposure_state": "hold",
+          "state": "partial",
+          "gate": "partial",
+          "exposure_state": "private",
           "ui_visible": true,
-          "blocker": "No Chrome proof runs in Suite v1.",
-          "make_running_action": "Add Chrome proof/status lane only; no raw browser payloads.",
-          "materialized_files": ["sysdocs/documentation/imports/2026-06-01-agent-ops-canonical-agent-chrome-import.json"],
+          "blocker": "Old Chrome planning/proof text is ported; no new Suite v1 Chrome proof run is proven.",
+          "make_running_action": "Add Chrome proof/status lane only after a live local run.",
+          "materialized_files": [
+            "agent-ops/proof/talk-to-chrome.jsonl",
+            "sysdocs/documentation/imports/2026-06-01-agent-ops-canonical-agent-chrome-import.json"
+          ],
           "actions": [{"action_id": "talk_to_chrome", "state": "hold"}]
         },
         "agent_timestamps": {
@@ -367,21 +407,27 @@
           "gate": "partial",
           "exposure_state": "private",
           "ui_visible": true,
-          "blocker": "Timestamp refs exist but no full projection.",
-          "make_running_action": "Serve generated ids, owners, and counts without raw chat/session text.",
-          "materialized_files": ["sysdocs/documentation/imports/2026-06-01-agent-ops-canonical-agent-chrome-import.json"],
+          "blocker": "Timestamp/source refs are generated; Palimpsest timeline pull contract is still held.",
+          "make_running_action": "Use generated refs as the private source index for future Palimpsest import.",
+          "materialized_files": [
+            "agent-ops/generated/agent-timestamps.jsonl",
+            "sysdocs/documentation/imports/2026-06-01-agent-ops-canonical-agent-chrome-import.json"
+          ],
           "actions": [{"action_id": "agent_timestamp_refresh", "state": "hold"}]
         },
         "start_md": {
           "label": "Agent Ops start.md",
           "original_row": "Agent Ops start.md",
-          "state": "hold",
-          "gate": "hold",
-          "exposure_state": "hold",
+          "state": "partial",
+          "gate": "partial",
+          "exposure_state": "private",
           "ui_visible": true,
-          "blocker": "Pointer-only file; not current manager truth.",
-          "make_running_action": "Keep as pointer/status lane unless CEO promotes it.",
-          "materialized_files": ["sysdocs/documentation/imports/2026-06-01-agent-ops-canonical-agent-chrome-import.json"],
+          "blocker": "Old start pointers are ported; next-agent start contract still needs a short active top section.",
+          "make_running_action": "Keep this as the Agent Ops entry pointer and update only through the canonical editor.",
+          "materialized_files": [
+            "agent-ops/start.md",
+            "sysdocs/documentation/imports/2026-06-01-agent-ops-canonical-agent-chrome-import.json"
+          ],
           "actions": [{"action_id": "start_md_promote", "state": "hold"}]
         }
       }

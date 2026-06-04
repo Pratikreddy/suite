@@ -43,9 +43,30 @@ SECRET_VALUE_PATTERNS = (
     re.compile(r"(?i)\b[A-Z_]*(SECRET|TOKEN|PASSWORD|API_KEY)[A-Z_]*="),
 )
 REPO_ROOT = Path(__file__).resolve().parents[3]
-IMPORTS_DIR = REPO_ROOT / "documentation" / "imports"
-SWITCHBOARD_ROOT = Path("/Users/p/Desktop/dashboard/switchboard")
-AGENT_OPS_CANONICAL_LOG = Path("/Users/p/Desktop/agent-ops/canonical-edits/suite-edit-log.jsonl")
+IMPORTS_DIR = REPO_ROOT / "sysdocs" / "documentation" / "imports"
+SWITCHBOARD_ROOT_CANDIDATES = (
+    REPO_ROOT / "switchboard" / "switchboard",
+    REPO_ROOT / "archive" / "2026-06-04-desktop-relics" / "dashboard" / "switchboard",
+    Path("/Users/p/Desktop/dashboard/switchboard"),
+)
+SWITCHBOARD_ROOT = next(
+    (
+        root
+        for root in SWITCHBOARD_ROOT_CANDIDATES
+        if (root / "node.manifest.json").exists()
+        and (root / "evidence" / "scope.snapshot.json").exists()
+        and (root / "manifests" / "workspaces.json").exists()
+    ),
+    SWITCHBOARD_ROOT_CANDIDATES[0],
+)
+AGENT_OPS_CANONICAL_LOG_CANDIDATES = (
+    REPO_ROOT / "agent-ops" / "canonical-edits" / "suite-edit-log.jsonl",
+    Path("/Users/p/Desktop/agent-ops/canonical-edits/suite-edit-log.jsonl"),
+)
+AGENT_OPS_CANONICAL_LOG = next(
+    (path for path in AGENT_OPS_CANONICAL_LOG_CANDIDATES if path.exists()),
+    AGENT_OPS_CANONICAL_LOG_CANDIDATES[0],
+)
 
 SWITCHBOARD_IMPORT = "2026-06-01-switchboard-project-trees-import.json"
 AGENT_OPS_MANAGER_IMPORT = "2026-06-01-agent-ops-manager-files-import.json"
@@ -116,15 +137,23 @@ def build_project_tree_item_timeline_rows(*, imports_dir: Path | None = None, sw
 
     log_path = agent_ops_log or AGENT_OPS_CANONICAL_LOG
     if log_path.exists():
-        for index, item in enumerate(_read_jsonl(log_path)):
+        edit_index = 0
+        for item in _read_jsonl(log_path):
             item_id = _text(item.get("id"))
             if not item_id:
+                if _is_canonical_log_port_header(item):
+                    continue
                 raise ValueError("canonical edit id is required")
             targets = [_text(target) for target in _seq(item.get("targets"), "targets") if _text(target)]
             approval = item.get("approval") if isinstance(item.get("approval"), Mapping) else {}
             projection = item.get("projection") if isinstance(item.get("projection"), Mapping) else {}
-            add("agent_ops_canonical_edit", item_id, index, "agent-ops", agent_ops_at, "suite-edit-log.jsonl", "manager_private", {"source_category": "agent_ops_canonical_edit", "source_item_id": item_id, "source_ordinal": index, "record_timestamp": _text(item.get("timestamp")), "kind": _text(item.get("kind")), "status": _text(item.get("status")), "owner": _text(item.get("owner")), "approval_status": _text(approval.get("status")), "approval_agent": _text(approval.get("agent")), "projection_mode": _text(projection.get("mode")), "projection_rule": _text(projection.get("rule")), "target_count": len(targets), "target_hashes": [_sha(target) for target in targets], "raw_record_text_imported": False})
+            add("agent_ops_canonical_edit", item_id, edit_index, "agent-ops", agent_ops_at, "suite-edit-log.jsonl", "manager_private", {"source_category": "agent_ops_canonical_edit", "source_item_id": item_id, "source_ordinal": edit_index, "record_timestamp": _text(item.get("timestamp")), "kind": _text(item.get("kind")), "status": _text(item.get("status")), "owner": _text(item.get("owner")), "approval_status": _text(approval.get("status")), "approval_agent": _text(approval.get("agent")), "projection_mode": _text(projection.get("mode")), "projection_rule": _text(projection.get("rule")), "target_count": len(targets), "target_hashes": [_sha(target) for target in targets], "raw_record_text_imported": False})
+            edit_index += 1
     return rows
+
+
+def _is_canonical_log_port_header(item: Mapping[str, Any]) -> bool:
+    return _text(item.get("schema_version")) == "suite-v1-agent-ops-canonical-log-port-v1"
 
 
 def build_switchboard_project_tree_timeline_rows(payload: Mapping[str, Any]) -> list[dict[str, Any]]:

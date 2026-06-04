@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections import Counter
+import json
 import unittest
 from typing import Any
 
@@ -86,7 +87,9 @@ class TimelineImportTreesTests(unittest.TestCase):
         expected = dict(EXPECTED_ITEM_COUNTS)
         if AGENT_OPS_CANONICAL_LOG.exists():
             with AGENT_OPS_CANONICAL_LOG.open() as handle:
-                expected["agent_ops_canonical_edit"] = sum(1 for _ in handle)
+                expected["agent_ops_canonical_edit"] = sum(
+                    1 for line in handle if json.loads(line).get("id")
+                )
         self.assertEqual(dict(counts), expected)
         self.assertEqual(sum(counts.values()), sum(expected.values()))
         self.assertEqual(len(self.rows), 3)

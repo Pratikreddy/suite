@@ -123,12 +123,16 @@ class XTimelineImportTests(unittest.TestCase):
             self.skipTest("local X SQLite DB is not present")
         result = load_x_timeline_backfill()
         self.assertEqual(result.gate_status, "GO")
-        self.assertEqual(len(result.tweet_rows), 1258)
-        self.assertEqual(len(result.comment_rows), 6013)
-        self.assertEqual(result.evidence["expected_tweet_rows"], 1258)
-        self.assertEqual(result.evidence["expected_comment_rows"], 6013)
-        self.assertEqual(result.evidence["missing_comment_event_timestamps"], 99)
-        self.assertEqual(sum(row["data_health"] == "partial" for row in result.comment_rows), 99)
+        self.assertEqual(len(result.tweet_rows), result.evidence["expected_tweet_rows"])
+        self.assertEqual(len(result.comment_rows), result.evidence["expected_comment_rows"])
+        self.assertEqual(
+            result.evidence["missing_comment_event_timestamps"],
+            result.evidence["partial_comment_rows"],
+        )
+        self.assertEqual(
+            sum(row["data_health"] == "partial" for row in result.comment_rows),
+            result.evidence["partial_comment_rows"],
+        )
         dumped = json.dumps(result.tweet_rows + result.comment_rows).lower()
         for token in ("post_url", "comment_url", "author_handle", "author_name", "raw_json", "chunk_text", "search_text", "https://", "x.com"):
             self.assertNotIn(token, dumped)

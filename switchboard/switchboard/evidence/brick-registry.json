@@ -3512,7 +3512,7 @@
         "switchboard/local/tasks-completed.md",
         "switchboard/evidence/brick-registry.json",
         "suite-data-gate.json",
-        "README.md"
+        "documentation/README.md"
       ],
       "flow_evidence": {},
       "wall_id": "suite-v1-runtime",
@@ -3561,7 +3561,7 @@
       "mode": "programmatic",
       "status": "done",
       "source_record": "suite-v1-root-lane-normalization-20260604",
-      "next_action": "API.md documents local read-only Suite API surfaces and Bric Board endpoint contract",
+      "next_action": "documentation/API.md documents local read-only Suite API surfaces and Bric Board endpoint contract",
       "source_task_timestamp": "2026-06-04T10:30:00+05:30",
       "source_task_title": "Suite v1 root lane normalization",
       "seeded": false,
@@ -3572,12 +3572,12 @@
         "switchboard/local/tasks-completed.md",
         "switchboard/evidence/brick-registry.json",
         "suite-data-gate.json",
-        "API.md"
+        "documentation/API.md"
       ],
       "flow_evidence": {},
       "wall_id": "suite-v1-docs",
       "parent_wall_id": "suite-v1-backend",
-      "evidence_path": "API.md",
+      "evidence_path": "documentation/API.md",
       "closeout_state": "green",
       "depends_on": [
         "suite-v1-sqlite-read-api"
@@ -3617,7 +3617,7 @@
       "mode": "programmatic",
       "status": "done",
       "source_record": "suite-v1-root-lane-normalization-20260604",
-      "next_action": "README.md records local Suite v1 setup, runtime controls, data gate, API, and .47 boundary",
+      "next_action": "documentation/README.md records local Suite v1 setup, runtime controls, data gate, API, and .47 boundary",
       "source_task_timestamp": "2026-06-04T10:30:00+05:30",
       "source_task_title": "Suite v1 root lane normalization",
       "seeded": false,
@@ -3628,12 +3628,12 @@
         "switchboard/local/tasks-completed.md",
         "switchboard/evidence/brick-registry.json",
         "suite-data-gate.json",
-        "README.md"
+        "documentation/README.md"
       ],
       "flow_evidence": {},
       "wall_id": "suite-v1-docs",
       "parent_wall_id": "suite-v1-backend",
-      "evidence_path": "README.md",
+      "evidence_path": "documentation/README.md",
       "closeout_state": "green",
       "depends_on": [
         "suite-v1-api-docs",

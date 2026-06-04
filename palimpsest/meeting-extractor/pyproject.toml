@@ -1,0 +1,11 @@
+[project]
+name = "palimpsest-meeting-extractor"
+version = "0.1.0"
+description = "Local no-install meeting screen-recording extractor for Palimpsest"
+requires-python = ">=3.11"
+dependencies = []
+
+[tool.palimpsest.meeting_extractor]
+service_root = "/Users/p/Desktop/palimpsest/meeting-extractor"
+dependency_policy = "no-installs-by-default"
+default_compression_mode = "fast-h264"

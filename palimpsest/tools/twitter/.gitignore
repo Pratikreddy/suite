@@ -1,0 +1,25 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+.DS_Store
+
+# Local/private runtime data
+runtime/*
+!runtime/README.md
+var/
+exports/
+*.db
+*.sqlite
+*.sqlite3
+
+# Browser/session data must never be tracked
+*Chrome*/
+*chrome*/
+*profile*/
+
+# Local env
+.env

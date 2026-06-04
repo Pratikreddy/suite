@@ -1,0 +1,199 @@
+from __future__ import annotations
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from suite.walls.assistant_usage.adapters import (
+    chatgpt_web_export_rows,
+    claude_local_rows,
+    claude_web_export_rows,
+    codex_local_rows,
+)
+from suite.walls.assistant_usage.index import materialize_index, query_usage
+
+
+class AssistantUsageV2Tests(unittest.TestCase):
+    def test_codex_total_tokens_are_reported_total_not_additive_details(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "2026" / "06" / "04"
+            path.mkdir(parents=True)
+            session = path / "rollout-test.jsonl"
+            self.write_jsonl(
+                session,
+                [
+                    {"timestamp": "2026-06-04T19:00:00Z", "type": "turn_context", "payload": {"model": "gpt-5.5"}},
+                    {
+                        "timestamp": "2026-06-04T19:00:01Z",
+                        "type": "response_item",
+                        "payload": {"type": "message", "role": "user", "content": [{"type": "input_text", "text": "redacted"}]},
+                    },
+                    {
+                        "timestamp": "2026-06-04T19:00:02Z",
+                        "type": "event_msg",
+                        "payload": {
+                            "type": "token_count",
+                            "info": {
+                                "last_token_usage": {
+                                    "input_tokens": 100,
+                                    "cached_input_tokens": 900,
+                                    "output_tokens": 20,
+                                    "reasoning_output_tokens": 5,
+                                    "total_tokens": 120,
+                                }
+                            },
+                        },
+                    },
+                ],
+            )
+            rows = codex_local_rows(Path(tmp))
+        token = next(row for row in rows if row["record_kind"] == "token_receipt")
+        message = next(row for row in rows if row["record_kind"] == "message")
+        self.assertEqual(token["provider_total_tokens"], 120)
+        self.assertEqual(token["cached_input_tokens"], 900)
+        self.assertEqual(token["reasoning_tokens"], 5)
+        self.assertEqual(token["model"], "gpt-5.5")
+        self.assertEqual(message["model"], "gpt-5.5")
+
+    def test_claude_local_recovers_nested_model_and_usage(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "project"
+            path.mkdir()
+            session = path / "session.jsonl"
+            self.write_jsonl(
+                session,
+                [
+                    {
+                        "timestamp": "2026-06-04T10:00:00Z",
+                        "type": "assistant",
+                        "uuid": "msg-1",
+                        "message": {
+                            "role": "assistant",
+                            "model": "claude-opus-4-8",
+                            "usage": {
+                                "input_tokens": 10,
+                                "output_tokens": 3,
+                                "cache_creation_input_tokens": 2,
+                                "cache_read_input_tokens": 5,
+                            },
+                            "content": "private",
+                        },
+                    }
+                ],
+            )
+            rows = claude_local_rows(Path(tmp))
+        self.assertEqual(rows[0]["model"], "claude-opus-4-8")
+        self.assertEqual(rows[0]["provider_total_tokens"], 20)
+        self.assertEqual(rows[0]["token_source"], "provider_usage_synthesized")
+
+    def test_web_export_adapters_parse_metadata_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "chatgpt").mkdir()
+            (root / "chatgpt" / "conversations-000.json").write_text(
+                json.dumps(
+                    [
+                        {
+                            "id": "chat-1",
+                            "create_time": 1714415458,
+                            "default_model_slug": "gpt-4",
+                            "mapping": {
+                                "a": {"message": {"author": {"role": "user"}, "content": {"parts": ["private"]}}},
+                                "b": {"message": {"author": {"role": "assistant"}, "metadata": {"model_slug": "gpt-4"}}},
+                            },
+                            "title": "private",
+                        }
+                    ]
+                )
+            )
+            (root / "claude").mkdir()
+            (root / "claude" / "conversations.json").write_text(
+                json.dumps(
+                    [
+                        {
+                            "uuid": "claude-web-1",
+                            "created_at": "2026-06-04T00:00:00Z",
+                            "updated_at": "2026-06-04T00:01:00Z",
+                            "chat_messages": [{"role": "assistant", "model": "claude-sonnet"}],
+                            "name": "private",
+                        }
+                    ]
+                )
+            )
+            gpt = chatgpt_web_export_rows(root)
+            claude = claude_web_export_rows(root)
+        self.assertEqual(gpt[0]["source"], "ChatGPT web export")
+        self.assertEqual(gpt[0]["model"], "gpt-4")
+        self.assertEqual(gpt[0]["message_count"], 2)
+        self.assertEqual(claude[0]["source"], "Claude web export")
+        self.assertEqual(claude[0]["model"], "claude-sonnet")
+        self.assertNotIn("private", json.dumps(gpt + claude))
+
+    def test_query_models_exclude_zero_token_model_not_recorded_rows(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            index_root = Path(tmp) / "index"
+            payload = {
+                "schema_version": "suite-palimpsest-assistant-usage-index-v2",
+                "generated_at": "2026-06-04T00:00:00Z",
+                "timezone": "Asia/Kolkata",
+                "row_count": 2,
+                "sources": [],
+                "quality": {
+                    "schema_version": "suite-palimpsest-assistant-usage-quality-v2",
+                    "row_count": 2,
+                    "source_counts": {"Codex local": 2},
+                    "record_kind_counts": {"message": 1, "token_receipt": 1},
+                    "missing_model_token_rows": 0,
+                    "raw_payload_field_count": 0,
+                    "input_hash": "sha256:" + "0" * 64,
+                    "ok": True,
+                },
+                "rows": [
+                    self.row("message", provider_total_tokens=0, model="", role="user"),
+                    self.row("token_receipt", provider_total_tokens=120, input_tokens=100, output_tokens=20, model="gpt-5.5"),
+                ],
+            }
+            materialize_index(payload, index_root)
+            response = query_usage({"date": ["2026-06-04"]}, index_root=index_root)
+        self.assertEqual(response["schema_version"], "suite-palimpsest-ai-period-usage-v2")
+        self.assertEqual([row["model"] for row in response["models"]], ["gpt-5.5"])
+        self.assertEqual([row["source"] for row in response["sources"]], ["Codex local", "Claude local", "ChatGPT web export", "Claude web export"])
+
+    def row(self, record_kind: str, **overrides):
+        row = {
+            "event_id": f"usage_{record_kind}",
+            "event_at_utc": "2026-06-03T19:00:00Z",
+            "event_date_local": "2026-06-04",
+            "source": "Codex local",
+            "internal_source_type": "codex_usage_event" if record_kind == "token_receipt" else "codex_session_jsonl",
+            "record_kind": record_kind,
+            "role": "",
+            "model": "",
+            "model_source": "",
+            "source_record_id": f"record-{record_kind}",
+            "source_path_hash": "sha256:" + "1" * 64,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "reasoning_tokens": 0,
+            "cached_input_tokens": 0,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "tool_tokens": 0,
+            "provider_total_tokens": 0,
+            "token_source": "unavailable",
+            "message_count": 0,
+            "provider_total_reported": False,
+        }
+        row.update(overrides)
+        if row["provider_total_tokens"]:
+            row["token_source"] = "provider_total_tokens"
+            row["provider_total_reported"] = True
+        return row
+
+    def write_jsonl(self, path: Path, rows):
+        path.write_text("\n".join(json.dumps(row) for row in rows) + "\n")
+
+
+if __name__ == "__main__":
+    unittest.main()

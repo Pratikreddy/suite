@@ -199,8 +199,8 @@ class Phase4BricRegistryTests(unittest.TestCase):
         recent_service_brics = {
             "suite-v1-sqlite-read-api": "suite_read_api.py",
             "suite-v1-start-runtime-logs": "start.sh",
-            "suite-v1-api-docs": "API.md",
-            "suite-v1-readme-operator-guide": "README.md",
+            "suite-v1-api-docs": "documentation/API.md",
+            "suite-v1-readme-operator-guide": "documentation/README.md",
             "suite-v1-dot47-human-package-runbook": "sysdocs/deploy/dot47-human-run-deploy.md",
             "suite-v1-read-api-status-page": "suite_read_api.py",
         }

@@ -23,12 +23,15 @@ class SuiteDataGateTests(unittest.TestCase):
         self.assertIn("server", self.gate["node_profiles"])
         self.assertTrue(self.gate["rules"]["install_dirs_auto_created"])
         self.assertTrue(self.gate["rules"]["agent_ops_files_created_on_first_canonical_write"])
+        self.assertTrue(self.gate["rules"]["sysdocs_is_support_not_product"])
 
     def test_root_items_stay_three_roots_with_original_lanes(self) -> None:
         expected = ["switchboard", "palimpsest", "agent_ops"]
         self.assertEqual(self.gate["enabled_suite_items"], expected)
         self.assertEqual(self.gate["root_item_order"], expected)
         self.assertEqual(list(self.gate["root_items"].keys()), expected)
+        self.assertNotIn("sysdocs", self.gate["root_items"])
+        self.assertFalse(self.gate["support_roots"]["sysdocs"]["product_root"])
         self.assertEqual(len(self.gate["root_items"]["switchboard"]["lanes"]), 7)
         self.assertEqual(len(self.gate["root_items"]["palimpsest"]["lanes"]), 7)
         self.assertEqual(len(self.gate["root_items"]["agent_ops"]["lanes"]), 9)
@@ -46,7 +49,7 @@ class SuiteDataGateTests(unittest.TestCase):
             for relative in item["materialized_files"]:
                 path = ROOT / relative
                 self.assertTrue(path.exists(), relative)
-                self.assertEqual(path.suffix, ".json")
+                self.assertIn(path.suffix, {".json", ".jsonl", ".md"})
 
     def test_mutating_and_remote_actions_are_held(self) -> None:
         self.assertFalse(self.gate["rules"]["ui_mutations_allowed"])

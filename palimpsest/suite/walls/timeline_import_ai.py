@@ -12,14 +12,17 @@ from suite.walls.source_registry.registry import SourceRegistryError
 from suite.walls.timeline_records import build_ai_chat_timeline_row
 
 
-PRIVATE_MANIFEST_DIR = Path("/Users/p/.agent-ops/private/palimpsest-rag/manifests/assistant-brics")
+SUITE_ROOT = Path(__file__).resolve().parents[3]
+PALIMPSEST_ROOT = Path(__file__).resolve().parents[2]
+PRIVATE_MANIFEST_DIR = PALIMPSEST_ROOT / "private" / "palimpsest-rag" / "manifests" / "assistant-brics"
 DEFAULT_GPT_OPENAI_MANIFEST = PRIVATE_MANIFEST_DIR / "palimpsest-ai-ingest-gpt-openai.json"
 DEFAULT_CLAUDE_MANIFEST = PRIVATE_MANIFEST_DIR / "palimpsest-ai-ingest-claude.json"
-DEFAULT_IMPORT_SUMMARY = Path("documentation/imports/2026-06-01-palimpsest-rag-ai-chat-import.json")
+DEFAULT_IMPORT_SUMMARY = SUITE_ROOT / "sysdocs" / "documentation" / "imports" / "2026-06-01-palimpsest-rag-ai-chat-import.json"
 DEFAULT_PROVIDER_MANIFESTS = {"gpt_openai": DEFAULT_GPT_OPENAI_MANIFEST, "claude": DEFAULT_CLAUDE_MANIFEST}
 SOURCE_TYPE_TO_LANE = {
     "chatgpt_web_export": "assistant-gpt-web-export",
     "codex_session_jsonl": "codex-session-jsonl",
+    "codex_usage_event": "codex-session-jsonl",
     "claude_web_export": "assistant-claude-web-export",
     "claude_desktop_app_support": "claude-desktop-app-support",
     "claude_code_jsonl": "claude-jsonl",
