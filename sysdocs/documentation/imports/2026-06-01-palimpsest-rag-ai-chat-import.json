@@ -1,0 +1,203 @@
+{
+  "schema_version": "suite-v1-local-import.palimpsest-rag-ai-chat.v1",
+  "generated_at": "2026-06-01T13:52:54+05:30",
+  "worktree": "/Users/p/Desktop/suite-v1-build",
+  "branch": "suite-v1",
+  "mode": "local_metadata_only",
+  "ui_gate": {
+    "status": "HOLD",
+    "reason": "Safe metadata refs are imported; UI GO remains blocked until downstream Suite screens consume only these refs and .47/manual export rows stay excluded."
+  },
+  "source_inputs": [
+    {
+      "kind": "assistant_brics_index",
+      "local_ref": "/Users/p/.agent-ops/private/palimpsest-rag/manifests/assistant-brics/latest.json",
+      "sha256": "sha256:8f26a721540e98302b4898981882353112c0828e3d06db1dc1073c985c6dbca8",
+      "safe_use": "provider_manifest_keys_only",
+      "provider_manifest_keys": [
+        "palimpsest-ai-ingest-gpt-openai",
+        "palimpsest-ai-ingest-claude"
+      ]
+    },
+    {
+      "kind": "palimpsest_rag_source_manifest",
+      "local_ref": "/Users/p/Desktop/palimpsest/rag/rag-source-manifest.json",
+      "sha256": "sha256:5c85d310eb9ef206fa95b84e0978a73fafff1028ad0d24a0557f667e11693f67",
+      "schema": "palimpsest.rag_source_manifest.v1",
+      "generated_at": "2026-05-29T10:22:39+05:30",
+      "sources_count": 12,
+      "safe_use": "source_id_status_policy_metadata_only"
+    },
+    {
+      "kind": "suite_local_source_ref_index",
+      "local_ref": "sysdocs/documentation/2026-06-01-suite-v1-local-source-ref-index.json",
+      "sha256": "sha256:ed7a17feb120408ba7d495330ad665905218c10447dcabaa652f95439c034324",
+      "generated_at": "2026-06-01T12:26:36+05:30",
+      "ref_count": 23,
+      "local_only": true,
+      "no_47_pull": true,
+      "raw_content_committed": false
+    }
+  ],
+  "providers": [
+    {
+      "provider": "gpt_openai",
+      "bric_id": "palimpsest-ai-ingest-gpt-openai",
+      "manifest_ref": "/Users/p/.agent-ops/private/palimpsest-rag/manifests/assistant-brics/palimpsest-ai-ingest-gpt-openai.json",
+      "manifest_sha256": "sha256:37f683986156e87bb0169eb3781f7833b8ed0fbb4e391b2649392512fef2cc79",
+      "source_roots_ref_only": [
+        "/Users/p/Downloads",
+        "/Users/p/.codex/sessions",
+        "/Users/p/Library/Application Support/Codex"
+      ],
+      "source_counts": {
+        "assistant-gpt-web-export": 2779,
+        "codex-session-jsonl": 14960
+      },
+      "file_counts": {
+        "discovered_files": 5080,
+        "parsed_files": 310,
+        "rejected_files": 4770,
+        "blocked_files": 0
+      },
+      "record_counts": {
+        "ingested_records": 17739
+      },
+      "timestamp_coverage": {
+        "min_event_at": "2023-12-24T19:00:01Z",
+        "max_event_at": "2026-05-29T08:25:07.641000Z",
+        "non_iso_event_at_count": 0
+      },
+      "sync_status": "metadata_imported",
+      "privacy_mode": "manifest_counts_hashes_paths_only",
+      "raw_payload_imported": false
+    },
+    {
+      "provider": "claude",
+      "bric_id": "palimpsest-ai-ingest-claude",
+      "manifest_ref": "/Users/p/.agent-ops/private/palimpsest-rag/manifests/assistant-brics/palimpsest-ai-ingest-claude.json",
+      "manifest_sha256": "sha256:6933033e026227dc5aa9e08213af86b85c08eb1d4a1db20b21f42dff536cb0f5",
+      "source_roots_ref_only": [
+        "/Users/p/Downloads",
+        "/Users/p/.claude/projects",
+        "/Users/p/Library/Application Support/Claude"
+      ],
+      "source_counts": {
+        "assistant-claude-web-export": 257,
+        "claude-desktop-app-support": 20,
+        "claude-jsonl": 4672
+      },
+      "file_counts": {
+        "discovered_files": 147,
+        "parsed_files": 133,
+        "rejected_files": 14,
+        "blocked_files": 0
+      },
+      "record_counts": {
+        "ingested_records": 4949
+      },
+      "timestamp_coverage": {
+        "min_event_at": "2024-05-21T17:25:29.261615Z",
+        "max_event_at": "2026-05-28T19:29:57.525000Z",
+        "non_iso_event_at_count": 0
+      },
+      "sync_status": "metadata_imported",
+      "privacy_mode": "manifest_counts_hashes_paths_only",
+      "raw_payload_imported": false
+    }
+  ],
+  "rag_private_outputs_ref_only": {
+    "timeline_records": {
+      "local_ref": "/Users/p/.agent-ops/private/palimpsest-rag/timeline/assistant_ingestion_records.jsonl",
+      "sha256": "sha256:34bcab90a8e5572745da80b6d0a5a2dd220c3d64c6fee8adb402870c693b0d74",
+      "line_count": 22688,
+      "committed_to_git": false
+    },
+    "retrieval_chunks": {
+      "local_ref": "/Users/p/.agent-ops/private/palimpsest-rag/chunks/retrieval_chunks.jsonl",
+      "sha256": "sha256:3023d71cc2650eeade81bce7cc9d43249b9830806f19340bd625e0383a62092d",
+      "line_count": 22688,
+      "committed_to_git": false
+    },
+    "vector_backend": {
+      "name": "lancedb",
+      "mode": "local_file_backed",
+      "fallback": "jsonl_private_chunks",
+      "repo_storage_policy": "Keep schemas, redacted source readiness, and summaries in git. Keep retrieval chunks, embedding text, context packets, and vector DB files outside git."
+    }
+  },
+  "totals": {
+    "providers": 2,
+    "provider_manifest_records_imported": 2,
+    "discovered_files": 5227,
+    "parsed_files": 443,
+    "rejected_files": 4784,
+    "blocked_files_in_provider_manifests": 0,
+    "ingested_records_ref_only": 22688,
+    "private_timeline_rows_ref_only": 22688,
+    "private_retrieval_chunk_rows_ref_only": 22688
+  },
+  "blocked_refs": [
+    {
+      "source_id": "assistant-47-gpt-export-later",
+      "source_type": "chatgpt_web_export_47_later",
+      "sync_status": "blocked",
+      "readiness": "blocked_manual",
+      "prompt_use": "blocked",
+      "blocked_reason": ".47 remains human-gated; no SSH, SFTP, SCP, rsync, credential probing, remote app use, or remote export pull from this worker.",
+      "next_action": "Wait for Pratik-run .47 export copied back manually."
+    },
+    {
+      "source_id": "assistant-47-claude-export-later",
+      "source_type": "claude_web_export_47_later",
+      "sync_status": "blocked",
+      "readiness": "blocked_manual",
+      "prompt_use": "blocked",
+      "blocked_reason": ".47 remains human-gated; no SSH, SFTP, SCP, rsync, credential probing, remote app use, or remote export pull from this worker.",
+      "next_action": "Wait for Pratik-run .47 export copied back manually."
+    },
+    {
+      "source_id": "gmail-drive-union-bank-fresh-x",
+      "source_type": "blocked_private_sources",
+      "sync_status": "blocked",
+      "readiness": "blocked",
+      "prompt_use": "blocked",
+      "blocked_reason": "Gmail, Drive, Union Bank raw rows, and fresh X browser capture require explicit approval and safe export/import plans."
+    }
+  ],
+  "raw_secret_exclusion_proof": {
+    "raw_chats_messages_transcripts_payloads_imported": false,
+    "rag_chunks_imported": false,
+    "embeddings_imported": false,
+    "tokens_cookies_session_payloads_imported": false,
+    "jsonl_payloads_imported": false,
+    "git_safe_fields_only": [
+      "path refs",
+      "sha256 hashes",
+      "counts",
+      "provider ids",
+      "source ids",
+      "sync statuses",
+      "timestamp coverage",
+      "blocked reasons"
+    ],
+    "forbidden_fields_not_used": [
+      "raw_text",
+      "content",
+      "body",
+      "transcript",
+      "messages",
+      "text",
+      "embedding",
+      "token",
+      "cookie",
+      "session_jsonl_payload"
+    ]
+  },
+  "remaining_hold": [
+    ".47 GPT export later",
+    ".47 Claude export later",
+    "Gmail/Drive/Union Bank/fresh X private-source rows",
+    "Any UI GO that would expose raw chats, messages, RAG chunks, embeddings, transcripts, tokens, cookies, or session JSONL payloads"
+  ]
+}

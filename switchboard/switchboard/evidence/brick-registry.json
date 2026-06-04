@@ -270,31 +270,31 @@
     "candidate_entries": "separate_pending_gate_records"
   },
   "summary": {
-    "brick_count": 33,
-    "registered_bric_count": 32,
+    "brick_count": 62,
+    "registered_bric_count": 61,
     "candidate_count": 0,
     "candidate_needs_registration_count": 0,
     "seeded_count": 0,
-    "explicit_count": 32,
+    "explicit_count": 61,
     "task_derived_count": 1,
-    "task_ledger_count": 33,
-    "done_count": 33,
+    "task_ledger_count": 62,
+    "done_count": 62,
     "active_count": 0,
     "blocked_count": 0,
-    "dependency_count": 45,
-    "data_flow_count": 45,
-    "data_flow_proven_count": 45,
-    "used_by_count": 45,
-    "timeline_count": 33,
+    "dependency_count": 85,
+    "data_flow_count": 85,
+    "data_flow_proven_count": 85,
+    "used_by_count": 85,
+    "timeline_count": 62,
     "version_count": 1,
     "stale_count": 0,
     "needs_approval_count": 0,
     "branch_event_count": 1,
-    "code_backed_bric_count": 32,
-    "member_path_count": 5,
-    "depends_on_count": 45,
-    "depends_on_entry_count": 28,
-    "used_by_entry_count": 23
+    "code_backed_bric_count": 61,
+    "member_path_count": 11,
+    "depends_on_count": 85,
+    "depends_on_entry_count": 57,
+    "used_by_entry_count": 37
   },
   "bricks": [
     {
@@ -748,7 +748,7 @@
         "switchboard/local/tasks-completed.md",
         "switchboard/evidence/brick-registry.json",
         "commit:85c7e76",
-        "documentation/2026-06-01-suite-v1-round2-goals.md"
+        "sysdocs/documentation/2026-06-01-suite-v1-round2-goals.md"
       ],
       "flow_evidence": {},
       "wall_id": "suite-v1-palimpsest-source",
@@ -1077,7 +1077,7 @@
         "switchboard/local/tasks-completed.md",
         "switchboard/evidence/brick-registry.json",
         "commit:85c7e76",
-        "documentation/2026-06-01-suite-v1-round2-goals.md"
+        "sysdocs/documentation/2026-06-01-suite-v1-round2-goals.md"
       ],
       "flow_evidence": {},
       "wall_id": "suite-v1-switchboard-control",
@@ -1188,7 +1188,7 @@
         "switchboard/local/tasks-completed.md",
         "switchboard/evidence/brick-registry.json",
         "commit:0693ff6",
-        "documentation/2026-06-01-suite-v1-round2-goals.md"
+        "sysdocs/documentation/2026-06-01-suite-v1-round2-goals.md"
       ],
       "flow_evidence": {},
       "wall_id": "suite-v1-switchboard-control",
@@ -1468,18 +1468,18 @@
         "switchboard/local/tasks-completed.md",
         "switchboard/evidence/brick-registry.json",
         "commit:c13b9d3",
-        "documentation/2026-06-01-suite-v1-round2-goals.md"
+        "sysdocs/documentation/2026-06-01-suite-v1-round2-goals.md"
       ],
       "flow_evidence": {},
       "wall_id": "suite-v1-agent-ops",
       "parent_wall_id": "suite-v1-backend",
-      "evidence_path": "agent-ops/suite/walls/work_ledger/ledger.py",
+      "evidence_path": "archive/2026-06-04-root-cleanup/agent-ops/suite/walls/work_ledger/ledger.py",
       "member_paths": [
-        "agent-ops/suite/walls/work_ledger/ledger.py",
-        "agent-ops/suite/walls/approval_ledger/ledger.py",
-        "agent-ops/suite/walls/canonical_editor/adapter.py",
-        "agent-ops/suite/walls/projections/task_files.py",
-        "agent-ops/suite/walls/source_registry/registry.py"
+        "archive/2026-06-04-root-cleanup/agent-ops/suite/walls/work_ledger/ledger.py",
+        "archive/2026-06-04-root-cleanup/agent-ops/suite/walls/approval_ledger/ledger.py",
+        "archive/2026-06-04-root-cleanup/agent-ops/suite/walls/canonical_editor/adapter.py",
+        "archive/2026-06-04-root-cleanup/agent-ops/suite/walls/projections/task_files.py",
+        "archive/2026-06-04-root-cleanup/agent-ops/suite/walls/source_registry/registry.py"
       ],
       "closeout_state": "green",
       "wall_membership": [
@@ -1633,12 +1633,12 @@
       "evidence_refs": [
         "switchboard/local/tasks-completed.md",
         "switchboard/evidence/brick-registry.json",
-        "agent-ops/suite/tests/test_common_line_counter.py"
+        "archive/2026-06-04-root-cleanup/agent-ops/suite/tests/test_common_line_counter.py"
       ],
       "flow_evidence": {},
       "wall_id": "suite-v1-common-tooling",
       "parent_wall_id": "suite-v1-backend",
-      "evidence_path": "agent-ops/suite/walls/common_line_counter.py",
+      "evidence_path": "archive/2026-06-04-root-cleanup/agent-ops/suite/walls/common_line_counter.py",
       "closeout_state": "green",
       "wall_membership": [
         "common",
@@ -2108,6 +2108,1683 @@
       "stale_lines_after": 0,
       "computed_status": "ok",
       "serial_number": "SWITCHBOARD-BRICK-0033"
+    },
+    {
+      "brick_id": "suite-v1-lane-switchboard-pull-bundles",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "project": "switchboard",
+      "family": "suite-lane",
+      "mode": "programmatic",
+      "status": "done",
+      "source_record": "suite-v1-root-lane-normalization-20260604",
+      "next_action": "Switchboard Pull Bundles lane is registered as a Bric Board row with hold gate state; root table remains three suite roots only",
+      "source_task_timestamp": "2026-06-04T10:30:00+05:30",
+      "source_task_title": "Suite v1 root lane normalization",
+      "seeded": false,
+      "entry_type": "explicit",
+      "input_format": "brick_id | family | mode | status | source_record | next_action [| wall_id=W1 | parent_wall_id=W0 | depends_on=id1,id2 | blocked_by=id3 | evidence_path=path | closeout_state=active | wall_membership=group]",
+      "output_schema": "switchboard-brick-registry-v0",
+      "evidence_refs": [
+        "switchboard/local/tasks-completed.md",
+        "switchboard/evidence/brick-registry.json",
+        "suite-data-gate.json",
+        "sysdocs/documentation/imports/2026-06-01-switchboard-pull-git-import.json"
+      ],
+      "flow_evidence": {},
+      "wall_id": "suite-v1-switchboard-lanes",
+      "parent_wall_id": "suite-v1-backend",
+      "evidence_path": "sysdocs/documentation/imports/2026-06-01-switchboard-pull-git-import.json",
+      "closeout_state": "green",
+      "depends_on": [
+        "suite-v1-p2-b03-pull-bundle-sync-lane",
+        "suite-v1-p2-b07-pull-bundle-secret-scan"
+      ],
+      "wall_membership": [
+        "suite-main-table",
+        "lane",
+        "switchboard"
+      ],
+      "category_key": "suite-lane",
+      "variant_key": "suite-v1-lane-switchboard-pull-bundles",
+      "surface": "switchboard",
+      "suite_root": "Switchboard",
+      "suite_layer": "lanes",
+      "source_kind": "suite-main-table-lane",
+      "compatibility_key": "suite-lane:suite-main-table-lane",
+      "lineage_key": "26f99b3b58e35ab3",
+      "fingerprint": "b4c2cf8c840e4873",
+      "date_created": "2026-06-04T10:30:00+05:30",
+      "commit": "",
+      "commit_subject": "",
+      "version_introduced": "",
+      "files_changed": 0,
+      "insertions": 0,
+      "deletions": 0,
+      "net_lines": 0,
+      "active_lines_after": 0,
+      "stale_lines_after": 0,
+      "computed_status": "ok",
+      "serial_number": "SWITCHBOARD-BRICK-0034"
+    },
+    {
+      "brick_id": "suite-v1-lane-switchboard-project-trees",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "project": "switchboard",
+      "family": "suite-lane",
+      "mode": "programmatic",
+      "status": "done",
+      "source_record": "suite-v1-root-lane-normalization-20260604",
+      "next_action": "Switchboard Project Trees lane is registered as a Bric Board row with live gate state; root table remains three suite roots only",
+      "source_task_timestamp": "2026-06-04T10:30:00+05:30",
+      "source_task_title": "Suite v1 root lane normalization",
+      "seeded": false,
+      "entry_type": "explicit",
+      "input_format": "brick_id | family | mode | status | source_record | next_action [| wall_id=W1 | parent_wall_id=W0 | depends_on=id1,id2 | blocked_by=id3 | evidence_path=path | closeout_state=active | wall_membership=group]",
+      "output_schema": "switchboard-brick-registry-v0",
+      "evidence_refs": [
+        "switchboard/local/tasks-completed.md",
+        "switchboard/evidence/brick-registry.json",
+        "suite-data-gate.json",
+        "switchboard/switchboard/evidence/project-tree-projection.json",
+        "sysdocs/documentation/imports/2026-06-01-switchboard-project-trees-import.json"
+      ],
+      "flow_evidence": {},
+      "wall_id": "suite-v1-switchboard-lanes",
+      "parent_wall_id": "suite-v1-backend",
+      "evidence_path": "switchboard/switchboard/evidence/project-tree-projection.json",
+      "closeout_state": "green",
+      "depends_on": [
+        "suite-v1-switchboard-project-tree-contract",
+        "suite-v1-switchboard-ui-project-projection"
+      ],
+      "wall_membership": [
+        "suite-main-table",
+        "lane",
+        "switchboard"
+      ],
+      "category_key": "suite-lane",
+      "variant_key": "suite-v1-lane-switchboard-project-trees",
+      "surface": "switchboard",
+      "suite_root": "Switchboard",
+      "suite_layer": "lanes",
+      "source_kind": "suite-main-table-lane",
+      "compatibility_key": "suite-lane:suite-main-table-lane",
+      "lineage_key": "48d8a75749504a8b",
+      "fingerprint": "17e96e0a85366469",
+      "date_created": "2026-06-04T10:30:00+05:30",
+      "commit": "",
+      "commit_subject": "",
+      "version_introduced": "",
+      "files_changed": 0,
+      "insertions": 0,
+      "deletions": 0,
+      "net_lines": 0,
+      "active_lines_after": 0,
+      "stale_lines_after": 0,
+      "computed_status": "ok",
+      "serial_number": "SWITCHBOARD-BRICK-0035"
+    },
+    {
+      "brick_id": "suite-v1-lane-switchboard-brickboard",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "project": "switchboard",
+      "family": "suite-lane",
+      "mode": "programmatic",
+      "status": "done",
+      "source_record": "suite-v1-root-lane-normalization-20260604",
+      "next_action": "Switchboard Brickboard lane is registered as a Bric Board row with live gate state; root table remains three suite roots only",
+      "source_task_timestamp": "2026-06-04T10:30:00+05:30",
+      "source_task_title": "Suite v1 root lane normalization",
+      "seeded": false,
+      "entry_type": "explicit",
+      "input_format": "brick_id | family | mode | status | source_record | next_action [| wall_id=W1 | parent_wall_id=W0 | depends_on=id1,id2 | blocked_by=id3 | evidence_path=path | closeout_state=active | wall_membership=group]",
+      "output_schema": "switchboard-brick-registry-v0",
+      "evidence_refs": [
+        "switchboard/local/tasks-completed.md",
+        "switchboard/evidence/brick-registry.json",
+        "suite-data-gate.json",
+        "switchboard/switchboard/evidence/brick-registry.json",
+        "sysdocs/documentation/imports/2026-06-01-switchboard-hooks-brickboard-import.json"
+      ],
+      "flow_evidence": {},
+      "wall_id": "suite-v1-switchboard-lanes",
+      "parent_wall_id": "suite-v1-backend",
+      "evidence_path": "switchboard/switchboard/evidence/brick-registry.json",
+      "closeout_state": "green",
+      "depends_on": [
+        "suite-v1-p4-b03-bric-registry-v2-adapter"
+      ],
+      "wall_membership": [
+        "suite-main-table",
+        "lane",
+        "switchboard"
+      ],
+      "category_key": "suite-lane",
+      "variant_key": "suite-v1-lane-switchboard-brickboard",
+      "surface": "switchboard",
+      "suite_root": "Switchboard",
+      "suite_layer": "lanes",
+      "source_kind": "suite-main-table-lane",
+      "compatibility_key": "suite-lane:suite-main-table-lane",
+      "lineage_key": "b8ec66b655fd0317",
+      "fingerprint": "58dbf15344786e11",
+      "date_created": "2026-06-04T10:30:00+05:30",
+      "commit": "",
+      "commit_subject": "",
+      "version_introduced": "",
+      "files_changed": 0,
+      "insertions": 0,
+      "deletions": 0,
+      "net_lines": 0,
+      "active_lines_after": 0,
+      "stale_lines_after": 0,
+      "computed_status": "ok",
+      "serial_number": "SWITCHBOARD-BRICK-0036"
+    },
+    {
+      "brick_id": "suite-v1-lane-switchboard-hooks-record",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "project": "switchboard",
+      "family": "suite-lane",
+      "mode": "programmatic",
+      "status": "done",
+      "source_record": "suite-v1-root-lane-normalization-20260604",
+      "next_action": "Switchboard Hooks Record lane is registered as a Bric Board row with hold gate state; root table remains three suite roots only",
+      "source_task_timestamp": "2026-06-04T10:30:00+05:30",
+      "source_task_title": "Suite v1 root lane normalization",
+      "seeded": false,
+      "entry_type": "explicit",
+      "input_format": "brick_id | family | mode | status | source_record | next_action [| wall_id=W1 | parent_wall_id=W0 | depends_on=id1,id2 | blocked_by=id3 | evidence_path=path | closeout_state=active | wall_membership=group]",
+      "output_schema": "switchboard-brick-registry-v0",
+      "evidence_refs": [
+        "switchboard/local/tasks-completed.md",
+        "switchboard/evidence/brick-registry.json",
+        "suite-data-gate.json",
+        "sysdocs/documentation/imports/2026-06-01-switchboard-hooks-brickboard-import.json"
+      ],
+      "flow_evidence": {},
+      "wall_id": "suite-v1-switchboard-lanes",
+      "parent_wall_id": "suite-v1-backend",
+      "evidence_path": "sysdocs/documentation/imports/2026-06-01-switchboard-hooks-brickboard-import.json",
+      "closeout_state": "green",
+      "depends_on": [
+        "suite-v1-switchboard-hook-injector-provider-gate"
+      ],
+      "wall_membership": [
+        "suite-main-table",
+        "lane",
+        "switchboard"
+      ],
+      "category_key": "suite-lane",
+      "variant_key": "suite-v1-lane-switchboard-hooks-record",
+      "surface": "switchboard",
+      "suite_root": "Switchboard",
+      "suite_layer": "lanes",
+      "source_kind": "suite-main-table-lane",
+      "compatibility_key": "suite-lane:suite-main-table-lane",
+      "lineage_key": "803a43a702966a3e",
+      "fingerprint": "d3ffb9036e885783",
+      "date_created": "2026-06-04T10:30:00+05:30",
+      "commit": "",
+      "commit_subject": "",
+      "version_introduced": "",
+      "files_changed": 0,
+      "insertions": 0,
+      "deletions": 0,
+      "net_lines": 0,
+      "active_lines_after": 0,
+      "stale_lines_after": 0,
+      "computed_status": "ok",
+      "serial_number": "SWITCHBOARD-BRICK-0037"
+    },
+    {
+      "brick_id": "suite-v1-lane-switchboard-hooks-ingest",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "project": "switchboard",
+      "family": "suite-lane",
+      "mode": "programmatic",
+      "status": "done",
+      "source_record": "suite-v1-root-lane-normalization-20260604",
+      "next_action": "Switchboard Hooks Ingest lane is registered as a Bric Board row with hold gate state; root table remains three suite roots only",
+      "source_task_timestamp": "2026-06-04T10:30:00+05:30",
+      "source_task_title": "Suite v1 root lane normalization",
+      "seeded": false,
+      "entry_type": "explicit",
+      "input_format": "brick_id | family | mode | status | source_record | next_action [| wall_id=W1 | parent_wall_id=W0 | depends_on=id1,id2 | blocked_by=id3 | evidence_path=path | closeout_state=active | wall_membership=group]",
+      "output_schema": "switchboard-brick-registry-v0",
+      "evidence_refs": [
+        "switchboard/local/tasks-completed.md",
+        "switchboard/evidence/brick-registry.json",
+        "suite-data-gate.json",
+        "sysdocs/documentation/imports/2026-06-01-switchboard-hooks-brickboard-import.json"
+      ],
+      "flow_evidence": {},
+      "wall_id": "suite-v1-switchboard-lanes",
+      "parent_wall_id": "suite-v1-backend",
+      "evidence_path": "sysdocs/documentation/imports/2026-06-01-switchboard-hooks-brickboard-import.json",
+      "closeout_state": "green",
+      "depends_on": [
+        "suite-v1-switchboard-hook-injector-provider-gate",
+        "suite-v1-p4-b02-context-assembler"
+      ],
+      "wall_membership": [
+        "suite-main-table",
+        "lane",
+        "switchboard"
+      ],
+      "category_key": "suite-lane",
+      "variant_key": "suite-v1-lane-switchboard-hooks-ingest",
+      "surface": "switchboard",
+      "suite_root": "Switchboard",
+      "suite_layer": "lanes",
+      "source_kind": "suite-main-table-lane",
+      "compatibility_key": "suite-lane:suite-main-table-lane",
+      "lineage_key": "11641d9280454b56",
+      "fingerprint": "5b07a8eec85f0c3e",
+      "date_created": "2026-06-04T10:30:00+05:30",
+      "commit": "",
+      "commit_subject": "",
+      "version_introduced": "",
+      "files_changed": 0,
+      "insertions": 0,
+      "deletions": 0,
+      "net_lines": 0,
+      "active_lines_after": 0,
+      "stale_lines_after": 0,
+      "computed_status": "ok",
+      "serial_number": "SWITCHBOARD-BRICK-0038"
+    },
+    {
+      "brick_id": "suite-v1-lane-switchboard-canonical-editor",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "project": "switchboard",
+      "family": "suite-lane",
+      "mode": "programmatic",
+      "status": "done",
+      "source_record": "suite-v1-root-lane-normalization-20260604",
+      "next_action": "Switchboard Canonical Editor lane is registered as a Bric Board row with partial gate state; root table remains three suite roots only",
+      "source_task_timestamp": "2026-06-04T10:30:00+05:30",
+      "source_task_title": "Suite v1 root lane normalization",
+      "seeded": false,
+      "entry_type": "explicit",
+      "input_format": "brick_id | family | mode | status | source_record | next_action [| wall_id=W1 | parent_wall_id=W0 | depends_on=id1,id2 | blocked_by=id3 | evidence_path=path | closeout_state=active | wall_membership=group]",
+      "output_schema": "switchboard-brick-registry-v0",
+      "evidence_refs": [
+        "switchboard/local/tasks-completed.md",
+        "switchboard/evidence/brick-registry.json",
+        "suite-data-gate.json",
+        "sysdocs/documentation/imports/2026-06-01-switchboard-hooks-brickboard-import.json"
+      ],
+      "flow_evidence": {},
+      "wall_id": "suite-v1-switchboard-lanes",
+      "parent_wall_id": "suite-v1-backend",
+      "evidence_path": "sysdocs/documentation/imports/2026-06-01-switchboard-hooks-brickboard-import.json",
+      "closeout_state": "green",
+      "depends_on": [
+        "suite-v1-p4-b06-canonical-backend-edit-path"
+      ],
+      "wall_membership": [
+        "suite-main-table",
+        "lane",
+        "switchboard"
+      ],
+      "category_key": "suite-lane",
+      "variant_key": "suite-v1-lane-switchboard-canonical-editor",
+      "surface": "switchboard",
+      "suite_root": "Switchboard",
+      "suite_layer": "lanes",
+      "source_kind": "suite-main-table-lane",
+      "compatibility_key": "suite-lane:suite-main-table-lane",
+      "lineage_key": "69f459aae88136fe",
+      "fingerprint": "65ba546e9d87c8c5",
+      "date_created": "2026-06-04T10:30:00+05:30",
+      "commit": "",
+      "commit_subject": "",
+      "version_introduced": "",
+      "files_changed": 0,
+      "insertions": 0,
+      "deletions": 0,
+      "net_lines": 0,
+      "active_lines_after": 0,
+      "stale_lines_after": 0,
+      "computed_status": "ok",
+      "serial_number": "SWITCHBOARD-BRICK-0039"
+    },
+    {
+      "brick_id": "suite-v1-lane-switchboard-git-backbone",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "project": "switchboard",
+      "family": "suite-lane",
+      "mode": "programmatic",
+      "status": "done",
+      "source_record": "suite-v1-root-lane-normalization-20260604",
+      "next_action": "Switchboard Git backbone lane is registered as a Bric Board row with partial gate state; root table remains three suite roots only",
+      "source_task_timestamp": "2026-06-04T10:30:00+05:30",
+      "source_task_title": "Suite v1 root lane normalization",
+      "seeded": false,
+      "entry_type": "explicit",
+      "input_format": "brick_id | family | mode | status | source_record | next_action [| wall_id=W1 | parent_wall_id=W0 | depends_on=id1,id2 | blocked_by=id3 | evidence_path=path | closeout_state=active | wall_membership=group]",
+      "output_schema": "switchboard-brick-registry-v0",
+      "evidence_refs": [
+        "switchboard/local/tasks-completed.md",
+        "switchboard/evidence/brick-registry.json",
+        "suite-data-gate.json",
+        "sysdocs/documentation/imports/2026-06-01-switchboard-pull-git-import.json"
+      ],
+      "flow_evidence": {},
+      "wall_id": "suite-v1-switchboard-lanes",
+      "parent_wall_id": "suite-v1-backend",
+      "evidence_path": "sysdocs/documentation/imports/2026-06-01-switchboard-pull-git-import.json",
+      "closeout_state": "green",
+      "depends_on": [
+        "suite-v1-p2-b01-git-transaction-contract",
+        "suite-v1-p2-b06-switchboard-git-gateway-adapter"
+      ],
+      "wall_membership": [
+        "suite-main-table",
+        "lane",
+        "switchboard"
+      ],
+      "category_key": "suite-lane",
+      "variant_key": "suite-v1-lane-switchboard-git-backbone",
+      "surface": "switchboard",
+      "suite_root": "Switchboard",
+      "suite_layer": "lanes",
+      "source_kind": "suite-main-table-lane",
+      "compatibility_key": "suite-lane:suite-main-table-lane",
+      "lineage_key": "5bb832d9085e1c61",
+      "fingerprint": "ecc75b25947f46fa",
+      "date_created": "2026-06-04T10:30:00+05:30",
+      "commit": "",
+      "commit_subject": "",
+      "version_introduced": "",
+      "files_changed": 0,
+      "insertions": 0,
+      "deletions": 0,
+      "net_lines": 0,
+      "active_lines_after": 0,
+      "stale_lines_after": 0,
+      "computed_status": "ok",
+      "serial_number": "SWITCHBOARD-BRICK-0040"
+    },
+    {
+      "brick_id": "suite-v1-lane-palimpsest-dated-timeline",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "project": "switchboard",
+      "family": "suite-lane",
+      "mode": "programmatic",
+      "status": "done",
+      "source_record": "suite-v1-root-lane-normalization-20260604",
+      "next_action": "Palimpsest Timeline lane is registered as a Bric Board row with partial gate state; root table remains three suite roots only",
+      "source_task_timestamp": "2026-06-04T10:30:00+05:30",
+      "source_task_title": "Suite v1 root lane normalization",
+      "seeded": false,
+      "entry_type": "explicit",
+      "input_format": "brick_id | family | mode | status | source_record | next_action [| wall_id=W1 | parent_wall_id=W0 | depends_on=id1,id2 | blocked_by=id3 | evidence_path=path | closeout_state=active | wall_membership=group]",
+      "output_schema": "switchboard-brick-registry-v0",
+      "evidence_refs": [
+        "switchboard/local/tasks-completed.md",
+        "switchboard/evidence/brick-registry.json",
+        "suite-data-gate.json",
+        "sysdocs/documentation/2026-06-01-suite-v1-meeting-library-full-sweep.json",
+        "sysdocs/documentation/imports/2026-06-01-palimpsest-timeline-project-tree-import.json"
+      ],
+      "flow_evidence": {},
+      "wall_id": "suite-v1-palimpsest-lanes",
+      "parent_wall_id": "suite-v1-backend",
+      "evidence_path": "sysdocs/documentation/2026-06-01-suite-v1-meeting-library-full-sweep.json",
+      "closeout_state": "green",
+      "depends_on": [
+        "suite-v1-palimpsest-git-event-timeline-importer"
+      ],
+      "wall_membership": [
+        "suite-main-table",
+        "lane",
+        "palimpsest"
+      ],
+      "category_key": "suite-lane",
+      "variant_key": "suite-v1-lane-palimpsest-dated-timeline",
+      "surface": "palimpsest",
+      "suite_root": "Palimpsest",
+      "suite_layer": "lanes",
+      "source_kind": "suite-main-table-lane",
+      "compatibility_key": "suite-lane:suite-main-table-lane",
+      "lineage_key": "777f4618c2a1bf45",
+      "fingerprint": "4281be4bc16b1248",
+      "date_created": "2026-06-04T10:30:00+05:30",
+      "commit": "",
+      "commit_subject": "",
+      "version_introduced": "",
+      "files_changed": 0,
+      "insertions": 0,
+      "deletions": 0,
+      "net_lines": 0,
+      "active_lines_after": 0,
+      "stale_lines_after": 0,
+      "computed_status": "ok",
+      "serial_number": "SWITCHBOARD-BRICK-0041"
+    },
+    {
+      "brick_id": "suite-v1-lane-palimpsest-project-tree",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "project": "switchboard",
+      "family": "suite-lane",
+      "mode": "programmatic",
+      "status": "done",
+      "source_record": "suite-v1-root-lane-normalization-20260604",
+      "next_action": "Palimpsest Project Tree lane is registered as a Bric Board row with hold gate state; root table remains three suite roots only",
+      "source_task_timestamp": "2026-06-04T10:30:00+05:30",
+      "source_task_title": "Suite v1 root lane normalization",
+      "seeded": false,
+      "entry_type": "explicit",
+      "input_format": "brick_id | family | mode | status | source_record | next_action [| wall_id=W1 | parent_wall_id=W0 | depends_on=id1,id2 | blocked_by=id3 | evidence_path=path | closeout_state=active | wall_membership=group]",
+      "output_schema": "switchboard-brick-registry-v0",
+      "evidence_refs": [
+        "switchboard/local/tasks-completed.md",
+        "switchboard/evidence/brick-registry.json",
+        "suite-data-gate.json",
+        "sysdocs/documentation/imports/2026-06-01-palimpsest-timeline-project-tree-import.json"
+      ],
+      "flow_evidence": {},
+      "wall_id": "suite-v1-palimpsest-lanes",
+      "parent_wall_id": "suite-v1-backend",
+      "evidence_path": "sysdocs/documentation/imports/2026-06-01-palimpsest-timeline-project-tree-import.json",
+      "closeout_state": "green",
+      "depends_on": [
+        "suite-v1-palimpsest-switchboard-project-tree-sync"
+      ],
+      "wall_membership": [
+        "suite-main-table",
+        "lane",
+        "palimpsest"
+      ],
+      "category_key": "suite-lane",
+      "variant_key": "suite-v1-lane-palimpsest-project-tree",
+      "surface": "palimpsest",
+      "suite_root": "Palimpsest",
+      "suite_layer": "lanes",
+      "source_kind": "suite-main-table-lane",
+      "compatibility_key": "suite-lane:suite-main-table-lane",
+      "lineage_key": "98a7e5161f9e58bc",
+      "fingerprint": "67a0aa2aa79bfc9e",
+      "date_created": "2026-06-04T10:30:00+05:30",
+      "commit": "",
+      "commit_subject": "",
+      "version_introduced": "",
+      "files_changed": 0,
+      "insertions": 0,
+      "deletions": 0,
+      "net_lines": 0,
+      "active_lines_after": 0,
+      "stale_lines_after": 0,
+      "computed_status": "ok",
+      "serial_number": "SWITCHBOARD-BRICK-0042"
+    },
+    {
+      "brick_id": "suite-v1-lane-palimpsest-x-scraper",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "project": "switchboard",
+      "family": "suite-lane",
+      "mode": "programmatic",
+      "status": "done",
+      "source_record": "suite-v1-root-lane-normalization-20260604",
+      "next_action": "Palimpsest X Scraper lane is registered as a Bric Board row with partial gate state; root table remains three suite roots only",
+      "source_task_timestamp": "2026-06-04T10:30:00+05:30",
+      "source_task_title": "Suite v1 root lane normalization",
+      "seeded": false,
+      "entry_type": "explicit",
+      "input_format": "brick_id | family | mode | status | source_record | next_action [| wall_id=W1 | parent_wall_id=W0 | depends_on=id1,id2 | blocked_by=id3 | evidence_path=path | closeout_state=active | wall_membership=group]",
+      "output_schema": "switchboard-brick-registry-v0",
+      "evidence_refs": [
+        "switchboard/local/tasks-completed.md",
+        "switchboard/evidence/brick-registry.json",
+        "suite-data-gate.json",
+        "sysdocs/documentation/imports/2026-06-01-palimpsest-x-scraper-import.json",
+        "sysdocs/documentation/2026-06-01-suite-v1-local-source-ref-index.json"
+      ],
+      "flow_evidence": {},
+      "wall_id": "suite-v1-palimpsest-lanes",
+      "parent_wall_id": "suite-v1-backend",
+      "evidence_path": "sysdocs/documentation/imports/2026-06-01-palimpsest-x-scraper-import.json",
+      "closeout_state": "green",
+      "depends_on": [
+        "suite-v1-p3-b01-palimpsest-source-registry-bridge"
+      ],
+      "wall_membership": [
+        "suite-main-table",
+        "lane",
+        "palimpsest"
+      ],
+      "category_key": "suite-lane",
+      "variant_key": "suite-v1-lane-palimpsest-x-scraper",
+      "surface": "palimpsest",
+      "suite_root": "Palimpsest",
+      "suite_layer": "lanes",
+      "source_kind": "suite-main-table-lane",
+      "compatibility_key": "suite-lane:suite-main-table-lane",
+      "lineage_key": "d4d247bbbb4db574",
+      "fingerprint": "9c7c35b7343539c3",
+      "date_created": "2026-06-04T10:30:00+05:30",
+      "commit": "",
+      "commit_subject": "",
+      "version_introduced": "",
+      "files_changed": 0,
+      "insertions": 0,
+      "deletions": 0,
+      "net_lines": 0,
+      "active_lines_after": 0,
+      "stale_lines_after": 0,
+      "computed_status": "ok",
+      "serial_number": "SWITCHBOARD-BRICK-0043"
+    },
+    {
+      "brick_id": "suite-v1-lane-palimpsest-meeting-transcriber",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "project": "switchboard",
+      "family": "suite-lane",
+      "mode": "programmatic",
+      "status": "done",
+      "source_record": "suite-v1-root-lane-normalization-20260604",
+      "next_action": "Palimpsest Meeting Transcriber lane is registered as a Bric Board row with partial gate state; root table remains three suite roots only",
+      "source_task_timestamp": "2026-06-04T10:30:00+05:30",
+      "source_task_title": "Suite v1 root lane normalization",
+      "seeded": false,
+      "entry_type": "explicit",
+      "input_format": "brick_id | family | mode | status | source_record | next_action [| wall_id=W1 | parent_wall_id=W0 | depends_on=id1,id2 | blocked_by=id3 | evidence_path=path | closeout_state=active | wall_membership=group]",
+      "output_schema": "switchboard-brick-registry-v0",
+      "evidence_refs": [
+        "switchboard/local/tasks-completed.md",
+        "switchboard/evidence/brick-registry.json",
+        "suite-data-gate.json",
+        "sysdocs/documentation/2026-06-01-suite-v1-meeting-library-full-sweep.json"
+      ],
+      "flow_evidence": {},
+      "wall_id": "suite-v1-palimpsest-lanes",
+      "parent_wall_id": "suite-v1-backend",
+      "evidence_path": "sysdocs/documentation/2026-06-01-suite-v1-meeting-library-full-sweep.json",
+      "closeout_state": "green",
+      "depends_on": [
+        "suite-v1-p3-b08-meeting-metadata-backfill"
+      ],
+      "wall_membership": [
+        "suite-main-table",
+        "lane",
+        "palimpsest"
+      ],
+      "category_key": "suite-lane",
+      "variant_key": "suite-v1-lane-palimpsest-meeting-transcriber",
+      "surface": "palimpsest",
+      "suite_root": "Palimpsest",
+      "suite_layer": "lanes",
+      "source_kind": "suite-main-table-lane",
+      "compatibility_key": "suite-lane:suite-main-table-lane",
+      "lineage_key": "4aa28779b56f71bf",
+      "fingerprint": "813610f9f8bb184c",
+      "date_created": "2026-06-04T10:30:00+05:30",
+      "commit": "",
+      "commit_subject": "",
+      "version_introduced": "",
+      "files_changed": 0,
+      "insertions": 0,
+      "deletions": 0,
+      "net_lines": 0,
+      "active_lines_after": 0,
+      "stale_lines_after": 0,
+      "computed_status": "ok",
+      "serial_number": "SWITCHBOARD-BRICK-0044"
+    },
+    {
+      "brick_id": "suite-v1-lane-palimpsest-lineage-privacy-health",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "project": "switchboard",
+      "family": "suite-lane",
+      "mode": "programmatic",
+      "status": "done",
+      "source_record": "suite-v1-root-lane-normalization-20260604",
+      "next_action": "Palimpsest Lineage / Privacy / Data Health lane is registered as a Bric Board row with hold gate state; root table remains three suite roots only",
+      "source_task_timestamp": "2026-06-04T10:30:00+05:30",
+      "source_task_title": "Suite v1 root lane normalization",
+      "seeded": false,
+      "entry_type": "explicit",
+      "input_format": "brick_id | family | mode | status | source_record | next_action [| wall_id=W1 | parent_wall_id=W0 | depends_on=id1,id2 | blocked_by=id3 | evidence_path=path | closeout_state=active | wall_membership=group]",
+      "output_schema": "switchboard-brick-registry-v0",
+      "evidence_refs": [
+        "switchboard/local/tasks-completed.md",
+        "switchboard/evidence/brick-registry.json",
+        "suite-data-gate.json",
+        "sysdocs/documentation/imports/2026-06-01-palimpsest-lineage-privacy-health-import.json"
+      ],
+      "flow_evidence": {},
+      "wall_id": "suite-v1-palimpsest-lanes",
+      "parent_wall_id": "suite-v1-backend",
+      "evidence_path": "sysdocs/documentation/imports/2026-06-01-palimpsest-lineage-privacy-health-import.json",
+      "closeout_state": "green",
+      "depends_on": [
+        "suite-v1-p3-b03-source-policy-enforcement",
+        "suite-v1-p3-b07-source-reconciliation"
+      ],
+      "wall_membership": [
+        "suite-main-table",
+        "lane",
+        "palimpsest"
+      ],
+      "category_key": "suite-lane",
+      "variant_key": "suite-v1-lane-palimpsest-lineage-privacy-health",
+      "surface": "palimpsest",
+      "suite_root": "Palimpsest",
+      "suite_layer": "lanes",
+      "source_kind": "suite-main-table-lane",
+      "compatibility_key": "suite-lane:suite-main-table-lane",
+      "lineage_key": "7a56597b34188a5d",
+      "fingerprint": "934bc3bc54ef0a91",
+      "date_created": "2026-06-04T10:30:00+05:30",
+      "commit": "",
+      "commit_subject": "",
+      "version_introduced": "",
+      "files_changed": 0,
+      "insertions": 0,
+      "deletions": 0,
+      "net_lines": 0,
+      "active_lines_after": 0,
+      "stale_lines_after": 0,
+      "computed_status": "ok",
+      "serial_number": "SWITCHBOARD-BRICK-0045"
+    },
+    {
+      "brick_id": "suite-v1-lane-palimpsest-rag-sources",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "project": "switchboard",
+      "family": "suite-lane",
+      "mode": "programmatic",
+      "status": "done",
+      "source_record": "suite-v1-root-lane-normalization-20260604",
+      "next_action": "Palimpsest RAG lane is registered as a Bric Board row with partial gate state; root table remains three suite roots only",
+      "source_task_timestamp": "2026-06-04T10:30:00+05:30",
+      "source_task_title": "Suite v1 root lane normalization",
+      "seeded": false,
+      "entry_type": "explicit",
+      "input_format": "brick_id | family | mode | status | source_record | next_action [| wall_id=W1 | parent_wall_id=W0 | depends_on=id1,id2 | blocked_by=id3 | evidence_path=path | closeout_state=active | wall_membership=group]",
+      "output_schema": "switchboard-brick-registry-v0",
+      "evidence_refs": [
+        "switchboard/local/tasks-completed.md",
+        "switchboard/evidence/brick-registry.json",
+        "suite-data-gate.json",
+        "sysdocs/documentation/imports/2026-06-01-palimpsest-rag-ai-chat-import.json",
+        "sysdocs/documentation/2026-06-01-suite-v1-local-source-ref-index.json"
+      ],
+      "flow_evidence": {},
+      "wall_id": "suite-v1-palimpsest-lanes",
+      "parent_wall_id": "suite-v1-backend",
+      "evidence_path": "sysdocs/documentation/imports/2026-06-01-palimpsest-rag-ai-chat-import.json",
+      "closeout_state": "green",
+      "depends_on": [
+        "suite-v1-p3-b06-palimpsest-rag-compatibility"
+      ],
+      "wall_membership": [
+        "suite-main-table",
+        "lane",
+        "palimpsest"
+      ],
+      "category_key": "suite-lane",
+      "variant_key": "suite-v1-lane-palimpsest-rag-sources",
+      "surface": "palimpsest",
+      "suite_root": "Palimpsest",
+      "suite_layer": "lanes",
+      "source_kind": "suite-main-table-lane",
+      "compatibility_key": "suite-lane:suite-main-table-lane",
+      "lineage_key": "cbc5ca4a405f6650",
+      "fingerprint": "29f473266a894ad5",
+      "date_created": "2026-06-04T10:30:00+05:30",
+      "commit": "",
+      "commit_subject": "",
+      "version_introduced": "",
+      "files_changed": 0,
+      "insertions": 0,
+      "deletions": 0,
+      "net_lines": 0,
+      "active_lines_after": 0,
+      "stale_lines_after": 0,
+      "computed_status": "ok",
+      "serial_number": "SWITCHBOARD-BRICK-0046"
+    },
+    {
+      "brick_id": "suite-v1-lane-palimpsest-ai-chat-ingest",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "project": "switchboard",
+      "family": "suite-lane",
+      "mode": "programmatic",
+      "status": "done",
+      "source_record": "suite-v1-root-lane-normalization-20260604",
+      "next_action": "Palimpsest AI Chat Ingest lane is registered as a Bric Board row with hold gate state; root table remains three suite roots only",
+      "source_task_timestamp": "2026-06-04T10:30:00+05:30",
+      "source_task_title": "Suite v1 root lane normalization",
+      "seeded": false,
+      "entry_type": "explicit",
+      "input_format": "brick_id | family | mode | status | source_record | next_action [| wall_id=W1 | parent_wall_id=W0 | depends_on=id1,id2 | blocked_by=id3 | evidence_path=path | closeout_state=active | wall_membership=group]",
+      "output_schema": "switchboard-brick-registry-v0",
+      "evidence_refs": [
+        "switchboard/local/tasks-completed.md",
+        "switchboard/evidence/brick-registry.json",
+        "suite-data-gate.json",
+        "sysdocs/documentation/imports/2026-06-01-palimpsest-rag-ai-chat-import.json"
+      ],
+      "flow_evidence": {},
+      "wall_id": "suite-v1-palimpsest-lanes",
+      "parent_wall_id": "suite-v1-backend",
+      "evidence_path": "sysdocs/documentation/imports/2026-06-01-palimpsest-rag-ai-chat-import.json",
+      "closeout_state": "green",
+      "depends_on": [
+        "suite-v1-p3-b04-ai-conversation-ingest"
+      ],
+      "wall_membership": [
+        "suite-main-table",
+        "lane",
+        "palimpsest"
+      ],
+      "category_key": "suite-lane",
+      "variant_key": "suite-v1-lane-palimpsest-ai-chat-ingest",
+      "surface": "palimpsest",
+      "suite_root": "Palimpsest",
+      "suite_layer": "lanes",
+      "source_kind": "suite-main-table-lane",
+      "compatibility_key": "suite-lane:suite-main-table-lane",
+      "lineage_key": "f5b0aab0259e56d4",
+      "fingerprint": "dd950e18089197b9",
+      "date_created": "2026-06-04T10:30:00+05:30",
+      "commit": "",
+      "commit_subject": "",
+      "version_introduced": "",
+      "files_changed": 0,
+      "insertions": 0,
+      "deletions": 0,
+      "net_lines": 0,
+      "active_lines_after": 0,
+      "stale_lines_after": 0,
+      "computed_status": "ok",
+      "serial_number": "SWITCHBOARD-BRICK-0047"
+    },
+    {
+      "brick_id": "suite-v1-lane-agent-ops-agentops-md",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "project": "switchboard",
+      "family": "suite-lane",
+      "mode": "programmatic",
+      "status": "done",
+      "source_record": "suite-v1-root-lane-normalization-20260604",
+      "next_action": "Agent Ops agentops.md lane is registered as a Bric Board row with partial gate state; root table remains three suite roots only",
+      "source_task_timestamp": "2026-06-04T10:30:00+05:30",
+      "source_task_title": "Suite v1 root lane normalization",
+      "seeded": false,
+      "entry_type": "explicit",
+      "input_format": "brick_id | family | mode | status | source_record | next_action [| wall_id=W1 | parent_wall_id=W0 | depends_on=id1,id2 | blocked_by=id3 | evidence_path=path | closeout_state=active | wall_membership=group]",
+      "output_schema": "switchboard-brick-registry-v0",
+      "evidence_refs": [
+        "switchboard/local/tasks-completed.md",
+        "switchboard/evidence/brick-registry.json",
+        "suite-data-gate.json",
+        "sysdocs/documentation/imports/2026-06-01-agent-ops-manager-files-import.json"
+      ],
+      "flow_evidence": {},
+      "wall_id": "suite-v1-agent-ops-lanes",
+      "parent_wall_id": "suite-v1-backend",
+      "evidence_path": "sysdocs/documentation/imports/2026-06-01-agent-ops-manager-files-import.json",
+      "closeout_state": "green",
+      "depends_on": [
+        "suite-v1-phase1-governance-foundation"
+      ],
+      "wall_membership": [
+        "suite-main-table",
+        "lane",
+        "agent-ops"
+      ],
+      "category_key": "suite-lane",
+      "variant_key": "suite-v1-lane-agent-ops-agentops-md",
+      "surface": "agent-ops",
+      "suite_root": "Agent Ops",
+      "suite_layer": "manager-lanes",
+      "source_kind": "suite-main-table-lane",
+      "compatibility_key": "suite-lane:suite-main-table-lane",
+      "lineage_key": "678b984de53c49d1",
+      "fingerprint": "421bfdbe3792dccb",
+      "date_created": "2026-06-04T10:30:00+05:30",
+      "commit": "",
+      "commit_subject": "",
+      "version_introduced": "",
+      "files_changed": 0,
+      "insertions": 0,
+      "deletions": 0,
+      "net_lines": 0,
+      "active_lines_after": 0,
+      "stale_lines_after": 0,
+      "computed_status": "ok",
+      "serial_number": "SWITCHBOARD-BRICK-0048"
+    },
+    {
+      "brick_id": "suite-v1-lane-agent-ops-research-md",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "project": "switchboard",
+      "family": "suite-lane",
+      "mode": "programmatic",
+      "status": "done",
+      "source_record": "suite-v1-root-lane-normalization-20260604",
+      "next_action": "Agent Ops research.md lane is registered as a Bric Board row with hold gate state; root table remains three suite roots only",
+      "source_task_timestamp": "2026-06-04T10:30:00+05:30",
+      "source_task_title": "Suite v1 root lane normalization",
+      "seeded": false,
+      "entry_type": "explicit",
+      "input_format": "brick_id | family | mode | status | source_record | next_action [| wall_id=W1 | parent_wall_id=W0 | depends_on=id1,id2 | blocked_by=id3 | evidence_path=path | closeout_state=active | wall_membership=group]",
+      "output_schema": "switchboard-brick-registry-v0",
+      "evidence_refs": [
+        "switchboard/local/tasks-completed.md",
+        "switchboard/evidence/brick-registry.json",
+        "suite-data-gate.json",
+        "sysdocs/documentation/imports/2026-06-01-agent-ops-manager-files-import.json"
+      ],
+      "flow_evidence": {},
+      "wall_id": "suite-v1-agent-ops-lanes",
+      "parent_wall_id": "suite-v1-backend",
+      "evidence_path": "sysdocs/documentation/imports/2026-06-01-agent-ops-manager-files-import.json",
+      "closeout_state": "green",
+      "depends_on": [
+        "suite-v1-phase1-governance-foundation"
+      ],
+      "wall_membership": [
+        "suite-main-table",
+        "lane",
+        "agent-ops"
+      ],
+      "category_key": "suite-lane",
+      "variant_key": "suite-v1-lane-agent-ops-research-md",
+      "surface": "agent-ops",
+      "suite_root": "Agent Ops",
+      "suite_layer": "manager-lanes",
+      "source_kind": "suite-main-table-lane",
+      "compatibility_key": "suite-lane:suite-main-table-lane",
+      "lineage_key": "4f20aabb911bad94",
+      "fingerprint": "8fa2d384838e1edf",
+      "date_created": "2026-06-04T10:30:00+05:30",
+      "commit": "",
+      "commit_subject": "",
+      "version_introduced": "",
+      "files_changed": 0,
+      "insertions": 0,
+      "deletions": 0,
+      "net_lines": 0,
+      "active_lines_after": 0,
+      "stale_lines_after": 0,
+      "computed_status": "ok",
+      "serial_number": "SWITCHBOARD-BRICK-0049"
+    },
+    {
+      "brick_id": "suite-v1-lane-agent-ops-mistakes-md",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "project": "switchboard",
+      "family": "suite-lane",
+      "mode": "programmatic",
+      "status": "done",
+      "source_record": "suite-v1-root-lane-normalization-20260604",
+      "next_action": "Agent Ops mistakes.md lane is registered as a Bric Board row with hold gate state; root table remains three suite roots only",
+      "source_task_timestamp": "2026-06-04T10:30:00+05:30",
+      "source_task_title": "Suite v1 root lane normalization",
+      "seeded": false,
+      "entry_type": "explicit",
+      "input_format": "brick_id | family | mode | status | source_record | next_action [| wall_id=W1 | parent_wall_id=W0 | depends_on=id1,id2 | blocked_by=id3 | evidence_path=path | closeout_state=active | wall_membership=group]",
+      "output_schema": "switchboard-brick-registry-v0",
+      "evidence_refs": [
+        "switchboard/local/tasks-completed.md",
+        "switchboard/evidence/brick-registry.json",
+        "suite-data-gate.json",
+        "sysdocs/documentation/imports/2026-06-01-agent-ops-manager-files-import.json"
+      ],
+      "flow_evidence": {},
+      "wall_id": "suite-v1-agent-ops-lanes",
+      "parent_wall_id": "suite-v1-backend",
+      "evidence_path": "sysdocs/documentation/imports/2026-06-01-agent-ops-manager-files-import.json",
+      "closeout_state": "green",
+      "depends_on": [
+        "suite-v1-phase1-governance-foundation"
+      ],
+      "wall_membership": [
+        "suite-main-table",
+        "lane",
+        "agent-ops"
+      ],
+      "category_key": "suite-lane",
+      "variant_key": "suite-v1-lane-agent-ops-mistakes-md",
+      "surface": "agent-ops",
+      "suite_root": "Agent Ops",
+      "suite_layer": "manager-lanes",
+      "source_kind": "suite-main-table-lane",
+      "compatibility_key": "suite-lane:suite-main-table-lane",
+      "lineage_key": "2dee923e0ca04616",
+      "fingerprint": "15a0b5e6a3fbc52c",
+      "date_created": "2026-06-04T10:30:00+05:30",
+      "commit": "",
+      "commit_subject": "",
+      "version_introduced": "",
+      "files_changed": 0,
+      "insertions": 0,
+      "deletions": 0,
+      "net_lines": 0,
+      "active_lines_after": 0,
+      "stale_lines_after": 0,
+      "computed_status": "ok",
+      "serial_number": "SWITCHBOARD-BRICK-0050"
+    },
+    {
+      "brick_id": "suite-v1-lane-agent-ops-insultbench-md",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "project": "switchboard",
+      "family": "suite-lane",
+      "mode": "programmatic",
+      "status": "done",
+      "source_record": "suite-v1-root-lane-normalization-20260604",
+      "next_action": "Agent Ops insultbench.md lane is registered as a Bric Board row with hold gate state; root table remains three suite roots only",
+      "source_task_timestamp": "2026-06-04T10:30:00+05:30",
+      "source_task_title": "Suite v1 root lane normalization",
+      "seeded": false,
+      "entry_type": "explicit",
+      "input_format": "brick_id | family | mode | status | source_record | next_action [| wall_id=W1 | parent_wall_id=W0 | depends_on=id1,id2 | blocked_by=id3 | evidence_path=path | closeout_state=active | wall_membership=group]",
+      "output_schema": "switchboard-brick-registry-v0",
+      "evidence_refs": [
+        "switchboard/local/tasks-completed.md",
+        "switchboard/evidence/brick-registry.json",
+        "suite-data-gate.json",
+        "sysdocs/documentation/imports/2026-06-01-agent-ops-manager-files-import.json"
+      ],
+      "flow_evidence": {},
+      "wall_id": "suite-v1-agent-ops-lanes",
+      "parent_wall_id": "suite-v1-backend",
+      "evidence_path": "sysdocs/documentation/imports/2026-06-01-agent-ops-manager-files-import.json",
+      "closeout_state": "green",
+      "depends_on": [
+        "suite-v1-phase1-governance-foundation"
+      ],
+      "wall_membership": [
+        "suite-main-table",
+        "lane",
+        "agent-ops"
+      ],
+      "category_key": "suite-lane",
+      "variant_key": "suite-v1-lane-agent-ops-insultbench-md",
+      "surface": "agent-ops",
+      "suite_root": "Agent Ops",
+      "suite_layer": "manager-lanes",
+      "source_kind": "suite-main-table-lane",
+      "compatibility_key": "suite-lane:suite-main-table-lane",
+      "lineage_key": "f2acf8fcc305bff6",
+      "fingerprint": "6586eef69d85532a",
+      "date_created": "2026-06-04T10:30:00+05:30",
+      "commit": "",
+      "commit_subject": "",
+      "version_introduced": "",
+      "files_changed": 0,
+      "insertions": 0,
+      "deletions": 0,
+      "net_lines": 0,
+      "active_lines_after": 0,
+      "stale_lines_after": 0,
+      "computed_status": "ok",
+      "serial_number": "SWITCHBOARD-BRICK-0051"
+    },
+    {
+      "brick_id": "suite-v1-lane-agent-ops-canonical-editor",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "project": "switchboard",
+      "family": "suite-lane",
+      "mode": "programmatic",
+      "status": "done",
+      "source_record": "suite-v1-root-lane-normalization-20260604",
+      "next_action": "Agent Ops Canonical Editor lane is registered as a Bric Board row with partial gate state; root table remains three suite roots only",
+      "source_task_timestamp": "2026-06-04T10:30:00+05:30",
+      "source_task_title": "Suite v1 root lane normalization",
+      "seeded": false,
+      "entry_type": "explicit",
+      "input_format": "brick_id | family | mode | status | source_record | next_action [| wall_id=W1 | parent_wall_id=W0 | depends_on=id1,id2 | blocked_by=id3 | evidence_path=path | closeout_state=active | wall_membership=group]",
+      "output_schema": "switchboard-brick-registry-v0",
+      "evidence_refs": [
+        "switchboard/local/tasks-completed.md",
+        "switchboard/evidence/brick-registry.json",
+        "suite-data-gate.json",
+        "sysdocs/documentation/imports/2026-06-01-agent-ops-canonical-agent-chrome-import.json"
+      ],
+      "flow_evidence": {},
+      "wall_id": "suite-v1-agent-ops-lanes",
+      "parent_wall_id": "suite-v1-backend",
+      "evidence_path": "sysdocs/documentation/imports/2026-06-01-agent-ops-canonical-agent-chrome-import.json",
+      "closeout_state": "green",
+      "depends_on": [
+        "suite-v1-phase1-governance-foundation"
+      ],
+      "wall_membership": [
+        "suite-main-table",
+        "lane",
+        "agent-ops"
+      ],
+      "category_key": "suite-lane",
+      "variant_key": "suite-v1-lane-agent-ops-canonical-editor",
+      "surface": "agent-ops",
+      "suite_root": "Agent Ops",
+      "suite_layer": "manager-lanes",
+      "source_kind": "suite-main-table-lane",
+      "compatibility_key": "suite-lane:suite-main-table-lane",
+      "lineage_key": "2b6be948f6065849",
+      "fingerprint": "91d69261f498e9cd",
+      "date_created": "2026-06-04T10:30:00+05:30",
+      "commit": "",
+      "commit_subject": "",
+      "version_introduced": "",
+      "files_changed": 0,
+      "insertions": 0,
+      "deletions": 0,
+      "net_lines": 0,
+      "active_lines_after": 0,
+      "stale_lines_after": 0,
+      "computed_status": "ok",
+      "serial_number": "SWITCHBOARD-BRICK-0052"
+    },
+    {
+      "brick_id": "suite-v1-lane-agent-ops-talk-to-agent",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "project": "switchboard",
+      "family": "suite-lane",
+      "mode": "programmatic",
+      "status": "done",
+      "source_record": "suite-v1-root-lane-normalization-20260604",
+      "next_action": "Agent Ops Talk to Agent lane is registered as a Bric Board row with hold gate state; root table remains three suite roots only",
+      "source_task_timestamp": "2026-06-04T10:30:00+05:30",
+      "source_task_title": "Suite v1 root lane normalization",
+      "seeded": false,
+      "entry_type": "explicit",
+      "input_format": "brick_id | family | mode | status | source_record | next_action [| wall_id=W1 | parent_wall_id=W0 | depends_on=id1,id2 | blocked_by=id3 | evidence_path=path | closeout_state=active | wall_membership=group]",
+      "output_schema": "switchboard-brick-registry-v0",
+      "evidence_refs": [
+        "switchboard/local/tasks-completed.md",
+        "switchboard/evidence/brick-registry.json",
+        "suite-data-gate.json",
+        "sysdocs/documentation/imports/2026-06-01-agent-ops-canonical-agent-chrome-import.json"
+      ],
+      "flow_evidence": {},
+      "wall_id": "suite-v1-agent-ops-lanes",
+      "parent_wall_id": "suite-v1-backend",
+      "evidence_path": "sysdocs/documentation/imports/2026-06-01-agent-ops-canonical-agent-chrome-import.json",
+      "closeout_state": "green",
+      "depends_on": [
+        "suite-v1-phase1-governance-foundation"
+      ],
+      "wall_membership": [
+        "suite-main-table",
+        "lane",
+        "agent-ops"
+      ],
+      "category_key": "suite-lane",
+      "variant_key": "suite-v1-lane-agent-ops-talk-to-agent",
+      "surface": "agent-ops",
+      "suite_root": "Agent Ops",
+      "suite_layer": "manager-lanes",
+      "source_kind": "suite-main-table-lane",
+      "compatibility_key": "suite-lane:suite-main-table-lane",
+      "lineage_key": "d9caea4edff69ebb",
+      "fingerprint": "a704161cd50269d4",
+      "date_created": "2026-06-04T10:30:00+05:30",
+      "commit": "",
+      "commit_subject": "",
+      "version_introduced": "",
+      "files_changed": 0,
+      "insertions": 0,
+      "deletions": 0,
+      "net_lines": 0,
+      "active_lines_after": 0,
+      "stale_lines_after": 0,
+      "computed_status": "ok",
+      "serial_number": "SWITCHBOARD-BRICK-0053"
+    },
+    {
+      "brick_id": "suite-v1-lane-agent-ops-talk-to-chrome",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "project": "switchboard",
+      "family": "suite-lane",
+      "mode": "programmatic",
+      "status": "done",
+      "source_record": "suite-v1-root-lane-normalization-20260604",
+      "next_action": "Agent Ops Talk to Chrome lane is registered as a Bric Board row with hold gate state; root table remains three suite roots only",
+      "source_task_timestamp": "2026-06-04T10:30:00+05:30",
+      "source_task_title": "Suite v1 root lane normalization",
+      "seeded": false,
+      "entry_type": "explicit",
+      "input_format": "brick_id | family | mode | status | source_record | next_action [| wall_id=W1 | parent_wall_id=W0 | depends_on=id1,id2 | blocked_by=id3 | evidence_path=path | closeout_state=active | wall_membership=group]",
+      "output_schema": "switchboard-brick-registry-v0",
+      "evidence_refs": [
+        "switchboard/local/tasks-completed.md",
+        "switchboard/evidence/brick-registry.json",
+        "suite-data-gate.json",
+        "sysdocs/documentation/imports/2026-06-01-agent-ops-canonical-agent-chrome-import.json"
+      ],
+      "flow_evidence": {},
+      "wall_id": "suite-v1-agent-ops-lanes",
+      "parent_wall_id": "suite-v1-backend",
+      "evidence_path": "sysdocs/documentation/imports/2026-06-01-agent-ops-canonical-agent-chrome-import.json",
+      "closeout_state": "green",
+      "depends_on": [
+        "suite-v1-phase1-governance-foundation"
+      ],
+      "wall_membership": [
+        "suite-main-table",
+        "lane",
+        "agent-ops"
+      ],
+      "category_key": "suite-lane",
+      "variant_key": "suite-v1-lane-agent-ops-talk-to-chrome",
+      "surface": "agent-ops",
+      "suite_root": "Agent Ops",
+      "suite_layer": "manager-lanes",
+      "source_kind": "suite-main-table-lane",
+      "compatibility_key": "suite-lane:suite-main-table-lane",
+      "lineage_key": "a10977989da791c5",
+      "fingerprint": "d036f8f1d1c9f773",
+      "date_created": "2026-06-04T10:30:00+05:30",
+      "commit": "",
+      "commit_subject": "",
+      "version_introduced": "",
+      "files_changed": 0,
+      "insertions": 0,
+      "deletions": 0,
+      "net_lines": 0,
+      "active_lines_after": 0,
+      "stale_lines_after": 0,
+      "computed_status": "ok",
+      "serial_number": "SWITCHBOARD-BRICK-0054"
+    },
+    {
+      "brick_id": "suite-v1-lane-agent-ops-agent-timestamps",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "project": "switchboard",
+      "family": "suite-lane",
+      "mode": "programmatic",
+      "status": "done",
+      "source_record": "suite-v1-root-lane-normalization-20260604",
+      "next_action": "Agent Ops Agent names + timestamps lane is registered as a Bric Board row with partial gate state; root table remains three suite roots only",
+      "source_task_timestamp": "2026-06-04T10:30:00+05:30",
+      "source_task_title": "Suite v1 root lane normalization",
+      "seeded": false,
+      "entry_type": "explicit",
+      "input_format": "brick_id | family | mode | status | source_record | next_action [| wall_id=W1 | parent_wall_id=W0 | depends_on=id1,id2 | blocked_by=id3 | evidence_path=path | closeout_state=active | wall_membership=group]",
+      "output_schema": "switchboard-brick-registry-v0",
+      "evidence_refs": [
+        "switchboard/local/tasks-completed.md",
+        "switchboard/evidence/brick-registry.json",
+        "suite-data-gate.json",
+        "sysdocs/documentation/imports/2026-06-01-agent-ops-canonical-agent-chrome-import.json"
+      ],
+      "flow_evidence": {},
+      "wall_id": "suite-v1-agent-ops-lanes",
+      "parent_wall_id": "suite-v1-backend",
+      "evidence_path": "sysdocs/documentation/imports/2026-06-01-agent-ops-canonical-agent-chrome-import.json",
+      "closeout_state": "green",
+      "depends_on": [
+        "suite-v1-common-line-counter"
+      ],
+      "wall_membership": [
+        "suite-main-table",
+        "lane",
+        "agent-ops"
+      ],
+      "category_key": "suite-lane",
+      "variant_key": "suite-v1-lane-agent-ops-agent-timestamps",
+      "surface": "agent-ops",
+      "suite_root": "Agent Ops",
+      "suite_layer": "manager-lanes",
+      "source_kind": "suite-main-table-lane",
+      "compatibility_key": "suite-lane:suite-main-table-lane",
+      "lineage_key": "74af1b24a36cbf68",
+      "fingerprint": "97417b01f05921e2",
+      "date_created": "2026-06-04T10:30:00+05:30",
+      "commit": "",
+      "commit_subject": "",
+      "version_introduced": "",
+      "files_changed": 0,
+      "insertions": 0,
+      "deletions": 0,
+      "net_lines": 0,
+      "active_lines_after": 0,
+      "stale_lines_after": 0,
+      "computed_status": "ok",
+      "serial_number": "SWITCHBOARD-BRICK-0055"
+    },
+    {
+      "brick_id": "suite-v1-lane-agent-ops-start-md",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "project": "switchboard",
+      "family": "suite-lane",
+      "mode": "programmatic",
+      "status": "done",
+      "source_record": "suite-v1-root-lane-normalization-20260604",
+      "next_action": "Agent Ops start.md lane is registered as a Bric Board row with hold gate state; root table remains three suite roots only",
+      "source_task_timestamp": "2026-06-04T10:30:00+05:30",
+      "source_task_title": "Suite v1 root lane normalization",
+      "seeded": false,
+      "entry_type": "explicit",
+      "input_format": "brick_id | family | mode | status | source_record | next_action [| wall_id=W1 | parent_wall_id=W0 | depends_on=id1,id2 | blocked_by=id3 | evidence_path=path | closeout_state=active | wall_membership=group]",
+      "output_schema": "switchboard-brick-registry-v0",
+      "evidence_refs": [
+        "switchboard/local/tasks-completed.md",
+        "switchboard/evidence/brick-registry.json",
+        "suite-data-gate.json",
+        "sysdocs/documentation/imports/2026-06-01-agent-ops-canonical-agent-chrome-import.json"
+      ],
+      "flow_evidence": {},
+      "wall_id": "suite-v1-agent-ops-lanes",
+      "parent_wall_id": "suite-v1-backend",
+      "evidence_path": "sysdocs/documentation/imports/2026-06-01-agent-ops-canonical-agent-chrome-import.json",
+      "closeout_state": "green",
+      "depends_on": [
+        "suite-v1-phase1-governance-foundation"
+      ],
+      "wall_membership": [
+        "suite-main-table",
+        "lane",
+        "agent-ops"
+      ],
+      "category_key": "suite-lane",
+      "variant_key": "suite-v1-lane-agent-ops-start-md",
+      "surface": "agent-ops",
+      "suite_root": "Agent Ops",
+      "suite_layer": "manager-lanes",
+      "source_kind": "suite-main-table-lane",
+      "compatibility_key": "suite-lane:suite-main-table-lane",
+      "lineage_key": "84546229e906d286",
+      "fingerprint": "22cbcf33206c1976",
+      "date_created": "2026-06-04T10:30:00+05:30",
+      "commit": "",
+      "commit_subject": "",
+      "version_introduced": "",
+      "files_changed": 0,
+      "insertions": 0,
+      "deletions": 0,
+      "net_lines": 0,
+      "active_lines_after": 0,
+      "stale_lines_after": 0,
+      "computed_status": "ok",
+      "serial_number": "SWITCHBOARD-BRICK-0056"
+    },
+    {
+      "brick_id": "suite-v1-sqlite-read-api",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "project": "switchboard",
+      "family": "suite-runtime",
+      "mode": "programmatic",
+      "status": "done",
+      "source_record": "suite-v1-root-lane-normalization-20260604",
+      "next_action": "SQLite-backed read API serves Suite lane status and materialized projections locally",
+      "source_task_timestamp": "2026-06-04T10:30:00+05:30",
+      "source_task_title": "Suite v1 root lane normalization",
+      "seeded": false,
+      "entry_type": "explicit",
+      "input_format": "brick_id | family | mode | status | source_record | next_action [| wall_id=W1 | parent_wall_id=W0 | depends_on=id1,id2 | blocked_by=id3 | evidence_path=path | closeout_state=active | wall_membership=group]",
+      "output_schema": "switchboard-brick-registry-v0",
+      "evidence_refs": [
+        "switchboard/local/tasks-completed.md",
+        "switchboard/evidence/brick-registry.json",
+        "suite-data-gate.json",
+        "switchboard/suite/tests/test_suite_read_api.py"
+      ],
+      "flow_evidence": {},
+      "wall_id": "suite-v1-runtime",
+      "parent_wall_id": "suite-v1-backend",
+      "evidence_path": "suite_read_api.py",
+      "closeout_state": "green",
+      "depends_on": [
+        "suite-v1-lane-switchboard-brickboard",
+        "suite-v1-lane-palimpsest-dated-timeline",
+        "suite-v1-lane-agent-ops-agentops-md"
+      ],
+      "wall_membership": [
+        "suite-lane",
+        "switchboard"
+      ],
+      "category_key": "suite-runtime",
+      "variant_key": "suite-v1-sqlite-read-api",
+      "surface": "switchboard",
+      "suite_root": "Switchboard",
+      "suite_layer": "backend",
+      "source_kind": "read-api",
+      "compatibility_key": "suite-runtime:read-api",
+      "lineage_key": "5064ce9070e5d01d",
+      "fingerprint": "ad78ba37e7af8f48",
+      "date_created": "2026-06-04T10:30:00+05:30",
+      "commit": "",
+      "commit_subject": "",
+      "version_introduced": "",
+      "files_changed": 0,
+      "insertions": 0,
+      "deletions": 0,
+      "net_lines": 0,
+      "active_lines_after": 0,
+      "stale_lines_after": 0,
+      "computed_status": "ok",
+      "serial_number": "SWITCHBOARD-BRICK-0057",
+      "member_paths": [
+        "suite_read_api.py",
+        "runtime/suite-v1.sqlite3"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-start-runtime-logs",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "project": "switchboard",
+      "family": "suite-runtime",
+      "mode": "programmatic",
+      "status": "done",
+      "source_record": "suite-v1-root-lane-normalization-20260604",
+      "next_action": "start.sh manages read API and Streamlit runtime status/log controls for local Suite v1",
+      "source_task_timestamp": "2026-06-04T10:30:00+05:30",
+      "source_task_title": "Suite v1 root lane normalization",
+      "seeded": false,
+      "entry_type": "explicit",
+      "input_format": "brick_id | family | mode | status | source_record | next_action [| wall_id=W1 | parent_wall_id=W0 | depends_on=id1,id2 | blocked_by=id3 | evidence_path=path | closeout_state=active | wall_membership=group]",
+      "output_schema": "switchboard-brick-registry-v0",
+      "evidence_refs": [
+        "switchboard/local/tasks-completed.md",
+        "switchboard/evidence/brick-registry.json",
+        "suite-data-gate.json",
+        "README.md"
+      ],
+      "flow_evidence": {},
+      "wall_id": "suite-v1-runtime",
+      "parent_wall_id": "suite-v1-backend",
+      "evidence_path": "start.sh",
+      "closeout_state": "green",
+      "depends_on": [
+        "suite-v1-sqlite-read-api"
+      ],
+      "wall_membership": [
+        "suite-lane",
+        "switchboard"
+      ],
+      "category_key": "suite-runtime",
+      "variant_key": "suite-v1-start-runtime-logs",
+      "surface": "switchboard",
+      "suite_root": "Switchboard",
+      "suite_layer": "runtime",
+      "source_kind": "runtime-control",
+      "compatibility_key": "suite-runtime:runtime-control",
+      "lineage_key": "f476ff4e1f18e2df",
+      "fingerprint": "e5f8cfd5085252d4",
+      "date_created": "2026-06-04T10:30:00+05:30",
+      "commit": "",
+      "commit_subject": "",
+      "version_introduced": "",
+      "files_changed": 0,
+      "insertions": 0,
+      "deletions": 0,
+      "net_lines": 0,
+      "active_lines_after": 0,
+      "stale_lines_after": 0,
+      "computed_status": "ok",
+      "serial_number": "SWITCHBOARD-BRICK-0058",
+      "member_paths": [
+        "start.sh",
+        "logs"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-api-docs",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "project": "switchboard",
+      "family": "suite-docs",
+      "mode": "programmatic",
+      "status": "done",
+      "source_record": "suite-v1-root-lane-normalization-20260604",
+      "next_action": "API.md documents local read-only Suite API surfaces and Bric Board endpoint contract",
+      "source_task_timestamp": "2026-06-04T10:30:00+05:30",
+      "source_task_title": "Suite v1 root lane normalization",
+      "seeded": false,
+      "entry_type": "explicit",
+      "input_format": "brick_id | family | mode | status | source_record | next_action [| wall_id=W1 | parent_wall_id=W0 | depends_on=id1,id2 | blocked_by=id3 | evidence_path=path | closeout_state=active | wall_membership=group]",
+      "output_schema": "switchboard-brick-registry-v0",
+      "evidence_refs": [
+        "switchboard/local/tasks-completed.md",
+        "switchboard/evidence/brick-registry.json",
+        "suite-data-gate.json",
+        "API.md"
+      ],
+      "flow_evidence": {},
+      "wall_id": "suite-v1-docs",
+      "parent_wall_id": "suite-v1-backend",
+      "evidence_path": "API.md",
+      "closeout_state": "green",
+      "depends_on": [
+        "suite-v1-sqlite-read-api"
+      ],
+      "wall_membership": [
+        "suite-lane",
+        "switchboard"
+      ],
+      "category_key": "suite-docs",
+      "variant_key": "suite-v1-api-docs",
+      "surface": "switchboard",
+      "suite_root": "Switchboard",
+      "suite_layer": "docs",
+      "source_kind": "api-docs",
+      "compatibility_key": "suite-docs:api-docs",
+      "lineage_key": "b4675ede481fb87f",
+      "fingerprint": "8c587d48727c240e",
+      "date_created": "2026-06-04T10:30:00+05:30",
+      "commit": "",
+      "commit_subject": "",
+      "version_introduced": "",
+      "files_changed": 0,
+      "insertions": 0,
+      "deletions": 0,
+      "net_lines": 0,
+      "active_lines_after": 0,
+      "stale_lines_after": 0,
+      "computed_status": "ok",
+      "serial_number": "SWITCHBOARD-BRICK-0059"
+    },
+    {
+      "brick_id": "suite-v1-readme-operator-guide",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "project": "switchboard",
+      "family": "suite-docs",
+      "mode": "programmatic",
+      "status": "done",
+      "source_record": "suite-v1-root-lane-normalization-20260604",
+      "next_action": "README.md records local Suite v1 setup, runtime controls, data gate, API, and .47 boundary",
+      "source_task_timestamp": "2026-06-04T10:30:00+05:30",
+      "source_task_title": "Suite v1 root lane normalization",
+      "seeded": false,
+      "entry_type": "explicit",
+      "input_format": "brick_id | family | mode | status | source_record | next_action [| wall_id=W1 | parent_wall_id=W0 | depends_on=id1,id2 | blocked_by=id3 | evidence_path=path | closeout_state=active | wall_membership=group]",
+      "output_schema": "switchboard-brick-registry-v0",
+      "evidence_refs": [
+        "switchboard/local/tasks-completed.md",
+        "switchboard/evidence/brick-registry.json",
+        "suite-data-gate.json",
+        "README.md"
+      ],
+      "flow_evidence": {},
+      "wall_id": "suite-v1-docs",
+      "parent_wall_id": "suite-v1-backend",
+      "evidence_path": "README.md",
+      "closeout_state": "green",
+      "depends_on": [
+        "suite-v1-api-docs",
+        "suite-v1-start-runtime-logs"
+      ],
+      "wall_membership": [
+        "suite-lane",
+        "switchboard"
+      ],
+      "category_key": "suite-docs",
+      "variant_key": "suite-v1-readme-operator-guide",
+      "surface": "switchboard",
+      "suite_root": "Switchboard",
+      "suite_layer": "docs",
+      "source_kind": "operator-docs",
+      "compatibility_key": "suite-docs:operator-docs",
+      "lineage_key": "1b1a50c92438a086",
+      "fingerprint": "26c1789cfb7a8b42",
+      "date_created": "2026-06-04T10:30:00+05:30",
+      "commit": "",
+      "commit_subject": "",
+      "version_introduced": "",
+      "files_changed": 0,
+      "insertions": 0,
+      "deletions": 0,
+      "net_lines": 0,
+      "active_lines_after": 0,
+      "stale_lines_after": 0,
+      "computed_status": "ok",
+      "serial_number": "SWITCHBOARD-BRICK-0060"
+    },
+    {
+      "brick_id": "suite-v1-dot47-human-package-runbook",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "project": "switchboard",
+      "family": "suite-deploy",
+      "mode": "programmatic",
+      "status": "done",
+      "source_record": "suite-v1-root-lane-normalization-20260604",
+      "next_action": ".47 package and human runbook are registered as gated deployment evidence without remote mutation",
+      "source_task_timestamp": "2026-06-04T10:30:00+05:30",
+      "source_task_title": "Suite v1 root lane normalization",
+      "seeded": false,
+      "entry_type": "explicit",
+      "input_format": "brick_id | family | mode | status | source_record | next_action [| wall_id=W1 | parent_wall_id=W0 | depends_on=id1,id2 | blocked_by=id3 | evidence_path=path | closeout_state=active | wall_membership=group]",
+      "output_schema": "switchboard-brick-registry-v0",
+      "evidence_refs": [
+        "switchboard/local/tasks-completed.md",
+        "switchboard/evidence/brick-registry.json",
+        "suite-data-gate.json",
+        "sysdocs/deploy/dot47-human-run-deploy.md"
+      ],
+      "flow_evidence": {},
+      "wall_id": "suite-v1-deploy",
+      "parent_wall_id": "suite-v1-backend",
+      "evidence_path": "sysdocs/deploy/dot47-human-run-deploy.md",
+      "closeout_state": "green",
+      "depends_on": [
+        "suite-v1-readme-operator-guide",
+        "suite-v1-start-runtime-logs"
+      ],
+      "wall_membership": [
+        "suite-lane",
+        "switchboard"
+      ],
+      "category_key": "suite-deploy",
+      "variant_key": "suite-v1-dot47-human-package-runbook",
+      "surface": "switchboard",
+      "suite_root": "Switchboard",
+      "suite_layer": "deploy",
+      "source_kind": "dot47-runbook",
+      "compatibility_key": "suite-deploy:dot47-runbook",
+      "lineage_key": "7fb206919dc3ba81",
+      "fingerprint": "d99d06535d11d8dd",
+      "date_created": "2026-06-04T10:30:00+05:30",
+      "commit": "",
+      "commit_subject": "",
+      "version_introduced": "",
+      "files_changed": 0,
+      "insertions": 0,
+      "deletions": 0,
+      "net_lines": 0,
+      "active_lines_after": 0,
+      "stale_lines_after": 0,
+      "computed_status": "ok",
+      "serial_number": "SWITCHBOARD-BRICK-0061",
+      "member_paths": [
+        "sysdocs/deploy/dot47-human-run-deploy.md",
+        "sysdocs/deploy/suite-v1-dot47-20260604.tar.gz"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-read-api-status-page",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "project": "switchboard",
+      "family": "suite-read-api",
+      "mode": "programmatic",
+      "status": "done",
+      "source_record": "suite-v1-root-lane-normalization-20260604",
+      "next_action": "Read API serves the Suite status page and uptime chart on port 8790 with JSON status under /api/status",
+      "source_task_timestamp": "2026-06-04T10:30:00+05:30",
+      "source_task_title": "Suite v1 root lane normalization",
+      "seeded": false,
+      "entry_type": "explicit",
+      "input_format": "brick_id | family | mode | status | source_record | next_action [| wall_id=W1 | parent_wall_id=W0 | depends_on=id1,id2 | blocked_by=id3 | evidence_path=path | closeout_state=active | wall_membership=group]",
+      "output_schema": "switchboard-brick-registry-v0",
+      "evidence_refs": [
+        "switchboard/local/tasks-completed.md",
+        "switchboard/evidence/brick-registry.json",
+        "suite-data-gate.json",
+        "switchboard/suite/tests/test_suite_read_api.py",
+        "suite_read_api.py"
+      ],
+      "flow_evidence": {},
+      "wall_id": "suite-v1-read-api",
+      "parent_wall_id": "suite-v1-backend",
+      "evidence_path": "suite_read_api.py",
+      "closeout_state": "green",
+      "depends_on": [
+        "suite-v1-sqlite-read-api",
+        "suite-v1-lane-switchboard-project-trees",
+        "suite-v1-lane-palimpsest-dated-timeline"
+      ],
+      "wall_membership": [
+        "suite-lane",
+        "read-api",
+        "status"
+      ],
+      "category_key": "suite-read-api",
+      "variant_key": "suite-v1-read-api-status-page",
+      "surface": "read-api",
+      "suite_root": "Switchboard",
+      "suite_layer": "read-api",
+      "source_kind": "status-page",
+      "compatibility_key": "suite-read-api:status-page",
+      "lineage_key": "2f676a54de1c3cb2",
+      "fingerprint": "b7c32a2b4afd4699",
+      "date_created": "2026-06-04T10:30:00+05:30",
+      "commit": "",
+      "commit_subject": "",
+      "version_introduced": "",
+      "files_changed": 0,
+      "insertions": 0,
+      "deletions": 0,
+      "net_lines": 0,
+      "active_lines_after": 0,
+      "stale_lines_after": 0,
+      "computed_status": "ok",
+      "serial_number": "SWITCHBOARD-BRICK-0062"
     }
   ],
   "candidates": [],
@@ -2301,9 +3978,234 @@
       "depends_on_brick_ids": [
         "suite-v1-switchboard-project-tree-contract"
       ]
+    },
+    {
+      "brick_id": "suite-v1-lane-switchboard-pull-bundles",
+      "depends_on_brick_ids": [
+        "suite-v1-p2-b03-pull-bundle-sync-lane",
+        "suite-v1-p2-b07-pull-bundle-secret-scan"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-lane-switchboard-project-trees",
+      "depends_on_brick_ids": [
+        "suite-v1-switchboard-project-tree-contract",
+        "suite-v1-switchboard-ui-project-projection"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-lane-switchboard-brickboard",
+      "depends_on_brick_ids": [
+        "suite-v1-p4-b03-bric-registry-v2-adapter"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-lane-switchboard-hooks-record",
+      "depends_on_brick_ids": [
+        "suite-v1-switchboard-hook-injector-provider-gate"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-lane-switchboard-hooks-ingest",
+      "depends_on_brick_ids": [
+        "suite-v1-switchboard-hook-injector-provider-gate",
+        "suite-v1-p4-b02-context-assembler"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-lane-switchboard-canonical-editor",
+      "depends_on_brick_ids": [
+        "suite-v1-p4-b06-canonical-backend-edit-path"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-lane-switchboard-git-backbone",
+      "depends_on_brick_ids": [
+        "suite-v1-p2-b01-git-transaction-contract",
+        "suite-v1-p2-b06-switchboard-git-gateway-adapter"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-lane-palimpsest-dated-timeline",
+      "depends_on_brick_ids": [
+        "suite-v1-palimpsest-git-event-timeline-importer"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-lane-palimpsest-project-tree",
+      "depends_on_brick_ids": [
+        "suite-v1-palimpsest-switchboard-project-tree-sync"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-lane-palimpsest-x-scraper",
+      "depends_on_brick_ids": [
+        "suite-v1-p3-b01-palimpsest-source-registry-bridge"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-lane-palimpsest-meeting-transcriber",
+      "depends_on_brick_ids": [
+        "suite-v1-p3-b08-meeting-metadata-backfill"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-lane-palimpsest-lineage-privacy-health",
+      "depends_on_brick_ids": [
+        "suite-v1-p3-b03-source-policy-enforcement",
+        "suite-v1-p3-b07-source-reconciliation"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-lane-palimpsest-rag-sources",
+      "depends_on_brick_ids": [
+        "suite-v1-p3-b06-palimpsest-rag-compatibility"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-lane-palimpsest-ai-chat-ingest",
+      "depends_on_brick_ids": [
+        "suite-v1-p3-b04-ai-conversation-ingest"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-lane-agent-ops-agentops-md",
+      "depends_on_brick_ids": [
+        "suite-v1-phase1-governance-foundation"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-lane-agent-ops-research-md",
+      "depends_on_brick_ids": [
+        "suite-v1-phase1-governance-foundation"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-lane-agent-ops-mistakes-md",
+      "depends_on_brick_ids": [
+        "suite-v1-phase1-governance-foundation"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-lane-agent-ops-insultbench-md",
+      "depends_on_brick_ids": [
+        "suite-v1-phase1-governance-foundation"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-lane-agent-ops-canonical-editor",
+      "depends_on_brick_ids": [
+        "suite-v1-phase1-governance-foundation"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-lane-agent-ops-talk-to-agent",
+      "depends_on_brick_ids": [
+        "suite-v1-phase1-governance-foundation"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-lane-agent-ops-talk-to-chrome",
+      "depends_on_brick_ids": [
+        "suite-v1-phase1-governance-foundation"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-lane-agent-ops-agent-timestamps",
+      "depends_on_brick_ids": [
+        "suite-v1-common-line-counter"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-lane-agent-ops-start-md",
+      "depends_on_brick_ids": [
+        "suite-v1-phase1-governance-foundation"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-sqlite-read-api",
+      "depends_on_brick_ids": [
+        "suite-v1-lane-switchboard-brickboard",
+        "suite-v1-lane-palimpsest-dated-timeline",
+        "suite-v1-lane-agent-ops-agentops-md"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-start-runtime-logs",
+      "depends_on_brick_ids": [
+        "suite-v1-sqlite-read-api"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-api-docs",
+      "depends_on_brick_ids": [
+        "suite-v1-sqlite-read-api"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-readme-operator-guide",
+      "depends_on_brick_ids": [
+        "suite-v1-api-docs",
+        "suite-v1-start-runtime-logs"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-dot47-human-package-runbook",
+      "depends_on_brick_ids": [
+        "suite-v1-readme-operator-guide",
+        "suite-v1-start-runtime-logs"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-read-api-status-page",
+      "depends_on_brick_ids": [
+        "suite-v1-sqlite-read-api",
+        "suite-v1-lane-switchboard-project-trees",
+        "suite-v1-lane-palimpsest-dated-timeline"
+      ]
     }
   ],
   "data_flow": [
+    {
+      "from_brick_id": "suite-v1-api-docs",
+      "to_brick_id": "suite-v1-readme-operator-guide",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-common-line-counter",
+      "to_brick_id": "suite-v1-lane-agent-ops-agent-timestamps",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-lane-agent-ops-agentops-md",
+      "to_brick_id": "suite-v1-sqlite-read-api",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-lane-palimpsest-dated-timeline",
+      "to_brick_id": "suite-v1-sqlite-read-api",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-lane-palimpsest-dated-timeline",
+      "to_brick_id": "suite-v1-read-api-status-page",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-lane-switchboard-brickboard",
+      "to_brick_id": "suite-v1-sqlite-read-api",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-lane-switchboard-project-trees",
+      "to_brick_id": "suite-v1-read-api-status-page",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-p2-b01-git-transaction-contract",
+      "to_brick_id": "suite-v1-lane-switchboard-git-backbone",
+      "relation": "depends_on"
+    },
     {
       "from_brick_id": "suite-v1-p2-b01-git-transaction-contract",
       "to_brick_id": "suite-v1-p2-b02-git-account-routing",
@@ -2322,6 +4224,11 @@
     {
       "from_brick_id": "suite-v1-p2-b02-git-account-routing",
       "to_brick_id": "suite-v1-p2-b04-commit-pr-lane",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-p2-b03-pull-bundle-sync-lane",
+      "to_brick_id": "suite-v1-lane-switchboard-pull-bundles",
       "relation": "depends_on"
     },
     {
@@ -2351,7 +4258,17 @@
     },
     {
       "from_brick_id": "suite-v1-p2-b06-switchboard-git-gateway-adapter",
+      "to_brick_id": "suite-v1-lane-switchboard-git-backbone",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-p2-b06-switchboard-git-gateway-adapter",
       "to_brick_id": "suite-v1-p3-b01-palimpsest-source-registry-bridge",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-p2-b07-pull-bundle-secret-scan",
+      "to_brick_id": "suite-v1-lane-switchboard-pull-bundles",
       "relation": "depends_on"
     },
     {
@@ -2362,6 +4279,11 @@
     {
       "from_brick_id": "suite-v1-p2-b07-pull-bundle-secret-scan",
       "to_brick_id": "suite-v1-switchboard-project-tree-contract",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-p3-b01-palimpsest-source-registry-bridge",
+      "to_brick_id": "suite-v1-lane-palimpsest-x-scraper",
       "relation": "depends_on"
     },
     {
@@ -2386,6 +4308,11 @@
     },
     {
       "from_brick_id": "suite-v1-p3-b03-source-policy-enforcement",
+      "to_brick_id": "suite-v1-lane-palimpsest-lineage-privacy-health",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-p3-b03-source-policy-enforcement",
       "to_brick_id": "suite-v1-p3-b04-ai-conversation-ingest",
       "relation": "depends_on"
     },
@@ -2397,6 +4324,11 @@
     {
       "from_brick_id": "suite-v1-p3-b03-source-policy-enforcement",
       "to_brick_id": "suite-v1-p4-b05-approval-gate-enforcement",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-p3-b04-ai-conversation-ingest",
+      "to_brick_id": "suite-v1-lane-palimpsest-ai-chat-ingest",
       "relation": "depends_on"
     },
     {
@@ -2416,7 +4348,17 @@
     },
     {
       "from_brick_id": "suite-v1-p3-b06-palimpsest-rag-compatibility",
+      "to_brick_id": "suite-v1-lane-palimpsest-rag-sources",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-p3-b06-palimpsest-rag-compatibility",
       "to_brick_id": "suite-v1-p3-b07-source-reconciliation",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-p3-b07-source-reconciliation",
+      "to_brick_id": "suite-v1-lane-palimpsest-lineage-privacy-health",
       "relation": "depends_on"
     },
     {
@@ -2440,6 +4382,11 @@
       "relation": "depends_on"
     },
     {
+      "from_brick_id": "suite-v1-p3-b08-meeting-metadata-backfill",
+      "to_brick_id": "suite-v1-lane-palimpsest-meeting-transcriber",
+      "relation": "depends_on"
+    },
+    {
       "from_brick_id": "suite-v1-p4-b01-switchboard-backend-ownership",
       "to_brick_id": "suite-v1-p4-b02-context-assembler",
       "relation": "depends_on"
@@ -2451,12 +4398,22 @@
     },
     {
       "from_brick_id": "suite-v1-p4-b02-context-assembler",
+      "to_brick_id": "suite-v1-lane-switchboard-hooks-ingest",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-p4-b02-context-assembler",
       "to_brick_id": "suite-v1-p4-b07-agent-control-state",
       "relation": "depends_on"
     },
     {
       "from_brick_id": "suite-v1-p4-b02-context-assembler",
       "to_brick_id": "suite-v1-switchboard-hook-injector-provider-gate",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-p4-b03-bric-registry-v2-adapter",
+      "to_brick_id": "suite-v1-lane-switchboard-brickboard",
       "relation": "depends_on"
     },
     {
@@ -2491,12 +4448,67 @@
     },
     {
       "from_brick_id": "suite-v1-p4-b06-canonical-backend-edit-path",
+      "to_brick_id": "suite-v1-lane-switchboard-canonical-editor",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-p4-b06-canonical-backend-edit-path",
       "to_brick_id": "suite-v1-p4-b07-agent-control-state",
       "relation": "depends_on"
     },
     {
       "from_brick_id": "suite-v1-p4-b07-agent-control-state",
       "to_brick_id": "suite-v1-p4-b08-backend-compatibility-ui-freeze",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-palimpsest-git-event-timeline-importer",
+      "to_brick_id": "suite-v1-lane-palimpsest-dated-timeline",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-palimpsest-switchboard-project-tree-sync",
+      "to_brick_id": "suite-v1-lane-palimpsest-project-tree",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-phase1-governance-foundation",
+      "to_brick_id": "suite-v1-lane-agent-ops-agentops-md",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-phase1-governance-foundation",
+      "to_brick_id": "suite-v1-lane-agent-ops-canonical-editor",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-phase1-governance-foundation",
+      "to_brick_id": "suite-v1-lane-agent-ops-insultbench-md",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-phase1-governance-foundation",
+      "to_brick_id": "suite-v1-lane-agent-ops-mistakes-md",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-phase1-governance-foundation",
+      "to_brick_id": "suite-v1-lane-agent-ops-research-md",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-phase1-governance-foundation",
+      "to_brick_id": "suite-v1-lane-agent-ops-start-md",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-phase1-governance-foundation",
+      "to_brick_id": "suite-v1-lane-agent-ops-talk-to-agent",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-phase1-governance-foundation",
+      "to_brick_id": "suite-v1-lane-agent-ops-talk-to-chrome",
       "relation": "depends_on"
     },
     {
@@ -2515,8 +4527,58 @@
       "relation": "depends_on"
     },
     {
+      "from_brick_id": "suite-v1-readme-operator-guide",
+      "to_brick_id": "suite-v1-dot47-human-package-runbook",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-sqlite-read-api",
+      "to_brick_id": "suite-v1-api-docs",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-sqlite-read-api",
+      "to_brick_id": "suite-v1-start-runtime-logs",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-sqlite-read-api",
+      "to_brick_id": "suite-v1-read-api-status-page",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-start-runtime-logs",
+      "to_brick_id": "suite-v1-dot47-human-package-runbook",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-start-runtime-logs",
+      "to_brick_id": "suite-v1-readme-operator-guide",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-switchboard-hook-injector-provider-gate",
+      "to_brick_id": "suite-v1-lane-switchboard-hooks-ingest",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-switchboard-hook-injector-provider-gate",
+      "to_brick_id": "suite-v1-lane-switchboard-hooks-record",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-switchboard-project-tree-contract",
+      "to_brick_id": "suite-v1-lane-switchboard-project-trees",
+      "relation": "depends_on"
+    },
+    {
       "from_brick_id": "suite-v1-switchboard-project-tree-contract",
       "to_brick_id": "suite-v1-palimpsest-git-event-timeline-importer",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-switchboard-project-tree-contract",
+      "to_brick_id": "suite-v1-palimpsest-switchboard-project-tree-sync",
       "relation": "depends_on"
     },
     {
@@ -2525,19 +4587,133 @@
       "relation": "depends_on"
     },
     {
-      "from_brick_id": "suite-v1-switchboard-project-tree-contract",
-      "to_brick_id": "suite-v1-palimpsest-switchboard-project-tree-sync",
+      "from_brick_id": "suite-v1-switchboard-ui-project-projection",
+      "to_brick_id": "suite-v1-lane-switchboard-project-trees",
       "relation": "depends_on"
     }
   ],
   "used_by": [
     {
+      "brick_id": "suite-v1-api-docs",
+      "used_by_brick_ids": [
+        "suite-v1-readme-operator-guide"
+      ]
+    },
+    {
       "brick_id": "suite-v1-common-line-counter",
+      "used_by_brick_ids": [
+        "suite-v1-lane-agent-ops-agent-timestamps"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-dot47-human-package-runbook",
+      "used_by_brick_ids": []
+    },
+    {
+      "brick_id": "suite-v1-lane-agent-ops-agent-timestamps",
+      "used_by_brick_ids": []
+    },
+    {
+      "brick_id": "suite-v1-lane-agent-ops-agentops-md",
+      "used_by_brick_ids": [
+        "suite-v1-sqlite-read-api"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-lane-agent-ops-canonical-editor",
+      "used_by_brick_ids": []
+    },
+    {
+      "brick_id": "suite-v1-lane-agent-ops-insultbench-md",
+      "used_by_brick_ids": []
+    },
+    {
+      "brick_id": "suite-v1-lane-agent-ops-mistakes-md",
+      "used_by_brick_ids": []
+    },
+    {
+      "brick_id": "suite-v1-lane-agent-ops-research-md",
+      "used_by_brick_ids": []
+    },
+    {
+      "brick_id": "suite-v1-lane-agent-ops-start-md",
+      "used_by_brick_ids": []
+    },
+    {
+      "brick_id": "suite-v1-lane-agent-ops-talk-to-agent",
+      "used_by_brick_ids": []
+    },
+    {
+      "brick_id": "suite-v1-lane-agent-ops-talk-to-chrome",
+      "used_by_brick_ids": []
+    },
+    {
+      "brick_id": "suite-v1-lane-palimpsest-ai-chat-ingest",
+      "used_by_brick_ids": []
+    },
+    {
+      "brick_id": "suite-v1-lane-palimpsest-dated-timeline",
+      "used_by_brick_ids": [
+        "suite-v1-sqlite-read-api",
+        "suite-v1-read-api-status-page"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-lane-palimpsest-lineage-privacy-health",
+      "used_by_brick_ids": []
+    },
+    {
+      "brick_id": "suite-v1-lane-palimpsest-meeting-transcriber",
+      "used_by_brick_ids": []
+    },
+    {
+      "brick_id": "suite-v1-lane-palimpsest-project-tree",
+      "used_by_brick_ids": []
+    },
+    {
+      "brick_id": "suite-v1-lane-palimpsest-rag-sources",
+      "used_by_brick_ids": []
+    },
+    {
+      "brick_id": "suite-v1-lane-palimpsest-x-scraper",
+      "used_by_brick_ids": []
+    },
+    {
+      "brick_id": "suite-v1-lane-switchboard-brickboard",
+      "used_by_brick_ids": [
+        "suite-v1-sqlite-read-api"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-lane-switchboard-canonical-editor",
+      "used_by_brick_ids": []
+    },
+    {
+      "brick_id": "suite-v1-lane-switchboard-git-backbone",
+      "used_by_brick_ids": []
+    },
+    {
+      "brick_id": "suite-v1-lane-switchboard-hooks-ingest",
+      "used_by_brick_ids": []
+    },
+    {
+      "brick_id": "suite-v1-lane-switchboard-hooks-record",
+      "used_by_brick_ids": []
+    },
+    {
+      "brick_id": "suite-v1-lane-switchboard-project-trees",
+      "used_by_brick_ids": [
+        "suite-v1-read-api-status-page"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-lane-switchboard-pull-bundles",
       "used_by_brick_ids": []
     },
     {
       "brick_id": "suite-v1-p2-b01-git-transaction-contract",
       "used_by_brick_ids": [
+        "suite-v1-lane-switchboard-git-backbone",
         "suite-v1-p2-b02-git-account-routing",
         "suite-v1-p2-b03-pull-bundle-sync-lane",
         "suite-v1-p2-b04-commit-pr-lane"
@@ -2552,6 +4728,7 @@
     {
       "brick_id": "suite-v1-p2-b03-pull-bundle-sync-lane",
       "used_by_brick_ids": [
+        "suite-v1-lane-switchboard-pull-bundles",
         "suite-v1-p2-b05-no-pull-push-back-to-back-gate",
         "suite-v1-p2-b07-pull-bundle-secret-scan"
       ]
@@ -2572,12 +4749,14 @@
     {
       "brick_id": "suite-v1-p2-b06-switchboard-git-gateway-adapter",
       "used_by_brick_ids": [
+        "suite-v1-lane-switchboard-git-backbone",
         "suite-v1-p3-b01-palimpsest-source-registry-bridge"
       ]
     },
     {
       "brick_id": "suite-v1-p2-b07-pull-bundle-secret-scan",
       "used_by_brick_ids": [
+        "suite-v1-lane-switchboard-pull-bundles",
         "suite-v1-palimpsest-git-event-timeline-importer",
         "suite-v1-switchboard-project-tree-contract"
       ]
@@ -2585,6 +4764,7 @@
     {
       "brick_id": "suite-v1-p3-b01-palimpsest-source-registry-bridge",
       "used_by_brick_ids": [
+        "suite-v1-lane-palimpsest-x-scraper",
         "suite-v1-p3-b02-raw-word-preservation",
         "suite-v1-p3-b03-source-policy-enforcement"
       ]
@@ -2599,6 +4779,7 @@
     {
       "brick_id": "suite-v1-p3-b03-source-policy-enforcement",
       "used_by_brick_ids": [
+        "suite-v1-lane-palimpsest-lineage-privacy-health",
         "suite-v1-p3-b04-ai-conversation-ingest",
         "suite-v1-p3-b06-palimpsest-rag-compatibility",
         "suite-v1-p4-b05-approval-gate-enforcement"
@@ -2607,6 +4788,7 @@
     {
       "brick_id": "suite-v1-p3-b04-ai-conversation-ingest",
       "used_by_brick_ids": [
+        "suite-v1-lane-palimpsest-ai-chat-ingest",
         "suite-v1-p3-b05-complaint-pattern-ingest",
         "suite-v1-p3-b07-source-reconciliation"
       ]
@@ -2620,12 +4802,14 @@
     {
       "brick_id": "suite-v1-p3-b06-palimpsest-rag-compatibility",
       "used_by_brick_ids": [
+        "suite-v1-lane-palimpsest-rag-sources",
         "suite-v1-p3-b07-source-reconciliation"
       ]
     },
     {
       "brick_id": "suite-v1-p3-b07-source-reconciliation",
       "used_by_brick_ids": [
+        "suite-v1-lane-palimpsest-lineage-privacy-health",
         "suite-v1-p3-b08-meeting-metadata-backfill",
         "suite-v1-p4-b01-switchboard-backend-ownership",
         "suite-v1-p4-b02-context-assembler",
@@ -2634,7 +4818,9 @@
     },
     {
       "brick_id": "suite-v1-p3-b08-meeting-metadata-backfill",
-      "used_by_brick_ids": []
+      "used_by_brick_ids": [
+        "suite-v1-lane-palimpsest-meeting-transcriber"
+      ]
     },
     {
       "brick_id": "suite-v1-p4-b01-switchboard-backend-ownership",
@@ -2646,6 +4832,7 @@
     {
       "brick_id": "suite-v1-p4-b02-context-assembler",
       "used_by_brick_ids": [
+        "suite-v1-lane-switchboard-hooks-ingest",
         "suite-v1-p4-b07-agent-control-state",
         "suite-v1-switchboard-hook-injector-provider-gate"
       ]
@@ -2653,6 +4840,7 @@
     {
       "brick_id": "suite-v1-p4-b03-bric-registry-v2-adapter",
       "used_by_brick_ids": [
+        "suite-v1-lane-switchboard-brickboard",
         "suite-v1-p4-b04-task-ledger-bridge"
       ]
     },
@@ -2674,6 +4862,7 @@
     {
       "brick_id": "suite-v1-p4-b06-canonical-backend-edit-path",
       "used_by_brick_ids": [
+        "suite-v1-lane-switchboard-canonical-editor",
         "suite-v1-p4-b07-agent-control-state"
       ]
     },
@@ -2689,19 +4878,56 @@
     },
     {
       "brick_id": "suite-v1-palimpsest-git-event-timeline-importer",
-      "used_by_brick_ids": []
+      "used_by_brick_ids": [
+        "suite-v1-lane-palimpsest-dated-timeline"
+      ]
     },
     {
       "brick_id": "suite-v1-palimpsest-switchboard-project-tree-sync",
-      "used_by_brick_ids": []
+      "used_by_brick_ids": [
+        "suite-v1-lane-palimpsest-project-tree"
+      ]
     },
     {
       "brick_id": "suite-v1-phase1-governance-foundation",
       "used_by_brick_ids": [
+        "suite-v1-lane-agent-ops-agentops-md",
+        "suite-v1-lane-agent-ops-canonical-editor",
+        "suite-v1-lane-agent-ops-insultbench-md",
+        "suite-v1-lane-agent-ops-mistakes-md",
+        "suite-v1-lane-agent-ops-research-md",
+        "suite-v1-lane-agent-ops-start-md",
+        "suite-v1-lane-agent-ops-talk-to-agent",
+        "suite-v1-lane-agent-ops-talk-to-chrome",
         "suite-v1-p4-b04-task-ledger-bridge",
         "suite-v1-p4-b05-approval-gate-enforcement",
         "suite-v1-p4-b06-canonical-backend-edit-path"
       ]
+    },
+    {
+      "brick_id": "suite-v1-readme-operator-guide",
+      "used_by_brick_ids": [
+        "suite-v1-dot47-human-package-runbook"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-sqlite-read-api",
+      "used_by_brick_ids": [
+        "suite-v1-api-docs",
+        "suite-v1-start-runtime-logs",
+        "suite-v1-read-api-status-page"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-start-runtime-logs",
+      "used_by_brick_ids": [
+        "suite-v1-dot47-human-package-runbook",
+        "suite-v1-readme-operator-guide"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-read-api-status-page",
+      "used_by_brick_ids": []
     },
     {
       "brick_id": "suite-v1-switchboard-control-file-node-actions",
@@ -2709,11 +4935,15 @@
     },
     {
       "brick_id": "suite-v1-switchboard-hook-injector-provider-gate",
-      "used_by_brick_ids": []
+      "used_by_brick_ids": [
+        "suite-v1-lane-switchboard-hooks-ingest",
+        "suite-v1-lane-switchboard-hooks-record"
+      ]
     },
     {
       "brick_id": "suite-v1-switchboard-project-tree-contract",
       "used_by_brick_ids": [
+        "suite-v1-lane-switchboard-project-trees",
         "suite-v1-palimpsest-git-event-timeline-importer",
         "suite-v1-palimpsest-switchboard-project-tree-sync",
         "suite-v1-switchboard-control-file-node-actions"
@@ -2725,7 +4955,9 @@
     },
     {
       "brick_id": "suite-v1-switchboard-ui-project-projection",
-      "used_by_brick_ids": []
+      "used_by_brick_ids": [
+        "suite-v1-lane-switchboard-project-trees"
+      ]
     },
     {
       "brick_id": "switchboard-task-202605312046-suite-v1-clean-backend-branch",
@@ -3062,6 +5294,296 @@
       "contract_version": "2026-05-26",
       "source_record": "suite-v1-switchboard-ui-projection-20260603",
       "note": "Switchboard UI project projection"
+    },
+    {
+      "timestamp": "2026-06-04T10:30:00+05:30",
+      "event_type": "created",
+      "brick_id": "suite-v1-api-docs",
+      "status": "done",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "source_record": "suite-v1-root-lane-normalization-20260604",
+      "note": "Suite v1 root lane normalization"
+    },
+    {
+      "timestamp": "2026-06-04T10:30:00+05:30",
+      "event_type": "created",
+      "brick_id": "suite-v1-dot47-human-package-runbook",
+      "status": "done",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "source_record": "suite-v1-root-lane-normalization-20260604",
+      "note": "Suite v1 root lane normalization"
+    },
+    {
+      "timestamp": "2026-06-04T10:30:00+05:30",
+      "event_type": "created",
+      "brick_id": "suite-v1-lane-agent-ops-agent-timestamps",
+      "status": "done",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "source_record": "suite-v1-root-lane-normalization-20260604",
+      "note": "Suite v1 root lane normalization"
+    },
+    {
+      "timestamp": "2026-06-04T10:30:00+05:30",
+      "event_type": "created",
+      "brick_id": "suite-v1-lane-agent-ops-agentops-md",
+      "status": "done",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "source_record": "suite-v1-root-lane-normalization-20260604",
+      "note": "Suite v1 root lane normalization"
+    },
+    {
+      "timestamp": "2026-06-04T10:30:00+05:30",
+      "event_type": "created",
+      "brick_id": "suite-v1-lane-agent-ops-canonical-editor",
+      "status": "done",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "source_record": "suite-v1-root-lane-normalization-20260604",
+      "note": "Suite v1 root lane normalization"
+    },
+    {
+      "timestamp": "2026-06-04T10:30:00+05:30",
+      "event_type": "created",
+      "brick_id": "suite-v1-lane-agent-ops-insultbench-md",
+      "status": "done",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "source_record": "suite-v1-root-lane-normalization-20260604",
+      "note": "Suite v1 root lane normalization"
+    },
+    {
+      "timestamp": "2026-06-04T10:30:00+05:30",
+      "event_type": "created",
+      "brick_id": "suite-v1-lane-agent-ops-mistakes-md",
+      "status": "done",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "source_record": "suite-v1-root-lane-normalization-20260604",
+      "note": "Suite v1 root lane normalization"
+    },
+    {
+      "timestamp": "2026-06-04T10:30:00+05:30",
+      "event_type": "created",
+      "brick_id": "suite-v1-lane-agent-ops-research-md",
+      "status": "done",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "source_record": "suite-v1-root-lane-normalization-20260604",
+      "note": "Suite v1 root lane normalization"
+    },
+    {
+      "timestamp": "2026-06-04T10:30:00+05:30",
+      "event_type": "created",
+      "brick_id": "suite-v1-lane-agent-ops-start-md",
+      "status": "done",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "source_record": "suite-v1-root-lane-normalization-20260604",
+      "note": "Suite v1 root lane normalization"
+    },
+    {
+      "timestamp": "2026-06-04T10:30:00+05:30",
+      "event_type": "created",
+      "brick_id": "suite-v1-lane-agent-ops-talk-to-agent",
+      "status": "done",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "source_record": "suite-v1-root-lane-normalization-20260604",
+      "note": "Suite v1 root lane normalization"
+    },
+    {
+      "timestamp": "2026-06-04T10:30:00+05:30",
+      "event_type": "created",
+      "brick_id": "suite-v1-lane-agent-ops-talk-to-chrome",
+      "status": "done",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "source_record": "suite-v1-root-lane-normalization-20260604",
+      "note": "Suite v1 root lane normalization"
+    },
+    {
+      "timestamp": "2026-06-04T10:30:00+05:30",
+      "event_type": "created",
+      "brick_id": "suite-v1-lane-palimpsest-ai-chat-ingest",
+      "status": "done",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "source_record": "suite-v1-root-lane-normalization-20260604",
+      "note": "Suite v1 root lane normalization"
+    },
+    {
+      "timestamp": "2026-06-04T10:30:00+05:30",
+      "event_type": "created",
+      "brick_id": "suite-v1-lane-palimpsest-dated-timeline",
+      "status": "done",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "source_record": "suite-v1-root-lane-normalization-20260604",
+      "note": "Suite v1 root lane normalization"
+    },
+    {
+      "timestamp": "2026-06-04T10:30:00+05:30",
+      "event_type": "created",
+      "brick_id": "suite-v1-lane-palimpsest-lineage-privacy-health",
+      "status": "done",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "source_record": "suite-v1-root-lane-normalization-20260604",
+      "note": "Suite v1 root lane normalization"
+    },
+    {
+      "timestamp": "2026-06-04T10:30:00+05:30",
+      "event_type": "created",
+      "brick_id": "suite-v1-lane-palimpsest-meeting-transcriber",
+      "status": "done",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "source_record": "suite-v1-root-lane-normalization-20260604",
+      "note": "Suite v1 root lane normalization"
+    },
+    {
+      "timestamp": "2026-06-04T10:30:00+05:30",
+      "event_type": "created",
+      "brick_id": "suite-v1-lane-palimpsest-project-tree",
+      "status": "done",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "source_record": "suite-v1-root-lane-normalization-20260604",
+      "note": "Suite v1 root lane normalization"
+    },
+    {
+      "timestamp": "2026-06-04T10:30:00+05:30",
+      "event_type": "created",
+      "brick_id": "suite-v1-lane-palimpsest-rag-sources",
+      "status": "done",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "source_record": "suite-v1-root-lane-normalization-20260604",
+      "note": "Suite v1 root lane normalization"
+    },
+    {
+      "timestamp": "2026-06-04T10:30:00+05:30",
+      "event_type": "created",
+      "brick_id": "suite-v1-lane-palimpsest-x-scraper",
+      "status": "done",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "source_record": "suite-v1-root-lane-normalization-20260604",
+      "note": "Suite v1 root lane normalization"
+    },
+    {
+      "timestamp": "2026-06-04T10:30:00+05:30",
+      "event_type": "created",
+      "brick_id": "suite-v1-lane-switchboard-brickboard",
+      "status": "done",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "source_record": "suite-v1-root-lane-normalization-20260604",
+      "note": "Suite v1 root lane normalization"
+    },
+    {
+      "timestamp": "2026-06-04T10:30:00+05:30",
+      "event_type": "created",
+      "brick_id": "suite-v1-lane-switchboard-canonical-editor",
+      "status": "done",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "source_record": "suite-v1-root-lane-normalization-20260604",
+      "note": "Suite v1 root lane normalization"
+    },
+    {
+      "timestamp": "2026-06-04T10:30:00+05:30",
+      "event_type": "created",
+      "brick_id": "suite-v1-lane-switchboard-git-backbone",
+      "status": "done",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "source_record": "suite-v1-root-lane-normalization-20260604",
+      "note": "Suite v1 root lane normalization"
+    },
+    {
+      "timestamp": "2026-06-04T10:30:00+05:30",
+      "event_type": "created",
+      "brick_id": "suite-v1-lane-switchboard-hooks-ingest",
+      "status": "done",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "source_record": "suite-v1-root-lane-normalization-20260604",
+      "note": "Suite v1 root lane normalization"
+    },
+    {
+      "timestamp": "2026-06-04T10:30:00+05:30",
+      "event_type": "created",
+      "brick_id": "suite-v1-lane-switchboard-hooks-record",
+      "status": "done",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "source_record": "suite-v1-root-lane-normalization-20260604",
+      "note": "Suite v1 root lane normalization"
+    },
+    {
+      "timestamp": "2026-06-04T10:30:00+05:30",
+      "event_type": "created",
+      "brick_id": "suite-v1-lane-switchboard-project-trees",
+      "status": "done",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "source_record": "suite-v1-root-lane-normalization-20260604",
+      "note": "Suite v1 root lane normalization"
+    },
+    {
+      "timestamp": "2026-06-04T10:30:00+05:30",
+      "event_type": "created",
+      "brick_id": "suite-v1-lane-switchboard-pull-bundles",
+      "status": "done",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "source_record": "suite-v1-root-lane-normalization-20260604",
+      "note": "Suite v1 root lane normalization"
+    },
+    {
+      "timestamp": "2026-06-04T10:30:00+05:30",
+      "event_type": "created",
+      "brick_id": "suite-v1-readme-operator-guide",
+      "status": "done",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "source_record": "suite-v1-root-lane-normalization-20260604",
+      "note": "Suite v1 root lane normalization"
+    },
+    {
+      "timestamp": "2026-06-04T10:30:00+05:30",
+      "event_type": "created",
+      "brick_id": "suite-v1-sqlite-read-api",
+      "status": "done",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "source_record": "suite-v1-root-lane-normalization-20260604",
+      "note": "Suite v1 root lane normalization"
+    },
+    {
+      "timestamp": "2026-06-04T10:30:00+05:30",
+      "event_type": "created",
+      "brick_id": "suite-v1-start-runtime-logs",
+      "status": "done",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "source_record": "suite-v1-root-lane-normalization-20260604",
+      "note": "Suite v1 root lane normalization"
+    },
+    {
+      "timestamp": "2026-06-04T10:30:00+05:30",
+      "event_type": "created",
+      "brick_id": "suite-v1-read-api-status-page",
+      "status": "done",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "source_record": "suite-v1-root-lane-normalization-20260604",
+      "note": "Suite v1 root lane normalization"
     }
   ]
 }

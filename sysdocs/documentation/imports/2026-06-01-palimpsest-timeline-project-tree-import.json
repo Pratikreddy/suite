@@ -1,0 +1,213 @@
+{
+  "schema_version": "suite-v1-palimpsest-local-import-v0",
+  "generated_at": "2026-06-01T13:51:14+05:30",
+  "worktree": "/Users/p/Desktop/suite-v1-build",
+  "branch": "suite-v1",
+  "head_before_write": "1ffa49f69b4ecc796c485e944d3999b700d92804",
+  "team": "PALIMPSEST TEAM 1/5",
+  "local_only": true,
+  "network_or_remote_access": false,
+  "raw_payload_committed": false,
+  "screenshots_or_media_committed": false,
+  "private_record_text_committed": false,
+  "git_safety": {
+    "allowed_write_paths": [
+      "sysdocs/documentation/imports/2026-06-01-palimpsest-timeline-project-tree-import.json",
+      "palimpsest/suite/tests/test_local_import_timeline_project_tree.py"
+    ],
+    "excluded_payload_classes": [
+      "raw notes",
+      "chats",
+      "media",
+      "transcripts",
+      "screenshots",
+      "private timeline row text",
+      "raw source records"
+    ],
+    "proof": "This import stores only local path refs, counts, statuses, hashes, and UI gates. Raw/private payload files remain in /Users/p/Desktop/palimpsest or private storage and are not copied into Git."
+  },
+  "features": [
+    {
+      "feature_id": "palimpsest-timeline",
+      "feature_name": "Palimpsest Timeline",
+      "import_status": "imported_metadata_only",
+      "ui_gate": "HOLD",
+      "ui_gate_reason": "Timeline substrate and old local UI refs exist, but suite-v1 should not GO a UI from old private records until the rows are reviewed and promoted through the current Palimpsest source policy.",
+      "counts": {
+        "timeline_records_jsonl_rows": 5,
+        "timeline_records_jsonl_bad_rows": 0,
+        "timeline_record_source_types": {
+          "manual_media_inbox": 1,
+          "meeting_bric": 1,
+          "notes_app_selected_read": 1,
+          "source_state_review": 1,
+          "twit_export": 1
+        },
+        "source_state_sources": 18,
+        "source_state_by_sync_status": {
+          "blocked": 5,
+          "manual": 1,
+          "partial": 1,
+          "pending": 1,
+          "ready": 4,
+          "ready_to_normalize": 5,
+          "stale": 1
+        },
+        "source_state_by_privacy": {
+          "private_default": 16,
+          "sensitive_candidate": 2
+        },
+        "source_state_by_exposure": {
+          "blocked_public": 6,
+          "private_default": 12
+        },
+        "timeline_allowlist_sources": 4,
+        "timeline_allowlist_enabled_local_sources": 4,
+        "switchboard_timeline_related_unique_items": 9
+      },
+      "source_status": [
+        {
+          "source_ref": "/Users/p/Desktop/palimpsest/timeline/timeline-records.jsonl",
+          "status": "GO_FOR_METADATA",
+          "hash": "sha256:38cf223d863655e66ef5ce593b410a94e667111250993cca60d59a8e680cfce6",
+          "line_count": 5,
+          "size_bytes": 4867,
+          "imported": "counts_only"
+        },
+        {
+          "source_ref": "/Users/p/Desktop/palimpsest/timeline/timeline-record-schema.json",
+          "status": "GO_FOR_CONTRACT_REF",
+          "hash": "sha256:d9abec88f4b4fd6dc3da4c41ff5ad71f9e9521e3be9feafa64e7f4ad98e1d1fb",
+          "line_count": 110,
+          "size_bytes": 3615,
+          "imported": "schema_ref_only"
+        },
+        {
+          "source_ref": "/Users/p/Desktop/palimpsest/timeline/source-allowlist.json",
+          "status": "GO_FOR_METADATA",
+          "hash": "sha256:3d856fdc87464a2f58246e39d7001da0a8f23013aab8a1f9b4f5caa911df0259",
+          "line_count": 38,
+          "size_bytes": 1201,
+          "imported": "allowlist_counts_only"
+        },
+        {
+          "source_ref": "/Users/p/Desktop/palimpsest/sources/source-state-v1.json",
+          "status": "GO_FOR_METADATA",
+          "hash": "sha256:d92afd38fa4f472d54af63e9e74df478f6088042a9e9cd9beaa7bb5cce4744f7",
+          "line_count": 303,
+          "size_bytes": 15128,
+          "imported": "status_counts_only"
+        },
+        {
+          "source_ref": "/Users/p/Desktop/palimpsest/website/timeline.html",
+          "status": "HOLD_FOR_UI",
+          "hash": "sha256:7b939a3169f31584b0bf7f4ffb2647a5670a86f689e391425ad738eb5a21e8e7",
+          "line_count": 64,
+          "size_bytes": 12834,
+          "imported": "path_hash_only"
+        },
+        {
+          "source_ref": "/Users/p/Desktop/palimpsest/switchboard/evidence/completed-tasks.json",
+          "status": "GO_FOR_METADATA",
+          "hash": "sha256:32a6cad50d71c1187c65e74599894c4cd545117ec476d0380c4dc2ad97258b0a",
+          "imported": "timeline_item_count_only"
+        }
+      ]
+    },
+    {
+      "feature_id": "palimpsest-project-tree",
+      "feature_name": "Palimpsest Project Tree",
+      "import_status": "imported_metadata_only",
+      "ui_gate": "HOLD",
+      "ui_gate_reason": "Old project inventory and catalog refs are useful for a project tree, but no dedicated current Project Tree UI contract was found in the local Palimpsest evidence. Treat as metadata seed only.",
+      "counts": {
+        "project_catalog_rows": 15,
+        "project_canonical_map_rows": 7,
+        "project_summary_files": 4,
+        "filesystem_inventory_roots": 5,
+        "filesystem_inventory_entries": 24706,
+        "filesystem_inventory_skip_names": 9,
+        "source_map_primary_sources": 8,
+        "source_map_local_git_repos": 14,
+        "source_map_outputs": 16,
+        "source_map_reservoir_files": 17,
+        "source_map_source_state_menu": 8
+      },
+      "source_status": [
+        {
+          "source_ref": "/Users/p/Desktop/palimpsest/catalog/projects.md",
+          "status": "GO_FOR_METADATA",
+          "hash": "sha256:14e753fa6e27b99983cd1e59166da21a6ae307891881c8307e1fbdfd3fb7212f",
+          "line_count": 27,
+          "size_bytes": 3899,
+          "imported": "table_counts_only"
+        },
+        {
+          "source_ref": "/Users/p/Desktop/palimpsest/catalog/project-canonical-map.md",
+          "status": "GO_FOR_METADATA",
+          "hash": "sha256:07e279fe1cee8034f525fe8cd85246950fcf428f95244785202648d4a6076e3e",
+          "line_count": 13,
+          "size_bytes": 1698,
+          "imported": "table_counts_only"
+        },
+        {
+          "source_ref": "/Users/p/Desktop/palimpsest/summaries/projects/*.md",
+          "status": "GO_FOR_METADATA",
+          "hash": null,
+          "file_count": 4,
+          "imported": "count_only"
+        },
+        {
+          "source_ref": "/Users/p/Desktop/palimpsest/sources/filesystem-inventory.json",
+          "status": "GO_FOR_METADATA",
+          "hash": "sha256:73dc5e32ef758e33cebb7a5674e9883c754c90666795149f7ee97d32fa855e37",
+          "line_count": 276547,
+          "size_bytes": 7083336,
+          "imported": "counts_only"
+        },
+        {
+          "source_ref": "/Users/p/Desktop/palimpsest/sources/source-map.json",
+          "status": "GO_FOR_METADATA",
+          "hash": "sha256:a7f25abdf4bd1e3812298dc0830206ac720086e6584a13744604ad6e7ce988f8",
+          "line_count": 425,
+          "size_bytes": 16590,
+          "imported": "counts_only"
+        },
+        {
+          "source_ref": "/Users/p/Desktop/palimpsest/rag/rag-source-manifest.json",
+          "status": "GO_FOR_METADATA",
+          "hash": "sha256:5c85d310eb9ef206fa95b84e0978a73fafff1028ad0d24a0557f667e11693f67",
+          "line_count": 125,
+          "size_bytes": 5336,
+          "imported": "manifest_counts_only"
+        },
+        {
+          "source_ref": "/Users/p/Desktop/palimpsest/_archive/2026-05-29-suite-loc-slimming/website/projects.html",
+          "status": "HOLD_FOR_UI",
+          "hash": "sha256:fdd78c9ece3b08dabd44adcfec581e37c9ba14f0dd3570a180cb66060383cbab",
+          "line_count": 54,
+          "size_bytes": 2173,
+          "imported": "path_hash_only"
+        }
+      ]
+    }
+  ],
+  "aggregate_counts": {
+    "features_imported": 2,
+    "source_refs_indexed": 13,
+    "metadata_rows_or_entries_counted": 24831,
+    "hashes_recorded": 12,
+    "ui_go": 0,
+    "ui_hold": 2
+  },
+  "remaining_hold": [
+    {
+      "feature_id": "palimpsest-timeline",
+      "reason": "Private/default timeline records and source-state lanes need review/promotion before UI GO."
+    },
+    {
+      "feature_id": "palimpsest-project-tree",
+      "reason": "Project tree has metadata seeds, but no current dedicated UI contract in the old evidence."
+    }
+  ]
+}

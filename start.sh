@@ -1,0 +1,328 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PYTHON="${PYTHON:-python3}"
+SWITCHBOARD_PY="${SWITCHBOARD_PY:-$ROOT/runtime/venv/bin/python}"
+PALIMPSEST_PY="${PALIMPSEST_PY:-$SWITCHBOARD_PY}"
+PID_DIR="${SUITE_PID_DIR:-$ROOT/runtime/pids}"
+LOG_DIR="${SUITE_LOG_DIR:-$ROOT/logs}"
+
+cd "$ROOT"
+
+read_gate_value() {
+  "$PYTHON" - "$ROOT/suite-data-gate.json" "$1" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+payload = json.loads(Path(sys.argv[1]).read_text())
+value = payload
+for part in sys.argv[2].split("."):
+    value = value[part]
+print(value)
+PY
+}
+
+API_PORT="$(read_gate_value ports.read_api)"
+SWITCHBOARD_PORT="$(read_gate_value ports.switchboard_ui)"
+PALIMPSEST_PORT="$(read_gate_value ports.palimpsest_ui)"
+
+require_runtimes() {
+  if ! command -v "$PYTHON" >/dev/null 2>&1; then
+    printf 'Missing Python runtime: %s\n' "$PYTHON" >&2
+    exit 1
+  fi
+  for runtime in "$SWITCHBOARD_PY" "$PALIMPSEST_PY"; do
+    if [[ ! -x "$runtime" ]]; then
+      printf 'Missing executable runtime: %s\n' "$runtime" >&2
+      exit 1
+    fi
+  done
+}
+
+service_port() {
+  case "$1" in
+    read-api) printf '%s\n' "$API_PORT" ;;
+    switchboard-ui) printf '%s\n' "$SWITCHBOARD_PORT" ;;
+    palimpsest-ui) printf '%s\n' "$PALIMPSEST_PORT" ;;
+    *) return 1 ;;
+  esac
+}
+
+service_url() {
+  case "$1" in
+    read-api) printf 'http://127.0.0.1:%s/api/health\n' "$API_PORT" ;;
+    switchboard-ui) printf 'http://127.0.0.1:%s\n' "$SWITCHBOARD_PORT" ;;
+    palimpsest-ui) printf 'http://127.0.0.1:%s\n' "$PALIMPSEST_PORT" ;;
+    *) return 1 ;;
+  esac
+}
+
+pid_file() {
+  printf '%s/%s.pid\n' "$PID_DIR" "$1"
+}
+
+log_file() {
+  printf '%s/%s.log\n' "$LOG_DIR" "$1"
+}
+
+pid_alive() {
+  [[ -n "${1:-}" ]] && kill -0 "$1" 2>/dev/null
+}
+
+pid_matches_service() {
+  local service="$1" pid="$2" cmd
+  cmd="$(ps -p "$pid" -o command= 2>/dev/null || true)"
+  case "$service" in
+    read-api)
+      [[ "$cmd" == *"$ROOT/suite_read_api.py"* && "$cmd" == *"--port $API_PORT"* ]]
+      ;;
+    switchboard-ui)
+      [[ "$cmd" == *"streamlit run $ROOT/switchboard/ui/app.py"* && "$cmd" == *"--server.port $SWITCHBOARD_PORT"* ]]
+      ;;
+    palimpsest-ui)
+      [[ "$cmd" == *"streamlit run $ROOT/palimpsest/ui/app.py"* && "$cmd" == *"--server.port $PALIMPSEST_PORT"* ]]
+      ;;
+    *)
+      return 1
+      ;;
+  esac
+}
+
+tracked_pid() {
+  local service="$1" file pid
+  file="$(pid_file "$service")"
+  [[ -f "$file" ]] || return 1
+  pid="$(tr -d '[:space:]' < "$file")"
+  if pid_alive "$pid" && pid_matches_service "$service" "$pid"; then
+    printf '%s\n' "$pid"
+    return 0
+  fi
+  rm -f "$file"
+  return 1
+}
+
+listening_pids() {
+  local port="$1"
+  lsof -nP -tiTCP:"$port" -sTCP:LISTEN 2>/dev/null || true
+}
+
+is_port_listening() {
+  [[ -n "$(listening_pids "$1")" ]]
+}
+
+preflight_start() {
+  local service port pid listeners listener tracked
+  require_runtimes
+  mkdir -p "$PID_DIR" "$LOG_DIR"
+  "$PYTHON" "$ROOT/suite_bootstrap.py" ensure >/dev/null
+  for service in read-api switchboard-ui palimpsest-ui; do
+    port="$(service_port "$service")"
+    if pid="$(tracked_pid "$service")"; then
+      printf '%s already tracked and alive: PID %s on port %s. Use ./start.sh reload.\n' "$service" "$pid" "$port" >&2
+      exit 1
+    fi
+  done
+  for service in read-api switchboard-ui palimpsest-ui; do
+    port="$(service_port "$service")"
+    listeners="$(listening_pids "$port")"
+    [[ -n "$listeners" ]] || continue
+    tracked="$(tracked_pid "$service" || true)"
+    for listener in $listeners; do
+      if [[ -z "$tracked" || "$listener" != "$tracked" ]]; then
+        printf 'Port %s for %s is already taken by untracked PID %s.\n' "$port" "$service" "$listener" >&2
+        exit 1
+      fi
+    done
+  done
+}
+
+start_service() {
+  local service="$1" log pidfile
+  log="$(log_file "$service")"
+  pidfile="$(pid_file "$service")"
+  : > "$log"
+  case "$service" in
+    read-api)
+      nohup "$PYTHON" "$ROOT/suite_read_api.py" --host 127.0.0.1 --port "$API_PORT" >>"$log" 2>&1 &
+      ;;
+    switchboard-ui)
+      nohup "$SWITCHBOARD_PY" -m streamlit run "$ROOT/switchboard/ui/app.py" --server.port "$SWITCHBOARD_PORT" --server.headless true >>"$log" 2>&1 &
+      ;;
+    palimpsest-ui)
+      nohup "$PALIMPSEST_PY" -m streamlit run "$ROOT/palimpsest/ui/app.py" --server.port "$PALIMPSEST_PORT" --server.headless true >>"$log" 2>&1 &
+      ;;
+    *)
+      return 1
+      ;;
+  esac
+  printf '%s\n' "$!" > "$pidfile"
+}
+
+wait_for_service() {
+  local service="$1" port pid i
+  port="$(service_port "$service")"
+  for i in {1..60}; do
+    pid="$(tracked_pid "$service" || true)"
+    if [[ -n "$pid" ]] && is_port_listening "$port"; then
+      return 0
+    fi
+    if [[ -z "$pid" ]]; then
+      printf '%s failed before listening. Log: %s\n' "$service" "$(log_file "$service")" >&2
+      tail -n 40 "$(log_file "$service")" >&2 || true
+      return 1
+    fi
+    sleep 0.5
+  done
+  printf '%s did not listen on port %s within 30s. Log: %s\n' "$service" "$port" "$(log_file "$service")" >&2
+  tail -n 40 "$(log_file "$service")" >&2 || true
+  return 1
+}
+
+wait_for_all() {
+  wait_for_service read-api
+  wait_for_service switchboard-ui
+  wait_for_service palimpsest-ui
+}
+
+cmd_start() {
+  preflight_start
+  start_service read-api
+  start_service switchboard-ui
+  start_service palimpsest-ui
+  wait_for_all
+  printf 'Suite v1 started under nohup/background.\n'
+  cmd_status
+}
+
+stop_service() {
+  local service="$1" file pid i
+  file="$(pid_file "$service")"
+  if [[ ! -f "$file" ]]; then
+    printf '%s: no PID file\n' "$service"
+    return 0
+  fi
+  pid="$(tr -d '[:space:]' < "$file")"
+  if ! pid_alive "$pid"; then
+    rm -f "$file"
+    printf '%s: stale PID file removed\n' "$service"
+    return 0
+  fi
+  if ! pid_matches_service "$service" "$pid"; then
+    rm -f "$file"
+    printf '%s: PID %s no longer matches Suite v1 service; PID file removed without killing it\n' "$service" "$pid"
+    return 0
+  fi
+  kill "$pid" 2>/dev/null || true
+  for i in 1 2 3 4 5 6 7 8 9 10; do
+    if ! pid_alive "$pid"; then
+      rm -f "$file"
+      printf '%s: stopped PID %s\n' "$service" "$pid"
+      return 0
+    fi
+    sleep 0.5
+  done
+  kill -KILL "$pid" 2>/dev/null || true
+  rm -f "$file"
+  printf '%s: killed PID %s after timeout\n' "$service" "$pid"
+}
+
+cmd_stop() {
+  mkdir -p "$PID_DIR"
+  stop_service read-api
+  stop_service switchboard-ui
+  stop_service palimpsest-ui
+}
+
+cmd_reload() {
+  cmd_stop
+  cmd_start
+}
+
+status_row() {
+  local service="$1" port pid alive listening url
+  port="$(service_port "$service")"
+  url="$(service_url "$service")"
+  pid="$(tracked_pid "$service" || true)"
+  if [[ -n "$pid" ]]; then
+    alive="yes"
+  else
+    pid="-"
+    alive="no"
+  fi
+  if is_port_listening "$port"; then
+    listening="yes"
+  else
+    listening="no"
+  fi
+  printf '%-15s %-6s %-8s %-7s %-10s %s\n' "$service" "$port" "$pid" "$alive" "$listening" "$url"
+}
+
+cmd_status() {
+  printf '%-15s %-6s %-8s %-7s %-10s %s\n' service port pid alive listening url
+  status_row read-api
+  status_row switchboard-ui
+  status_row palimpsest-ui
+}
+
+cmd_logs() {
+  local service log
+  mkdir -p "$LOG_DIR"
+  for service in read-api switchboard-ui palimpsest-ui; do
+    log="$(log_file "$service")"
+    touch "$log"
+    printf '\n== %s ==\n%s\n' "$service" "$log"
+    tail -n 40 "$log" || true
+  done
+}
+
+cmd_tail() {
+  mkdir -p "$LOG_DIR"
+  touch "$(log_file read-api)" "$(log_file switchboard-ui)" "$(log_file palimpsest-ui)"
+  tail -F "$(log_file read-api)" "$(log_file switchboard-ui)" "$(log_file palimpsest-ui)"
+}
+
+foreground() {
+  require_runtimes
+  printf 'No command supplied. Starting Suite v1 in foreground; Ctrl-C stops all three services.\n'
+  printf 'For nohup/background control use: ./start.sh start|stop|reload|restart|status|logs|tail\n'
+  pids=()
+  cleanup() {
+    for pid in "${pids[@]:-}"; do
+      kill "$pid" 2>/dev/null || true
+    done
+  }
+  trap cleanup EXIT INT TERM
+  "$PYTHON" "$ROOT/suite_read_api.py" --host 127.0.0.1 --port "$API_PORT" &
+  pids+=("$!")
+  "$SWITCHBOARD_PY" -m streamlit run "$ROOT/switchboard/ui/app.py" --server.port "$SWITCHBOARD_PORT" --server.headless true &
+  pids+=("$!")
+  "$PALIMPSEST_PY" -m streamlit run "$ROOT/palimpsest/ui/app.py" --server.port "$PALIMPSEST_PORT" --server.headless true &
+  pids+=("$!")
+  printf 'Suite v1 foreground services requested:\n'
+  printf '  read-api:       %s\n' "$(service_url read-api)"
+  printf '  switchboard-ui: %s\n' "$(service_url switchboard-ui)"
+  printf '  palimpsest-ui:  %s\n' "$(service_url palimpsest-ui)"
+  wait
+}
+
+usage() {
+  printf 'Usage: ./start.sh {start|stop|reload|restart|status|logs|tail}\n'
+  printf 'No argument starts all services in foreground for backward compatibility.\n'
+}
+
+case "${1:-}" in
+  start) cmd_start ;;
+  stop) cmd_stop ;;
+  reload|restart) cmd_reload ;;
+  status) cmd_status ;;
+  logs) cmd_logs ;;
+  tail) cmd_tail ;;
+  "") foreground ;;
+  -h|--help|help) usage ;;
+  *)
+    usage >&2
+    exit 2
+    ;;
+esac

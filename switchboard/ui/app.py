@@ -2,27 +2,31 @@
 
 Companies/projects/servers read from the Suite v1 redacted projection generated
 from old Switchboard manifests. Bric Board reads only live Suite v1 brics.
-Sync/Pull are dummy buttons until Codex wires approved local runner lanes.
+Sync/Pull remain held until approved local runner lanes are live.
 
-Run:  /Users/p/Desktop/suite-v1-ui-venv/bin/python -m streamlit run switchboard/ui/app.py --server.port 8787
+Run: /Users/p/Desktop/suite/runtime/venv/bin/python -m streamlit run switchboard/ui/app.py --server.port 8787
 """
 
 import json
 from collections import Counter
 from datetime import date, datetime, timedelta
 from pathlib import Path
+from urllib.request import urlopen
 
 import streamlit as st
 
 # ============================ ONE control block ============================
 DATA_MODE = "suite-v1-projection"
+SUITE_ROOT = Path(__file__).resolve().parents[2]
 SWITCHBOARD_ROOT = Path(__file__).resolve().parents[1]
+DATA_GATE = SUITE_ROOT / "suite-data-gate.json"
 PROJECTION = SWITCHBOARD_ROOT / "switchboard" / "evidence" / "project-tree-projection.json"
 BRIC_REGISTRY = SWITCHBOARD_ROOT / "switchboard" / "evidence" / "brick-registry.json"
 GREEN, YELLOW = "#22c55e", "#eab308"
 CARD_H = 184
+API_TIMEOUT_SEC = 2
 
-st.set_page_config(page_title="Switchboard", page_icon="◫", layout="wide",
+st.set_page_config(page_title="Switchboard", page_icon="🔀", layout="wide",
                    initial_sidebar_state="collapsed")
 
 
@@ -35,13 +39,55 @@ def _load(path, default):
         return default
 
 
+def load_data_gate():
+    return _load(DATA_GATE, {
+        "privacy_default": "private",
+        "rules": {"ui_mutations_allowed": False, "remote_runner_actions_allowed": False},
+        "root_items": {"switchboard": {"gate": "hold", "lanes": {}}},
+    })
+
+
+def api_get(path, default):
+    port = load_data_gate().get("ports", {}).get("read_api")
+    if not port:
+        return default
+    try:
+        with urlopen(f"http://127.0.0.1:{port}{path}", timeout=API_TIMEOUT_SEC) as response:
+            return json.load(response)
+    except Exception:
+        return default
+
+
+def data_gate():
+    return st.session_state.get("data_gate") or load_data_gate()
+
+
+def gate_item(item_id):
+    return data_gate().get("root_items", {}).get(item_id, {})
+
+
+def gate_lane(item_id, lane_id):
+    return gate_item(item_id).get("lanes", {}).get(lane_id, {})
+
+
+def lane_is_live(item_id, lane_id):
+    return gate_lane(item_id, lane_id).get("gate") == "live"
+
+
+def ui_mutations_enabled():
+    return bool(data_gate().get("rules", {}).get("ui_mutations_allowed"))
+
+
 def server_dot(srv):
     """(.NN label, vpn?) for a server, never exposing the host."""
     return srv.get("display_label", "?"), bool(srv.get("vpn_required"))
 
 
 def load_projection_data():
-    payload = _load(PROJECTION, {"companies": [], "task_activity": {"global": {"total": 0}}})
+    payload = api_get(
+        "/api/switchboard/companies",
+        _load(PROJECTION, {"companies": [], "task_activity": {"global": {"total": 0}}}),
+    )
     companies = []
     servers = {}
     for w in payload.get("companies", []):
@@ -74,8 +120,7 @@ def primary_remote(company, servers):
 
 # ============================ data: live bric registry ============================
 def registry():
-    with open(BRIC_REGISTRY) as f:
-        return json.load(f)
+    return api_get("/api/switchboard/bric-board", _load(BRIC_REGISTRY, {"summary": {}, "bricks": []}))
 
 
 def bric_daily_counts():
@@ -151,6 +196,7 @@ def heatmap(counts, weeks=18):
 # ============================ session + routing ============================
 if "companies" not in st.session_state:
     comps, servers, projection = load_projection_data()
+    st.session_state.data_gate = load_data_gate()
     st.session_state.companies = comps
     st.session_state.servers = servers
     st.session_state.projection = projection
@@ -172,15 +218,22 @@ def goto(view, company=None, project=None):
     st.rerun()
 
 
+def gate_pills(item_id):
+    mode = data_gate().get("privacy_default", "private").replace("_", " ").title()
+    state = gate_item(item_id).get("gate", "hold").replace("_", " ").title()
+    state_color = GREEN if state == "Live" else YELLOW
+    return pill(mode, GREEN) + pill(state, state_color)
+
+
 def top_bar(crumb=None):
     left, right = st.columns([0.74, 0.26])
     with left:
-        st.markdown("## ◫ Switchboard " + pill("Suite v1 projection", GREEN), unsafe_allow_html=True)
+        st.markdown("## 🔀 Switchboard " + gate_pills("switchboard"), unsafe_allow_html=True)
         if crumb:
             st.caption(crumb)
     with right:
         st.write("")
-        if st.button("◧ Bric Board", width="stretch"):
+        if st.button("🧱 Bric Board", width="stretch"):
             goto("bric")
 
 
@@ -188,7 +241,7 @@ def ledger_and_heatmap(scope):
     st.divider()
     left, right = st.columns([0.4, 0.6])
     with left:
-        st.markdown(f"#### {scope} task ledger " + pill("not wired", YELLOW), unsafe_allow_html=True)
+        st.markdown(f"#### {scope} task ledger " + pill("lineage-only", YELLOW), unsafe_allow_html=True)
         total = st.session_state.projection.get("task_activity", {}).get("global", {}).get("total", 0)
         st.caption(f"Old Switchboard task history is projected as {total} lineage-only row(s); "
                    "it does not enter Bric Board truth.")
@@ -217,7 +270,8 @@ def home_view():
     with st.popover("＋ Add company"):
         st.caption("Name only — IDs handled by backend. UI-only.")
         name = st.text_input("Company name", key="ac_name")
-        if st.button("Add", key="ac_add", type="primary") and name.strip():
+        if st.button("Add", key="ac_add", type="primary",
+                     disabled=not ui_mutations_enabled()) and name.strip():
             st.session_state.companies.append({
                 "id": name.strip().lower().replace(" ", "-"), "name": name.strip(),
                 "tier": "none", "server_ids": ["local_mac"], "services": []})
@@ -263,19 +317,21 @@ def company_view(cid):
         st.caption("Pick a node-registered project or type your own. Server gated by company. UI-only.")
         name = st.text_input("Project name", key=f"ap_{cid}")
         st.selectbox("Server", c["server_ids"] or ["local_mac"], key=f"as_{cid}")
-        if st.button("Add", key=f"apb_{cid}", type="primary") and name.strip():
+        if st.button("Add", key=f"apb_{cid}", type="primary",
+                     disabled=not ui_mutations_enabled()) and name.strip():
             c["services"].append({"id": name.strip().lower().replace(" ", "-"),
                                   "name": name.strip(), "tier": "none"})
             goto("company", company=cid)
     ledger_and_heatmap(c["name"])
 
 
-def action_with_note(label, source, holds, key):
+def action_with_note(label, source, holds, key, disabled=False):
     a, n = st.columns([0.72, 0.28])
-    clicked = a.button(label, key=key, width="stretch")
+    clicked = a.button(label, key=key, width="stretch", disabled=disabled)
     with n:
         with st.popover("📝 note", width="stretch"):
-            st.markdown(f"**{label}** {pill('dummy', YELLOW)}", unsafe_allow_html=True)
+            status = "held" if disabled else "local"
+            st.markdown(f"**{label}** {pill(status, YELLOW)}", unsafe_allow_html=True)
             st.caption(source)
             if holds:
                 st.write("Holds: " + ", ".join(holds))
@@ -298,21 +354,23 @@ def project_view(cid, pid):
 
     c1, c2, _ = st.columns([0.3, 0.3, 0.4])
     with c1:
-        if action_with_note("⟳ Sync project", "Syncs the project tree (dummy — Codex wires the local runner).",
-                             ["live runner", ".47"], f"sy_{pid}"):
+        if action_with_note("⟳ Sync project", "Syncs the project tree when the Git backbone lane is live.",
+                            ["git_backbone live", ".47"], f"sy_{pid}",
+                            disabled=not lane_is_live("switchboard", "git_backbone")):
             st.session_state.synced.add(pid)
             st.rerun()
     with c2:
-        if action_with_note("⤓ Pull", "Local git pull/import (dummy). Secret findings are allowed here as review metadata; GitHub push stays gated.",
-                            ["live runner"], f"pl_{pid}"):
-            st.toast("Pull (dummy) — Codex wires this.")
+        if action_with_note("⤓ Pull", "Local pull/import is held until the Pull Bundles lane is live. Secret findings remain review metadata; GitHub push stays gated.",
+                            ["pull_bundles live"], f"pl_{pid}",
+                            disabled=not lane_is_live("switchboard", "pull_bundles")):
+            st.toast("Pull recorded locally.")
 
     st.divider()
     st.markdown("#### Project tree")
     if pid in st.session_state.synced:
-        st.success("Sync (dummy) recorded — Codex's sync lane would populate the tree here.")
+        st.success("Sync recorded locally.")
     else:
-        st.caption("Hit **Sync project** to fetch the tree (dummy button for now).")
+        st.caption("Sync is held until the Git backbone lane is live.")
     ledger_and_heatmap(s["name"])
 
 
@@ -322,7 +380,7 @@ def bric_board_view():
         goto("home")
     reg = registry()
     summ = reg.get("summary", {})
-    st.markdown("# Bric Board " + pill("Live", GREEN), unsafe_allow_html=True)
+    st.markdown("# 🧱 Bric Board " + pill("Live", GREEN), unsafe_allow_html=True)
     m = st.columns(4)
     m[0].metric("Bricks", summ.get("brick_count", 0))
     m[1].metric("Done", summ.get("done_count", 0))

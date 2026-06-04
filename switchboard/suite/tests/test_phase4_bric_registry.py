@@ -5,9 +5,12 @@ from pathlib import Path
 import unittest
 from unittest import mock
 
-from suite.tests.paths import contract_path
 from switchboard.bric_registry_adapter import bric_from_semantic, migrate_legacy_bric, registry_from_legacy_rows
 from switchboard.brics.registry_v2 import BricRegistryError, build_registry
+
+
+def contract_path(name: str) -> Path:
+    return Path(__file__).resolve().parents[1] / "core" / "contracts" / name
 
 
 class Phase4BricRegistryTests(unittest.TestCase):
@@ -101,11 +104,11 @@ class Phase4BricRegistryTests(unittest.TestCase):
         brics = {row["brick_id"]: row for row in payload["bricks"]}
 
         self.assertEqual(payload["summary"]["brick_count"], len(payload["bricks"]))
-        self.assertEqual(payload["summary"]["registered_bric_count"], 32)
-        self.assertEqual(payload["summary"]["code_backed_bric_count"], 32)
+        self.assertEqual(payload["summary"]["registered_bric_count"], 61)
+        self.assertEqual(payload["summary"]["code_backed_bric_count"], 61)
         self.assertEqual(payload["summary"]["branch_event_count"], 1)
-        self.assertEqual(payload["summary"]["member_path_count"], 5)
-        self.assertEqual(payload["summary"]["done_count"], 33)
+        self.assertEqual(payload["summary"]["member_path_count"], 11)
+        self.assertEqual(payload["summary"]["done_count"], 62)
         self.assertEqual(payload["summary"]["stale_count"], 0)
         self.assertEqual([row["brick_id"] for row in brics.values() if row["computed_status"] == "pending_commit"], [])
 
@@ -125,11 +128,11 @@ class Phase4BricRegistryTests(unittest.TestCase):
         self.assertEqual(
             phase1["member_paths"],
             [
-                "agent-ops/suite/walls/work_ledger/ledger.py",
-                "agent-ops/suite/walls/approval_ledger/ledger.py",
-                "agent-ops/suite/walls/canonical_editor/adapter.py",
-                "agent-ops/suite/walls/projections/task_files.py",
-                "agent-ops/suite/walls/source_registry/registry.py",
+                "archive/2026-06-04-root-cleanup/agent-ops/suite/walls/work_ledger/ledger.py",
+                "archive/2026-06-04-root-cleanup/agent-ops/suite/walls/approval_ledger/ledger.py",
+                "archive/2026-06-04-root-cleanup/agent-ops/suite/walls/canonical_editor/adapter.py",
+                "archive/2026-06-04-root-cleanup/agent-ops/suite/walls/projections/task_files.py",
+                "archive/2026-06-04-root-cleanup/agent-ops/suite/walls/source_registry/registry.py",
             ],
         )
         for row in brics.values():
@@ -145,7 +148,7 @@ class Phase4BricRegistryTests(unittest.TestCase):
         )
 
         newly_registered = {
-            "suite-v1-common-line-counter": "agent-ops/suite/walls/common_line_counter.py",
+            "suite-v1-common-line-counter": "archive/2026-06-04-root-cleanup/agent-ops/suite/walls/common_line_counter.py",
             "suite-v1-p2-b07-pull-bundle-secret-scan": "switchboard/suite/walls/git_gateway/secret_scan.py",
             "suite-v1-switchboard-project-tree-contract": "switchboard/suite/walls/project_tree/project_tree.py",
             "suite-v1-switchboard-task-activity-rollup": "switchboard/suite/walls/work_ledger/rollup.py",
@@ -158,6 +161,55 @@ class Phase4BricRegistryTests(unittest.TestCase):
         for brick_id, evidence_path in newly_registered.items():
             self.assertIn(brick_id, brics)
             self.assertEqual(brics[brick_id]["evidence_path"], evidence_path)
+
+        expected_lane_brics = {
+            "suite-v1-lane-switchboard-pull-bundles",
+            "suite-v1-lane-switchboard-project-trees",
+            "suite-v1-lane-switchboard-brickboard",
+            "suite-v1-lane-switchboard-hooks-record",
+            "suite-v1-lane-switchboard-hooks-ingest",
+            "suite-v1-lane-switchboard-canonical-editor",
+            "suite-v1-lane-switchboard-git-backbone",
+            "suite-v1-lane-palimpsest-dated-timeline",
+            "suite-v1-lane-palimpsest-project-tree",
+            "suite-v1-lane-palimpsest-x-scraper",
+            "suite-v1-lane-palimpsest-meeting-transcriber",
+            "suite-v1-lane-palimpsest-lineage-privacy-health",
+            "suite-v1-lane-palimpsest-rag-sources",
+            "suite-v1-lane-palimpsest-ai-chat-ingest",
+            "suite-v1-lane-agent-ops-agentops-md",
+            "suite-v1-lane-agent-ops-research-md",
+            "suite-v1-lane-agent-ops-mistakes-md",
+            "suite-v1-lane-agent-ops-insultbench-md",
+            "suite-v1-lane-agent-ops-canonical-editor",
+            "suite-v1-lane-agent-ops-talk-to-agent",
+            "suite-v1-lane-agent-ops-talk-to-chrome",
+            "suite-v1-lane-agent-ops-agent-timestamps",
+            "suite-v1-lane-agent-ops-start-md",
+        }
+        self.assertEqual(
+            {brick_id for brick_id in brics if brick_id.startswith("suite-v1-lane-")},
+            expected_lane_brics,
+        )
+        for brick_id in expected_lane_brics:
+            self.assertEqual(brics[brick_id]["family"], "suite-lane")
+            self.assertEqual(brics[brick_id]["source_kind"], "suite-main-table-lane")
+            self.assertIn(brics[brick_id]["suite_root"], {"Switchboard", "Palimpsest", "Agent Ops"})
+
+        recent_service_brics = {
+            "suite-v1-sqlite-read-api": "suite_read_api.py",
+            "suite-v1-start-runtime-logs": "start.sh",
+            "suite-v1-api-docs": "API.md",
+            "suite-v1-readme-operator-guide": "README.md",
+            "suite-v1-dot47-human-package-runbook": "sysdocs/deploy/dot47-human-run-deploy.md",
+            "suite-v1-read-api-status-page": "suite_read_api.py",
+        }
+        for brick_id, evidence_path in recent_service_brics.items():
+            self.assertIn(brick_id, brics)
+            self.assertEqual(brics[brick_id]["evidence_path"], evidence_path)
+
+        root_table_brics = {row["suite_root"] for row in brics.values()}
+        self.assertEqual(root_table_brics, {"Switchboard", "Palimpsest", "Agent Ops"})
 
         for brick_id in (
             "suite-v1-p2-b02-git-account-routing",

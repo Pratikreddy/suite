@@ -1,0 +1,390 @@
+{
+  "schema_version": "suite-data-gate-v1",
+  "generated_at": "2026-06-04T10:30:00+05:30",
+  "node_type": "manager",
+  "node_id": "suite-v1-local-manager",
+  "privacy_default": "private",
+  "allowed_privacy_modes": ["private", "internal", "public_safe"],
+  "allowed_exposure_states": ["private", "hold", "public"],
+  "allowed_lane_states": ["live", "partial", "hold"],
+  "enabled_suite_items": ["switchboard", "palimpsest", "agent_ops"],
+  "root_item_order": ["switchboard", "palimpsest", "agent_ops"],
+  "storage": {
+    "engine": "sqlite",
+    "path": "runtime/suite-v1.sqlite3"
+  },
+  "install_layout": {
+    "auto_create_dirs": ["agent-ops", "documentation", "sysdocs/documentation", "logs", "runtime"],
+    "agent_ops_content_files": "lazy_on_canonical_editor_first_write",
+    "agent_ops_required_file_keys": [
+      "agentops_md",
+      "research_md",
+      "mistakes_md",
+      "insultbench_md",
+      "start_md",
+      "canonical_log",
+      "agent_timestamps",
+      "talk_to_agent",
+      "talk_to_chrome"
+    ],
+    "documentation_root": "documentation",
+    "sysdocs_root": "sysdocs/documentation"
+  },
+  "ports": {
+    "switchboard_ui": 8787,
+    "palimpsest_ui": 8788,
+    "read_api": 8790
+  },
+  "freshness_policy": {
+    "generated_at_required": true,
+    "projection_generated_at_field": "generated_at",
+    "stale_after_minutes": 1440
+  },
+  "node_profiles": {
+    "manager": {
+      "ui_density": "dense_cross_suite",
+      "surfaces": ["switchboard", "palimpsest", "agent_ops"]
+    },
+    "server": {
+      "ui_density": "slim_node",
+      "surfaces": ["identity", "health", "ports", "docs_pack", "latest_snapshot", "pull_import_status"]
+    }
+  },
+  "rules": {
+    "single_line_privacy_control": "privacy_default",
+    "single_lane_exposure_control": "exposure_state",
+    "root_feature_table": "three_root_items_only",
+    "sqlite_single_local_backend": true,
+    "json_files_are_import_sources_only": true,
+    "install_dirs_auto_created": true,
+    "agent_ops_files_created_on_first_canonical_write": true,
+    "raw_payloads_allowed": false,
+    "secret_values_allowed": false,
+    "remote_runner_actions_allowed": false,
+    "ui_mutations_allowed": false
+  },
+  "root_items": {
+    "switchboard": {
+      "label": "Switchboard",
+      "purpose": "git/networking plus agentic control",
+      "state": "partial",
+      "gate": "partial",
+      "exposure_state": "private",
+      "materialized_files": [
+        "switchboard/switchboard/evidence/project-tree-projection.json",
+        "switchboard/switchboard/evidence/brick-registry.json",
+        "sysdocs/documentation/imports/2026-06-01-switchboard-project-trees-import.json",
+        "sysdocs/documentation/imports/2026-06-01-switchboard-hooks-brickboard-import.json",
+        "sysdocs/documentation/imports/2026-06-01-switchboard-pull-git-import.json"
+      ],
+      "lanes": {
+        "pull_bundles": {
+          "label": "Switchboard Pull Bundles",
+          "original_row": "Switchboard Pull Bundles",
+          "state": "hold",
+          "gate": "hold",
+          "exposure_state": "hold",
+          "ui_visible": true,
+          "blocker": "0 real old bundles; dry-runs only; actions held.",
+          "make_running_action": "Materialize read-only pull bundle status before enabling any local action.",
+          "materialized_files": ["sysdocs/documentation/imports/2026-06-01-switchboard-pull-git-import.json"],
+          "actions": [{"action_id": "pull_bundle_run", "state": "hold"}]
+        },
+        "project_trees": {
+          "label": "Switchboard Project Trees",
+          "original_row": "Switchboard Project Trees",
+          "state": "live",
+          "gate": "live",
+          "exposure_state": "private",
+          "ui_visible": true,
+          "blocker": "",
+          "make_running_action": "Keep serving redacted project tree projection from SQLite.",
+          "materialized_files": ["switchboard/switchboard/evidence/project-tree-projection.json", "sysdocs/documentation/imports/2026-06-01-switchboard-project-trees-import.json"],
+          "actions": [{"action_id": "view_project_trees", "state": "live"}]
+        },
+        "brickboard": {
+          "label": "Switchboard Brickboard",
+          "original_row": "Switchboard Brickboard",
+          "state": "live",
+          "gate": "live",
+          "exposure_state": "private",
+          "ui_visible": true,
+          "blocker": "",
+          "make_running_action": "Keep serving generated bric registry from SQLite.",
+          "materialized_files": ["switchboard/switchboard/evidence/brick-registry.json", "sysdocs/documentation/imports/2026-06-01-switchboard-hooks-brickboard-import.json"],
+          "actions": [{"action_id": "view_brickboard", "state": "live"}]
+        },
+        "hooks_record": {
+          "label": "Switchboard Hooks Record",
+          "original_row": "Switchboard Hooks Record",
+          "state": "hold",
+          "gate": "hold",
+          "exposure_state": "hold",
+          "ui_visible": true,
+          "blocker": "Safe hook metadata exists in import docs, not a promoted live lane.",
+          "make_running_action": "Promote hook counts and refs only; keep raw prompts held.",
+          "materialized_files": ["sysdocs/documentation/imports/2026-06-01-switchboard-hooks-brickboard-import.json"],
+          "actions": [{"action_id": "record_hooks", "state": "hold"}]
+        },
+        "hooks_ingest": {
+          "label": "Switchboard Hooks Ingest",
+          "original_row": "Switchboard Hooks Ingest",
+          "state": "hold",
+          "gate": "hold",
+          "exposure_state": "hold",
+          "ui_visible": true,
+          "blocker": "Live ingest/prompt injection remains held.",
+          "make_running_action": "Add a read-only ingest status projection before enabling any ingest flow.",
+          "materialized_files": ["sysdocs/documentation/imports/2026-06-01-switchboard-hooks-brickboard-import.json"],
+          "actions": [{"action_id": "ingest_hooks", "state": "hold"}]
+        },
+        "canonical_editor": {
+          "label": "Switchboard Canonical Editor",
+          "original_row": "Switchboard Canonical Editor",
+          "state": "partial",
+          "gate": "partial",
+          "exposure_state": "private",
+          "ui_visible": true,
+          "blocker": "Mechanics exist but old logs are refs only.",
+          "make_running_action": "Serve read-only status and keep apply mutations disabled.",
+          "materialized_files": ["sysdocs/documentation/imports/2026-06-01-switchboard-hooks-brickboard-import.json"],
+          "actions": [{"action_id": "canonical_editor_apply", "state": "hold"}]
+        },
+        "git_backbone": {
+          "label": "Switchboard Git backbone",
+          "original_row": "Switchboard Git backbone",
+          "state": "partial",
+          "gate": "partial",
+          "exposure_state": "private",
+          "ui_visible": true,
+          "blocker": "Contracts/tests only; real transaction runner remains human-gated.",
+          "make_running_action": "Materialize local git preflight/status projection without mutation.",
+          "materialized_files": ["sysdocs/documentation/imports/2026-06-01-switchboard-pull-git-import.json"],
+          "actions": [{"action_id": "git_backbone_mutate", "state": "hold"}]
+        }
+      }
+    },
+    "palimpsest": {
+      "label": "Palimpsest",
+      "purpose": "timestamped data collection and private evidence memory",
+      "state": "partial",
+      "gate": "partial",
+      "exposure_state": "private",
+      "materialized_files": [
+        "sysdocs/documentation/2026-06-01-suite-v1-meeting-library-full-sweep.json",
+        "sysdocs/documentation/2026-06-01-suite-v1-local-source-ref-index.json",
+        "sysdocs/documentation/imports/2026-06-01-palimpsest-timeline-project-tree-import.json",
+        "sysdocs/documentation/imports/2026-06-01-palimpsest-x-scraper-import.json",
+        "sysdocs/documentation/imports/2026-06-01-palimpsest-lineage-privacy-health-import.json",
+        "sysdocs/documentation/imports/2026-06-01-palimpsest-rag-ai-chat-import.json"
+      ],
+      "lanes": {
+        "dated_timeline": {
+          "label": "Palimpsest Timeline",
+          "original_row": "Palimpsest Timeline",
+          "state": "partial",
+          "gate": "partial",
+          "exposure_state": "private",
+          "ui_visible": true,
+          "blocker": "Only meetings have dated rows in the current projection.",
+          "make_running_action": "Emit redacted dated rows for all promoted source streams.",
+          "materialized_files": ["sysdocs/documentation/2026-06-01-suite-v1-meeting-library-full-sweep.json", "sysdocs/documentation/imports/2026-06-01-palimpsest-timeline-project-tree-import.json"],
+          "actions": [{"action_id": "timeline_promote", "state": "hold"}]
+        },
+        "project_tree": {
+          "label": "Palimpsest Project Tree",
+          "original_row": "Palimpsest Project Tree",
+          "state": "hold",
+          "gate": "hold",
+          "exposure_state": "hold",
+          "ui_visible": true,
+          "blocker": "Catalog/map counts are not promoted as a live Palimpsest lane.",
+          "make_running_action": "Add catalog/map count projection and serve it through SQLite.",
+          "materialized_files": ["sysdocs/documentation/imports/2026-06-01-palimpsest-timeline-project-tree-import.json"],
+          "actions": [{"action_id": "project_tree_promote", "state": "hold"}]
+        },
+        "x_scraper": {
+          "label": "Palimpsest X Scraper",
+          "original_row": "Palimpsest X Scraper",
+          "state": "partial",
+          "gate": "partial",
+          "exposure_state": "private",
+          "ui_visible": true,
+          "blocker": "X and reservoir rows are counts/refs only; raw text stays private.",
+          "make_running_action": "Emit dated redacted X/reservoir rows with raw text held.",
+          "materialized_files": ["sysdocs/documentation/imports/2026-06-01-palimpsest-x-scraper-import.json", "sysdocs/documentation/2026-06-01-suite-v1-local-source-ref-index.json"],
+          "actions": [{"action_id": "scrape_sync_x", "state": "hold"}]
+        },
+        "meeting_transcriber": {
+          "label": "Palimpsest Meeting Transcriber",
+          "original_row": "Palimpsest Meeting Transcriber",
+          "state": "partial",
+          "gate": "partial",
+          "exposure_state": "private",
+          "ui_visible": true,
+          "blocker": "Metadata exists; raw artifacts and transcripts stay held.",
+          "make_running_action": "Serve stable metadata projection and keep raw artifact access private.",
+          "materialized_files": ["sysdocs/documentation/2026-06-01-suite-v1-meeting-library-full-sweep.json"],
+          "actions": [{"action_id": "scan_desktop", "state": "hold"}]
+        },
+        "lineage_privacy_health": {
+          "label": "Palimpsest Lineage / Privacy / Data Health",
+          "original_row": "Palimpsest Lineage / Privacy / Data Health",
+          "state": "hold",
+          "gate": "hold",
+          "exposure_state": "hold",
+          "ui_visible": true,
+          "blocker": "Taxonomy is provisional and not promoted live.",
+          "make_running_action": "Add counts, confidence, freshness, and privacy gates as metadata only.",
+          "materialized_files": ["sysdocs/documentation/imports/2026-06-01-palimpsest-lineage-privacy-health-import.json"],
+          "actions": [{"action_id": "privacy_health_promote", "state": "hold"}]
+        },
+        "rag_sources": {
+          "label": "Palimpsest RAG",
+          "original_row": "Palimpsest RAG",
+          "state": "partial",
+          "gate": "partial",
+          "exposure_state": "private",
+          "ui_visible": true,
+          "blocker": "Source manifest exists; chunks and embeddings are held.",
+          "make_running_action": "Serve source/readiness projection without embedding or raw chat payloads.",
+          "materialized_files": ["sysdocs/documentation/imports/2026-06-01-palimpsest-rag-ai-chat-import.json", "sysdocs/documentation/2026-06-01-suite-v1-local-source-ref-index.json"],
+          "actions": [{"action_id": "rag_index_refresh", "state": "hold"}]
+        },
+        "ai_chat_ingest": {
+          "label": "Palimpsest AI Chat Ingest",
+          "original_row": "Palimpsest AI Chat Ingest",
+          "state": "hold",
+          "gate": "hold",
+          "exposure_state": "hold",
+          "ui_visible": true,
+          "blocker": "Provider counts are metadata-only; raw messages stay private.",
+          "make_running_action": "Add provider counts, dated coverage, and source refs with raw payloads excluded.",
+          "materialized_files": ["sysdocs/documentation/imports/2026-06-01-palimpsest-rag-ai-chat-import.json"],
+          "actions": [{"action_id": "ai_chat_local_pull", "state": "hold"}]
+        }
+      }
+    },
+    "agent_ops": {
+      "label": "Agent Ops",
+      "purpose": "manager record and source-language control plane",
+      "state": "partial",
+      "gate": "partial",
+      "exposure_state": "private",
+      "materialized_files": [
+        "sysdocs/documentation/imports/2026-06-01-agent-ops-manager-files-import.json",
+        "sysdocs/documentation/imports/2026-06-01-agent-ops-canonical-agent-chrome-import.json"
+      ],
+      "lanes": {
+        "agentops_md": {
+          "label": "Agent Ops agentops.md",
+          "original_row": "Agent Ops agentops.md",
+          "state": "partial",
+          "gate": "partial",
+          "exposure_state": "private",
+          "ui_visible": true,
+          "blocker": "Suite v1 has metadata projection only, not raw manager text.",
+          "make_running_action": "Serve source-ref/status-count projection from intake rows.",
+          "materialized_files": ["sysdocs/documentation/imports/2026-06-01-agent-ops-manager-files-import.json"],
+          "actions": [{"action_id": "agentops_projection_refresh", "state": "hold"}]
+        },
+        "research_md": {
+          "label": "Agent Ops research.md",
+          "original_row": "Agent Ops research.md",
+          "state": "hold",
+          "gate": "hold",
+          "exposure_state": "hold",
+          "ui_visible": true,
+          "blocker": "Research packets are refs/archives only.",
+          "make_running_action": "Add packet counts and source refs without packet bodies.",
+          "materialized_files": ["sysdocs/documentation/imports/2026-06-01-agent-ops-manager-files-import.json"],
+          "actions": [{"action_id": "research_index_promote", "state": "hold"}]
+        },
+        "mistakes_md": {
+          "label": "Agent Ops mistakes.md",
+          "original_row": "Agent Ops mistakes.md",
+          "state": "hold",
+          "gate": "hold",
+          "exposure_state": "hold",
+          "ui_visible": true,
+          "blocker": "Mistakes are manager guardrails, not a Suite v1 product payload.",
+          "make_running_action": "Add section counts and cleaned refs only.",
+          "materialized_files": ["sysdocs/documentation/imports/2026-06-01-agent-ops-manager-files-import.json"],
+          "actions": [{"action_id": "mistakes_index_promote", "state": "hold"}]
+        },
+        "insultbench_md": {
+          "label": "Agent Ops insultbench.md",
+          "original_row": "Agent Ops insultbench.md",
+          "state": "hold",
+          "gate": "hold",
+          "exposure_state": "hold",
+          "ui_visible": true,
+          "blocker": "No real dataset imported.",
+          "make_running_action": "Define dataset and scoring labels before any import.",
+          "materialized_files": ["sysdocs/documentation/imports/2026-06-01-agent-ops-manager-files-import.json"],
+          "actions": [{"action_id": "insultbench_import", "state": "hold"}]
+        },
+        "canonical_editor": {
+          "label": "Agent Ops Canonical Editor",
+          "original_row": "Agent Ops Canonical Editor",
+          "state": "partial",
+          "gate": "partial",
+          "exposure_state": "private",
+          "ui_visible": true,
+          "blocker": "Old JSONL payloads are metadata refs only.",
+          "make_running_action": "Serve counts and targets while holding payload bodies.",
+          "materialized_files": ["sysdocs/documentation/imports/2026-06-01-agent-ops-canonical-agent-chrome-import.json"],
+          "actions": [{"action_id": "agentops_canonical_apply", "state": "hold"}]
+        },
+        "talk_to_agent": {
+          "label": "Agent Ops Talk to Agent",
+          "original_row": "Agent Ops Talk to Agent",
+          "state": "hold",
+          "gate": "hold",
+          "exposure_state": "hold",
+          "ui_visible": true,
+          "blocker": "No live round trips proven in Suite v1.",
+          "make_running_action": "Add proof/status lane only after local evidence exists.",
+          "materialized_files": ["sysdocs/documentation/imports/2026-06-01-agent-ops-canonical-agent-chrome-import.json"],
+          "actions": [{"action_id": "talk_to_agent", "state": "hold"}]
+        },
+        "talk_to_chrome": {
+          "label": "Agent Ops Talk to Chrome",
+          "original_row": "Agent Ops Talk to Chrome",
+          "state": "hold",
+          "gate": "hold",
+          "exposure_state": "hold",
+          "ui_visible": true,
+          "blocker": "No Chrome proof runs in Suite v1.",
+          "make_running_action": "Add Chrome proof/status lane only; no raw browser payloads.",
+          "materialized_files": ["sysdocs/documentation/imports/2026-06-01-agent-ops-canonical-agent-chrome-import.json"],
+          "actions": [{"action_id": "talk_to_chrome", "state": "hold"}]
+        },
+        "agent_timestamps": {
+          "label": "Agent Ops Agent names + timestamps",
+          "original_row": "Agent Ops Agent names + timestamps",
+          "state": "partial",
+          "gate": "partial",
+          "exposure_state": "private",
+          "ui_visible": true,
+          "blocker": "Timestamp refs exist but no full projection.",
+          "make_running_action": "Serve generated ids, owners, and counts without raw chat/session text.",
+          "materialized_files": ["sysdocs/documentation/imports/2026-06-01-agent-ops-canonical-agent-chrome-import.json"],
+          "actions": [{"action_id": "agent_timestamp_refresh", "state": "hold"}]
+        },
+        "start_md": {
+          "label": "Agent Ops start.md",
+          "original_row": "Agent Ops start.md",
+          "state": "hold",
+          "gate": "hold",
+          "exposure_state": "hold",
+          "ui_visible": true,
+          "blocker": "Pointer-only file; not current manager truth.",
+          "make_running_action": "Keep as pointer/status lane unless CEO promotes it.",
+          "materialized_files": ["sysdocs/documentation/imports/2026-06-01-agent-ops-canonical-agent-chrome-import.json"],
+          "actions": [{"action_id": "start_md_promote", "state": "hold"}]
+        }
+      }
+    }
+  }
+}
