@@ -270,6 +270,11 @@ def css():
     st.markdown(
         f"""
         <style>
+          /* pull the page content to the absolute top-left corner */
+          [data-testid="stHeader"]{{height:0;background:transparent;}}
+          [data-testid="stToolbar"]{{right:0.5rem;top:0.25rem;}}
+          .block-container{{padding-top:0.8rem;padding-left:1.2rem;padding-right:1.2rem;}}
+          .block-container h2:first-of-type{{margin-top:0;}}
           .pill{{display:inline-block;padding:1px 9px;border-radius:999px;font-size:11px;
                  font-weight:600;vertical-align:middle;margin-left:4px;}}
           .calhdr{{color:{INK};font-size:12px;font-weight:600;text-align:center;padding-bottom:4px;}}
@@ -463,28 +468,22 @@ def ai_model_usage_rows(rows):
     return out
 
 
-def _usage_cols(row, model=False):
-    cols = {"source": row.get("source", "")}
-    if model:
-        # By model = token usage only (messages/threads are per source).
-        cols["model"] = row.get("model", "")
-        cols["input tokens"] = int(row.get("input_tokens") or 0)
-        cols["output tokens"] = int(row.get("output_tokens") or 0)
-        cols["thinking tokens"] = int(row.get("thinking_tokens") or 0)
-        return cols
-    cols["input messages"] = int(row.get("input_messages") or 0)
-    cols["output messages"] = int(row.get("output_messages") or 0)
-    cols["input tokens"] = int(row.get("input_tokens") or 0)
-    cols["output tokens"] = int(row.get("output_tokens") or 0)
-    cols["thinking tokens"] = int(row.get("thinking_tokens") or 0)
-    cols["threads"] = int(row.get("threads") or 0)
-    return cols
+def _usage_cols(row):
+    return {
+        "source": row.get("source", ""),
+        "model": row.get("model", ""),
+        "input messages": int(row.get("input_messages") or 0),
+        "output messages": int(row.get("output_messages") or 0),
+        "threads": int(row.get("threads") or 0),
+        "input tokens": int(row.get("input_tokens") or 0),
+        "output tokens": int(row.get("output_tokens") or 0),
+        "thinking tokens": int(row.get("thinking_tokens") or 0),
+    }
 
 
 def ai_chat_expander(payload):
     totals = payload.get("totals") or {}
-    sources = payload.get("sources") or []
-    models = payload.get("models") or []
+    breakdown = payload.get("models") or []
     with st.expander("AI chats · token usage", expanded=False):
         st.caption("Per selected Wiki period. Tokens are local-source only (Codex/Claude local); web exports report messages and threads.")
         st.markdown(
@@ -501,13 +500,11 @@ def ai_chat_expander(payload):
                 th=int(totals.get("threads") or 0),
             )
         )
-        st.markdown("**By source**")
-        st.dataframe([_usage_cols(s) for s in sources], width="stretch", hide_index=True)
-        st.markdown("**By model · token usage**")
-        if models:
-            st.dataframe([_usage_cols(m, model=True) for m in models], width="stretch", hide_index=True)
+        st.markdown("**By source · model**")
+        if breakdown:
+            st.dataframe([_usage_cols(row) for row in breakdown], width="stretch", hide_index=True)
         else:
-            st.caption("No model-attributed token usage for this selection.")
+            st.caption("No assistant usage for this selection.")
 
 
 def source_group_label(name, rows):
@@ -766,32 +763,38 @@ def page_on_this_day():
         return
     lo, data_hi = date.fromisoformat(idx["min_date"]), date.fromisoformat(idx["max_date"])
     hi = max(data_hi, date.today())
-    grain = st.segmented_control("grain", ["Day", "Month", "Year", "Custom"],
-                                 default="Day", key="grain",
-                                 label_visibility="collapsed") or "Day"
+    grain_col, pick_col = st.columns([2, 3])
+    grain = grain_col.segmented_control("grain", ["Day", "Month", "Year", "Custom"],
+                                        default="Day", key="grain",
+                                        label_visibility="collapsed") or "Day"
 
     if grain == "Day":
-        pick = st.date_input("Pick a day", value=hi, min_value=lo, max_value=hi)
+        pick = pick_col.date_input("Pick a day", value=hi, min_value=lo, max_value=hi,
+                                   label_visibility="collapsed")
         activity_query = {"date": pick.isoformat()}
         sel = load_activities(activity_query)
         label = f"{pick:%B %d, %Y}"
     elif grain == "Month":
         months = [(int(item[:4]), int(item[5:7])) for item in idx.get("months", [])]
-        ym = st.selectbox("Pick a month", months, index=len(months) - 1,
-                          format_func=lambda x: f"{cal.month_name[x[1]]} {x[0]}")
+        ym = pick_col.selectbox("Pick a month", months, index=len(months) - 1,
+                                format_func=lambda x: f"{cal.month_name[x[1]]} {x[0]}",
+                                label_visibility="collapsed")
         activity_query = {"year": ym[0], "month": ym[1]}
         sel = load_activities(activity_query)
         label = f"{cal.month_name[ym[1]]} {ym[0]}"
     elif grain == "Year":
         years = idx.get("years", [])
-        y = st.selectbox("Pick a year", years, index=len(years) - 1)
+        y = pick_col.selectbox("Pick a year", years, index=len(years) - 1,
+                               label_visibility="collapsed")
         activity_query = {"year": y}
         sel = load_activities(activity_query)
         label = str(y)
     else:
-        c1, c2 = st.columns(2)
-        f = c1.date_input("From", value=lo, min_value=lo, max_value=hi)
-        t = c2.date_input("To", value=hi, min_value=lo, max_value=hi)
+        c1, c2 = pick_col.columns(2)
+        f = c1.date_input("From", value=lo, min_value=lo, max_value=hi,
+                          label_visibility="collapsed")
+        t = c2.date_input("To", value=hi, min_value=lo, max_value=hi,
+                          label_visibility="collapsed")
         activity_query = {"from": f.isoformat(), "to": t.isoformat()}
         sel = load_activities(activity_query)
         label = f"{f:%b %d} – {t:%b %d, %Y}"
@@ -807,7 +810,7 @@ def page_on_this_day():
     for item in summary:
         rows = [row for row in visible_sel if row.get("stream") == item["stream"]]
         label_text = f"{item['label']} · {item['count']:,} rows"
-        with st.expander(label_text, expanded=item["stream"] == "x"):
+        with st.expander(label_text, expanded=False):
             for group_name, group_rows in grouped_activity_rows(rows, item["stream"]):
                 if group_name:
                     with st.expander(source_group_label(group_name, group_rows), expanded=False):

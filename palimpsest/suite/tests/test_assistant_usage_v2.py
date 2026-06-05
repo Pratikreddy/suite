@@ -130,10 +130,10 @@ class AssistantUsageV2Tests(unittest.TestCase):
         self.assertEqual(claude[0]["model"], "claude-sonnet")
         self.assertNotIn("private", json.dumps(gpt + claude))
 
-    def test_query_models_are_token_usage_only(self):
-        # By-model is a pure token-usage view: only token-bearing rows, keyed by
-        # model. A zero-token prompt does not create a model bucket, and message
-        # counts are not part of the per-model view (they live in By-source).
+    def test_query_breakdown_combines_messages_and_tokens_per_source_model(self):
+        # The breakdown is one row per (source, model) with both activity and
+        # token usage. A model-less prompt inherits its session model so its
+        # message is counted under that model rather than dropped.
         with tempfile.TemporaryDirectory() as tmp:
             index_root = Path(tmp) / "index"
             payload = {
@@ -160,11 +160,13 @@ class AssistantUsageV2Tests(unittest.TestCase):
             materialize_index(payload, index_root)
             response = query_usage({"date": ["2026-06-04"]}, index_root=index_root)
         self.assertEqual(response["schema_version"], "suite-palimpsest-ai-period-usage-v2")
-        # only the token-bearing receipt creates a model row; the zero-token
-        # prompt does not, and the model row exposes tokens, not messages.
+        # one combined row under gpt-5.5 with the inherited prompt message and
+        # the receipt's tokens.
         self.assertEqual([row["model"] for row in response["models"]], ["gpt-5.5"])
-        self.assertEqual(response["models"][0]["input_tokens"], 100)
-        self.assertNotIn("input_messages", response["models"][0])
+        row = response["models"][0]
+        self.assertEqual(row["input_messages"], 1)
+        self.assertEqual(row["input_tokens"], 100)
+        self.assertEqual(row["threads"], 1)
         self.assertEqual([row["source"] for row in response["sources"]], ["Codex local", "Claude local", "ChatGPT web export", "Claude web export"])
 
     def row(self, record_kind: str, **overrides):
