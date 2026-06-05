@@ -466,14 +466,18 @@ def ai_model_usage_rows(rows):
 def _usage_cols(row, model=False):
     cols = {"source": row.get("source", "")}
     if model:
+        # By model = token usage only (messages/threads are per source).
         cols["model"] = row.get("model", "")
+        cols["input tokens"] = int(row.get("input_tokens") or 0)
+        cols["output tokens"] = int(row.get("output_tokens") or 0)
+        cols["thinking tokens"] = int(row.get("thinking_tokens") or 0)
+        return cols
     cols["input messages"] = int(row.get("input_messages") or 0)
     cols["output messages"] = int(row.get("output_messages") or 0)
     cols["input tokens"] = int(row.get("input_tokens") or 0)
     cols["output tokens"] = int(row.get("output_tokens") or 0)
     cols["thinking tokens"] = int(row.get("thinking_tokens") or 0)
-    if not model:
-        cols["threads"] = int(row.get("threads") or 0)
+    cols["threads"] = int(row.get("threads") or 0)
     return cols
 
 
@@ -499,7 +503,7 @@ def ai_chat_expander(payload):
         )
         st.markdown("**By source**")
         st.dataframe([_usage_cols(s) for s in sources], width="stretch", hide_index=True)
-        st.markdown("**By model**")
+        st.markdown("**By model · token usage**")
         if models:
             st.dataframe([_usage_cols(m, model=True) for m in models], width="stretch", hide_index=True)
         else:

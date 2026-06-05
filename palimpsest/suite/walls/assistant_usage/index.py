@@ -264,50 +264,32 @@ def _source_rows(rows: list[Mapping[str, Any]]) -> list[dict[str, Any]]:
 
 
 def _model_rows(rows: list[Mapping[str, Any]]) -> list[dict[str, Any]]:
-    # Providers only tag the model on the output side (Claude usage rides the
-    # assistant reply; Codex tokens arrive as standalone receipts). Input prompts
-    # carry no model, so attribute each row to the model seen elsewhere in its
-    # thread/session; this keeps By-model message counts equal to By-source.
-    thread_model: dict[str, str] = {}
-    for row in rows:
-        model = str(row.get("model") or "").strip()
-        thread = str(row.get("thread_key") or "")
-        if model and thread and thread not in thread_model:
-            thread_model[thread] = model
+    # By model is a pure token-usage view: tokens are the only thing that is
+    # genuinely per-model (providers bill per model). Messages and threads are
+    # activity volume and live in the per-source view, so only token-bearing
+    # rows contribute here.
     table: dict[tuple[str, str], dict[str, Any]] = {}
     for row in rows:
-        in_msg = _row_messages(row, "input")
-        out_msg = _row_messages(row, "output")
-        if not _is_token_bearing(row) and not in_msg and not out_msg:
+        if not _is_token_bearing(row):
             continue
         source = str(row.get("source") or "")
-        model = (
-            str(row.get("model") or "").strip()
-            or thread_model.get(str(row.get("thread_key") or ""), "")
-            or "model not recorded in source"
-        )
+        model = str(row.get("model") or "").strip() or "model not recorded in source"
         bucket = table.setdefault(
             (source, model),
             {
                 "source": source,
                 "model": model,
-                "input_messages": 0,
-                "output_messages": 0,
                 "input_tokens": 0,
                 "output_tokens": 0,
                 "thinking_tokens": 0,
                 "provider_total": 0,
-                "token_receipts": 0,
                 "records": 0,
             },
         )
-        bucket["input_messages"] += in_msg
-        bucket["output_messages"] += out_msg
         bucket["input_tokens"] += int(row.get("input_tokens") or 0)
         bucket["output_tokens"] += int(row.get("output_tokens") or 0)
         bucket["thinking_tokens"] += int(row.get("reasoning_tokens") or 0)
         bucket["provider_total"] += int(row.get("provider_total_tokens") or 0)
-        bucket["token_receipts"] += 1 if row.get("record_kind") == "token_receipt" else 0
         bucket["records"] += 1
     return sorted(table.values(), key=lambda item: (item["source"], item["model"]))
 

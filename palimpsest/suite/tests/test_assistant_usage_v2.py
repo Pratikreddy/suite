@@ -130,10 +130,10 @@ class AssistantUsageV2Tests(unittest.TestCase):
         self.assertEqual(claude[0]["model"], "claude-sonnet")
         self.assertNotIn("private", json.dumps(gpt + claude))
 
-    def test_query_models_attribute_input_prompts_to_session_model(self):
-        # A prompt row carries no model (providers tag the model on the output
-        # side only). It must inherit its session/thread model so By-model
-        # message counts match By-source instead of dropping to zero.
+    def test_query_models_are_token_usage_only(self):
+        # By-model is a pure token-usage view: only token-bearing rows, keyed by
+        # model. A zero-token prompt does not create a model bucket, and message
+        # counts are not part of the per-model view (they live in By-source).
         with tempfile.TemporaryDirectory() as tmp:
             index_root = Path(tmp) / "index"
             payload = {
@@ -160,10 +160,11 @@ class AssistantUsageV2Tests(unittest.TestCase):
             materialize_index(payload, index_root)
             response = query_usage({"date": ["2026-06-04"]}, index_root=index_root)
         self.assertEqual(response["schema_version"], "suite-palimpsest-ai-period-usage-v2")
-        # the model-less prompt is attributed to gpt-5.5, not split into a
-        # "model not recorded" row, and its input message is counted.
+        # only the token-bearing receipt creates a model row; the zero-token
+        # prompt does not, and the model row exposes tokens, not messages.
         self.assertEqual([row["model"] for row in response["models"]], ["gpt-5.5"])
-        self.assertEqual(response["models"][0]["input_messages"], 1)
+        self.assertEqual(response["models"][0]["input_tokens"], 100)
+        self.assertNotIn("input_messages", response["models"][0])
         self.assertEqual([row["source"] for row in response["sources"]], ["Codex local", "Claude local", "ChatGPT web export", "Claude web export"])
 
     def row(self, record_kind: str, **overrides):
