@@ -264,12 +264,28 @@ def _source_rows(rows: list[Mapping[str, Any]]) -> list[dict[str, Any]]:
 
 
 def _model_rows(rows: list[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    # Providers only tag the model on the output side (Claude usage rides the
+    # assistant reply; Codex tokens arrive as standalone receipts). Input prompts
+    # carry no model, so attribute each row to the model seen elsewhere in its
+    # thread/session; this keeps By-model message counts equal to By-source.
+    thread_model: dict[str, str] = {}
+    for row in rows:
+        model = str(row.get("model") or "").strip()
+        thread = str(row.get("thread_key") or "")
+        if model and thread and thread not in thread_model:
+            thread_model[thread] = model
     table: dict[tuple[str, str], dict[str, Any]] = {}
     for row in rows:
-        if not _is_token_bearing(row):
+        in_msg = _row_messages(row, "input")
+        out_msg = _row_messages(row, "output")
+        if not _is_token_bearing(row) and not in_msg and not out_msg:
             continue
         source = str(row.get("source") or "")
-        model = str(row.get("model") or "").strip() or "model not recorded in source"
+        model = (
+            str(row.get("model") or "").strip()
+            or thread_model.get(str(row.get("thread_key") or ""), "")
+            or "model not recorded in source"
+        )
         bucket = table.setdefault(
             (source, model),
             {
@@ -285,8 +301,8 @@ def _model_rows(rows: list[Mapping[str, Any]]) -> list[dict[str, Any]]:
                 "records": 0,
             },
         )
-        bucket["input_messages"] += _row_messages(row, "input")
-        bucket["output_messages"] += _row_messages(row, "output")
+        bucket["input_messages"] += in_msg
+        bucket["output_messages"] += out_msg
         bucket["input_tokens"] += int(row.get("input_tokens") or 0)
         bucket["output_tokens"] += int(row.get("output_tokens") or 0)
         bucket["thinking_tokens"] += int(row.get("reasoning_tokens") or 0)

@@ -130,7 +130,10 @@ class AssistantUsageV2Tests(unittest.TestCase):
         self.assertEqual(claude[0]["model"], "claude-sonnet")
         self.assertNotIn("private", json.dumps(gpt + claude))
 
-    def test_query_models_exclude_zero_token_model_not_recorded_rows(self):
+    def test_query_models_attribute_input_prompts_to_session_model(self):
+        # A prompt row carries no model (providers tag the model on the output
+        # side only). It must inherit its session/thread model so By-model
+        # message counts match By-source instead of dropping to zero.
         with tempfile.TemporaryDirectory() as tmp:
             index_root = Path(tmp) / "index"
             payload = {
@@ -150,14 +153,17 @@ class AssistantUsageV2Tests(unittest.TestCase):
                     "ok": True,
                 },
                 "rows": [
-                    self.row("message", provider_total_tokens=0, model="", role="user"),
-                    self.row("token_receipt", provider_total_tokens=120, input_tokens=100, output_tokens=20, model="gpt-5.5"),
+                    self.row("message", provider_total_tokens=0, model="", role="user", thread_key="t1"),
+                    self.row("token_receipt", provider_total_tokens=120, input_tokens=100, output_tokens=20, model="gpt-5.5", thread_key="t1"),
                 ],
             }
             materialize_index(payload, index_root)
             response = query_usage({"date": ["2026-06-04"]}, index_root=index_root)
         self.assertEqual(response["schema_version"], "suite-palimpsest-ai-period-usage-v2")
+        # the model-less prompt is attributed to gpt-5.5, not split into a
+        # "model not recorded" row, and its input message is counted.
         self.assertEqual([row["model"] for row in response["models"]], ["gpt-5.5"])
+        self.assertEqual(response["models"][0]["input_messages"], 1)
         self.assertEqual([row["source"] for row in response["sources"]], ["Codex local", "Claude local", "ChatGPT web export", "Claude web export"])
 
     def row(self, record_kind: str, **overrides):
