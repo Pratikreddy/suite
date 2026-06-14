@@ -160,6 +160,7 @@ def ensure_database() -> None:
             _insert_search_documents(conn)
             _insert_searchability_audit(conn)
             _insert_canonical_items(conn)
+            _drop_legacy_projection_tables(conn)
         DB_FRESHNESS_CACHE["checked_at"] = time.monotonic()
 
 
@@ -170,11 +171,6 @@ def _db_is_stale(db_path: Path, cfg: dict[str, Any]) -> bool:
         return True
     if (
         _db_missing_table(db_path, "uptime_samples")
-        or _db_missing_table(db_path, "timeline_activities")
-        or _db_missing_table(db_path, "search_documents")
-        or _db_missing_table(db_path, "search_documents_fts")
-        or _db_missing_table(db_path, "searchability_audit")
-        or _db_missing_table(db_path, "switchboard_task_ledger")
         or _db_missing_table(db_path, "items")
         or _db_missing_table(db_path, "item_text")
         or _db_missing_table(db_path, "item_links")
@@ -183,7 +179,6 @@ def _db_is_stale(db_path: Path, cfg: dict[str, Any]) -> bool:
         or _db_missing_table(db_path, "item_events")
         or _db_missing_table(db_path, "item_exports")
         or _db_missing_table(db_path, "item_checks")
-        or _db_missing_table(db_path, "item_text_fts")
     ):
         return True
     if _db_missing_columns(
@@ -200,68 +195,6 @@ def _db_is_stale(db_path: Path, cfg: dict[str, Any]) -> bool:
             "source_id",
             "privacy_level",
             "content_hash",
-        },
-    ):
-        return True
-    if _db_missing_columns(
-        db_path,
-        "timeline_activities",
-        {
-            "event_at",
-            "source_path",
-            "source_record_id",
-            "open_target",
-            "external_url",
-            "collected_at",
-            "tags_json",
-            "token_count",
-            "input_token_count",
-            "output_token_count",
-            "tool_token_count",
-            "thinking_token_count",
-            "other_token_count",
-            "word_count",
-            "model",
-            "message_count",
-            "is_archived",
-            "token_source",
-            "source_type",
-            "record_kind",
-            "role",
-            "model_source",
-            "thread_key",
-            "agent_kind",
-            "agent_nickname",
-            "parent_thread_id",
-            "input_messages",
-            "output_messages",
-        },
-    ):
-        return True
-    if _db_missing_columns(
-        db_path,
-        "search_documents",
-        {
-            "doc_id",
-            "root_key",
-            "lane_key",
-            "kind",
-            "stream",
-            "event_date",
-            "event_at",
-            "title",
-            "summary",
-            "status",
-            "source_ref",
-            "source_path",
-            "source_record_id",
-            "open_target",
-            "external_url",
-            "media_refs_json",
-            "searchable_fields_json",
-            "held_fields_json",
-            "tags_json",
-            "metadata_json",
         },
     ):
         return True
@@ -326,10 +259,12 @@ def _create_canonical_schema(conn: sqlite3.Connection) -> None:
         )
         """
     )
+    conn.execute("DROP INDEX IF EXISTS ux_items_source")
     conn.execute(
         """
         CREATE UNIQUE INDEX IF NOT EXISTS ux_items_source
         ON items(source_name, source_table, source_id)
+        WHERE source_name <> '' AND source_id <> ''
         """
     )
     conn.execute("CREATE INDEX IF NOT EXISTS ix_items_type_time ON items(item_type, happened_at DESC)")
@@ -447,18 +382,6 @@ def _create_canonical_schema(conn: sqlite3.Connection) -> None:
             PRIMARY KEY(item_id, check_name),
             FOREIGN KEY(item_id) REFERENCES items(item_id) ON DELETE CASCADE,
             CHECK (check_state IN ('pass', 'fail', 'warn', 'unknown'))
-        )
-        """
-    )
-    conn.execute(
-        """
-        CREATE VIRTUAL TABLE IF NOT EXISTS item_text_fts USING fts5(
-            item_id UNINDEXED,
-            item_title,
-            item_summary,
-            body_preview,
-            search_text,
-            tags
         )
         """
     )
@@ -614,7 +537,7 @@ def _create_schema(conn: sqlite3.Connection) -> None:
     conn.execute("CREATE INDEX IF NOT EXISTS idx_uptime_samples_service_time ON uptime_samples(service,sampled_at)")
     conn.execute(
         """
-        CREATE TABLE IF NOT EXISTS timeline_activities(
+        CREATE TEMP TABLE IF NOT EXISTS timeline_activities(
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             event_date TEXT NOT NULL,
             event_at TEXT NOT NULL DEFAULT '',
@@ -691,7 +614,7 @@ def _create_schema(conn: sqlite3.Connection) -> None:
     conn.execute("CREATE INDEX IF NOT EXISTS idx_timeline_activities_stream_date ON timeline_activities(stream,event_date)")
     conn.execute(
         """
-        CREATE TABLE IF NOT EXISTS search_documents(
+        CREATE TEMP TABLE IF NOT EXISTS search_documents(
             doc_id TEXT PRIMARY KEY,
             root_key TEXT NOT NULL,
             lane_key TEXT NOT NULL,
@@ -740,7 +663,7 @@ def _create_schema(conn: sqlite3.Connection) -> None:
     conn.execute("CREATE INDEX IF NOT EXISTS idx_search_documents_stream_date ON search_documents(stream,event_date)")
     conn.execute(
         """
-        CREATE TABLE IF NOT EXISTS switchboard_task_ledger(
+        CREATE TEMP TABLE IF NOT EXISTS switchboard_task_ledger(
             task_row_id TEXT PRIMARY KEY,
             legacy_task_id TEXT NOT NULL DEFAULT '',
             source_path TEXT NOT NULL,
@@ -777,26 +700,7 @@ def _create_schema(conn: sqlite3.Connection) -> None:
     conn.execute("CREATE INDEX IF NOT EXISTS idx_switchboard_task_ledger_source ON switchboard_task_ledger(source_path)")
     conn.execute(
         """
-        CREATE VIRTUAL TABLE IF NOT EXISTS search_documents_fts USING fts5(
-            doc_id UNINDEXED,
-            root_key UNINDEXED,
-            lane_key UNINDEXED,
-            kind UNINDEXED,
-            stream UNINDEXED,
-            event_date UNINDEXED,
-            title,
-            summary,
-            status,
-            source_ref,
-            source_path,
-            tags,
-            metadata
-        )
-        """
-    )
-    conn.execute(
-        """
-        CREATE TABLE IF NOT EXISTS searchability_audit(
+        CREATE TEMP TABLE IF NOT EXISTS searchability_audit(
             root_key TEXT NOT NULL,
             lane_key TEXT NOT NULL,
             label TEXT NOT NULL,
@@ -833,9 +737,7 @@ def _clear_rows(conn: sqlite3.Connection) -> None:
     conn.execute("DELETE FROM switchboard_task_ledger")
     conn.execute("DELETE FROM timeline_activities")
     conn.execute("DELETE FROM search_documents")
-    conn.execute("DELETE FROM search_documents_fts")
     conn.execute("DELETE FROM searchability_audit")
-    conn.execute("DELETE FROM item_text_fts")
     conn.execute("DELETE FROM item_checks")
     conn.execute("DELETE FROM item_exports")
     conn.execute("DELETE FROM item_events")
@@ -844,6 +746,19 @@ def _clear_rows(conn: sqlite3.Connection) -> None:
     conn.execute("DELETE FROM item_links")
     conn.execute("DELETE FROM item_text")
     conn.execute("DELETE FROM items")
+
+
+def _drop_legacy_projection_tables(conn: sqlite3.Connection) -> None:
+    for name in (
+        "timeline_activities",
+        "search_documents",
+        "search_documents_fts",
+        "searchability_audit",
+        "switchboard_task_ledger",
+    ):
+        conn.execute(f"DROP TABLE IF EXISTS {_quote_identifier(name)}")
+    for suffix in ("config", "content", "data", "docsize", "idx"):
+        conn.execute(f"DROP TABLE IF EXISTS {_quote_identifier(f'search_documents_fts_{suffix}')}")
 
 
 def _insert_meta(conn: sqlite3.Connection, cfg: dict[str, Any]) -> None:
@@ -991,17 +906,6 @@ def _insert_search_documents(conn: sqlite3.Connection) -> None:
         """,
         docs,
     )
-    conn.executemany(
-        """
-        INSERT INTO search_documents_fts(
-            doc_id,root_key,lane_key,kind,stream,event_date,title,summary,status,source_ref,source_path,tags,metadata
-        )
-        VALUES(
-            :doc_id,:root_key,:lane_key,:kind,:stream,:event_date,:title,:summary,:status,:source_ref,:source_path,:tags_text,:metadata_text
-        )
-        """,
-        docs,
-    )
 
 
 def _insert_searchability_audit(conn: sqlite3.Connection) -> None:
@@ -1106,6 +1010,9 @@ def _insert_canonical_from_search_document(conn: sqlite3.Connection, row: dict[s
         ],
     )
     _insert_item_tags(conn, item_id, tags, source_name=str(row.get("source_ref") or "search_documents"))
+    for key, value in metadata.items():
+        if isinstance(value, (str, int, float, bool)) and str(value):
+            _insert_item_tag(conn, item_id, str(key), str(value), "search_documents")
     _insert_item_event(conn, item_id, "captured", happened_at or datetime.now(UTC).isoformat(), "Materialized from Suite search projection")
     _insert_item_export(conn, item_id, "private_search", "private_only", "Private Suite search item")
     _insert_item_export(conn, item_id, "pratikr", "blocked", "Not curated for public website receiver")
@@ -1275,13 +1182,6 @@ def _insert_item_text(
             updated_at=CURRENT_TIMESTAMP
         """,
         (item_id, clean_body, body_preview, search_text, text_policy, "en", word_count),
-    )
-    conn.execute(
-        """
-        INSERT INTO item_text_fts(item_id,item_title,item_summary,body_preview,search_text,tags)
-        VALUES(?,?,?,?,?,?)
-        """,
-        (item_id, title, summary, body_preview, search_text, " ".join(str(tag) for tag in tags if str(tag))),
     )
 
 
@@ -1458,7 +1358,7 @@ def _lane_search_documents(lane_rows: list[dict[str, Any]]) -> list[dict[str, An
 def _palimpsest_activity_search_documents(conn: sqlite3.Connection) -> list[dict[str, Any]]:
     docs = []
     allowed_media_root = (MEETING_EXTRACTOR_ROOT / "library").resolve()
-    for row in all_palimpsest_activities(conn):
+    for row in _timeline_projection_activities(conn):
         stream = str(row.get("stream") or "")
         lane_key = PALIMPSEST_STREAM_LANES.get(stream)
         if not lane_key:
@@ -1535,7 +1435,7 @@ def _palimpsest_activity_search_documents(conn: sqlite3.Connection) -> list[dict
 
 def _palimpsest_calendar_search_documents(conn: sqlite3.Connection) -> list[dict[str, Any]]:
     by_date: dict[str, Counter[str]] = {}
-    for row in all_palimpsest_activities(conn):
+    for row in _timeline_projection_activities(conn):
         event_date = str(row.get("date") or "")
         stream = str(row.get("stream") or "")
         if event_date and stream:
@@ -1564,6 +1464,33 @@ def _palimpsest_calendar_search_documents(conn: sqlite3.Connection) -> list[dict
             )
         )
     return docs
+
+
+def _timeline_projection_activities(conn: sqlite3.Connection) -> list[dict[str, Any]]:
+    rows = list(
+        conn.execute(
+            """
+            SELECT event_date AS date, stream, title, detail, status, source_ref
+                 , event_at, source_path, source_record_id, open_target, external_url, collected_at, tags_json, token_count
+                 , input_token_count, output_token_count, tool_token_count, thinking_token_count, other_token_count, word_count
+                 , model, message_count, is_archived, token_source, source_type, record_kind, role, model_source
+                 , thread_key, agent_kind, agent_nickname, parent_thread_id, input_messages, output_messages
+            FROM timeline_activities
+            ORDER BY event_date
+            """
+        )
+    )
+    out = []
+    for row in rows:
+        item = dict(row)
+        try:
+            item["tags"] = json.loads(item.pop("tags_json") or "[]")
+        except json.JSONDecodeError:
+            item["tags"] = []
+        item["is_archived"] = bool(item.get("is_archived"))
+        item.update(token_sanity_fields(item))
+        out.append(item)
+    return out
 
 
 def _agent_ops_manager_search_documents() -> list[dict[str, Any]]:
@@ -2142,49 +2069,82 @@ def bric_board_payload() -> dict[str, Any]:
 
 def switchboard_task_ledger_payload() -> dict[str, Any]:
     with db_connect() as conn:
-        rows = [dict(row) for row in conn.execute("SELECT * FROM switchboard_task_ledger ORDER BY timestamp DESC, source_path, source_index")]
+        rows = [
+            dict(row)
+            for row in conn.execute(
+                """
+                SELECT i.*, t.body_preview
+                FROM items i
+                LEFT JOIN item_text t ON t.item_id = i.item_id
+                WHERE i.item_type = 'task'
+                ORDER BY i.happened_at DESC, i.source_path, i.source_id
+                """
+            )
+        ]
         source_counts = Counter(row["source_path"] for row in rows)
-        unique_count = len({row["duplicate_key"] for row in rows if row["duplicate_key"]})
+        unique_count = len({row["source_id"] for row in rows if row["source_id"]})
         return {
             "schema_version": "switchboard-task-ledger-projection-v1",
-            "mode": "read_only_lineage_projection",
+            "mode": "canonical_item_projection",
             "row_count": len(rows),
             "unique_count": unique_count,
             "source_count": len(source_counts),
             "sources": [{"path": path, "rows": count} for path, count in sorted(source_counts.items())],
             "rows": [
                 {
-                    "item_id": _stable_item_id("task", row["duplicate_key"] or row["task_row_id"] or row["legacy_task_id"]),
-                    "task_row_id": row["task_row_id"],
-                    "task_id": row["legacy_task_id"],
+                    "item_id": row["item_id"],
+                    "task_row_id": row["source_id"],
+                    "task_id": row["source_id"],
                     "source_path": row["source_path"],
-                    "source_index": row["source_index"],
-                    "service_id": row["service_id"],
-                    "project_root": row["project_root"],
-                    "timestamp": row["timestamp"],
-                    "title": row["title"],
-                    "summary": row["summary"],
-                    "version": row["version"],
-                    "agent": row["agent"],
-                    "tool": row["tool"],
-                    "tags": _json_payload(row["tags_json"], []),
-                    "changed_paths": _json_payload(row["changed_paths_json"], []),
-                    "notes": _json_payload(row["notes_json"], []),
-                    "runtime_services": _json_payload(row["runtime_services_json"], []),
-                    "dependencies": _json_payload(row["dependencies_json"], []),
-                    "cross_dependencies": _json_payload(row["cross_dependencies_json"], []),
+                    "source_index": 0,
+                    "service_id": _str_item_tag(conn, row["item_id"], "service_id"),
+                    "project_root": _str_item_tag(conn, row["item_id"], "project_root"),
+                    "timestamp": row["happened_at"],
+                    "title": row["item_title"],
+                    "summary": row["item_summary"] or row.get("body_preview") or "",
+                    "version": _str_item_tag(conn, row["item_id"], "version"),
+                    "agent": _str_item_tag(conn, row["item_id"], "agent"),
+                    "tool": _str_item_tag(conn, row["item_id"], "tool"),
+                    "tags": [
+                        tag["tag_value"]
+                        for tag in conn.execute(
+                            "SELECT tag_value FROM item_tags WHERE item_id = ? AND tag_key = 'tag' ORDER BY tag_value",
+                            (row["item_id"],),
+                        )
+                    ],
+                    "changed_paths": [],
+                    "notes": [],
+                    "runtime_services": [],
+                    "dependencies": [],
+                    "cross_dependencies": [],
                 }
                 for row in rows
             ],
         }
 
 
+def canonical_stream_counts(conn: sqlite3.Connection) -> dict[str, int]:
+    rows = conn.execute(
+        """
+        SELECT item_type, COUNT(*) AS count
+        FROM items
+        WHERE item_status = 'active'
+        GROUP BY item_type
+        """
+    ).fetchall()
+    by_type = {str(row["item_type"]): int(row["count"] or 0) for row in rows}
+    return {
+        "meeting": by_type.get("meeting", 0),
+        "x": by_type.get("tweet", 0),
+        "ai_chat": by_type.get("agent_session", 0),
+        "timeline": by_type.get("timeline_day", 0),
+        "task": by_type.get("task", 0),
+    }
+
+
 def streams_payload() -> dict[str, Any]:
     with db_connect() as conn:
-        stream_counts = {
-            str(row["stream"]): int(row["count"] or 0)
-            for row in conn.execute("SELECT stream, COUNT(*) AS count FROM timeline_activities GROUP BY stream")
-        }
+        stream_counts = canonical_stream_counts(conn)
         streams = [
             {"key": "meeting", "plain_name": "Meetings", "count": stream_counts.get("meeting", 0), "mode": "dated"},
             {"key": "x", "plain_name": "X posts", "count": stream_counts.get("x", 0), "mode": "dated"},
@@ -2208,10 +2168,7 @@ def palimpsest_fast_home_payload(params: dict[str, list[str]]) -> dict[str, Any]
     actions = action_status_payload().get("actions", [])
     with db_connect() as conn:
         m = meta(conn)
-        stream_counts = {
-            str(row["stream"]): int(row["count"] or 0)
-            for row in conn.execute("SELECT stream, COUNT(*) AS count FROM timeline_activities GROUP BY stream")
-        }
+        stream_counts = canonical_stream_counts(conn)
         streams = [
             {"key": "meeting", "plain_name": "Meetings", "count": stream_counts.get("meeting", 0), "mode": "dated"},
             {"key": "x", "plain_name": "X posts", "count": stream_counts.get("x", 0), "mode": "dated"},
@@ -2249,15 +2206,9 @@ def source_inventory_payload(conn: sqlite3.Connection | None = None) -> list[dic
     assistant_sources = assistant_source_inventory_from_db(conn) if conn is not None else assistant_source_inventory()
     if conn is None:
         with db_connect() as owned_conn:
-            stream_counts = {
-                row["stream"]: int(row["count"] or 0)
-                for row in owned_conn.execute("SELECT stream, COUNT(*) AS count FROM timeline_activities GROUP BY stream")
-            }
+            stream_counts = canonical_stream_counts(owned_conn)
     else:
-        stream_counts = {
-            row["stream"]: int(row["count"] or 0)
-            for row in conn.execute("SELECT stream, COUNT(*) AS count FROM timeline_activities GROUP BY stream")
-        }
+        stream_counts = canonical_stream_counts(conn)
     cards = [
         *assistant_sources,
         {
@@ -2301,18 +2252,26 @@ def source_inventory_payload(conn: sqlite3.Connection | None = None) -> list[dic
 
 
 def assistant_source_inventory_from_db(conn: sqlite3.Connection) -> list[dict[str, Any]]:
-    rows = [
-        dict(row)
-        for row in conn.execute(
-            """
-            SELECT source_type, record_kind, thread_key, message_count, input_messages, output_messages,
-                   token_count, input_token_count, output_token_count, tool_token_count,
-                   thinking_token_count, other_token_count, model
-            FROM timeline_activities
-            WHERE stream = 'ai_chat'
-            """
+    rows = []
+    for item in conn.execute("SELECT item_id FROM items WHERE item_type = 'agent_session'"):
+        item_id = str(item["item_id"])
+        rows.append(
+            {
+                "source_type": _str_item_tag(conn, item_id, "source_type"),
+                "record_kind": _str_item_tag(conn, item_id, "record_kind") or "agent_session",
+                "thread_key": _str_item_tag(conn, item_id, "thread_key"),
+                "message_count": _int_item_tag(conn, item_id, "message_count"),
+                "input_messages": 0,
+                "output_messages": 0,
+                "token_count": _int_item_tag(conn, item_id, "token_count"),
+                "input_token_count": 0,
+                "output_token_count": 0,
+                "tool_token_count": 0,
+                "thinking_token_count": 0,
+                "other_token_count": 0,
+                "model": _str_item_tag(conn, item_id, "model"),
+            }
         )
-    ]
     source_map = {
         "chatgpt_web_export": "ChatGPT web export",
         "claude_web_export": "Claude web export",
@@ -2636,38 +2595,36 @@ def calendar_payload(params: dict[str, list[str]]) -> dict[str, Any]:
 
 def token_stats_payload() -> dict[str, Any]:
     with db_connect() as conn:
-        rows = list(
-            conn.execute(
-                """
-                SELECT event_date, stream,
-                       SUM(token_count) AS tokens,
-                       SUM(input_token_count) AS input_tokens,
-                       SUM(output_token_count) AS output_tokens,
-                       SUM(tool_token_count) AS tool_tokens,
-                       SUM(thinking_token_count) AS thinking_tokens,
-                       SUM(other_token_count) AS other_tokens,
-                       SUM(input_token_count + output_token_count + tool_token_count) AS component_tokens,
-                       SUM(word_count) AS words,
-                       COUNT(*) AS rows
-                FROM timeline_activities
-                WHERE stream = 'ai_chat'
-                GROUP BY event_date, stream
-                ORDER BY event_date
-                """
-            )
-        )
+        rows = []
+        for row in conn.execute(
+            """
+            SELECT substr(i.happened_at, 1, 10) AS event_date, COUNT(*) AS rows, SUM(t.word_count) AS words
+            FROM items i
+            LEFT JOIN item_text t ON t.item_id = i.item_id
+            WHERE i.item_type = 'agent_session'
+            GROUP BY substr(i.happened_at, 1, 10)
+            ORDER BY event_date
+            """
+        ):
+            tokens = 0
+            for item in conn.execute(
+                "SELECT item_id FROM items WHERE item_type = 'agent_session' AND substr(happened_at, 1, 10) = ?",
+                (row["event_date"],),
+            ):
+                tokens += _int_item_tag(conn, str(item["item_id"]), "token_count")
+            rows.append({"event_date": row["event_date"], "stream": "ai_chat", "tokens": tokens, "words": row["words"], "rows": row["rows"]})
         daily = [
             {
                 "date": row["event_date"],
                 "stream": row["stream"],
                 "tokens": int(row["tokens"] or 0),
-                "input_tokens": int(row["input_tokens"] or 0),
-                "output_tokens": int(row["output_tokens"] or 0),
-                "tool_tokens": int(row["tool_tokens"] or 0),
-                "thinking_tokens": int(row["thinking_tokens"] or 0),
-                "other_tokens": int(row["other_tokens"] or 0),
-                "component_tokens": int(row["component_tokens"] or 0),
-                "token_balance": int(row["tokens"] or 0) - int(row["component_tokens"] or 0),
+                "input_tokens": 0,
+                "output_tokens": 0,
+                "tool_tokens": 0,
+                "thinking_tokens": 0,
+                "other_tokens": 0,
+                "component_tokens": 0,
+                "token_balance": int(row["tokens"] or 0),
                 "words": int(row["words"] or 0),
                 "rows": int(row["rows"] or 0),
             }
@@ -3190,25 +3147,10 @@ def _item_search_rows(conn: sqlite3.Connection, query: str, *, item_type: str, l
         terms = _search_terms(query)
         if not terms:
             return []
-        for require_all in (True, False):
-            fts_query = _fts_query(terms, require_all=require_all)
-            sql = f"""
-                SELECT i.*, t.body_preview, t.text_policy, t.word_count, bm25(item_text_fts) AS rank
-                FROM item_text_fts
-                JOIN items i ON i.item_id = item_text_fts.item_id
-                LEFT JOIN item_text t ON t.item_id = i.item_id
-                WHERE item_text_fts MATCH ?
-                  AND {' AND '.join(filters)}
-                ORDER BY rank, CASE WHEN i.happened_at = '' THEN 1 ELSE 0 END, i.happened_at DESC, i.item_id
-                LIMIT ?
-            """
-            try:
-                rows = [dict(row) for row in conn.execute(sql, (fts_query, *values, limit))]
-            except sqlite3.OperationalError:
-                rows = []
-            if rows or not require_all:
-                return rows
-        return []
+        for term in terms:
+            filters.append("(i.item_title LIKE ? OR i.item_summary LIKE ? OR t.search_text LIKE ?)")
+            needle = f"%{term}%"
+            values.extend([needle, needle, needle])
     sql = f"""
         SELECT i.*, t.body_preview, t.text_policy, t.word_count, 0.0 AS rank
         FROM items i
@@ -3285,32 +3227,44 @@ def searchability_payload(params: dict[str, list[str]] | None = None) -> dict[st
     params = params or {}
     root = (params.get("root") or [""])[0].strip()
     with db_connect() as conn:
-        sql = "SELECT * FROM searchability_audit"
-        values: list[Any] = []
-        if root:
-            sql += " WHERE root_key = ?"
-            values.append(root)
-        sql += " ORDER BY CASE root_key WHEN 'palimpsest' THEN 1 WHEN 'agent_ops' THEN 2 ELSE 3 END, rowid"
-        rows = [dict(row) for row in conn.execute(sql, values)]
         audits = []
-        for row in rows:
+        for item in lanes(conn):
+            root_key = item["root_key"]
+            lane_key = item["lane_key"]
+            if root and root_key != root:
+                continue
+            if root_key not in SEARCH_ROOTS:
+                continue
+            fits = _lane_fit(root_key, lane_key)
+            indexed_records = conn.execute(
+                """
+                SELECT COUNT(*)
+                FROM items i
+                WHERE i.item_status = 'active'
+                  AND (
+                    (? = 'palimpsest' AND i.item_type IN ('tweet','meeting','agent_session','timeline_day','readiness_note'))
+                    OR (? = 'agent_ops' AND i.item_type = 'agentops_note')
+                  )
+                """,
+                (root_key, root_key),
+            ).fetchone()[0]
             audits.append(
                 {
-                    "root_key": row["root_key"],
-                    "lane_key": row["lane_key"],
-                    "label": row["label"],
-                    "state": row["state"],
-                    "exposure_state": row["exposure_state"],
-                    "indexed_records": int(row["indexed_records"] or 0),
-                    "searchable_fields": _json_payload(row["searchable_fields_json"], []),
-                    "held_fields": _json_payload(row["held_fields_json"], []),
-                    "media_refs": int(row["media_refs"] or 0),
-                    "calendar_fit": row["calendar_fit"],
-                    "newspaper_fit": row["newspaper_fit"],
-                    "rag_fit": row["rag_fit"],
-                    "freshness": _json_payload(row["freshness_json"], {}),
-                    "tests_status": row["tests_status"],
-                    "notes": row["notes"],
+                    "root_key": root_key,
+                    "lane_key": lane_key,
+                    "label": item["label"],
+                    "state": item["state"],
+                    "exposure_state": item["exposure_state"],
+                    "indexed_records": int(indexed_records or 0),
+                    "searchable_fields": ["item_title", "item_summary", "item_text", "tags"],
+                    "held_fields": _default_held_fields(root_key, lane_key),
+                    "media_refs": 0,
+                    "calendar_fit": fits["calendar_fit"],
+                    "newspaper_fit": fits["newspaper_fit"],
+                    "rag_fit": fits["rag_fit"],
+                    "freshness": item["freshness"],
+                    "tests_status": "canonical_item_projection",
+                    "notes": fits["notes"],
                 }
             )
         counts = {
@@ -3440,61 +3394,151 @@ def _search_rows(
     end: date | None,
     limit: int,
 ) -> list[dict[str, Any]]:
-    filters = []
+    filters = ["i.item_status = 'active'"]
     values: list[Any] = []
     if root:
-        filters.append("d.root_key = ?")
-        values.append(root)
+        root_sql = _root_filter_sql(root)
+        filters.append(root_sql)
+        if "?" in root_sql:
+            values.append(root)
     if lane_key:
-        filters.append("d.lane_key = ?")
-        values.append(lane_key)
+        lane_sql = _lane_filter_sql(lane_key)
+        filters.append(lane_sql)
+        if "?" in lane_sql:
+            values.append(lane_key)
     if stream:
-        filters.append("d.stream = ?")
-        values.append(stream)
+        stream_sql = _stream_filter_sql(stream)
+        filters.append(stream_sql)
+        if "?" in stream_sql:
+            values.append(stream)
     if kind:
-        filters.append("d.kind = ?")
+        filters.append("i.item_type = ?")
         values.append(kind)
     if start:
-        filters.append("d.event_date >= ?")
+        filters.append("substr(i.happened_at, 1, 10) >= ?")
         values.append(start.isoformat())
     if end:
-        filters.append("d.event_date <= ?")
+        filters.append("substr(i.happened_at, 1, 10) <= ?")
         values.append(end.isoformat())
-    where = " AND ".join(filters)
     if query:
         terms = _search_terms(query)
         if not terms:
             return []
-        for require_all in (True, False):
-            fts_query = _fts_query(terms, require_all=require_all)
-            rows = _fts_search_rows(conn, fts_query, where, values, limit)
-            if rows or not require_all:
-                return rows
-        return []
-    sql = "SELECT d.*, 0.0 AS rank FROM search_documents d"
-    if where:
-        sql += f" WHERE {where}"
-    sql += " ORDER BY CASE WHEN d.event_date = '' THEN 1 ELSE 0 END, d.event_date DESC, d.event_at DESC, d.doc_id LIMIT ?"
-    return [dict(row) for row in conn.execute(sql, (*values, limit))]
-
-
-def _fts_search_rows(conn: sqlite3.Connection, fts_query: str, where: str, values: list[Any], limit: int) -> list[dict[str, Any]]:
-    sql = """
-        SELECT d.*, bm25(search_documents_fts) AS rank
-        FROM search_documents_fts
-        JOIN search_documents d ON d.doc_id = search_documents_fts.doc_id
-        WHERE search_documents_fts MATCH ?
+        for term in terms:
+            filters.append("(i.item_title LIKE ? OR i.item_summary LIKE ? OR t.search_text LIKE ?)")
+            needle = f"%{term}%"
+            values.extend([needle, needle, needle])
+    sql = f"""
+        SELECT i.*, t.body_preview, t.search_text, t.text_policy, t.word_count, 0.0 AS rank
+        FROM items i
+        LEFT JOIN item_text t ON t.item_id = i.item_id
+        WHERE {' AND '.join(filters)}
+        ORDER BY CASE WHEN i.happened_at = '' THEN 1 ELSE 0 END, i.happened_at DESC, i.item_id
+        LIMIT ?
     """
-    params: list[Any] = [fts_query]
-    if where:
-        sql += f" AND {where}"
-        params.extend(values)
-    sql += " ORDER BY rank, CASE WHEN d.event_date = '' THEN 1 ELSE 0 END, d.event_date DESC, d.doc_id LIMIT ?"
-    params.append(limit)
-    try:
-        return [dict(row) for row in conn.execute(sql, params)]
-    except sqlite3.OperationalError:
-        return []
+    return [_search_doc_row_from_item(conn, dict(row)) for row in conn.execute(sql, (*values, limit))]
+
+
+def _root_filter_sql(root: str) -> str:
+    if root == "palimpsest":
+        return "i.item_type IN ('tweet','meeting','agent_session','timeline_day','readiness_note')"
+    if root == "agent_ops":
+        return "i.item_type = 'agentops_note'"
+    if root == "switchboard":
+        return "i.item_type = 'task'"
+    return "i.source_name = ?"
+
+
+def _lane_filter_sql(lane_key: str) -> str:
+    if lane_key == "x_scraper":
+        return "i.item_type = 'tweet'"
+    if lane_key == "meeting_transcriber":
+        return "i.item_type = 'meeting'"
+    if lane_key == "ai_chat_ingest":
+        return "i.item_type = 'agent_session'"
+    if lane_key == "dated_timeline":
+        return "i.item_type = 'timeline_day'"
+    if lane_key == "task_ledger":
+        return "i.item_type = 'task'"
+    return "EXISTS (SELECT 1 FROM item_tags tg WHERE tg.item_id = i.item_id AND tg.tag_value = ?)"
+
+
+def _stream_filter_sql(stream: str) -> str:
+    return {
+        "x": "i.item_type = 'tweet'",
+        "meeting": "i.item_type = 'meeting'",
+        "ai_chat": "i.item_type = 'agent_session'",
+        "task": "i.item_type = 'task'",
+    }.get(stream, "i.item_type = ?")
+
+
+def _search_doc_row_from_item(conn: sqlite3.Connection, row: dict[str, Any]) -> dict[str, Any]:
+    root_key, lane_key, stream, kind = _item_projection_keys(str(row["item_type"]))
+    tags = [
+        tag["tag_value"]
+        for tag in conn.execute(
+            "SELECT tag_value FROM item_tags WHERE item_id = ? AND tag_key IN ('tag','service_id','project_root') ORDER BY tag_value",
+            (row["item_id"],),
+        )
+    ]
+    links = {
+        link["link_kind"]: link["target"]
+        for link in conn.execute(
+            "SELECT link_kind,target FROM item_links WHERE item_id = ? ORDER BY link_kind",
+            (row["item_id"],),
+        )
+    }
+    checks = {
+        check["check_name"]: check["check_state"]
+        for check in conn.execute("SELECT check_name,check_state FROM item_checks WHERE item_id = ?", (row["item_id"],))
+    }
+    happened = str(row.get("happened_at") or "")
+    return {
+        "item_id": row["item_id"],
+        "doc_id": row["item_id"],
+        "root_key": root_key,
+        "lane_key": lane_key,
+        "kind": kind,
+        "stream": stream,
+        "event_date": happened[:10] if happened else "",
+        "event_at": happened,
+        "title": row["item_title"],
+        "summary": row["item_summary"] or row.get("body_preview") or "",
+        "status": row["item_status"],
+        "source_ref": row["source_name"],
+        "source_path": row["source_path"],
+        "source_record_id": row["source_id"],
+        "open_target": links.get("open_target") or links.get("source") or "",
+        "external_url": links.get("external_url") or "",
+        "media_refs_json": "[]",
+        "searchable_fields_json": json.dumps(["item_title", "item_summary", "item_text", "tags"], sort_keys=True),
+        "held_fields_json": json.dumps(_held_fields_for_item_type(str(row["item_type"])), sort_keys=True),
+        "tags_json": json.dumps(tags, sort_keys=True),
+        "metadata_json": json.dumps({"checks": checks, "privacy_level": row["privacy_level"]}, sort_keys=True),
+        "rank": float(row.get("rank") or 0.0),
+    }
+
+
+def _item_projection_keys(item_type: str) -> tuple[str, str, str, str]:
+    return {
+        "tweet": ("palimpsest", "x_scraper", "x", "x_activity"),
+        "meeting": ("palimpsest", "meeting_transcriber", "meeting", "meeting_activity"),
+        "agent_session": ("palimpsest", "ai_chat_ingest", "ai_chat", "ai_chat_activity"),
+        "timeline_day": ("palimpsest", "dated_timeline", "timeline", "calendar_day"),
+        "task": ("switchboard", "task_ledger", "task", "task"),
+        "readiness_note": ("palimpsest", "lineage_privacy_health", "", "readiness_note"),
+        "agentops_note": ("agent_ops", "", "", "agentops_note"),
+    }.get(item_type, ("palimpsest", "", "", item_type or "item"))
+
+
+def _held_fields_for_item_type(item_type: str) -> list[str]:
+    return {
+        "tweet": _default_held_fields("palimpsest", "x_scraper"),
+        "meeting": _default_held_fields("palimpsest", "meeting_transcriber"),
+        "agent_session": _default_held_fields("palimpsest", "ai_chat_ingest"),
+        "agentops_note": _default_held_fields("agent_ops", ""),
+        "task": ["raw_task_payloads", "private_notes"],
+    }.get(item_type, ["raw_payloads"])
 
 
 def _search_terms(query: str) -> list[str]:
@@ -3508,7 +3552,7 @@ def _fts_query(terms: list[str], *, require_all: bool) -> str:
 
 def _search_result_from_row(row: dict[str, Any], query: str) -> dict[str, Any]:
     return {
-        "item_id": _canonical_item_id_from_search_doc(row),
+        "item_id": row.get("item_id") or _canonical_item_id_from_search_doc(row),
         "doc_id": row["doc_id"],
         "root_key": row["root_key"],
         "lane_key": row["lane_key"],
@@ -3551,14 +3595,28 @@ def _plain_snippet(text: str, query: str, window: int = 90) -> str:
 
 
 def _latest_search_docs(conn: sqlite3.Connection, root_key: str, lane_key: str, limit: int) -> list[dict[str, Any]]:
-    sql = "SELECT * FROM search_documents WHERE root_key = ?"
-    values: list[Any] = [root_key]
+    filters = ["i.item_status = 'active'"]
+    values: list[Any] = []
+    if root_key:
+        root_sql = _root_filter_sql(root_key)
+        filters.append(root_sql)
+        if "?" in root_sql:
+            values.append(root_key)
     if lane_key:
-        sql += " AND lane_key = ?"
-        values.append(lane_key)
-    sql += " ORDER BY CASE WHEN event_date = '' THEN 1 ELSE 0 END, event_date DESC, event_at DESC, doc_id LIMIT ?"
+        lane_sql = _lane_filter_sql(lane_key)
+        filters.append(lane_sql)
+        if "?" in lane_sql:
+            values.append(lane_key)
+    sql = f"""
+        SELECT i.*, t.body_preview, t.search_text, t.text_policy, t.word_count, 0.0 AS rank
+        FROM items i
+        LEFT JOIN item_text t ON t.item_id = i.item_id
+        WHERE {' AND '.join(filters)}
+        ORDER BY CASE WHEN i.happened_at = '' THEN 1 ELSE 0 END, i.happened_at DESC, i.item_id
+        LIMIT ?
+    """
     values.append(limit)
-    return [dict(row) for row in conn.execute(sql, values)]
+    return [_search_doc_row_from_item(conn, dict(row)) for row in conn.execute(sql, values)]
 
 
 def _newspaper_card(row: dict[str, Any]) -> dict[str, Any]:
@@ -3566,7 +3624,7 @@ def _newspaper_card(row: dict[str, Any]) -> dict[str, Any]:
     title = _newspaper_card_title(row, article_text)
     body_preview = _plain_snippet(article_text or str(row.get("summary") or ""), "", 260)
     return {
-        "item_id": _canonical_item_id_from_search_doc(row),
+        "item_id": row.get("item_id") or _canonical_item_id_from_search_doc(row),
         "doc_id": row["doc_id"],
         "lane_key": row["lane_key"],
         "kind": row["kind"],
@@ -3785,10 +3843,10 @@ def _meeting_breakdown_summary(text: str) -> str:
 def _ai_usage_newspaper_cards(conn: sqlite3.Connection, limit: int) -> list[dict[str, Any]]:
     rows = conn.execute(
         """
-        SELECT event_date, SUM(token_count) AS tokens, SUM(message_count) AS messages, COUNT(*) AS rows
-        FROM timeline_activities
-        WHERE stream = 'ai_chat'
-        GROUP BY event_date
+        SELECT substr(happened_at, 1, 10) AS event_date, COUNT(*) AS rows
+        FROM items
+        WHERE item_type = 'agent_session'
+        GROUP BY substr(happened_at, 1, 10)
         ORDER BY event_date DESC
         LIMIT ?
         """,
@@ -3801,9 +3859,9 @@ def _ai_usage_newspaper_cards(conn: sqlite3.Connection, limit: int) -> list[dict
             "kind": "ai_usage_day",
             "date": row["event_date"],
             "title": f"AI usage on {row['event_date']}",
-            "summary": f"{int(row['rows'] or 0):,} rows · {int(row['messages'] or 0):,} messages · {int(row['tokens'] or 0):,} provider tokens",
+            "summary": f"{int(row['rows'] or 0):,} canonical agent sessions",
             "status": "private metadata only",
-            "source_ref": "timeline_activities",
+            "source_ref": "items",
             "open_target": "",
             "external_url": "",
             "media_refs": [],
@@ -3950,30 +4008,80 @@ def _activity_rows_from_sources(conn: sqlite3.Connection) -> list[dict[str, Any]
 
 
 def all_palimpsest_activities(conn: sqlite3.Connection) -> list[dict[str, Any]]:
-    rows = list(
-        conn.execute(
-            """
-            SELECT event_date AS date, stream, title, detail, status, source_ref
-                 , event_at, source_path, source_record_id, open_target, external_url, collected_at, tags_json, token_count
-                 , input_token_count, output_token_count, tool_token_count, thinking_token_count, other_token_count, word_count
-                 , model, message_count, is_archived, token_source, source_type, record_kind, role, model_source
-                 , thread_key, agent_kind, agent_nickname, parent_thread_id, input_messages, output_messages
-            FROM timeline_activities
-            ORDER BY event_date
-            """
-        )
-    )
     out = []
+    rows = conn.execute(
+        """
+        SELECT i.*, t.body_preview, t.word_count
+        FROM items i
+        LEFT JOIN item_text t ON t.item_id = i.item_id
+        WHERE i.item_type IN ('tweet','meeting','agent_session','timeline_day')
+          AND i.item_status = 'active'
+        ORDER BY i.happened_at
+        """
+    ).fetchall()
     for row in rows:
         item = dict(row)
-        try:
-            item["tags"] = json.loads(item.pop("tags_json") or "[]")
-        except json.JSONDecodeError:
-            item["tags"] = []
-        item["is_archived"] = bool(item.get("is_archived"))
-        item.update(token_sanity_fields(item))
-        out.append(item)
+        root_key, lane_key, stream, kind = _item_projection_keys(str(item["item_type"]))
+        tags = [
+            tag["tag_value"]
+            for tag in conn.execute("SELECT tag_value FROM item_tags WHERE item_id = ? ORDER BY tag_key,tag_value", (item["item_id"],))
+        ]
+        links = {
+            link["link_kind"]: link["target"]
+            for link in conn.execute("SELECT link_kind,target FROM item_links WHERE item_id = ?", (item["item_id"],))
+        }
+        happened = str(item.get("happened_at") or "")
+        activity = {
+            "date": happened[:10] if happened else "",
+            "stream": stream,
+            "title": item["item_title"],
+            "detail": item["item_summary"] or item.get("body_preview") or "",
+            "status": item["item_status"],
+            "source_ref": item["source_name"],
+            "event_at": happened,
+            "source_path": item["source_path"],
+            "source_record_id": item["source_id"],
+            "open_target": links.get("open_target") or links.get("source") or "",
+            "external_url": links.get("external_url") or "",
+            "collected_at": item.get("captured_at") or "",
+            "tags": tags,
+            "token_count": _int_item_tag(conn, item["item_id"], "token_count"),
+            "input_token_count": 0,
+            "output_token_count": 0,
+            "tool_token_count": 0,
+            "thinking_token_count": 0,
+            "other_token_count": 0,
+            "word_count": int(item.get("word_count") or 0),
+            "model": _str_item_tag(conn, item["item_id"], "model"),
+            "message_count": _int_item_tag(conn, item["item_id"], "message_count"),
+            "is_archived": False,
+            "token_source": "",
+            "source_type": item["item_type"],
+            "record_kind": kind,
+            "role": "",
+            "model_source": "",
+            "thread_key": _str_item_tag(conn, item["item_id"], "thread_key"),
+            "agent_kind": _str_item_tag(conn, item["item_id"], "agent_kind") or "main",
+            "agent_nickname": _str_item_tag(conn, item["item_id"], "agent_nickname"),
+            "parent_thread_id": _str_item_tag(conn, item["item_id"], "parent_thread_id"),
+            "input_messages": 0,
+            "output_messages": 0,
+        }
+        activity.update(token_sanity_fields(activity))
+        out.append(activity)
     return out
+
+
+def _str_item_tag(conn: sqlite3.Connection, item_id: str, tag_key: str) -> str:
+    row = conn.execute("SELECT tag_value FROM item_tags WHERE item_id = ? AND tag_key = ? LIMIT 1", (item_id, tag_key)).fetchone()
+    return str(row[0] or "") if row else ""
+
+
+def _int_item_tag(conn: sqlite3.Connection, item_id: str, tag_key: str) -> int:
+    try:
+        return int(_str_item_tag(conn, item_id, tag_key) or 0)
+    except ValueError:
+        return 0
 
 
 def token_sanity_fields(row: dict[str, Any]) -> dict[str, Any]:
@@ -5972,25 +6080,17 @@ def _ai_chat_db_stats(conn: sqlite3.Connection | None = None) -> dict[str, int]:
         conn = db_connect()
         close_conn = True
     try:
-        row = conn.execute(
-            """
-            SELECT COUNT(*) AS rows,
-                   SUM(CASE WHEN record_kind = 'message' THEN 1 ELSE 0 END) AS messages,
-                   SUM(CASE WHEN record_kind = 'token_receipt' OR token_count > 0 THEN 1 ELSE 0 END) AS token_receipts,
-                   SUM(token_count) AS provider_tokens,
-                   COUNT(DISTINCT source_type) AS source_types,
-                   COUNT(DISTINCT thread_key) AS source_sessions
-            FROM timeline_activities
-            WHERE stream = 'ai_chat'
-            """
-        ).fetchone()
+        item_ids = [str(row["item_id"]) for row in conn.execute("SELECT item_id FROM items WHERE item_type = 'agent_session'")]
+        provider_tokens = sum(_int_item_tag(conn, item_id, "token_count") for item_id in item_ids)
+        source_types = {value for item_id in item_ids if (value := _str_item_tag(conn, item_id, "source_type"))}
+        source_sessions = {value for item_id in item_ids if (value := _str_item_tag(conn, item_id, "thread_key"))}
         return {
-            "rows": int(row["rows"] or 0),
-            "messages": int(row["messages"] or 0),
-            "token_receipts": int(row["token_receipts"] or 0),
-            "provider_tokens": int(row["provider_tokens"] or 0),
-            "source_types": int(row["source_types"] or 0),
-            "source_sessions": int(row["source_sessions"] or 0),
+            "rows": len(item_ids),
+            "messages": 0,
+            "token_receipts": sum(1 for item_id in item_ids if _int_item_tag(conn, item_id, "token_count")),
+            "provider_tokens": provider_tokens,
+            "source_types": len(source_types),
+            "source_sessions": len(source_sessions),
         }
     finally:
         if close_conn:

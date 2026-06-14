@@ -349,10 +349,11 @@ I made the modules reviewable so a Pro agent can check one commit at a time inst
 
 The first backend build implements the spine instead of leaving this as planning only.
 
-Built in this commit:
+Built in the backend reset commits:
 
 - canonical tables and views in `runtime/services/suite_read_api.py`
 - deterministic canonical rebuild during the existing DB materialization flow
+- old projection names are temp scratch tables during rebuild only, not persisted product tables
 - canonical backfill from `search_documents`, `switchboard_task_ledger`, and `searchability_audit`
 - `/api/items`
 - `/api/search/items`
@@ -360,16 +361,18 @@ Built in this commit:
 - `item_id`, `body_preview`, `source_label`, and privacy/rating fields on existing newspaper cards
 - `item_id` traceability on existing Switchboard task-ledger rows
 - default `pratikr` export blocks for all generated canonical items
+- no persisted `search_documents_fts` or `item_text_fts` shadow-table clutter
 
 Backend reasoning:
 
 - I used the existing Suite read API materializer as the build point because it already owns local SQLite projection rebuilds.
 - I did not create a separate service, database, or UI path.
-- I did not delete old projection tables. They remain source adapters and compatibility surfaces.
+- I removed old projection tables from the persisted main DB. They exist only as temporary adapter tables during a rebuild.
 - I made canonical tables rebuildable so stale generated rows do not accumulate.
 - I kept `item_text` separate from `items` so private readable bodies can be searched and audited without widening the identity row.
 - I added export rows with `pratikr` blocked by default so the receiver path exists without leaking private provider data.
 - I kept existing UI routes stable and added backend fields under existing payloads.
+- I removed the stale generated discovery DB artifact because it preserved the old DBeaver diagram and was not source truth.
 
 Verification run:
 
@@ -411,3 +414,9 @@ UI lock status:
 - No UI files changed.
 - Existing backend routes still respond.
 - Existing route payloads were only extended with canonical trace fields.
+
+Persisted main DB schema after rebuild:
+
+- Tables: `items`, `item_text`, `item_links`, `item_tags`, `item_relations`, `item_events`, `item_exports`, `item_checks`, plus runtime/config tables `meta`, `lanes`, `payloads`, `code_metrics`, and `uptime_samples`.
+- Views: `v_items_join_map`, `v_item_relations_readable`, `v_newspaper_ready_items`, `v_export_gate`.
+- Not persisted: `timeline_activities`, `search_documents`, `switchboard_task_ledger`, `searchability_audit`, `search_documents_fts`, X raw tables, discovery relationship scratch tables, and FTS shadow tables.
