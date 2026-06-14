@@ -157,6 +157,9 @@ def rows_as_activities(index_root: Path = DEFAULT_INDEX_ROOT, *, limit: int | No
                 "role": row["role"],
                 "model_source": row["model_source"],
                 "thread_key": str(row.get("thread_key") or ""),
+                "agent_kind": str(row.get("agent_kind") or "main"),
+                "agent_nickname": str(row.get("agent_nickname") or ""),
+                "parent_thread_id": str(row.get("parent_thread_id") or ""),
                 "input_messages": int(row.get("input_messages") or 0),
                 "output_messages": int(row.get("output_messages") or 0),
             }

@@ -202,6 +202,9 @@ def _db_is_stale(db_path: Path, cfg: dict[str, Any]) -> bool:
             "role",
             "model_source",
             "thread_key",
+            "agent_kind",
+            "agent_nickname",
+            "parent_thread_id",
             "input_messages",
             "output_messages",
         },
@@ -366,6 +369,9 @@ def _create_schema(conn: sqlite3.Connection) -> None:
             role TEXT NOT NULL DEFAULT '',
             model_source TEXT NOT NULL DEFAULT '',
             thread_key TEXT NOT NULL DEFAULT '',
+            agent_kind TEXT NOT NULL DEFAULT 'main',
+            agent_nickname TEXT NOT NULL DEFAULT '',
+            parent_thread_id TEXT NOT NULL DEFAULT '',
             input_messages INTEGER NOT NULL DEFAULT 0,
             output_messages INTEGER NOT NULL DEFAULT 0
         )
@@ -398,6 +404,9 @@ def _create_schema(conn: sqlite3.Connection) -> None:
             "role": "TEXT NOT NULL DEFAULT ''",
             "model_source": "TEXT NOT NULL DEFAULT ''",
             "thread_key": "TEXT NOT NULL DEFAULT ''",
+            "agent_kind": "TEXT NOT NULL DEFAULT 'main'",
+            "agent_nickname": "TEXT NOT NULL DEFAULT ''",
+            "parent_thread_id": "TEXT NOT NULL DEFAULT ''",
             "input_messages": "INTEGER NOT NULL DEFAULT 0",
             "output_messages": "INTEGER NOT NULL DEFAULT 0",
         },
@@ -666,14 +675,14 @@ def _insert_timeline_activities(conn: sqlite3.Connection) -> None:
             source_record_id,open_target,external_url,collected_at,tags_json,token_count,
             input_token_count,output_token_count,tool_token_count,thinking_token_count,other_token_count,word_count,
             model,message_count,is_archived,token_source,source_type
-            ,record_kind,role,model_source,thread_key,input_messages,output_messages
+            ,record_kind,role,model_source,thread_key,agent_kind,agent_nickname,parent_thread_id,input_messages,output_messages
         )
         VALUES(
             :date,:event_at,:stream,:title,:detail,:status,:source_ref,:source_path,
             :source_record_id,:open_target,:external_url,:collected_at,:tags_json,:token_count,
             :input_token_count,:output_token_count,:tool_token_count,:thinking_token_count,:other_token_count,:word_count,
             :model,:message_count,:is_archived,:token_source,:source_type
-            ,:record_kind,:role,:model_source,:thread_key,:input_messages,:output_messages
+            ,:record_kind,:role,:model_source,:thread_key,:agent_kind,:agent_nickname,:parent_thread_id,:input_messages,:output_messages
         )
         """,
         rows,
@@ -3121,6 +3130,9 @@ def _activity_rows_from_sources(conn: sqlite3.Connection) -> list[dict[str, Any]
                 "role": str(row.get("role") or "")[:80],
                 "model_source": str(row.get("model_source") or "")[:120],
                 "thread_key": str(row.get("thread_key") or "")[:160],
+                "agent_kind": str(row.get("agent_kind") or "main")[:40],
+                "agent_nickname": str(row.get("agent_nickname") or "")[:120],
+                "parent_thread_id": str(row.get("parent_thread_id") or "")[:160],
                 "input_messages": int(row.get("input_messages") or 0),
                 "output_messages": int(row.get("output_messages") or 0),
                 **token_fields,
@@ -3137,7 +3149,7 @@ def all_palimpsest_activities(conn: sqlite3.Connection) -> list[dict[str, Any]]:
                  , event_at, source_path, source_record_id, open_target, external_url, collected_at, tags_json, token_count
                  , input_token_count, output_token_count, tool_token_count, thinking_token_count, other_token_count, word_count
                  , model, message_count, is_archived, token_source, source_type, record_kind, role, model_source
-                 , thread_key, input_messages, output_messages
+                 , thread_key, agent_kind, agent_nickname, parent_thread_id, input_messages, output_messages
             FROM timeline_activities
             ORDER BY event_date
             """

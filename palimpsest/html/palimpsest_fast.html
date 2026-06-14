@@ -283,7 +283,7 @@ function daySummaryTabs(rows, dateLabel, minYear, maxYear){
     [scopeName, dateLabel],
     ["Years", minYear && maxYear ? `${minYear} - ${maxYear}` : "-"],
     ["Meetings", countType(rows,"meeting")],
-    ["Chats", countType(rows,"ai_chat")],
+    ["Agents", countType(rows,"ai_chat")],
     ["Posts", countType(rows,"x")],
   ].map(([k,v])=>`<div class="summary-tab"><b>${esc(v)}</b><span>${esc(k)}</span></div>`).join("");
 }
@@ -298,12 +298,15 @@ function yearBlock(year, rows){
     <div class="type-cards">${cards}</div>
   </div>`;
 }
-function chatUnitCount(rows){const keys=new Set(rows.map(r=>r.thread_key||r.source_record_id).filter(Boolean)); return keys.size || rows.length}
+function chatKey(row){return row.thread_key||row.source_record_id||""}
 function activeChatCount(rows){
-  const buckets={};
-  rows.forEach(r=>{const key=r.thread_key||r.source_record_id||"unknown"; const b=(buckets[key] ||= {messages:0, conversations:0}); if(r.record_kind==="message"||r.role)b.messages++; if(r.record_kind==="conversation")b.conversations++;});
-  const active=Object.values(buckets).filter(b=>b.conversations || b.messages>=20).length;
-  return active || chatUnitCount(rows);
+  return agentCounts(rows).total || rows.length;
+}
+function agentCounts(rows){
+  const agents={};
+  rows.forEach(r=>{const key=chatKey(r); if(!key)return; const kind=r.agent_kind==="subagent"?"subagent":"main"; agents[key]=kind;});
+  const kinds=Object.values(agents);
+  return {main:kinds.filter(k=>k==="main").length, subagent:kinds.filter(k=>k==="subagent").length, total:kinds.length};
 }
 function typeCount(rows, stream){const scoped=rows.filter(r=>r.stream===stream); return stream==="ai_chat" ? activeChatCount(scoped) : scoped.length}
 function countType(rows, stream){return typeCount(rows, stream).toLocaleString()}
@@ -321,14 +324,14 @@ function streamSummary(stream, rows){
   if(!rows.length) return "No activity for this date.";
   if(stream==="meeting") return `${rows.length} extracted meeting${rows.length===1?"":"s"} with video/transcript artifacts.`;
   if(stream==="x") return `${rows.length} collected post/comment event${rows.length===1?"":"s"}.`;
-  const activeChats = activeChatCount(rows);
+  const agents = agentCounts(rows);
   const conversations = rows.filter(r=>r.record_kind==="conversation").length;
   const messages = rows.filter(r=>r.record_kind==="message" || r.role).length;
   const tokenReceipts = rows.filter(r=>r.record_kind==="token_receipt" || Number(r.token_count||0)>0).length;
   const tokens = rows.reduce((sum,r)=>sum+Number(r.token_count||0),0);
-  if(tokens) return `${activeChats.toLocaleString()} active chat${activeChats===1?"":"s"}, ${messages.toLocaleString()} messages, ${tokenReceipts.toLocaleString()} token receipts, ${tokens.toLocaleString()} provider tokens.`;
+  if(tokens) return `${agents.main.toLocaleString()} main agent${agents.main===1?"":"s"}, ${agents.subagent.toLocaleString()} subagent${agents.subagent===1?"":"s"}, ${messages.toLocaleString()} messages, ${tokenReceipts.toLocaleString()} token receipts, ${tokens.toLocaleString()} provider tokens.`;
   if(conversations) return `${conversations.toLocaleString()} exported conversation${conversations===1?"":"s"}, ${rows.reduce((sum,r)=>sum+Number(r.message_count||0),0).toLocaleString()} messages; token receipts unavailable.`;
-  return `${activeChats.toLocaleString()} active chat${activeChats===1?"":"s"}; token receipts unavailable.`;
+  return `${agents.main.toLocaleString()} main agent${agents.main===1?"":"s"}, ${agents.subagent.toLocaleString()} subagent${agents.subagent===1?"":"s"}; token receipts unavailable.`;
 }
 function bindTypeCards(){
   document.querySelectorAll("[data-stream][data-year]").forEach(b=>b.onclick=()=>openStreamViewer(b.dataset.stream,b.dataset.year,b.dataset.md));
@@ -408,7 +411,7 @@ async function toolPayload(t){try{return await json(`/api/palimpsest/tool/${t}`)
 function metricGrid(metrics){return `<div class="grid4">${(metrics||[]).map(m=>`<div class="metric"><b>${esc(m.value)}</b><span>${esc(m.label)}</span></div>`).join("")}</div>`}
 async function renderToolAi(){
   const p=await toolPayload("aichat");
-  $("toolBody").innerHTML=`<div class="card card-pad"><h2>💬 AI Chat Sync</h2><p class="muted">ChatGPT / Claude content stays private. Pull stats show what the sync actually found and wrote.</p>${metricGrid(p.metrics)}${aiPullStats(p.pull_stats)}<div class="seg" style="margin-top:12px"><button id="localPull" class="primary">Local pull</button><button disabled>.47 pull 🔒</button></div><div style="margin-top:12px"><input id="exportRoot" placeholder="/path/to/specific ChatGPT or Claude export" style="width:70%"><button id="pullExport">Pull source root</button></div></div>${drillViewer("ai_chat")}${actionHistory("aichat")}`;
+  $("toolBody").innerHTML=`<div class="card card-pad"><h2>💬 AI Chat Sync</h2><p class="muted">ChatGPT / Claude content stays private. Pull stats show what the sync actually found and wrote.</p>${metricGrid(p.metrics)}${aiPullStats(p.pull_stats)}<div class="seg" style="margin-top:12px"><button id="localPull" class="primary">Local pull</button><button disabled>.47 pull 🔒</button></div><div style="margin-top:12px"><input id="exportRoot" placeholder="/path/to/specific ChatGPT or Claude export" style="width:70%"><button id="pullExport">Pull source root</button></div></div>${actionHistory("aichat")}`;
   $("localPull").onclick=()=>post("/api/palimpsest/actions/aichat/local-pull",{}).then(loadActions).then(renderToolAi);
   $("pullExport").onclick=()=>{const path=$("exportRoot").value.trim(); if(path) post("/api/palimpsest/actions/aichat/add-export-root",{path}).then(loadActions).then(renderToolAi)};
 }
@@ -606,7 +609,7 @@ function sourceCard(r){
 function aiGroup(r){const t=r.source_type||""; if(t.startsWith("codex"))return"Codex local"; if(t.startsWith("claude_code")||t.startsWith("claude_desktop"))return"Claude local"; if(t==="chatgpt_web_export")return"ChatGPT web export"; if(t==="claude_web_export")return"Claude web export"; return"Unmapped assistant source"}
 function aiSummary(rows){const counts={}; rows.forEach(r=>counts[aiGroup(r)]=(counts[aiGroup(r)]||0)+1); const tokens=rows.reduce((a,r)=>a+Number(r.token_count||0),0); return `<div class="grid3"><div class="metric"><b>${rows.length.toLocaleString()}</b><span>sync rows</span></div><div class="metric"><b>${tokens.toLocaleString()}</b><span>provider tokens</span></div><div class="metric"><b>${Object.keys(counts).length}</b><span>sources</span></div></div><table><tbody>${Object.entries(counts).map(([k,v])=>`<tr><td>${esc(k)}</td><td>${v.toLocaleString()} rows</td></tr>`).join("")}</tbody></table>`}
 function group(rows,key){return rows.reduce((a,r)=>((a[r[key]||"unknown"]??=[]).push(r),a),{})}
-function label(k){return ({meeting:"Meetings",x:"Posts",ai_chat:"Chats"})[k]||k}
+function label(k){return ({meeting:"Meetings",x:"Posts",ai_chat:"Agents"})[k]||k}
 
 document.querySelectorAll(".nav button").forEach(b=>b.onclick=()=>{st.page=b.dataset.page;st.drill=null;render()});
 $("globalSearch").oninput=render;

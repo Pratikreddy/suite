@@ -22,8 +22,10 @@ def codex_local_rows(root: Path, *, timezone_name: str = DEFAULT_TIMEZONE) -> li
         raise AssistantUsageError(f"missing Codex sessions root: {root}")
     rows: list[dict[str, Any]] = []
     for path in sorted(root.rglob("*.jsonl")):
+        file_rows = list(_iter_jsonl(path))
+        session_meta = _codex_session_meta(file_rows)
         current_model = ""
-        for index, row in enumerate(_iter_jsonl(path)):
+        for index, row in enumerate(file_rows):
             payload = row.get("payload") if isinstance(row.get("payload"), Mapping) else {}
             if row.get("type") == "turn_context" and isinstance(payload, Mapping):
                 current_model = _model_from_mapping(payload) or current_model
@@ -51,6 +53,9 @@ def codex_local_rows(root: Path, *, timezone_name: str = DEFAULT_TIMEZONE) -> li
                         model_source="codex_turn_context" if current_model else "",
                         token_breakdown=usage_from_provider(usage),
                         thread_key=str(path),
+                        agent_kind=session_meta["agent_kind"],
+                        agent_nickname=session_meta["agent_nickname"],
+                        parent_thread_id=session_meta["parent_thread_id"],
                         timezone_name=timezone_name,
                         event_id_parts=(str(index),),
                     )
@@ -78,6 +83,9 @@ def codex_local_rows(root: Path, *, timezone_name: str = DEFAULT_TIMEZONE) -> li
                     input_messages=1 if role == "user" else 0,
                     output_messages=1 if role == "assistant" else 0,
                     thread_key=str(path),
+                    agent_kind=session_meta["agent_kind"],
+                    agent_nickname=session_meta["agent_nickname"],
+                    parent_thread_id=session_meta["parent_thread_id"],
                     token_breakdown=TokenBreakdown(),
                     timezone_name=timezone_name,
                     event_id_parts=(str(index),),
@@ -91,7 +99,9 @@ def claude_local_rows(root: Path, *, timezone_name: str = DEFAULT_TIMEZONE) -> l
         raise AssistantUsageError(f"missing Claude projects root: {root}")
     rows: list[dict[str, Any]] = []
     for path in sorted(root.rglob("*.jsonl")):
-        for index, row in enumerate(_iter_jsonl(path)):
+        file_rows = list(_iter_jsonl(path))
+        file_meta = _claude_file_agent_meta(path, file_rows)
+        for index, row in enumerate(file_rows):
             message = row.get("message") if isinstance(row.get("message"), Mapping) else {}
             role = str(message.get("role") or row.get("type") or row.get("role") or "")
             if role not in {"user", "assistant"}:
@@ -114,6 +124,9 @@ def claude_local_rows(root: Path, *, timezone_name: str = DEFAULT_TIMEZONE) -> l
                     input_messages=1 if role == "user" else 0,
                     output_messages=1 if role == "assistant" else 0,
                     thread_key=str(path),
+                    agent_kind="subagent" if file_meta["is_subagent"] or bool(row.get("isSidechain")) else "main",
+                    agent_nickname=file_meta["agent_nickname"],
+                    parent_thread_id=str(row.get("parentUuid") or file_meta["parent_thread_id"] or ""),
                     token_breakdown=usage_from_provider(usage, synthesize_total=True),
                     timezone_name=timezone_name,
                     event_id_parts=(str(index),),
@@ -324,6 +337,37 @@ def _model_from_mapping(value: Any) -> str:
         if value.get(key):
             return str(value[key]).strip()
     return ""
+
+
+def _codex_session_meta(rows: list[Mapping[str, Any]]) -> dict[str, str]:
+    for row in rows:
+        if row.get("type") != "session_meta":
+            continue
+        payload = row.get("payload") if isinstance(row.get("payload"), Mapping) else {}
+        source = payload.get("source") if isinstance(payload.get("source"), Mapping) else {}
+        is_subagent = payload.get("thread_source") == "subagent" or "subagent" in source
+        return {
+            "agent_kind": "subagent" if is_subagent else "main",
+            "agent_nickname": str(payload.get("agent_nickname") or ""),
+            "parent_thread_id": str(payload.get("parent_thread_id") or ""),
+        }
+    return {"agent_kind": "main", "agent_nickname": "", "parent_thread_id": ""}
+
+
+def _claude_file_agent_meta(path: Path, rows: list[Mapping[str, Any]]) -> dict[str, Any]:
+    is_subagent = "local-agent-mode-sessions" in path.as_posix()
+    agent_nickname = ""
+    parent_thread_id = ""
+    for row in rows[:100]:
+        if row.get("isSidechain"):
+            is_subagent = True
+        if row.get("parentUuid") and not parent_thread_id:
+            parent_thread_id = str(row.get("parentUuid") or "")
+        if row.get("type") == "agent-name" and row.get("agentName"):
+            agent_nickname = str(row.get("agentName") or "")
+        if row.get("type") == "custom-title" and not agent_nickname and row.get("customTitle"):
+            agent_nickname = str(row.get("customTitle") or "")
+    return {"is_subagent": is_subagent, "agent_nickname": agent_nickname[:120], "parent_thread_id": parent_thread_id[:120]}
 
 
 def _iter_jsonl(path: Path) -> Iterable[dict[str, Any]]:

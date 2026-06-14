@@ -138,6 +138,9 @@ def make_usage_row(
     input_messages: int = 0,
     output_messages: int = 0,
     thread_key: str = "",
+    agent_kind: str = "main",
+    agent_nickname: str = "",
+    parent_thread_id: str = "",
     token_breakdown: TokenBreakdown | None = None,
     timezone_name: str = DEFAULT_TIMEZONE,
     event_id_parts: tuple[str, ...] = (),
@@ -178,6 +181,9 @@ def make_usage_row(
         "input_messages": int(input_messages or 0),
         "output_messages": int(output_messages or 0),
         "thread_key": f"thread:{sha256_text(thread_key)[:24]}" if thread_key else "",
+        "agent_kind": agent_kind if agent_kind in {"main", "subagent"} else "main",
+        "agent_nickname": str(agent_nickname or "")[:120],
+        "parent_thread_id": str(parent_thread_id or "")[:120],
         "provider_total_reported": tokens.provider_total_reported,
     }
     validate_usage_row(row)
