@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import calendar as cal
+import hashlib
 import html
 import json
 import os
@@ -158,6 +159,7 @@ def ensure_database() -> None:
             _insert_switchboard_task_ledger(conn)
             _insert_search_documents(conn)
             _insert_searchability_audit(conn)
+            _insert_canonical_items(conn)
         DB_FRESHNESS_CACHE["checked_at"] = time.monotonic()
 
 
@@ -173,6 +175,32 @@ def _db_is_stale(db_path: Path, cfg: dict[str, Any]) -> bool:
         or _db_missing_table(db_path, "search_documents_fts")
         or _db_missing_table(db_path, "searchability_audit")
         or _db_missing_table(db_path, "switchboard_task_ledger")
+        or _db_missing_table(db_path, "items")
+        or _db_missing_table(db_path, "item_text")
+        or _db_missing_table(db_path, "item_links")
+        or _db_missing_table(db_path, "item_tags")
+        or _db_missing_table(db_path, "item_relations")
+        or _db_missing_table(db_path, "item_events")
+        or _db_missing_table(db_path, "item_exports")
+        or _db_missing_table(db_path, "item_checks")
+        or _db_missing_table(db_path, "item_text_fts")
+    ):
+        return True
+    if _db_missing_columns(
+        db_path,
+        "items",
+        {
+            "item_id",
+            "item_type",
+            "item_title",
+            "item_summary",
+            "item_status",
+            "source_name",
+            "source_table",
+            "source_id",
+            "privacy_level",
+            "content_hash",
+        },
     ):
         return True
     if _db_missing_columns(
@@ -272,7 +300,255 @@ def _db_missing_columns(db_path: Path, table: str, columns: set[str]) -> bool:
         return True
 
 
+def _create_canonical_schema(conn: sqlite3.Connection) -> None:
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS items(
+            item_id TEXT PRIMARY KEY,
+            item_type TEXT NOT NULL,
+            item_title TEXT NOT NULL,
+            item_summary TEXT NOT NULL DEFAULT '',
+            item_status TEXT NOT NULL DEFAULT 'active',
+            source_name TEXT NOT NULL,
+            source_table TEXT NOT NULL DEFAULT '',
+            source_id TEXT NOT NULL DEFAULT '',
+            source_path TEXT NOT NULL DEFAULT '',
+            happened_at TEXT NOT NULL DEFAULT '',
+            captured_at TEXT NOT NULL DEFAULT '',
+            privacy_level TEXT NOT NULL DEFAULT 'private',
+            node_id TEXT NOT NULL DEFAULT 'suite-v1-local-manager',
+            content_hash TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            CHECK (item_type <> ''),
+            CHECK (item_title <> ''),
+            CHECK (privacy_level IN ('private', 'internal', 'public_safe'))
+        )
+        """
+    )
+    conn.execute(
+        """
+        CREATE UNIQUE INDEX IF NOT EXISTS ux_items_source
+        ON items(source_name, source_table, source_id)
+        """
+    )
+    conn.execute("CREATE INDEX IF NOT EXISTS ix_items_type_time ON items(item_type, happened_at DESC)")
+    conn.execute("CREATE INDEX IF NOT EXISTS ix_items_privacy ON items(privacy_level, item_status)")
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS item_text(
+            item_id TEXT PRIMARY KEY,
+            body_text TEXT NOT NULL DEFAULT '',
+            body_preview TEXT NOT NULL DEFAULT '',
+            search_text TEXT NOT NULL DEFAULT '',
+            text_policy TEXT NOT NULL DEFAULT 'private_summary',
+            language TEXT NOT NULL DEFAULT 'en',
+            word_count INTEGER NOT NULL DEFAULT 0,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY(item_id) REFERENCES items(item_id) ON DELETE CASCADE,
+            CHECK (text_policy IN ('private_summary', 'private_full_text', 'public_safe_summary', 'blocked'))
+        )
+        """
+    )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS item_links(
+            link_id TEXT PRIMARY KEY,
+            item_id TEXT NOT NULL,
+            link_kind TEXT NOT NULL,
+            label TEXT NOT NULL DEFAULT '',
+            target TEXT NOT NULL,
+            is_openable INTEGER NOT NULL DEFAULT 0,
+            is_private INTEGER NOT NULL DEFAULT 1,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY(item_id) REFERENCES items(item_id) ON DELETE CASCADE,
+            CHECK (link_kind IN ('source', 'open_target', 'external_url', 'file', 'media', 'repo', 'github', 'website'))
+        )
+        """
+    )
+    conn.execute(
+        """
+        CREATE UNIQUE INDEX IF NOT EXISTS ux_item_links_unique_target
+        ON item_links(item_id, link_kind, target)
+        """
+    )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS item_tags(
+            item_id TEXT NOT NULL,
+            tag_key TEXT NOT NULL,
+            tag_value TEXT NOT NULL,
+            source_name TEXT NOT NULL DEFAULT 'system',
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY(item_id, tag_key, tag_value),
+            FOREIGN KEY(item_id) REFERENCES items(item_id) ON DELETE CASCADE
+        )
+        """
+    )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS item_relations(
+            parent_item_id TEXT NOT NULL,
+            child_item_id TEXT NOT NULL,
+            relation_type TEXT NOT NULL,
+            relation_note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY(parent_item_id, child_item_id, relation_type),
+            FOREIGN KEY(parent_item_id) REFERENCES items(item_id) ON DELETE CASCADE,
+            FOREIGN KEY(child_item_id) REFERENCES items(item_id) ON DELETE CASCADE,
+            CHECK (relation_type IN ('belongs_to', 'mentions', 'depends_on', 'used_by', 'same_source_as', 'derived_from', 'exported_as', 'agent_worked_on', 'task_for_project', 'task_for_company', 'comment_on_post', 'summary_of'))
+        )
+        """
+    )
+    conn.execute("CREATE INDEX IF NOT EXISTS ix_item_relations_child ON item_relations(child_item_id, relation_type)")
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS item_events(
+            event_id TEXT PRIMARY KEY,
+            item_id TEXT NOT NULL,
+            event_type TEXT NOT NULL,
+            event_at TEXT NOT NULL,
+            event_note TEXT NOT NULL DEFAULT '',
+            actor TEXT NOT NULL DEFAULT 'system',
+            node_id TEXT NOT NULL DEFAULT 'suite-v1-local-manager',
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY(item_id) REFERENCES items(item_id) ON DELETE CASCADE,
+            CHECK (event_type IN ('captured', 'updated', 'annotated', 'rated', 'displayed', 'exported', 'blocked', 'verified'))
+        )
+        """
+    )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS item_exports(
+            export_id TEXT PRIMARY KEY,
+            item_id TEXT NOT NULL,
+            target_name TEXT NOT NULL,
+            export_state TEXT NOT NULL DEFAULT 'blocked',
+            export_reason TEXT NOT NULL DEFAULT '',
+            exported_payload_json TEXT NOT NULL DEFAULT '{}',
+            exported_at TEXT NOT NULL DEFAULT '',
+            reviewed_by TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY(item_id) REFERENCES items(item_id) ON DELETE CASCADE,
+            CHECK (target_name IN ('pratikr', 'local_newspaper', 'private_search', 'backup')),
+            CHECK (export_state IN ('blocked', 'private_only', 'ready', 'exported'))
+        )
+        """
+    )
+    conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS ux_item_exports_target ON item_exports(item_id, target_name)")
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS item_checks(
+            item_id TEXT NOT NULL,
+            check_name TEXT NOT NULL,
+            check_state TEXT NOT NULL,
+            check_note TEXT NOT NULL DEFAULT '',
+            checked_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY(item_id, check_name),
+            FOREIGN KEY(item_id) REFERENCES items(item_id) ON DELETE CASCADE,
+            CHECK (check_state IN ('pass', 'fail', 'warn', 'unknown'))
+        )
+        """
+    )
+    conn.execute(
+        """
+        CREATE VIRTUAL TABLE IF NOT EXISTS item_text_fts USING fts5(
+            item_id UNINDEXED,
+            item_title,
+            item_summary,
+            body_preview,
+            search_text,
+            tags
+        )
+        """
+    )
+    _create_canonical_views(conn)
+
+
+def _create_canonical_views(conn: sqlite3.Connection) -> None:
+    conn.execute(
+        """
+        CREATE VIEW IF NOT EXISTS v_items_join_map AS
+        SELECT
+            i.item_id,
+            i.item_type,
+            i.item_title,
+            i.item_summary,
+            i.source_name,
+            i.source_table,
+            i.source_id,
+            i.happened_at,
+            i.privacy_level,
+            t.body_preview,
+            COUNT(DISTINCT l.link_id) AS link_count,
+            COUNT(DISTINCT e.event_id) AS event_count,
+            COUNT(DISTINCT r.child_item_id) AS child_count
+        FROM items i
+        LEFT JOIN item_text t ON t.item_id = i.item_id
+        LEFT JOIN item_links l ON l.item_id = i.item_id
+        LEFT JOIN item_events e ON e.item_id = i.item_id
+        LEFT JOIN item_relations r ON r.parent_item_id = i.item_id
+        GROUP BY i.item_id
+        """
+    )
+    conn.execute(
+        """
+        CREATE VIEW IF NOT EXISTS v_item_relations_readable AS
+        SELECT
+            p.item_id AS parent_item_id,
+            p.item_title AS parent_title,
+            p.item_type AS parent_type,
+            r.relation_type,
+            c.item_id AS child_item_id,
+            c.item_title AS child_title,
+            c.item_type AS child_type,
+            r.relation_note
+        FROM item_relations r
+        JOIN items p ON p.item_id = r.parent_item_id
+        JOIN items c ON c.item_id = r.child_item_id
+        """
+    )
+    conn.execute(
+        """
+        CREATE VIEW IF NOT EXISTS v_newspaper_ready_items AS
+        SELECT
+            i.item_id,
+            i.item_type,
+            i.item_title AS title,
+            i.item_summary AS summary,
+            t.body_preview,
+            i.happened_at,
+            i.source_name,
+            i.privacy_level,
+            COALESCE(MAX(CASE WHEN c.check_name = 'newspaper_quality' THEN c.check_state END), 'unknown') AS newspaper_quality,
+            COALESCE(MAX(CASE WHEN c.check_name = 'export_safety' THEN c.check_state END), 'unknown') AS export_safety
+        FROM items i
+        LEFT JOIN item_text t ON t.item_id = i.item_id
+        LEFT JOIN item_checks c ON c.item_id = i.item_id
+        WHERE i.item_status = 'active'
+        GROUP BY i.item_id
+        """
+    )
+    conn.execute(
+        """
+        CREATE VIEW IF NOT EXISTS v_export_gate AS
+        SELECT
+            i.item_id,
+            i.item_type,
+            i.item_title,
+            i.privacy_level,
+            e.target_name,
+            e.export_state,
+            e.export_reason,
+            e.exported_at
+        FROM items i
+        JOIN item_exports e ON e.item_id = i.item_id
+        """
+    )
+
+
 def _create_schema(conn: sqlite3.Connection) -> None:
+    _create_canonical_schema(conn)
     conn.execute("CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT NOT NULL)")
     conn.execute(
         """
@@ -559,6 +835,15 @@ def _clear_rows(conn: sqlite3.Connection) -> None:
     conn.execute("DELETE FROM search_documents")
     conn.execute("DELETE FROM search_documents_fts")
     conn.execute("DELETE FROM searchability_audit")
+    conn.execute("DELETE FROM item_text_fts")
+    conn.execute("DELETE FROM item_checks")
+    conn.execute("DELETE FROM item_exports")
+    conn.execute("DELETE FROM item_events")
+    conn.execute("DELETE FROM item_relations")
+    conn.execute("DELETE FROM item_tags")
+    conn.execute("DELETE FROM item_links")
+    conn.execute("DELETE FROM item_text")
+    conn.execute("DELETE FROM items")
 
 
 def _insert_meta(conn: sqlite3.Connection, cfg: dict[str, Any]) -> None:
@@ -771,6 +1056,351 @@ def _insert_searchability_audit(conn: sqlite3.Connection) -> None:
         )
 
 
+def _insert_canonical_items(conn: sqlite3.Connection) -> None:
+    for row in conn.execute("SELECT * FROM search_documents ORDER BY root_key,lane_key,event_date,event_at,doc_id"):
+        _insert_canonical_from_search_document(conn, dict(row))
+    for row in conn.execute("SELECT * FROM switchboard_task_ledger ORDER BY timestamp,task_row_id"):
+        _insert_canonical_from_task_ledger(conn, dict(row))
+    for row in conn.execute("SELECT * FROM searchability_audit ORDER BY root_key,lane_key"):
+        _insert_canonical_checks_from_audit(conn, dict(row))
+
+
+def _insert_canonical_from_search_document(conn: sqlite3.Connection, row: dict[str, Any]) -> None:
+    item_id = _canonical_item_id_from_search_doc(row)
+    item_type = _canonical_item_type_from_search_doc(row)
+    article_text = _newspaper_article_text(row)
+    body_text = article_text or str(row.get("summary") or "")
+    summary = str(row.get("summary") or "") or _plain_snippet(body_text, "", 240)
+    tags = _json_payload(row.get("tags_json"), [])
+    metadata = _json_payload(row.get("metadata_json"), {})
+    privacy_level = "internal" if row.get("root_key") == "agent_ops" else "private"
+    source_id = str(row.get("source_record_id") or row.get("doc_id") or item_id)
+    happened_at = str(row.get("event_at") or row.get("event_date") or "")
+    _insert_item_core(
+        conn,
+        {
+            "item_id": item_id,
+            "item_type": item_type,
+            "item_title": str(row.get("title") or "Untitled item")[:240],
+            "item_summary": summary[:1000],
+            "item_status": "active",
+            "source_name": str(row.get("source_ref") or row.get("root_key") or "suite"),
+            "source_table": "search_documents",
+            "source_id": source_id,
+            "source_path": str(row.get("source_path") or ""),
+            "happened_at": happened_at,
+            "captured_at": str(metadata.get("collected_at") or row.get("event_at") or row.get("event_date") or ""),
+            "privacy_level": privacy_level,
+            "node_id": NODE_ID,
+            "content_hash": _content_hash(row),
+        },
+    )
+    _insert_item_text(conn, item_id, row["title"], summary, body_text, _text_policy_for_row(row, body_text), tags)
+    _insert_item_links(
+        conn,
+        item_id,
+        [
+            ("source", "Source", str(row.get("source_path") or ""), 0, 1),
+            ("open_target", "Open", str(row.get("open_target") or ""), 1, 1),
+            ("external_url", "External URL", str(row.get("external_url") or ""), 1, 0),
+        ],
+    )
+    _insert_item_tags(conn, item_id, tags, source_name=str(row.get("source_ref") or "search_documents"))
+    _insert_item_event(conn, item_id, "captured", happened_at or datetime.now(UTC).isoformat(), "Materialized from Suite search projection")
+    _insert_item_export(conn, item_id, "private_search", "private_only", "Private Suite search item")
+    _insert_item_export(conn, item_id, "pratikr", "blocked", "Not curated for public website receiver")
+    _insert_item_check(
+        conn,
+        item_id,
+        "export_safety",
+        "fail" if privacy_level == "private" else "warn",
+        "Default block until a human-readable public-safe export is approved",
+    )
+    _insert_item_check(
+        conn,
+        item_id,
+        "newspaper_quality",
+        "pass" if len(body_text.split()) >= 12 else "warn",
+        "Readable private text exists" if body_text else "No readable text yet",
+    )
+
+
+def _insert_canonical_from_task_ledger(conn: sqlite3.Connection, row: dict[str, Any]) -> None:
+    source_id = str(row.get("duplicate_key") or row.get("task_row_id") or row.get("legacy_task_id") or "")
+    item_id = _stable_item_id("task", source_id)
+    title = str(row.get("title") or "Untitled task")[:240]
+    summary = str(row.get("summary") or "")
+    body = "\n".join(part for part in (title, summary) if part)
+    timestamp = str(row.get("timestamp") or "")
+    _insert_item_core(
+        conn,
+        {
+            "item_id": item_id,
+            "item_type": "task",
+            "item_title": title,
+            "item_summary": summary[:1000],
+            "item_status": "active",
+            "source_name": "switchboard_task_ledger",
+            "source_table": "switchboard_task_ledger",
+            "source_id": source_id or item_id,
+            "source_path": str(row.get("source_path") or ""),
+            "happened_at": timestamp,
+            "captured_at": timestamp,
+            "privacy_level": "internal",
+            "node_id": NODE_ID,
+            "content_hash": _content_hash(row),
+        },
+    )
+    tags = _json_payload(row.get("tags_json"), [])
+    safe_facts = [
+        str(row.get("service_id") or ""),
+        str(row.get("project_root") or ""),
+        str(row.get("agent") or ""),
+        str(row.get("tool") or ""),
+    ]
+    _insert_item_text(conn, item_id, title, summary, body, "private_summary", [*tags, *(item for item in safe_facts if item)])
+    _insert_item_links(conn, item_id, [("source", "Source", str(row.get("source_path") or ""), 1, 1)])
+    _insert_item_tags(conn, item_id, tags, source_name="switchboard_task_ledger")
+    for key in ("service_id", "project_root", "agent", "tool", "version"):
+        value = str(row.get(key) or "")
+        if value:
+            _insert_item_tag(conn, item_id, key, value, "switchboard_task_ledger")
+    _insert_item_event(conn, item_id, "captured", timestamp or datetime.now(UTC).isoformat(), "Materialized from Switchboard task ledger")
+    _insert_item_export(conn, item_id, "private_search", "private_only", "Private Switchboard task item")
+    _insert_item_export(conn, item_id, "pratikr", "blocked", "Switchboard tasks are not curated website exports by default")
+    _insert_item_check(conn, item_id, "searchability", "pass" if body else "warn", "Task has readable title/summary" if body else "Task text missing")
+
+
+def _insert_canonical_checks_from_audit(conn: sqlite3.Connection, row: dict[str, Any]) -> None:
+    item_id = _stable_item_id("readiness_note", row["root_key"], row["lane_key"])
+    title = f"{row['label']} readiness"
+    summary = str(row.get("notes") or "")
+    _insert_item_core(
+        conn,
+        {
+            "item_id": item_id,
+            "item_type": "readiness_note",
+            "item_title": title[:240],
+            "item_summary": summary[:1000],
+            "item_status": "active",
+            "source_name": "searchability_audit",
+            "source_table": "searchability_audit",
+            "source_id": f"{row['root_key']}:{row['lane_key']}",
+            "source_path": "runtime/suite-v1.sqlite3",
+            "happened_at": "",
+            "captured_at": "",
+            "privacy_level": "internal",
+            "node_id": NODE_ID,
+            "content_hash": _content_hash(row),
+        },
+    )
+    body = " · ".join(
+        part
+        for part in (
+            f"State: {row.get('state')}",
+            f"Exposure: {row.get('exposure_state')}",
+            f"Indexed records: {row.get('indexed_records')}",
+            summary,
+        )
+        if part
+    )
+    _insert_item_text(conn, item_id, title, summary, body, "private_summary", [row["root_key"], row["lane_key"]])
+    for name, state in (
+        ("calendar_fit", row.get("calendar_fit")),
+        ("newspaper_fit", row.get("newspaper_fit")),
+        ("rag_fit", row.get("rag_fit")),
+        ("tests_status", row.get("tests_status")),
+    ):
+        check_state = "pass" if state in {"ready", "unit_covered", "curated_view", "status_section"} else "warn"
+        _insert_item_check(conn, item_id, name, check_state, str(state or "unknown"))
+    _insert_item_export(conn, item_id, "private_search", "private_only", "Private readiness note")
+    _insert_item_export(conn, item_id, "pratikr", "blocked", "Readiness notes are not website exports by default")
+
+
+def _insert_item_core(conn: sqlite3.Connection, row: dict[str, Any]) -> None:
+    conn.execute(
+        """
+        INSERT INTO items(
+            item_id,item_type,item_title,item_summary,item_status,source_name,source_table,source_id,
+            source_path,happened_at,captured_at,privacy_level,node_id,content_hash
+        )
+        VALUES(
+            :item_id,:item_type,:item_title,:item_summary,:item_status,:source_name,:source_table,:source_id,
+            :source_path,:happened_at,:captured_at,:privacy_level,:node_id,:content_hash
+        )
+        ON CONFLICT(item_id) DO UPDATE SET
+            item_type=excluded.item_type,
+            item_title=excluded.item_title,
+            item_summary=excluded.item_summary,
+            item_status=excluded.item_status,
+            source_name=excluded.source_name,
+            source_table=excluded.source_table,
+            source_id=excluded.source_id,
+            source_path=excluded.source_path,
+            happened_at=excluded.happened_at,
+            captured_at=excluded.captured_at,
+            privacy_level=excluded.privacy_level,
+            node_id=excluded.node_id,
+            content_hash=excluded.content_hash,
+            updated_at=CURRENT_TIMESTAMP
+        """,
+        row,
+    )
+
+
+def _insert_item_text(
+    conn: sqlite3.Connection,
+    item_id: str,
+    title: str,
+    summary: str,
+    body_text: str,
+    text_policy: str,
+    tags: list[Any],
+) -> None:
+    clean_body = " ".join(str(body_text or "").split())[:8000]
+    body_preview = _plain_snippet(clean_body or summary, "", 320)
+    search_text = " ".join(part for part in (title, summary, clean_body) if part)[:12000]
+    word_count = len(clean_body.split())
+    conn.execute(
+        """
+        INSERT INTO item_text(item_id,body_text,body_preview,search_text,text_policy,language,word_count)
+        VALUES(?,?,?,?,?,?,?)
+        ON CONFLICT(item_id) DO UPDATE SET
+            body_text=excluded.body_text,
+            body_preview=excluded.body_preview,
+            search_text=excluded.search_text,
+            text_policy=excluded.text_policy,
+            language=excluded.language,
+            word_count=excluded.word_count,
+            updated_at=CURRENT_TIMESTAMP
+        """,
+        (item_id, clean_body, body_preview, search_text, text_policy, "en", word_count),
+    )
+    conn.execute(
+        """
+        INSERT INTO item_text_fts(item_id,item_title,item_summary,body_preview,search_text,tags)
+        VALUES(?,?,?,?,?,?)
+        """,
+        (item_id, title, summary, body_preview, search_text, " ".join(str(tag) for tag in tags if str(tag))),
+    )
+
+
+def _insert_item_links(conn: sqlite3.Connection, item_id: str, links: list[tuple[str, str, str, int, int]]) -> None:
+    for link_kind, label, target, is_openable, is_private in links:
+        target = str(target or "").strip()
+        if not target:
+            continue
+        conn.execute(
+            """
+            INSERT OR IGNORE INTO item_links(link_id,item_id,link_kind,label,target,is_openable,is_private)
+            VALUES(?,?,?,?,?,?,?)
+            """,
+            (_stable_item_id("link", item_id, link_kind, target), item_id, link_kind, label, target, is_openable, is_private),
+        )
+
+
+def _insert_item_tags(conn: sqlite3.Connection, item_id: str, tags: Any, *, source_name: str) -> None:
+    tag_values = tags if isinstance(tags, list) else []
+    for tag in tag_values:
+        value = str(tag).strip()
+        if value:
+            _insert_item_tag(conn, item_id, "tag", value, source_name)
+
+
+def _insert_item_tag(conn: sqlite3.Connection, item_id: str, tag_key: str, tag_value: str, source_name: str) -> None:
+    conn.execute(
+        """
+        INSERT OR IGNORE INTO item_tags(item_id,tag_key,tag_value,source_name)
+        VALUES(?,?,?,?)
+        """,
+        (item_id, tag_key[:80], tag_value[:240], source_name[:120]),
+    )
+
+
+def _insert_item_event(conn: sqlite3.Connection, item_id: str, event_type: str, event_at: str, event_note: str) -> None:
+    conn.execute(
+        """
+        INSERT OR IGNORE INTO item_events(event_id,item_id,event_type,event_at,event_note,actor,node_id)
+        VALUES(?,?,?,?,?,?,?)
+        """,
+        (_stable_item_id("event", item_id, event_type, event_at), item_id, event_type, event_at, event_note, "system", NODE_ID),
+    )
+
+
+def _insert_item_export(conn: sqlite3.Connection, item_id: str, target_name: str, export_state: str, export_reason: str) -> None:
+    conn.execute(
+        """
+        INSERT OR IGNORE INTO item_exports(export_id,item_id,target_name,export_state,export_reason,exported_payload_json)
+        VALUES(?,?,?,?,?,?)
+        """,
+        (_stable_item_id("export", item_id, target_name), item_id, target_name, export_state, export_reason, "{}"),
+    )
+
+
+def _insert_item_check(conn: sqlite3.Connection, item_id: str, check_name: str, check_state: str, check_note: str) -> None:
+    conn.execute(
+        """
+        INSERT OR REPLACE INTO item_checks(item_id,check_name,check_state,check_note)
+        VALUES(?,?,?,?)
+        """,
+        (item_id, check_name, check_state, check_note),
+    )
+
+
+def _stable_item_id(*parts: object) -> str:
+    raw = "|".join(str(part or "") for part in parts)
+    return f"item:{uuid.uuid5(uuid.NAMESPACE_URL, raw).hex}"
+
+
+def _content_hash(value: Any) -> str:
+    return hashlib.sha256(json.dumps(value, sort_keys=True, default=str).encode("utf-8")).hexdigest()[:24]
+
+
+def _canonical_item_id_from_search_doc(row: dict[str, Any]) -> str:
+    root_key = str(row.get("root_key") or "")
+    lane_key = str(row.get("lane_key") or "")
+    source_record_id = str(row.get("source_record_id") or "")
+    doc_id = str(row.get("doc_id") or "")
+    if root_key == "palimpsest" and lane_key == "x_scraper" and source_record_id:
+        return _stable_item_id("tweet", source_record_id)
+    if root_key == "palimpsest" and lane_key == "meeting_transcriber" and source_record_id:
+        return _stable_item_id("meeting", source_record_id)
+    if root_key == "palimpsest" and lane_key == "ai_chat_ingest":
+        metadata = _json_payload(row.get("metadata_json"), {})
+        thread_key = str(metadata.get("thread_key") or source_record_id or doc_id)
+        return _stable_item_id("agent_session", thread_key)
+    if root_key == "agent_ops":
+        return _stable_item_id("agentops_note", row.get("source_path") or "", source_record_id or doc_id)
+    return _stable_item_id(root_key, lane_key, row.get("kind") or "", source_record_id or doc_id)
+
+
+def _canonical_item_type_from_search_doc(row: dict[str, Any]) -> str:
+    root_key = str(row.get("root_key") or "")
+    lane_key = str(row.get("lane_key") or "")
+    kind = str(row.get("kind") or "")
+    if root_key == "palimpsest" and lane_key == "x_scraper":
+        return "tweet"
+    if root_key == "palimpsest" and lane_key == "meeting_transcriber":
+        return "meeting"
+    if root_key == "palimpsest" and lane_key == "ai_chat_ingest":
+        return "agent_session"
+    if root_key == "palimpsest" and kind == "calendar_day":
+        return "timeline_day"
+    if root_key == "agent_ops":
+        return "agentops_note"
+    if kind == "lane_metadata":
+        return "readiness_note"
+    return kind.replace("_activity", "") or "item"
+
+
+def _text_policy_for_row(row: dict[str, Any], body_text: str) -> str:
+    if not body_text:
+        return "blocked"
+    if row.get("root_key") == "palimpsest" and row.get("lane_key") in {"x_scraper", "meeting_transcriber"}:
+        return "private_full_text"
+    return "private_summary"
+
+
 def search_documents_from_sources(conn: sqlite3.Connection) -> list[dict[str, Any]]:
     docs: list[dict[str, Any]] = []
     lane_rows = [item for item in lanes(conn) if item["root_key"] in SEARCH_ROOTS]
@@ -856,6 +1486,10 @@ def _palimpsest_activity_search_documents(conn: sqlite3.Connection) -> list[dict
             "source_type": row.get("source_type", ""),
             "record_kind": row.get("record_kind", ""),
             "collected_at": row.get("collected_at", ""),
+            "thread_key": row.get("thread_key", ""),
+            "agent_kind": row.get("agent_kind", ""),
+            "agent_nickname": row.get("agent_nickname", ""),
+            "parent_thread_id": row.get("parent_thread_id", ""),
         }
         docs.append(
             _search_doc(
@@ -1520,6 +2154,7 @@ def switchboard_task_ledger_payload() -> dict[str, Any]:
             "sources": [{"path": path, "rows": count} for path, count in sorted(source_counts.items())],
             "rows": [
                 {
+                    "item_id": _stable_item_id("task", row["duplicate_key"] or row["task_row_id"] or row["legacy_task_id"]),
                     "task_row_id": row["task_row_id"],
                     "task_id": row["legacy_task_id"],
                     "source_path": row["source_path"],
@@ -2491,6 +3126,161 @@ def search_payload(params: dict[str, list[str]]) -> dict[str, Any]:
         }
 
 
+def items_payload(params: dict[str, list[str]]) -> dict[str, Any]:
+    limit = max(1, min(_int_param(params, "limit", 100), 500))
+    item_type = (params.get("item_type") or [""])[0].strip()
+    privacy = (params.get("privacy") or [""])[0].strip()
+    source_name = (params.get("source_name") or [""])[0].strip()
+    values: list[Any] = []
+    filters = ["i.item_status = 'active'"]
+    if item_type:
+        filters.append("i.item_type = ?")
+        values.append(item_type)
+    if privacy:
+        filters.append("i.privacy_level = ?")
+        values.append(privacy)
+    if source_name:
+        filters.append("i.source_name = ?")
+        values.append(source_name)
+    sql = f"""
+        SELECT i.*, t.body_preview, t.text_policy, t.word_count
+        FROM items i
+        LEFT JOIN item_text t ON t.item_id = i.item_id
+        WHERE {' AND '.join(filters)}
+        ORDER BY CASE WHEN i.happened_at = '' THEN 1 ELSE 0 END, i.happened_at DESC, i.item_id
+        LIMIT ?
+    """
+    values.append(limit)
+    with db_connect() as conn:
+        rows = [_item_api_row(conn, dict(row)) for row in conn.execute(sql, values)]
+        return {
+            **_node_meta(conn, payload_row(conn, "suite_data_gate")),
+            "schema_version": "suite-items-v1",
+            "filters": {"item_type": item_type, "privacy": privacy, "source_name": source_name},
+            "count": len(rows),
+            "items": rows,
+            "freshness": aggregate_freshness(conn),
+        }
+
+
+def item_search_payload(params: dict[str, list[str]]) -> dict[str, Any]:
+    query = (params.get("q") or [""])[0].strip()
+    item_type = (params.get("item_type") or [""])[0].strip()
+    limit = max(1, min(_int_param(params, "limit", 25), 100))
+    with db_connect() as conn:
+        rows = _item_search_rows(conn, query, item_type=item_type, limit=limit)
+        return {
+            **_node_meta(conn, payload_row(conn, "suite_data_gate")),
+            "schema_version": "suite-item-search-v1",
+            "query": query,
+            "filters": {"item_type": item_type},
+            "count": len(rows),
+            "results": [_item_api_row(conn, row, query=query) for row in rows],
+            "freshness": aggregate_freshness(conn),
+        }
+
+
+def _item_search_rows(conn: sqlite3.Connection, query: str, *, item_type: str, limit: int) -> list[dict[str, Any]]:
+    filters = ["i.item_status = 'active'"]
+    values: list[Any] = []
+    if item_type:
+        filters.append("i.item_type = ?")
+        values.append(item_type)
+    if query:
+        terms = _search_terms(query)
+        if not terms:
+            return []
+        for require_all in (True, False):
+            fts_query = _fts_query(terms, require_all=require_all)
+            sql = f"""
+                SELECT i.*, t.body_preview, t.text_policy, t.word_count, bm25(item_text_fts) AS rank
+                FROM item_text_fts
+                JOIN items i ON i.item_id = item_text_fts.item_id
+                LEFT JOIN item_text t ON t.item_id = i.item_id
+                WHERE item_text_fts MATCH ?
+                  AND {' AND '.join(filters)}
+                ORDER BY rank, CASE WHEN i.happened_at = '' THEN 1 ELSE 0 END, i.happened_at DESC, i.item_id
+                LIMIT ?
+            """
+            try:
+                rows = [dict(row) for row in conn.execute(sql, (fts_query, *values, limit))]
+            except sqlite3.OperationalError:
+                rows = []
+            if rows or not require_all:
+                return rows
+        return []
+    sql = f"""
+        SELECT i.*, t.body_preview, t.text_policy, t.word_count, 0.0 AS rank
+        FROM items i
+        LEFT JOIN item_text t ON t.item_id = i.item_id
+        WHERE {' AND '.join(filters)}
+        ORDER BY CASE WHEN i.happened_at = '' THEN 1 ELSE 0 END, i.happened_at DESC, i.item_id
+        LIMIT ?
+    """
+    return [dict(row) for row in conn.execute(sql, (*values, limit))]
+
+
+def _item_api_row(conn: sqlite3.Connection, row: dict[str, Any], *, query: str = "") -> dict[str, Any]:
+    item_id = str(row["item_id"])
+    links = [
+        {
+            "link_kind": link["link_kind"],
+            "label": link["label"],
+            "target": link["target"],
+            "is_openable": bool(link["is_openable"]),
+            "is_private": bool(link["is_private"]),
+        }
+        for link in conn.execute(
+            "SELECT link_kind,label,target,is_openable,is_private FROM item_links WHERE item_id = ? ORDER BY link_kind,target",
+            (item_id,),
+        )
+    ]
+    tags = [
+        {"tag_key": tag["tag_key"], "tag_value": tag["tag_value"], "source_name": tag["source_name"]}
+        for tag in conn.execute(
+            "SELECT tag_key,tag_value,source_name FROM item_tags WHERE item_id = ? ORDER BY tag_key,tag_value",
+            (item_id,),
+        )
+    ]
+    checks = {
+        check["check_name"]: {"state": check["check_state"], "note": check["check_note"], "checked_at": check["checked_at"]}
+        for check in conn.execute(
+            "SELECT check_name,check_state,check_note,checked_at FROM item_checks WHERE item_id = ? ORDER BY check_name",
+            (item_id,),
+        )
+    }
+    exports = {
+        export["target_name"]: {"state": export["export_state"], "reason": export["export_reason"], "exported_at": export["exported_at"]}
+        for export in conn.execute(
+            "SELECT target_name,export_state,export_reason,exported_at FROM item_exports WHERE item_id = ? ORDER BY target_name",
+            (item_id,),
+        )
+    }
+    return {
+        "item_id": item_id,
+        "item_type": row["item_type"],
+        "item_title": row["item_title"],
+        "item_summary": row["item_summary"],
+        "item_status": row["item_status"],
+        "source_name": row["source_name"],
+        "source_table": row["source_table"],
+        "source_id": row["source_id"],
+        "source_path": row["source_path"],
+        "happened_at": row["happened_at"],
+        "captured_at": row["captured_at"],
+        "privacy_level": row["privacy_level"],
+        "body_preview": row.get("body_preview") or "",
+        "text_policy": row.get("text_policy") or "",
+        "word_count": int(row.get("word_count") or 0),
+        "links": links,
+        "tags": tags,
+        "checks": checks,
+        "exports": exports,
+        "snippet": _plain_snippet(" ".join(str(row.get(key) or "") for key in ("item_title", "item_summary", "body_preview")), query),
+        "rank": float(row.get("rank") or 0.0),
+    }
+
+
 def searchability_payload(params: dict[str, list[str]] | None = None) -> dict[str, Any]:
     params = params or {}
     root = (params.get("root") or [""])[0].strip()
@@ -2718,6 +3508,7 @@ def _fts_query(terms: list[str], *, require_all: bool) -> str:
 
 def _search_result_from_row(row: dict[str, Any], query: str) -> dict[str, Any]:
     return {
+        "item_id": _canonical_item_id_from_search_doc(row),
         "doc_id": row["doc_id"],
         "root_key": row["root_key"],
         "lane_key": row["lane_key"],
@@ -2773,22 +3564,39 @@ def _latest_search_docs(conn: sqlite3.Connection, root_key: str, lane_key: str, 
 def _newspaper_card(row: dict[str, Any]) -> dict[str, Any]:
     article_text = _newspaper_article_text(row)
     title = _newspaper_card_title(row, article_text)
+    body_preview = _plain_snippet(article_text or str(row.get("summary") or ""), "", 260)
     return {
+        "item_id": _canonical_item_id_from_search_doc(row),
         "doc_id": row["doc_id"],
         "lane_key": row["lane_key"],
         "kind": row["kind"],
         "date": row["event_date"],
         "title": title,
         "summary": _newspaper_card_summary(row, article_text),
+        "body_preview": body_preview,
         "status": row["status"],
         "source_ref": row["source_ref"],
+        "source_label": _newspaper_source_label(row),
         "open_target": row["open_target"],
         "external_url": row["external_url"],
         "media_refs": _json_payload(row["media_refs_json"], []),
         "article_text": article_text,
+        "privacy": "private",
         "annotation_state": _newspaper_annotation_state(row, article_text),
         "rating": _newspaper_rating(row, article_text),
     }
+
+
+def _newspaper_source_label(row: dict[str, Any]) -> str:
+    root_key = str(row.get("root_key") or "")
+    lane_key = str(row.get("lane_key") or "")
+    if root_key == "palimpsest" and lane_key == "x_scraper":
+        return "X private source"
+    if root_key == "palimpsest" and lane_key == "meeting_transcriber":
+        return "Meeting extractor"
+    if root_key == "agent_ops":
+        return "Agent Ops"
+    return str(row.get("source_ref") or lane_key or root_key or "Suite")
 
 
 def _newspaper_card_title(row: dict[str, Any], article_text: str) -> str:
@@ -4841,6 +5649,10 @@ def build_response(path: str, params: dict[str, list[str]] | None = None) -> tup
         return 200, status_payload()
     if path == "/api/search":
         return 200, search_payload(params)
+    if path == "/api/items":
+        return 200, items_payload(params)
+    if path == "/api/search/items":
+        return 200, item_search_payload(params)
     if path == "/api/searchability":
         return 200, searchability_payload(params)
     if path == "/api/data/relationships":
