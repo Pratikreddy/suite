@@ -269,6 +269,8 @@ def _create_canonical_schema(conn: sqlite3.Connection) -> None:
     )
     conn.execute("CREATE INDEX IF NOT EXISTS ix_items_type_time ON items(item_type, happened_at DESC)")
     conn.execute("CREATE INDEX IF NOT EXISTS ix_items_privacy ON items(privacy_level, item_status)")
+    conn.execute("CREATE INDEX IF NOT EXISTS ix_items_status_time ON items(item_status, happened_at DESC)")
+    conn.execute("CREATE INDEX IF NOT EXISTS ix_items_source_lookup ON items(source_name, source_table, source_id)")
     conn.execute(
         """
         CREATE TABLE IF NOT EXISTS item_text(
@@ -307,6 +309,8 @@ def _create_canonical_schema(conn: sqlite3.Connection) -> None:
         ON item_links(item_id, link_kind, target)
         """
     )
+    conn.execute("CREATE INDEX IF NOT EXISTS ix_item_links_item_kind ON item_links(item_id, link_kind)")
+    conn.execute("CREATE INDEX IF NOT EXISTS ix_item_links_kind_target ON item_links(link_kind, target)")
     conn.execute(
         """
         CREATE TABLE IF NOT EXISTS item_tags(
@@ -320,6 +324,7 @@ def _create_canonical_schema(conn: sqlite3.Connection) -> None:
         )
         """
     )
+    conn.execute("CREATE INDEX IF NOT EXISTS ix_item_tags_key_value ON item_tags(tag_key, tag_value, item_id)")
     conn.execute(
         """
         CREATE TABLE IF NOT EXISTS item_relations(
@@ -336,6 +341,7 @@ def _create_canonical_schema(conn: sqlite3.Connection) -> None:
         """
     )
     conn.execute("CREATE INDEX IF NOT EXISTS ix_item_relations_child ON item_relations(child_item_id, relation_type)")
+    conn.execute("CREATE INDEX IF NOT EXISTS ix_item_relations_parent ON item_relations(parent_item_id, relation_type)")
     conn.execute(
         """
         CREATE TABLE IF NOT EXISTS item_events(
@@ -352,6 +358,8 @@ def _create_canonical_schema(conn: sqlite3.Connection) -> None:
         )
         """
     )
+    conn.execute("CREATE INDEX IF NOT EXISTS ix_item_events_item_time ON item_events(item_id, event_at DESC)")
+    conn.execute("CREATE INDEX IF NOT EXISTS ix_item_events_type_time ON item_events(event_type, event_at DESC)")
     conn.execute(
         """
         CREATE TABLE IF NOT EXISTS item_exports(
@@ -371,6 +379,7 @@ def _create_canonical_schema(conn: sqlite3.Connection) -> None:
         """
     )
     conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS ux_item_exports_target ON item_exports(item_id, target_name)")
+    conn.execute("CREATE INDEX IF NOT EXISTS ix_item_exports_target_state ON item_exports(target_name, export_state, item_id)")
     conn.execute(
         """
         CREATE TABLE IF NOT EXISTS item_checks(
@@ -385,6 +394,7 @@ def _create_canonical_schema(conn: sqlite3.Connection) -> None:
         )
         """
     )
+    conn.execute("CREATE INDEX IF NOT EXISTS ix_item_checks_name_state ON item_checks(check_name, check_state, item_id)")
     _create_canonical_views(conn)
 
 
