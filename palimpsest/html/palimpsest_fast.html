@@ -272,7 +272,7 @@ function daySummaryTabs(rows, dateLabel, minYear, maxYear){
     [scopeName, dateLabel],
     ["Years", minYear && maxYear ? `${minYear} - ${maxYear}` : "-"],
     ["Meetings", countType(rows,"meeting")],
-    ["Chats", countType(rows,"ai_chat")],
+    ["AI records", countType(rows,"ai_chat")],
     ["Posts", countType(rows,"x")],
   ].map(([k,v])=>`<div class="summary-tab"><b>${esc(v)}</b><span>${esc(k)}</span></div>`).join("");
 }
@@ -287,13 +287,14 @@ function yearBlock(year, rows){
     <div class="type-cards">${cards}</div>
   </div>`;
 }
-function chatUnitCount(rows){const keys=new Set(rows.map(r=>r.thread_key||r.source_record_id).filter(Boolean)); return keys.size || rows.length}
-function typeCount(rows, stream){const scoped=rows.filter(r=>r.stream===stream); return stream==="ai_chat" ? chatUnitCount(scoped) : scoped.length}
+function chatMessageCount(rows){const messages=rows.filter(r=>r.record_kind==="message" || r.role).length; return messages || rows.length}
+function chatSessionCount(rows){const keys=new Set(rows.map(r=>r.thread_key||r.source_record_id).filter(Boolean)); return keys.size || rows.length}
+function typeCount(rows, stream){const scoped=rows.filter(r=>r.stream===stream); return stream==="ai_chat" ? chatMessageCount(scoped) : scoped.length}
 function countType(rows, stream){return typeCount(rows, stream).toLocaleString()}
 function typeCard(stream, year, md, rows){
   if(!rows.length) return "";
   const text = streamSummary(stream, rows);
-  const big = stream==="ai_chat" ? chatUnitCount(rows) : rows.length;
+  const big = stream==="ai_chat" ? chatMessageCount(rows) : rows.length;
   return `<button class="type-card" data-stream="${esc(stream)}" data-year="${esc(year)}" data-md="${esc(md)}">
     <b>${icon(stream)} ${esc(label(stream))}</b>
     <div class="big">${big.toLocaleString()}</div>
@@ -304,14 +305,14 @@ function streamSummary(stream, rows){
   if(!rows.length) return "No activity for this date.";
   if(stream==="meeting") return `${rows.length} extracted meeting${rows.length===1?"":"s"} with video/transcript artifacts.`;
   if(stream==="x") return `${rows.length} collected post/comment event${rows.length===1?"":"s"}.`;
-  const threads = chatUnitCount(rows);
+  const sessions = chatSessionCount(rows);
   const conversations = rows.filter(r=>r.record_kind==="conversation").length;
   const messages = rows.filter(r=>r.record_kind==="message" || r.role).length;
   const tokenReceipts = rows.filter(r=>r.record_kind==="token_receipt" || Number(r.token_count||0)>0).length;
   const tokens = rows.reduce((sum,r)=>sum+Number(r.token_count||0),0);
-  if(tokens) return `${threads.toLocaleString()} thread${threads===1?"":"s"}, ${messages.toLocaleString()} messages, ${tokenReceipts.toLocaleString()} token receipts, ${tokens.toLocaleString()} provider tokens.`;
+  if(tokens) return `${messages.toLocaleString()} message rows, ${tokenReceipts.toLocaleString()} token receipts, ${sessions.toLocaleString()} source session${sessions===1?"":"s"}, ${tokens.toLocaleString()} provider tokens.`;
   if(conversations) return `${conversations.toLocaleString()} exported conversation${conversations===1?"":"s"}, ${rows.reduce((sum,r)=>sum+Number(r.message_count||0),0).toLocaleString()} messages; token receipts unavailable.`;
-  return `${threads.toLocaleString()} thread${threads===1?"":"s"}; token receipts unavailable.`;
+  return `${messages.toLocaleString()} message rows across ${sessions.toLocaleString()} source session${sessions===1?"":"s"}; token receipts unavailable.`;
 }
 function bindTypeCards(){
   document.querySelectorAll("[data-stream][data-year]").forEach(b=>b.onclick=()=>openStreamViewer(b.dataset.stream,b.dataset.year,b.dataset.md));
@@ -444,7 +445,7 @@ function actionHistory(filter){
 }
 
 function renderSources(){
-  setTitle("Sources", "Kanban for the same sources feeding Meetings, Chats, Posts, and sync slots.");
+  setTitle("Sources", "Kanban for the same sources feeding Meetings, AI records, Posts, and sync slots.");
   const rows=filtered(st.sourceInventory,["source","lane","summary","stream"]);
   const lanes = sourceKanban(rows);
   setContent(`${streamMetrics()}<div class="kanban">${Object.entries(lanes).map(([name,items])=>`
@@ -559,7 +560,7 @@ function sourceCard(r){
 function aiGroup(r){const t=r.source_type||""; if(t.startsWith("codex"))return"Codex local"; if(t.startsWith("claude_code")||t.startsWith("claude_desktop"))return"Claude local"; if(t==="chatgpt_web_export")return"ChatGPT web export"; if(t==="claude_web_export")return"Claude web export"; return"Unmapped assistant source"}
 function aiSummary(rows){const counts={}; rows.forEach(r=>counts[aiGroup(r)]=(counts[aiGroup(r)]||0)+1); const tokens=rows.reduce((a,r)=>a+Number(r.token_count||0),0); return `<div class="grid3"><div class="metric"><b>${rows.length.toLocaleString()}</b><span>metadata items</span></div><div class="metric"><b>${tokens.toLocaleString()}</b><span>provider tokens</span></div><div class="metric"><b>${Object.keys(counts).length}</b><span>sources</span></div></div><table><tbody>${Object.entries(counts).map(([k,v])=>`<tr><td>${esc(k)}</td><td>${v.toLocaleString()} items</td></tr>`).join("")}</tbody></table>`}
 function group(rows,key){return rows.reduce((a,r)=>((a[r[key]||"unknown"]??=[]).push(r),a),{})}
-function label(k){return ({meeting:"Meetings",x:"Posts",ai_chat:"Chats"})[k]||k}
+function label(k){return ({meeting:"Meetings",x:"Posts",ai_chat:"AI records"})[k]||k}
 
 document.querySelectorAll(".nav button").forEach(b=>b.onclick=()=>{st.page=b.dataset.page;st.drill=null;render()});
 $("globalSearch").oninput=render;
