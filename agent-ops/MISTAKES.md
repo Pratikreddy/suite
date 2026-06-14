@@ -634,3 +634,24 @@ Agent note: "AGENT OPS / mistakes.md" in *Suite Agent Notes*.
 - Runtime truth and UI gate truth must be reconciled before presenting the feature table. If a row is used across features, mark it as live and show dependencies/freshness separately instead of burying it as partial/hold.
 - Correction: Suite Status must show dependency arrows for core shared rows, expose a refresh control, and keep `Data Sources`/freshness as row metadata rather than as separate misleading readiness sections.
 - Guardrail: before changing Suite Status feature states, inspect `suite-data-gate.json`, live read API responses, materialized evidence files, and actual callers. Do not trust old gate labels when agents have been using the lane for days.
+
+## Suite Searchability / Newspaper / Review Packet Mistakes - 2026-06-14
+
+- Mistake: Treated metadata searchability as enough for a human newspaper/search experience.
+  - Correction: Search and newspaper must answer what the item is about. Private Palimpsest views need useful body text where policy allows it, especially tweet text and meeting summaries.
+- Mistake: Risked claiming newspaper readiness before dynamic annotated content existed.
+  - Correction: Do not call newspaper launch-ready until it is a dynamic projection over source data with annotation/rating rules and UI verification.
+- Mistake: Showed implementation rows such as token receipts/private messages as default user-facing AI activity.
+  - Correction: Default UI should show human concepts: agents, main agents, subagents, useful pull stats, and clear open targets. Detailed rows belong behind explicit drilldown only.
+- Mistake: Called local assistant activity chats when the operational unit was agent sessions and subagent sessions.
+  - Correction: Tag local Codex/Claude rows with agent_kind, agent_nickname, and parent_thread_id where source metadata proves it; display agents, not chat counts.
+- Mistake: Treated raw count increases as product value.
+  - Correction: Counts prove data exists, but value is readable interpretation, new useful data added, source provenance, annotations, ratings, and answerable search.
+- Mistake: Considered committing runtime SQLite databases as review context.
+  - Correction: Do not commit private runtime DB payloads. Commit code, schemas, row counts, review packets, tests, and reproducible commands. Use redacted/private artifact paths when reviewers need data truth.
+- Mistake: Did not include the whole Suite v1 UI context in the first review packet.
+  - Correction: GPT Pro review must see 8790 Suite Status/read API, 8787 Switchboard UI, 8788 Palimpsest UI, shared endpoints, and adjacent provider/receiver repos.
+- Mistake: Did not initially include coming adjacent data boundaries.
+  - Correction: Finance is a private provider candidate; pratikr is a likely curated public/private receiver. Dirty adjacent repos must be reviewed before being treated as clean inputs.
+- Mistake: Risked broad UI churn while the user asked for forward data direction only.
+  - Correction: Keep UI locked unless explicitly asked; improve data projections, annotations, tests, and readable content under existing surfaces.
