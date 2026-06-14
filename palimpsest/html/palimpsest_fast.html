@@ -392,7 +392,7 @@ async function toolPayload(t){try{return await json(`/api/palimpsest/tool/${t}`)
 function metricGrid(metrics){return `<div class="grid4">${(metrics||[]).map(m=>`<div class="metric"><b>${esc(m.value)}</b><span>${esc(m.label)}</span></div>`).join("")}</div>`}
 async function renderToolAi(){
   const p=await toolPayload("aichat");
-  $("toolBody").innerHTML=`<div class="card card-pad"><h2>💬 AI Chat Sync</h2><p class="muted">ChatGPT / Claude content stays private. The viewer shows metadata, message counts, token receipts, and source type.</p>${metricGrid(p.metrics)}<div class="seg" style="margin-top:12px"><button id="localPull" class="primary">Local pull</button><button disabled>.47 pull 🔒</button></div><div style="margin-top:12px"><input id="exportRoot" placeholder="/path/to/specific ChatGPT or Claude export" style="width:70%"><button id="pullExport">Pull source root</button></div></div>${drillViewer("ai_chat")}${actionHistory("aichat")}`;
+  $("toolBody").innerHTML=`<div class="card card-pad"><h2>💬 AI Chat Sync</h2><p class="muted">ChatGPT / Claude content stays private. Pull stats show what the sync actually found and wrote.</p>${metricGrid(p.metrics)}${aiPullStats(p.pull_stats)}<div class="seg" style="margin-top:12px"><button id="localPull" class="primary">Local pull</button><button disabled>.47 pull 🔒</button></div><div style="margin-top:12px"><input id="exportRoot" placeholder="/path/to/specific ChatGPT or Claude export" style="width:70%"><button id="pullExport">Pull source root</button></div></div>${drillViewer("ai_chat")}${actionHistory("aichat")}`;
   $("localPull").onclick=()=>post("/api/palimpsest/actions/aichat/local-pull",{}).then(loadActions).then(renderToolAi);
   $("pullExport").onclick=()=>{const path=$("exportRoot").value.trim(); if(path) post("/api/palimpsest/actions/aichat/add-export-root",{path}).then(loadActions).then(renderToolAi)};
 }
@@ -429,8 +429,9 @@ function drillRows(stream){
 function drillViewer(stream){
   const rows = drillRows(stream);
   const title = st.drill && st.drill.stream===stream ? `${label(stream)} · ${st.drill.year}` : `${label(stream)} viewer`;
+  const countLabel = stream==="ai_chat" ? `${chatMessageCount(rows).toLocaleString()} message rows · ${chatSessionCount(rows).toLocaleString()} source sessions` : `${rows.length.toLocaleString()} events`;
   return `<div class="card card-pad" style="margin-top:12px">
-    <div class="card-head" style="margin:-14px -14px 12px"><strong>${esc(title)}</strong><span>${rows.length.toLocaleString()} ${stream==="ai_chat"?"metadata items":"events"}</span></div>
+    <div class="card-head" style="margin:-14px -14px 12px"><strong>${esc(title)}</strong><span>${esc(countLabel)}</span></div>
     <div class="list scroll">${rows.slice(0,80).map(a=>`<div class="row" data-open="${esc(a.open_target||a.external_url||a.source_path||"")}">
       <div class="row-title">${icon(a.stream)} ${esc(a.title)}</div>
       <div class="row-meta"><span>${esc(a.event_at||a.date)}</span><span>${esc(a.status)}</span><span>${esc(a.detail)}</span></div>
@@ -441,7 +442,36 @@ function drillViewer(stream){
 
 function actionHistory(filter){
   const rows=st.actions.filter(a=>!filter||String(a.action_type||a.action_id||"").includes(filter)).slice(0,8);
-  return `<div class="card card-pad" style="margin-top:12px"><strong>Action status</strong><table><thead><tr><th>Action</th><th>Status</th><th>Started</th><th>Output</th></tr></thead><tbody>${rows.map(a=>`<tr><td>${esc(a.display_name||a.action_type)}</td><td>${esc(a.status)}</td><td>${esc(a.created_at||"")}</td><td>${esc(a.output_video||"")}</td></tr>`).join("")||`<tr><td colspan="4" class="muted">No actions recorded.</td></tr>`}</tbody></table></div>`;
+  return `<div class="card card-pad" style="margin-top:12px"><strong>Action status</strong><table><thead><tr><th>Action</th><th>Status</th><th>Started</th><th>Output</th></tr></thead><tbody>${rows.map(a=>`<tr><td>${esc(a.display_name||a.action_type)}</td><td>${esc(a.status)}</td><td>${esc(a.created_at||"")}</td><td>${esc(actionOutput(a))}</td></tr>`).join("")||`<tr><td colspan="4" class="muted">No actions recorded.</td></tr>`}</tbody></table></div>`;
+}
+
+function actionOutput(a){
+  if(a.pull_stats){
+    const s=a.pull_stats;
+    const delta=s.new_rows_since_previous_pull;
+    const deltaText=delta===null||delta===undefined ? "" : ` · ${delta>=0?"+":""}${Number(delta).toLocaleString()} vs previous`;
+    return `${Number(s.row_count||0).toLocaleString()} rows${deltaText}`;
+  }
+  return a.output_video||"";
+}
+
+function aiPullStats(s){
+  if(!s || !Number(s.row_count||0)) return "";
+  const sources = Object.entries(s.source_counts||{}).filter(([,v])=>Number(v||0)).sort((a,b)=>Number(b[1]||0)-Number(a[1]||0));
+  const kinds = Object.entries(s.record_kind_counts||{}).filter(([,v])=>Number(v||0)).sort((a,b)=>Number(b[1]||0)-Number(a[1]||0));
+  const delta=s.new_rows_since_previous_pull;
+  const deltaLabel=delta===null||delta===undefined ? "first comparable pull" : `${delta>=0?"+":""}${Number(delta).toLocaleString()} rows vs previous pull`;
+  return `<div class="pull-stats">
+    <div class="grid4">
+      <div class="metric"><b>${Number(s.row_count||0).toLocaleString()}</b><span>Rows written</span></div>
+      <div class="metric"><b>${esc(deltaLabel)}</b><span>Change</span></div>
+      <div class="metric"><b>${Number(s.token_receipts||0).toLocaleString()}</b><span>Token receipts</span></div>
+      <div class="metric"><b>${Number(s.provider_tokens||0).toLocaleString()}</b><span>Provider tokens</span></div>
+    </div>
+    <div class="row-meta" style="margin-top:10px"><span>${esc(s.status||"")}</span><span>${Number(s.duration_seconds||0).toLocaleString()} sec</span><span>raw fields ${Number(s.raw_payload_field_count||0).toLocaleString()}</span><span>missing model-token rows ${Number(s.missing_model_token_rows||0).toLocaleString()}</span></div>
+    <div class="row-meta">${sources.map(([k,v])=>`<span>${esc(k)} ${Number(v||0).toLocaleString()}</span>`).join("")}</div>
+    <div class="row-meta">${kinds.map(([k,v])=>`<span>${esc(k)} ${Number(v||0).toLocaleString()}</span>`).join("")}</div>
+  </div>`;
 }
 
 function renderSources(){
@@ -558,7 +588,7 @@ function sourceCard(r){
 }
 
 function aiGroup(r){const t=r.source_type||""; if(t.startsWith("codex"))return"Codex local"; if(t.startsWith("claude_code")||t.startsWith("claude_desktop"))return"Claude local"; if(t==="chatgpt_web_export")return"ChatGPT web export"; if(t==="claude_web_export")return"Claude web export"; return"Unmapped assistant source"}
-function aiSummary(rows){const counts={}; rows.forEach(r=>counts[aiGroup(r)]=(counts[aiGroup(r)]||0)+1); const tokens=rows.reduce((a,r)=>a+Number(r.token_count||0),0); return `<div class="grid3"><div class="metric"><b>${rows.length.toLocaleString()}</b><span>metadata items</span></div><div class="metric"><b>${tokens.toLocaleString()}</b><span>provider tokens</span></div><div class="metric"><b>${Object.keys(counts).length}</b><span>sources</span></div></div><table><tbody>${Object.entries(counts).map(([k,v])=>`<tr><td>${esc(k)}</td><td>${v.toLocaleString()} items</td></tr>`).join("")}</tbody></table>`}
+function aiSummary(rows){const counts={}; rows.forEach(r=>counts[aiGroup(r)]=(counts[aiGroup(r)]||0)+1); const tokens=rows.reduce((a,r)=>a+Number(r.token_count||0),0); return `<div class="grid3"><div class="metric"><b>${rows.length.toLocaleString()}</b><span>records</span></div><div class="metric"><b>${tokens.toLocaleString()}</b><span>provider tokens</span></div><div class="metric"><b>${Object.keys(counts).length}</b><span>sources</span></div></div><table><tbody>${Object.entries(counts).map(([k,v])=>`<tr><td>${esc(k)}</td><td>${v.toLocaleString()} records</td></tr>`).join("")}</tbody></table>`}
 function group(rows,key){return rows.reduce((a,r)=>((a[r[key]||"unknown"]??=[]).push(r),a),{})}
 function label(k){return ({meeting:"Meetings",x:"Posts",ai_chat:"AI records"})[k]||k}
 

@@ -1886,6 +1886,7 @@ def fast_action_summary(action: dict[str, Any]) -> dict[str, Any]:
         "meeting_id",
         "output_video",
         "output_video_exists",
+        "pull_stats",
     )
     return {key: action.get(key) for key in keys if key in action}
 
@@ -2155,7 +2156,8 @@ def tool_payload(tool: str) -> dict[str, Any]:
             },
             "aichat": {
                 "plain_what": "ChatGPT and Claude conversation lanes. Raw messages stay private.",
-                "metrics": _ai_chat_metrics(),
+                "metrics": _ai_chat_metrics(conn),
+                "pull_stats": _ai_chat_pull_stats(conn),
                 "actions": _actions(["local_pull", "add_export_root"]) + _held_actions(["dot47_pull"]),
             },
         }
@@ -5097,15 +5099,17 @@ def _ai_chat_count_summary() -> dict[str, int]:
     return {"records": 0}
 
 
-def _ai_chat_metrics() -> list[dict[str, Any]]:
+def _ai_chat_metrics(conn: sqlite3.Connection | None = None) -> list[dict[str, Any]]:
     if ASSISTANT_USAGE_LATEST.exists():
         try:
             payload = json.loads(ASSISTANT_USAGE_LATEST.read_text(encoding="utf-8"))
             sources = {item["source"]: item["records"] for item in payload.get("sources", []) or []}
+            db_stats = _ai_chat_db_stats(conn)
             return [
-                {"label": "Codex local records", "value": int(sources.get("Codex local", 0))},
-                {"label": "Claude local records", "value": int(sources.get("Claude local", 0))},
-                {"label": "Total usage rows", "value": int(payload.get("row_count") or 0)},
+                {"label": "Last pull rows", "value": int(payload.get("row_count") or 0)},
+                {"label": "Token receipts", "value": db_stats["token_receipts"]},
+                {"label": "Provider tokens", "value": db_stats["provider_tokens"]},
+                {"label": "Sources", "value": len([value for value in sources.values() if int(value or 0)])},
             ]
         except (OSError, ValueError, TypeError):
             pass
@@ -5123,6 +5127,114 @@ def _ai_chat_metrics() -> list[dict[str, Any]]:
         except (OSError, ValueError, TypeError):
             pass
     return [{"label": "Status", "value": "ready for local pull"}]
+
+
+def _ai_chat_db_stats(conn: sqlite3.Connection | None = None) -> dict[str, int]:
+    close_conn = False
+    if conn is None:
+        conn = db_connect()
+        close_conn = True
+    try:
+        row = conn.execute(
+            """
+            SELECT COUNT(*) AS rows,
+                   SUM(CASE WHEN record_kind = 'message' THEN 1 ELSE 0 END) AS messages,
+                   SUM(CASE WHEN record_kind = 'token_receipt' OR token_count > 0 THEN 1 ELSE 0 END) AS token_receipts,
+                   SUM(token_count) AS provider_tokens,
+                   COUNT(DISTINCT source_type) AS source_types,
+                   COUNT(DISTINCT thread_key) AS source_sessions
+            FROM timeline_activities
+            WHERE stream = 'ai_chat'
+            """
+        ).fetchone()
+        return {
+            "rows": int(row["rows"] or 0),
+            "messages": int(row["messages"] or 0),
+            "token_receipts": int(row["token_receipts"] or 0),
+            "provider_tokens": int(row["provider_tokens"] or 0),
+            "source_types": int(row["source_types"] or 0),
+            "source_sessions": int(row["source_sessions"] or 0),
+        }
+    finally:
+        if close_conn:
+            conn.close()
+
+
+def _ai_chat_pull_stats(conn: sqlite3.Connection | None = None) -> dict[str, Any]:
+    latest = _latest_ai_chat_pull_output()
+    stats = _parse_ai_chat_pull_output(latest.get("stdout_tail") or "")
+    db_stats = _ai_chat_db_stats(conn)
+    previous = _previous_ai_chat_pull_output(exclude_action_id=str(latest.get("action_id") or ""))
+    previous_stats = _parse_ai_chat_pull_output(previous.get("stdout_tail") or "")
+    current_rows = int(stats.get("row_count") or 0)
+    previous_rows = int(previous_stats.get("row_count") or 0)
+    stats.update(
+        {
+            "action_id": latest.get("action_id", ""),
+            "status": latest.get("status", ""),
+            "created_at": latest.get("created_at", ""),
+            "updated_at": latest.get("updated_at", ""),
+            "duration_seconds": _duration_seconds(latest.get("created_at"), latest.get("updated_at")),
+            "new_rows_since_previous_pull": current_rows - previous_rows if previous_rows else None,
+            "previous_row_count": previous_rows,
+            "provider_tokens": db_stats["provider_tokens"],
+            "token_receipts": db_stats["token_receipts"],
+            "message_rows": db_stats["messages"],
+            "source_sessions": db_stats["source_sessions"],
+        }
+    )
+    return stats
+
+
+def _latest_ai_chat_pull_output() -> dict[str, Any]:
+    actions = [
+        _action_status(path)
+        for path in ACTIONS_DIR.glob("aichat-local-pull-*.json")
+    ]
+    return sorted(actions, key=lambda item: str(item.get("updated_at") or ""), reverse=True)[0] if actions else {}
+
+
+def _previous_ai_chat_pull_output(*, exclude_action_id: str) -> dict[str, Any]:
+    actions = [
+        _action_status(path)
+        for path in ACTIONS_DIR.glob("aichat-local-pull-*.json")
+        if path.stem != exclude_action_id
+    ]
+    return sorted(actions, key=lambda item: str(item.get("updated_at") or ""), reverse=True)[0] if actions else {}
+
+
+def _parse_ai_chat_pull_output(text: str) -> dict[str, Any]:
+    if not text.strip():
+        return {}
+    try:
+        payload = json.loads(text)
+    except json.JSONDecodeError:
+        match = re.search(r"(\{.*\})\s*$", text, re.DOTALL)
+        if not match:
+            return {}
+        try:
+            payload = json.loads(match.group(1))
+        except json.JSONDecodeError:
+            return {}
+    quality = payload.get("quality") if isinstance(payload.get("quality"), dict) else {}
+    return {
+        "ok": bool(payload.get("ok") and quality.get("ok", True)),
+        "written": bool(payload.get("written")),
+        "row_count": int(payload.get("row_count") or quality.get("row_count") or 0),
+        "source_counts": quality.get("source_counts") or {item.get("source"): item.get("records") for item in payload.get("sources", []) or [] if isinstance(item, dict)},
+        "record_kind_counts": quality.get("record_kind_counts") or {},
+        "raw_payload_field_count": int(quality.get("raw_payload_field_count") or 0),
+        "missing_model_token_rows": int(quality.get("missing_model_token_rows") or 0),
+        "input_hash": str(quality.get("input_hash") or ""),
+    }
+
+
+def _duration_seconds(start: Any, end: Any) -> int | None:
+    start_dt = _parse_datetime(start)
+    end_dt = _parse_datetime(end)
+    if not start_dt or not end_dt:
+        return None
+    return max(0, int((end_dt - start_dt).total_seconds()))
 
 
 def _start_ai_chat_action(web_export_root: Path) -> tuple[int, dict[str, Any]]:
@@ -5228,6 +5340,10 @@ def _action_status(path: Path) -> dict[str, Any]:
     if str(payload.get("action_type") or "") == "meeting-extract":
         payload.update(_meeting_action_outputs(payload))
         payload.pop("_stdout_full_for_enrichment", None)
+    if str(payload.get("action_type") or "") == "aichat-local-pull":
+        stats = _parse_ai_chat_pull_output(payload.get("stdout_tail") or "")
+        if stats:
+            payload["pull_stats"] = stats
     return payload
 
 
