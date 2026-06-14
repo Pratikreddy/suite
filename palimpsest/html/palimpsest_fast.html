@@ -164,6 +164,17 @@ function renderStreams(){
   $("streams").innerHTML = st.streams.map(x=>`<div class="stream"><span>${icon(x.key)}</span><span>${esc(x.plain_name)}</span><b>${Number(x.count||0).toLocaleString()}</b></div>`).join("") || `<div class="muted">Loading streams...</div>`;
 }
 function icon(k){return ({meeting:"🎬",x:"𝕏",ai_chat:"💬",code:"#"})[k]||"•"}
+function humanDate(value){
+  const text=String(value||"").trim();
+  const dateOnly=text.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if(dateOnly) return `${dateOnly[3]}/${dateOnly[2]}/${dateOnly[1].slice(2)}`;
+  const isoDate=text.match(/^(\d{4})-(\d{2})-(\d{2})T/);
+  const d=isoDate ? new Date(text) : null;
+  if(!d || Number.isNaN(d.getTime())) return text;
+  const parts=new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",day:"2-digit",month:"2-digit",year:"2-digit",hour:"2-digit",minute:"2-digit",hour12:true}).formatToParts(d);
+  const p=Object.fromEntries(parts.map(x=>[x.type,x.value]));
+  return `${p.day}/${p.month}/${p.year} ${p.hour}:${p.minute} ${p.dayPeriod}`;
+}
 
 function render(){
   document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===st.page));
@@ -272,7 +283,7 @@ function daySummaryTabs(rows, dateLabel, minYear, maxYear){
     [scopeName, dateLabel],
     ["Years", minYear && maxYear ? `${minYear} - ${maxYear}` : "-"],
     ["Meetings", countType(rows,"meeting")],
-    ["AI records", countType(rows,"ai_chat")],
+    ["Chats", countType(rows,"ai_chat")],
     ["Posts", countType(rows,"x")],
   ].map(([k,v])=>`<div class="summary-tab"><b>${esc(v)}</b><span>${esc(k)}</span></div>`).join("");
 }
@@ -287,14 +298,19 @@ function yearBlock(year, rows){
     <div class="type-cards">${cards}</div>
   </div>`;
 }
-function chatMessageCount(rows){const messages=rows.filter(r=>r.record_kind==="message" || r.role).length; return messages || rows.length}
-function chatSessionCount(rows){const keys=new Set(rows.map(r=>r.thread_key||r.source_record_id).filter(Boolean)); return keys.size || rows.length}
-function typeCount(rows, stream){const scoped=rows.filter(r=>r.stream===stream); return stream==="ai_chat" ? chatMessageCount(scoped) : scoped.length}
+function chatUnitCount(rows){const keys=new Set(rows.map(r=>r.thread_key||r.source_record_id).filter(Boolean)); return keys.size || rows.length}
+function activeChatCount(rows){
+  const buckets={};
+  rows.forEach(r=>{const key=r.thread_key||r.source_record_id||"unknown"; const b=(buckets[key] ||= {messages:0, conversations:0}); if(r.record_kind==="message"||r.role)b.messages++; if(r.record_kind==="conversation")b.conversations++;});
+  const active=Object.values(buckets).filter(b=>b.conversations || b.messages>=20).length;
+  return active || chatUnitCount(rows);
+}
+function typeCount(rows, stream){const scoped=rows.filter(r=>r.stream===stream); return stream==="ai_chat" ? activeChatCount(scoped) : scoped.length}
 function countType(rows, stream){return typeCount(rows, stream).toLocaleString()}
 function typeCard(stream, year, md, rows){
   if(!rows.length) return "";
   const text = streamSummary(stream, rows);
-  const big = stream==="ai_chat" ? chatMessageCount(rows) : rows.length;
+  const big = stream==="ai_chat" ? activeChatCount(rows) : rows.length;
   return `<button class="type-card" data-stream="${esc(stream)}" data-year="${esc(year)}" data-md="${esc(md)}">
     <b>${icon(stream)} ${esc(label(stream))}</b>
     <div class="big">${big.toLocaleString()}</div>
@@ -305,14 +321,14 @@ function streamSummary(stream, rows){
   if(!rows.length) return "No activity for this date.";
   if(stream==="meeting") return `${rows.length} extracted meeting${rows.length===1?"":"s"} with video/transcript artifacts.`;
   if(stream==="x") return `${rows.length} collected post/comment event${rows.length===1?"":"s"}.`;
-  const sessions = chatSessionCount(rows);
+  const activeChats = activeChatCount(rows);
   const conversations = rows.filter(r=>r.record_kind==="conversation").length;
   const messages = rows.filter(r=>r.record_kind==="message" || r.role).length;
   const tokenReceipts = rows.filter(r=>r.record_kind==="token_receipt" || Number(r.token_count||0)>0).length;
   const tokens = rows.reduce((sum,r)=>sum+Number(r.token_count||0),0);
-  if(tokens) return `${messages.toLocaleString()} message rows, ${tokenReceipts.toLocaleString()} token receipts, ${sessions.toLocaleString()} source session${sessions===1?"":"s"}, ${tokens.toLocaleString()} provider tokens.`;
+  if(tokens) return `${activeChats.toLocaleString()} active chat${activeChats===1?"":"s"}, ${messages.toLocaleString()} messages, ${tokenReceipts.toLocaleString()} token receipts, ${tokens.toLocaleString()} provider tokens.`;
   if(conversations) return `${conversations.toLocaleString()} exported conversation${conversations===1?"":"s"}, ${rows.reduce((sum,r)=>sum+Number(r.message_count||0),0).toLocaleString()} messages; token receipts unavailable.`;
-  return `${messages.toLocaleString()} message rows across ${sessions.toLocaleString()} source session${sessions===1?"":"s"}; token receipts unavailable.`;
+  return `${activeChats.toLocaleString()} active chat${activeChats===1?"":"s"}; token receipts unavailable.`;
 }
 function bindTypeCards(){
   document.querySelectorAll("[data-stream][data-year]").forEach(b=>b.onclick=()=>openStreamViewer(b.dataset.stream,b.dataset.year,b.dataset.md));
@@ -351,7 +367,7 @@ function renderCalendar(rows){
   bindTypeCards();
 }
 function hourBreakdown(rows,date){
-  if(!rows.length) return `<div class="empty">No activity on ${date}</div>`;
+  if(!rows.length) return `<div class="empty">No activity on ${humanDate(date)}</div>`;
   const buckets = {};
   for(const row of rows){
     const stamp = row.event_at || row.collected_at || `${row.date}T00:00:00`;
@@ -370,7 +386,7 @@ function yearCalendar(rows){
 function activityRow(a){
   return `<div class="row" data-meeting="${a.stream==="meeting"?esc(a.source_record_id):""}" data-open="${esc(a.open_target||a.external_url||a.source_path||"")}">
     <div class="row-title">${icon(a.stream)} ${esc(a.title)}</div>
-    <div class="row-meta"><span>${esc(a.date)}</span><span>${esc(a.status)}</span><span>${esc(a.detail)}</span></div>
+    <div class="row-meta"><span>${esc(humanDate(a.date))}</span><span>${esc(a.status)}</span><span>${esc(a.detail)}</span></div>
     ${a.stream==="ai_chat"?`<div class="row-meta">provider ${Number(a.token_count||0).toLocaleString()} · in ${Number(a.input_token_count||0).toLocaleString()} · out ${Number(a.output_token_count||0).toLocaleString()} · ${esc(aiGroup(a))}</div>`:""}
   </div>`;
 }
@@ -401,7 +417,7 @@ async function renderToolSwitchboard(){const p=await toolPayload("switchboard");
 function renderToolAgentOps(){$("toolBody").innerHTML=`<div class="card card-pad"><h2>🛠️ Agent Ops Sync <span class="pill yellow">not built</span></h2><p class="muted">Agent Ops is a reserved tool slot. This mirrors the Streamlit placeholder.</p><button disabled>Sync Agent Ops</button></div>`}
 function renderToolMeeting(){
   const meetings=st.activities.filter(a=>a.stream==="meeting" && (!st.drill || st.drill.stream!=="meeting" || String(a.date||"").slice(0,4)===st.drill.year)).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
-  $("toolBody").innerHTML=`<div class="layout"><div class="card"><div class="card-head"><strong>🎬 Meeting Extractor</strong><span>${meetings.length} extracted</span></div><div class="card-pad"><p class="muted">Screen-recorded meetings, turned into audio, transcript and screenshots.</p>${drillNotice("meeting")}<div class="grid2"><div class="metric"><b>${meetings.length}</b><span>Extracted meetings</span></div><div class="metric"><b>Desktop</b><span>Scan newest screen recording</span></div></div><div style="margin-top:12px" class="seg"><button id="scanDesktop" class="primary">Scan Desktop</button><input id="meetingPath" placeholder="/Users/p/Desktop/recording.mov" style="min-width:280px;flex:1"><button id="startMeeting">Start from path</button></div><div class="list scroll" style="margin-top:12px">${meetings.map(m=>`<button class="row ${m.source_record_id===st.selectedMeeting?"active":""}" data-mid="${esc(m.source_record_id)}"><div class="row-title">${esc(m.title)}</div><div class="row-meta">${esc(m.date)} · ${esc(m.detail)} · ${esc(m.status)}</div></button>`).join("")}</div></div></div><div id="meetingDetail">${meetingEmpty()}</div></div>${actionHistory("meeting")}`;
+  $("toolBody").innerHTML=`<div class="layout"><div class="card"><div class="card-head"><strong>🎬 Meeting Extractor</strong><span>${meetings.length} extracted</span></div><div class="card-pad"><p class="muted">Screen-recorded meetings, turned into audio, transcript and screenshots.</p>${drillNotice("meeting")}<div class="grid2"><div class="metric"><b>${meetings.length}</b><span>Extracted meetings</span></div><div class="metric"><b>Desktop</b><span>Scan newest screen recording</span></div></div><div style="margin-top:12px" class="seg"><button id="scanDesktop" class="primary">Scan Desktop</button><input id="meetingPath" placeholder="/Users/p/Desktop/recording.mov" style="min-width:280px;flex:1"><button id="startMeeting">Start from path</button></div><div class="list scroll" style="margin-top:12px">${meetings.map(m=>`<button class="row ${m.source_record_id===st.selectedMeeting?"active":""}" data-mid="${esc(m.source_record_id)}"><div class="row-title">${esc(m.title)}</div><div class="row-meta">${esc(humanDate(m.date))} · ${esc(m.detail)} · ${esc(m.status)}</div></button>`).join("")}</div></div></div><div id="meetingDetail">${meetingEmpty()}</div></div>${actionHistory("meeting")}`;
   document.querySelectorAll("[data-mid]").forEach(b=>b.onclick=()=>selectMeeting(b.dataset.mid));
   $("scanDesktop").onclick=()=>post("/api/palimpsest/actions/meeting/scan-desktop",{}).then(loadActions).then(renderToolMeeting);
   $("startMeeting").onclick=()=>post("/api/palimpsest/actions/meeting/start",{path:$("meetingPath").value}).then(loadActions).then(renderToolMeeting);
@@ -429,12 +445,12 @@ function drillRows(stream){
 function drillViewer(stream){
   const rows = drillRows(stream);
   const title = st.drill && st.drill.stream===stream ? `${label(stream)} · ${st.drill.year}` : `${label(stream)} viewer`;
-  const countLabel = stream==="ai_chat" ? `${chatMessageCount(rows).toLocaleString()} message rows · ${chatSessionCount(rows).toLocaleString()} source sessions` : `${rows.length.toLocaleString()} events`;
+  const countLabel = stream==="ai_chat" ? "Pull stats above" : `${rows.length.toLocaleString()} events`;
   return `<div class="card card-pad" style="margin-top:12px">
     <div class="card-head" style="margin:-14px -14px 12px"><strong>${esc(title)}</strong><span>${esc(countLabel)}</span></div>
     <div class="list scroll">${rows.slice(0,80).map(a=>`<div class="row" data-open="${esc(a.open_target||a.external_url||a.source_path||"")}">
       <div class="row-title">${icon(a.stream)} ${esc(a.title)}</div>
-      <div class="row-meta"><span>${esc(a.event_at||a.date)}</span><span>${esc(a.status)}</span><span>${esc(a.detail)}</span></div>
+      <div class="row-meta"><span>${esc(humanDate(a.event_at||a.date))}</span><span>${esc(a.status)}</span><span>${esc(a.detail)}</span></div>
       ${stream==="ai_chat"?`<div class="row-meta"><span>${esc(aiGroup(a))}</span><span>${esc(a.record_kind||"metadata")}</span><span>${esc(a.role||"")}</span><span>${Number(a.token_count||0) ? `${Number(a.token_count||0).toLocaleString()} provider tokens` : "token receipts unavailable"}</span></div>`:""}
     </div>`).join("") || `<div class="empty">No matching activity.</div>`}</div>
   </div>`;
@@ -442,7 +458,7 @@ function drillViewer(stream){
 
 function actionHistory(filter){
   const rows=st.actions.filter(a=>!filter||String(a.action_type||a.action_id||"").includes(filter)).slice(0,8);
-  return `<div class="card card-pad" style="margin-top:12px"><strong>Action status</strong><table><thead><tr><th>Action</th><th>Status</th><th>Started</th><th>Output</th></tr></thead><tbody>${rows.map(a=>`<tr><td>${esc(a.display_name||a.action_type)}</td><td>${esc(a.status)}</td><td>${esc(a.created_at||"")}</td><td>${esc(actionOutput(a))}</td></tr>`).join("")||`<tr><td colspan="4" class="muted">No actions recorded.</td></tr>`}</tbody></table></div>`;
+  return `<div class="card card-pad" style="margin-top:12px"><strong>Action status</strong><table><thead><tr><th>Action</th><th>Status</th><th>Started</th><th>Output</th></tr></thead><tbody>${rows.map(a=>`<tr><td>${esc(a.display_name||a.action_type)}</td><td>${esc(a.status)}</td><td>${esc(humanDate(a.created_at||""))}</td><td>${esc(actionOutput(a))}</td></tr>`).join("")||`<tr><td colspan="4" class="muted">No actions recorded.</td></tr>`}</tbody></table></div>`;
 }
 
 function actionOutput(a){
@@ -475,7 +491,7 @@ function aiPullStats(s){
 }
 
 function renderSources(){
-  setTitle("Sources", "Kanban for the same sources feeding Meetings, AI records, Posts, and sync slots.");
+  setTitle("Sources", "Kanban for the same sources feeding Meetings, Chats, Posts, and sync slots.");
   const rows=filtered(st.sourceInventory,["source","lane","summary","stream"]);
   const lanes = sourceKanban(rows);
   setContent(`${streamMetrics()}<div class="kanban">${Object.entries(lanes).map(([name,items])=>`
@@ -501,7 +517,7 @@ async function renderNewspaper(){
           <h2>${esc(editionTitle)}</h2>
           <div class="sub">Private edition. Cards show readable X text and meeting summaries when available; full source opens from each article.</div>
         </div>
-        <div class="paper-meta"><span>${esc(editionDate)}</span><span>${sections.length} sections</span><span>${allCards.length} items</span></div>
+        <div class="paper-meta"><span>${esc(humanDate(editionDate))}</span><span>${sections.length} sections</span><span>${allCards.length} items</span></div>
       </header>
       <div class="paper-grid">
         ${sections.map((section, sectionIndex)=>newspaperSection(section, sectionIndex)).join("")}
@@ -522,7 +538,7 @@ function newspaperSection(section, sectionIndex){
 function newspaperCard(section, card, lead=false){
   const article = encodeURIComponent(JSON.stringify({section: section.title || section.key, card}));
   const summary = card.summary || card.status || card.source_ref || "";
-  const meta = [card.date, card.lane_key, card.kind].filter(Boolean);
+  const meta = [card.date ? humanDate(card.date) : "", card.lane_key, card.kind].filter(Boolean);
   return `<button class="paper-card ${lead ? "lead" : ""}" data-article="${article}">
     <b>${esc(card.title || "Untitled")}</b>
     ${summary?`<p>${esc(summary)}</p>`:""}
@@ -538,7 +554,7 @@ function renderArticle(){
   const articleText = card.article_text || card.summary || "";
   setContent(`<article class="article">
     <button id="backToPaper">← Back to newspaper</button>
-    <div class="paper-meta" style="margin-top:12px"><span>${esc(payload.section || "Section")}</span>${card.date?`<span>${esc(card.date)}</span>`:""}${card.lane_key?`<span>${esc(card.lane_key)}</span>`:""}</div>
+    <div class="paper-meta" style="margin-top:12px"><span>${esc(payload.section || "Section")}</span>${card.date?`<span>${esc(humanDate(card.date))}</span>`:""}${card.lane_key?`<span>${esc(card.lane_key)}</span>`:""}</div>
     <h2>${esc(card.title || "Untitled")}</h2>
     ${articleText?`<p class="dek">${esc(articleText)}</p>`:""}
     <dl>
@@ -588,9 +604,9 @@ function sourceCard(r){
 }
 
 function aiGroup(r){const t=r.source_type||""; if(t.startsWith("codex"))return"Codex local"; if(t.startsWith("claude_code")||t.startsWith("claude_desktop"))return"Claude local"; if(t==="chatgpt_web_export")return"ChatGPT web export"; if(t==="claude_web_export")return"Claude web export"; return"Unmapped assistant source"}
-function aiSummary(rows){const counts={}; rows.forEach(r=>counts[aiGroup(r)]=(counts[aiGroup(r)]||0)+1); const tokens=rows.reduce((a,r)=>a+Number(r.token_count||0),0); return `<div class="grid3"><div class="metric"><b>${rows.length.toLocaleString()}</b><span>records</span></div><div class="metric"><b>${tokens.toLocaleString()}</b><span>provider tokens</span></div><div class="metric"><b>${Object.keys(counts).length}</b><span>sources</span></div></div><table><tbody>${Object.entries(counts).map(([k,v])=>`<tr><td>${esc(k)}</td><td>${v.toLocaleString()} records</td></tr>`).join("")}</tbody></table>`}
+function aiSummary(rows){const counts={}; rows.forEach(r=>counts[aiGroup(r)]=(counts[aiGroup(r)]||0)+1); const tokens=rows.reduce((a,r)=>a+Number(r.token_count||0),0); return `<div class="grid3"><div class="metric"><b>${rows.length.toLocaleString()}</b><span>sync rows</span></div><div class="metric"><b>${tokens.toLocaleString()}</b><span>provider tokens</span></div><div class="metric"><b>${Object.keys(counts).length}</b><span>sources</span></div></div><table><tbody>${Object.entries(counts).map(([k,v])=>`<tr><td>${esc(k)}</td><td>${v.toLocaleString()} rows</td></tr>`).join("")}</tbody></table>`}
 function group(rows,key){return rows.reduce((a,r)=>((a[r[key]||"unknown"]??=[]).push(r),a),{})}
-function label(k){return ({meeting:"Meetings",x:"Posts",ai_chat:"AI records"})[k]||k}
+function label(k){return ({meeting:"Meetings",x:"Posts",ai_chat:"Chats"})[k]||k}
 
 document.querySelectorAll(".nav button").forEach(b=>b.onclick=()=>{st.page=b.dataset.page;st.drill=null;render()});
 $("globalSearch").oninput=render;

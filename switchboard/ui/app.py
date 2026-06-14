@@ -216,6 +216,21 @@ def chip(text, color=None, mono=False):
     return f'<span class="{cls}" style="{style}">{text}</span>'
 
 
+def human_datetime(value):
+    text = str(value or "").strip()
+    if not text:
+        return ""
+    try:
+        if len(text) == 10 and text[4] == "-" and text[7] == "-":
+            return datetime.fromisoformat(text).strftime("%d/%m/%y")
+        parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return text
+    if parsed.tzinfo:
+        parsed = parsed.astimezone()
+    return parsed.strftime("%d/%m/%y %I:%M %p")
+
+
 def ledger_badge(text, kind):
     return f'<span class="ledger-badge {kind}">{escape(str(text))}</span>'
 
@@ -238,7 +253,7 @@ def heatmap(counts, weeks=18):
         for d in range(7):
             day = start + timedelta(weeks=w, days=d)
             n = counts.get(day, 0)
-            html.append(f'<div class="cell" title="{day.isoformat()}: {n} task(s)" '
+            html.append(f'<div class="cell" title="{human_datetime(day.isoformat())}: {n} task(s)" '
                         f'style="background:{col(n)};"></div>')
         html.append("</div>")
     html.append("</div>")
@@ -335,7 +350,7 @@ def task_ledger_rows(rows):
         task_id = row.get("task_id") or ""
         meta = []
         if timestamp:
-            meta.append(ledger_badge(timestamp, "time"))
+            meta.append(ledger_badge(human_datetime(timestamp), "time"))
         if row.get("service_id"):
             meta.append(ledger_badge(row["service_id"], "service"))
         if agent:
@@ -416,7 +431,7 @@ def bric_board_git_ledger(rows):
     for idx, row in enumerate(rows[:25]):
         title = row.get("source_task_title") or row.get("brick_id") or "Bric lineage row"
         meta = [
-            row.get("source_task_timestamp"),
+            human_datetime(row.get("source_task_timestamp")),
             row.get("source_kind"),
             row.get("source_record"),
             row.get("status"),

@@ -3726,7 +3726,7 @@ def start_uptime_poller() -> None:
 
 def status_page_html() -> str:
     payload = lanes_payload()
-    refreshed_at = datetime.now(UTC).astimezone().strftime("%Y-%m-%d %H:%M:%S %Z")
+    refreshed_at = datetime.now(UTC).astimezone().strftime("%d/%m/%y %I:%M %p %Z")
     root_order = [str(root.get("root_key") or "") for root in payload.get("roots", [])]
     root_labels: dict[str, str] = {}
     grouped: dict[str, list[dict[str, Any]]] = {}
@@ -4130,9 +4130,22 @@ def _switchboard_inventory_section(group: str, files: list[dict[str, Any]]) -> s
     )
 
 
+def _human_datetime(value: Any) -> str:
+    text = str(value or "").strip()
+    if not text:
+        return ""
+    try:
+        if len(text) == 10 and text[4] == "-" and text[7] == "-":
+            return datetime.fromisoformat(text).strftime("%d/%m/%y")
+        parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return text
+    return parsed.astimezone().strftime("%d/%m/%y %I:%M %p")
+
+
 def _switchboard_task_card(row: dict[str, Any], index: int) -> str:
     title = html.escape(str(row.get("title") or "Untitled task"))
-    timestamp = html.escape(str(row.get("timestamp") or ""))
+    timestamp = html.escape(_human_datetime(row.get("timestamp")))
     service = html.escape(str(row.get("service_id") or ""))
     agent = html.escape(str(row.get("agent") or ""))
     tool = html.escape(str(row.get("tool") or ""))
@@ -4449,7 +4462,7 @@ def count_code_lines(path: Path) -> tuple[int, int]:
 
 
 def data_browser_page_html() -> str:
-    refreshed_at = datetime.now(UTC).astimezone().strftime("%Y-%m-%d %H:%M:%S %Z")
+    refreshed_at = datetime.now(UTC).astimezone().strftime("%d/%m/%y %I:%M %p %Z")
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -5055,7 +5068,7 @@ def _twit_metrics() -> list[dict[str, Any]]:
         {"label": "Posts", "value": stats["posts"]},
         {"label": "Comments", "value": stats["comments"]},
         {"label": "Thread chunks", "value": stats["thread_chunks"]},
-        {"label": "Latest", "value": stats["latest_post_timestamp"] or "none"},
+        {"label": "Latest", "value": _human_datetime(stats["latest_post_timestamp"]) or "none"},
     ]
 
 
