@@ -3,10 +3,11 @@ from __future__ import annotations
 import importlib.util
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 
 ROOT = Path(__file__).resolve().parents[3]
-SPEC = importlib.util.spec_from_file_location("suite_read_api", ROOT / "suite_read_api.py")
+SPEC = importlib.util.spec_from_file_location("suite_read_api", ROOT / "runtime" / "services" / "suite_read_api.py")
 assert SPEC and SPEC.loader
 api = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(api)
@@ -14,13 +15,14 @@ SPEC.loader.exec_module(api)
 
 EXPECTED_LANES = {
     "palimpsest": {
-        "dated_timeline": ("Palimpsest Timeline", "partial"),
-        "project_tree": ("Palimpsest Project Tree", "hold"),
-        "x_scraper": ("Palimpsest X Scraper", "partial"),
-        "meeting_transcriber": ("Palimpsest Meeting Transcriber", "partial"),
-        "lineage_privacy_health": ("Palimpsest Lineage / Privacy / Data Health", "hold"),
-        "rag_sources": ("Palimpsest RAG", "partial"),
-        "ai_chat_ingest": ("Palimpsest AI Chat Ingest", "hold"),
+        "dated_timeline": ("Palimpsest Timeline", "live"),
+        "project_tree": ("Palimpsest Project Tree", "live"),
+        "x_scraper": ("Palimpsest X Scraper", "live"),
+        "meeting_transcriber": ("Palimpsest Meeting Transcriber", "live"),
+        "lineage_privacy_health": ("Palimpsest Lineage / Privacy / Data Health", "live"),
+        "rag_sources": ("Palimpsest RAG", "live"),
+        "ai_chat_ingest": ("Palimpsest AI Chat Ingest", "live"),
+        "newspaper": ("Palimpsest Newspaper", "live"),
     },
     "switchboard": {
         "pull_bundles": ("Switchboard Pull Bundles", "hold"),
@@ -28,19 +30,19 @@ EXPECTED_LANES = {
         "brickboard": ("Switchboard Brickboard", "live"),
         "hooks_record": ("Switchboard Hooks Record", "hold"),
         "hooks_ingest": ("Switchboard Hooks Ingest", "hold"),
-        "canonical_editor": ("Switchboard Canonical Editor", "partial"),
-        "git_backbone": ("Switchboard Git backbone", "partial"),
+        "canonical_editor": ("Switchboard Canonical Editor", "live"),
+        "git_backbone": ("Switchboard Git backbone", "live"),
     },
     "agent_ops": {
-        "agentops_md": ("Agent Ops agentops.md", "partial"),
-        "research_md": ("Agent Ops research.md", "partial"),
-        "mistakes_md": ("Agent Ops mistakes.md", "partial"),
-        "insultbench_md": ("Agent Ops insultbench.md", "partial"),
-        "canonical_editor": ("Agent Ops Canonical Editor", "partial"),
-        "talk_to_agent": ("Agent Ops Talk to Agent", "partial"),
-        "talk_to_chrome": ("Agent Ops Talk to Chrome", "partial"),
-        "agent_timestamps": ("Agent Ops Agent names + timestamps", "partial"),
-        "start_md": ("Agent Ops start.md", "partial"),
+        "agentops_md": ("Agent Ops agentops.md", "live"),
+        "research_md": ("Agent Ops research.md", "live"),
+        "mistakes_md": ("Agent Ops mistakes.md", "live"),
+        "insultbench_md": ("Agent Ops insultbench.md", "live"),
+        "canonical_editor": ("Agent Ops Canonical Editor", "live"),
+        "talk_to_agent": ("Agent Ops Talk to Agent", "live"),
+        "talk_to_chrome": ("Agent Ops Talk to Chrome", "live"),
+        "agent_timestamps": ("Agent Ops Agent names + timestamps", "live"),
+        "start_md": ("Agent Ops start.md", "live"),
     },
 }
 
@@ -75,7 +77,7 @@ class SuiteReadApiTests(unittest.TestCase):
         self.assertEqual(payload["ports"]["read_api"], 8790)
         self.assertEqual(payload["enabled_surfaces"], ["switchboard", "palimpsest", "agent_ops"])
         self.assertEqual(payload["storage"], {"engine": "sqlite", "path": "runtime/suite-v1.sqlite3"})
-        self.assertEqual(payload["lane_summary"]["palimpsest"]["total"], 7)
+        self.assertEqual(payload["lane_summary"]["palimpsest"]["total"], 8)
         self.assertEqual(payload["lane_summary"]["switchboard"]["total"], 7)
         self.assertEqual(payload["lane_summary"]["agent_ops"]["total"], 9)
 
@@ -127,14 +129,23 @@ class SuiteReadApiTests(unittest.TestCase):
                 if state in {"hold", "partial"}:
                     self.assertFalse(lane["running"])
                     self.assertNotIn("live", {action["state"] for action in lane["actions"]})
-        self.assertEqual(total, 23)
+        self.assertEqual(total, 24)
 
     def test_lane_root_and_detail_endpoints(self) -> None:
         root_payload = self.payload("/api/lanes/switchboard")
-        self.assertEqual(root_payload["summary"], {"live": 2, "partial": 2, "hold": 3, "total": 7})
+        self.assertEqual(root_payload["summary"], {"live": 4, "partial": 0, "hold": 3, "total": 7})
         detail = self.payload("/api/lanes/switchboard/project_trees")
         self.assertEqual(detail["lane"]["state"], "live")
         self.assertTrue(detail["lane"]["running"])
+
+        agent_ops = self.payload("/api/lanes/agent_ops")
+        palimpsest = self.payload("/api/lanes/palimpsest")
+        self.assertEqual(agent_ops["summary"], {"live": 9, "partial": 0, "hold": 0, "total": 9})
+        self.assertEqual(palimpsest["summary"], {"live": 8, "partial": 0, "hold": 0, "total": 8})
+        self.assertTrue(all(item["state"] == "live" for item in agent_ops["lanes"]))
+        self.assertTrue(all(item["state"] == "live" for item in palimpsest["lanes"]))
+        self.assertTrue(all(item["exposure_state"] == "private" for item in agent_ops["lanes"]))
+        self.assertTrue(all(item["exposure_state"] == "private" for item in palimpsest["lanes"]))
 
         status, payload = api.build_response("/api/lanes/nope", {})
         self.assertEqual(status, 404)
@@ -181,7 +192,7 @@ class SuiteReadApiTests(unittest.TestCase):
         self.assertTrue(indian_row["collected_at"])
 
     def test_meeting_activities_do_not_expose_old_library_refs(self) -> None:
-        activities = self.payload("/api/palimpsest/activities", {"limit": ["2000"]})["activities"]
+        activities = self.payload("/api/palimpsest/activities", {"stream": ["meeting"], "limit": ["200"]})["activities"]
         meeting_rows = [item for item in activities if item["stream"] == "meeting"]
         self.assertTrue(meeting_rows)
         for row in meeting_rows:
@@ -231,11 +242,98 @@ class SuiteReadApiTests(unittest.TestCase):
         payload = self.payload("/api/palimpsest/actions")
         meeting_actions = [item for item in payload["actions"] if item["action_type"] == "meeting-extract"]
         self.assertTrue(meeting_actions)
-        latest = meeting_actions[0]
+        latest = next(item for item in meeting_actions if item.get("meeting_id"))
         self.assertEqual(latest["status"], "finished")
         self.assertEqual(latest["meeting_id"], "2026-06-04_screen-recording-2026-06-04-at-11-17-24-am")
         self.assertTrue(latest["output_video_exists"])
-        self.assertTrue(latest["output_video"].endswith("/compressed/source_proxy.mp4"))
+        self.assertTrue(latest["output_video"].endswith("/compressed/2026-06-04_screen-recording-2026-06-04-at-11-17-24-am.proxy.mp4"))
+
+    def test_searchability_audits_palimpsest_and_agent_ops_without_mutating_lanes(self) -> None:
+        lanes_before = self.payload("/api/lanes")
+        payload = self.payload("/api/searchability")
+        self.assertEqual(payload["schema_version"], "suite-searchability-v1")
+        self.assertEqual(payload["counts"]["audited_lanes"], 17)
+        self.assertGreater(payload["counts"]["indexed_records"], 100)
+        keys = {(item["root_key"], item["lane_key"]) for item in payload["audits"]}
+        self.assertIn(("palimpsest", "x_scraper"), keys)
+        self.assertIn(("agent_ops", "canonical_editor"), keys)
+        x_audit = next(item for item in payload["audits"] if item["root_key"] == "palimpsest" and item["lane_key"] == "x_scraper")
+        self.assertIn("raw_tweet_text", x_audit["held_fields"])
+        self.assertEqual(x_audit["calendar_fit"], "ready")
+        self.assertEqual(x_audit["newspaper_fit"], "metadata_only")
+        self.assertEqual(self.payload("/api/lanes"), lanes_before)
+        self.assertEqual(payload["deferred_items"][0]["lane_key"], "forms")
+        self.assertEqual(payload["deferred_items"][0]["status"], "deferred_note_only")
+
+    def test_search_endpoint_returns_ranked_private_metadata_and_filters(self) -> None:
+        payload = self.payload("/api/search", {"q": ["canonical editor"], "root": ["agent_ops"], "limit": ["5"]})
+        self.assertEqual(payload["schema_version"], "suite-search-v1")
+        self.assertTrue(payload["results"])
+        self.assertTrue(all(item["root_key"] == "agent_ops" for item in payload["results"]))
+        self.assertTrue(any(item["lane_key"] == "canonical_editor" for item in payload["results"]))
+        for item in payload["results"]:
+            self.assertNotIn("raw_source", item["metadata"])
+
+        x_payload = self.payload("/api/search", {"q": ["Indianinfoguide"], "root": ["palimpsest"], "lane": ["x_scraper"], "limit": ["5"]})
+        self.assertTrue(x_payload["results"])
+        x_result = x_payload["results"][0]
+        self.assertEqual(x_result["lane_key"], "x_scraper")
+        self.assertEqual(x_result["stream"], "x")
+        self.assertIn("Indianinfoguide", x_result["title"])
+        self.assertTrue(x_result["external_url"].startswith("https://"))
+        self.assertIn("raw_tweet_text", x_result["held_fields"])
+
+    def test_search_endpoint_zero_results_and_date_filters(self) -> None:
+        empty = self.payload("/api/search", {"q": ["unlikelymissingsearchterm"], "limit": ["5"]})
+        self.assertEqual(empty["results"], [])
+        dated = self.payload(
+            "/api/search",
+            {"q": ["screen recording"], "root": ["palimpsest"], "lane": ["meeting_transcriber"], "from": ["2026-06-01"], "to": ["2026-06-30"]},
+        )
+        self.assertTrue(dated["results"])
+        self.assertTrue(all("2026-06-01" <= item["event_date"] <= "2026-06-30" for item in dated["results"]))
+
+    def test_search_privacy_excludes_raw_bodies_from_indexed_metadata(self) -> None:
+        sensitive = self.payload("/api/search", {"q": ["mothrrfucking"], "root": ["agent_ops"], "limit": ["5"]})
+        self.assertEqual(sensitive["results"], [])
+        proof = self.payload("/api/search", {"q": ["talk to chrome"], "root": ["agent_ops"], "lane": ["talk_to_chrome"], "limit": ["5"]})
+        self.assertTrue(proof["results"])
+        for item in proof["results"]:
+            self.assertIn("content", item["held_fields"])
+            self.assertNotIn("content", item["metadata"])
+
+    def test_search_media_refs_stay_inside_meeting_library(self) -> None:
+        payload = self.payload("/api/search", {"q": ["screen recording"], "root": ["palimpsest"], "lane": ["meeting_transcriber"], "limit": ["20"]})
+        media_refs = [ref for item in payload["results"] for ref in item["media_refs"]]
+        self.assertTrue(media_refs)
+        allowed_root = str(api.MEETING_EXTRACTOR_ROOT / "library")
+        self.assertTrue(all(ref["path"].startswith(allowed_root) for ref in media_refs))
+
+    def test_private_newspaper_json_groups_search_cards(self) -> None:
+        payload = self.payload("/api/search/newspaper", {"limit": ["3"]})
+        self.assertEqual(payload["schema_version"], "suite-private-newspaper-v1")
+        self.assertEqual(payload["privacy"], "private_metadata_only")
+        sections = {section["key"]: section for section in payload["sections"]}
+        self.assertEqual(set(sections), {"finance", "sports", "global_news", "meetings", "stats_maps", "agent_ops"})
+        self.assertTrue(sections["global_news"]["cards"])
+        self.assertTrue(sections["meetings"]["cards"])
+        self.assertTrue(sections["stats_maps"]["cards"])
+        self.assertTrue(sections["agent_ops"]["cards"])
+        sample = next(card for section in sections.values() for card in section["cards"])
+        self.assertIn("annotation_state", sample)
+        self.assertIn("rating", sample)
+        self.assertIn("score", sample["rating"])
+
+    def test_switchboard_task_ledger_imports_old_rows_as_separate_lineage(self) -> None:
+        payload = self.payload("/api/switchboard/task-ledger")
+        self.assertEqual(payload["schema_version"], "switchboard-task-ledger-projection-v1")
+        self.assertEqual(payload["mode"], "read_only_lineage_projection")
+        self.assertGreaterEqual(payload["row_count"], 90)
+        self.assertGreaterEqual(payload["unique_count"], 90)
+        self.assertGreaterEqual(payload["source_count"], 10)
+        self.assertTrue(payload["rows"])
+        self.assertIn("source_path", payload["rows"][0])
+        self.assertIn("changed_paths", payload["rows"][0])
 
     def test_ai_chat_token_rows_report_provider_totals_not_additive_details(self) -> None:
         activities = self.payload("/api/palimpsest/activities")["activities"]
@@ -255,6 +353,21 @@ class SuiteReadApiTests(unittest.TestCase):
         self.assertEqual(payload["tool"], "meeting")
         self.assertTrue(payload["actions"])
         self.assertEqual({item["state"] for item in payload["actions"]}, {"live"})
+
+    def test_palimpsest_action_routes_start_local_pull_and_desktop_scan(self) -> None:
+        with patch.object(api, "_start_action", return_value=(202, {"status": "started"})) as start:
+            status, payload = api.action_post_payload("/api/palimpsest/actions/meeting/scan-desktop", {})
+        self.assertEqual(status, 202)
+        self.assertEqual(payload["status"], "started")
+        meeting_args = start.call_args.args
+        self.assertEqual(meeting_args[0], "meeting-scan-desktop")
+        self.assertIn("--latest-desktop", meeting_args[1])
+
+        with patch.object(api, "_start_ai_chat_action", return_value=(202, {"status": "started"})) as start_ai:
+            status, payload = api.action_post_payload("/api/palimpsest/actions/aichat/local-pull", {})
+        self.assertEqual(status, 202)
+        self.assertEqual(payload["status"], "started")
+        self.assertEqual(start_ai.call_args.args[0], Path.home() / "Downloads")
 
     def test_agent_ops_files_endpoint_exposes_lazy_creation_state(self) -> None:
         payload = self.payload("/api/agent-ops/files")

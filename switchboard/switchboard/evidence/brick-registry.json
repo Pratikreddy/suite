@@ -270,30 +270,30 @@
     "candidate_entries": "separate_pending_gate_records"
   },
   "summary": {
-    "brick_count": 62,
-    "registered_bric_count": 61,
+    "brick_count": 65,
+    "registered_bric_count": 64,
     "candidate_count": 0,
     "candidate_needs_registration_count": 0,
     "seeded_count": 0,
-    "explicit_count": 61,
+    "explicit_count": 64,
     "task_derived_count": 1,
-    "task_ledger_count": 62,
-    "done_count": 62,
+    "task_ledger_count": 65,
+    "done_count": 65,
     "active_count": 0,
     "blocked_count": 0,
-    "dependency_count": 85,
-    "data_flow_count": 85,
-    "data_flow_proven_count": 85,
-    "used_by_count": 85,
-    "timeline_count": 62,
+    "dependency_count": 87,
+    "data_flow_count": 87,
+    "data_flow_proven_count": 87,
+    "used_by_count": 87,
+    "timeline_count": 65,
     "version_count": 1,
     "stale_count": 0,
     "needs_approval_count": 0,
     "branch_event_count": 1,
-    "code_backed_bric_count": 61,
+    "code_backed_bric_count": 64,
     "member_path_count": 11,
-    "depends_on_count": 85,
-    "depends_on_entry_count": 57,
+    "depends_on_count": 87,
+    "depends_on_entry_count": 59,
     "used_by_entry_count": 37
   },
   "bricks": [
@@ -3785,6 +3785,172 @@
       "stale_lines_after": 0,
       "computed_status": "ok",
       "serial_number": "SWITCHBOARD-BRICK-0062"
+    },
+    {
+      "brick_id": "suite-v1-pratikr-resume-stream-pdf",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "project": "switchboard",
+      "family": "public-website",
+      "mode": "programmatic",
+      "status": "done",
+      "source_record": "pratikr-public-site-20260608",
+      "next_action": "Homepage streams resume content and resume download points to an ATS-readable PDF artifact",
+      "source_task_timestamp": "2026-06-08T09:26:00+05:30",
+      "source_task_title": "PratikR public site resume and source board",
+      "seeded": false,
+      "entry_type": "explicit",
+      "input_format": "brick_id | family | mode | status | source_record | next_action [| wall_id=W1 | parent_wall_id=W0 | depends_on=id1,id2 | blocked_by=id3 | evidence_path=path | closeout_state=active | wall_membership=group]",
+      "output_schema": "switchboard-brick-registry-v0",
+      "evidence_refs": [
+        "switchboard/local/tasks-completed.md",
+        "switchboard/evidence/brick-registry.json",
+        "main/pratikr/frontend/src/app/page.tsx"
+      ],
+      "flow_evidence": {},
+      "wall_id": "suite-v1-pratikr-public-site",
+      "parent_wall_id": "suite-v1-backend",
+      "evidence_path": "main/pratikr/frontend/src/app/page.tsx",
+      "closeout_state": "green",
+      "depends_on": [],
+      "wall_membership": [
+        "pratikr",
+        "website",
+        "suitev1"
+      ],
+      "category_key": "public-website",
+      "variant_key": "suite-v1-pratikr-resume-stream-pdf",
+      "surface": "website",
+      "suite_root": "Sys Docs",
+      "suite_layer": "website",
+      "source_kind": "public-website",
+      "compatibility_key": "public-website:public-website",
+      "lineage_key": "58489660ce0d34d3",
+      "fingerprint": "3e09807a17ee8de8",
+      "date_created": "2026-06-08T09:26:00+05:30",
+      "commit": "",
+      "commit_subject": "",
+      "version_introduced": "",
+      "files_changed": 0,
+      "insertions": 0,
+      "deletions": 0,
+      "net_lines": 0,
+      "active_lines_after": 0,
+      "stale_lines_after": 0,
+      "computed_status": "ok",
+      "serial_number": "SWITCHBOARD-BRICK-0063"
+    },
+    {
+      "brick_id": "suite-v1-pratikr-reference-page-previews",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "project": "switchboard",
+      "family": "public-website",
+      "mode": "programmatic",
+      "status": "done",
+      "source_record": "pratikr-public-site-20260608",
+      "next_action": "Public reference images use clean redacted page previews instead of contact sheets or private portrait sheets",
+      "source_task_timestamp": "2026-06-08T09:26:00+05:30",
+      "source_task_title": "PratikR public site resume and source board",
+      "seeded": false,
+      "entry_type": "explicit",
+      "input_format": "brick_id | family | mode | status | source_record | next_action [| wall_id=W1 | parent_wall_id=W0 | depends_on=id1,id2 | blocked_by=id3 | evidence_path=path | closeout_state=active | wall_membership=group]",
+      "output_schema": "switchboard-brick-registry-v0",
+      "evidence_refs": [
+        "switchboard/local/tasks-completed.md",
+        "switchboard/evidence/brick-registry.json",
+        "main/pratikr/frontend/public/data/reference-images.json"
+      ],
+      "flow_evidence": {},
+      "wall_id": "suite-v1-pratikr-public-site",
+      "parent_wall_id": "suite-v1-backend",
+      "evidence_path": "main/pratikr/frontend/public/data/reference-images.json",
+      "closeout_state": "green",
+      "depends_on": [
+        "suite-v1-p3-b03-source-policy-enforcement"
+      ],
+      "wall_membership": [
+        "pratikr",
+        "website",
+        "suitev1"
+      ],
+      "category_key": "public-website",
+      "variant_key": "suite-v1-pratikr-reference-page-previews",
+      "surface": "website",
+      "suite_root": "Sys Docs",
+      "suite_layer": "website",
+      "source_kind": "public-website",
+      "compatibility_key": "public-website:public-website",
+      "lineage_key": "58489660ce0d34d3",
+      "fingerprint": "3e9ba8ef8721dd28",
+      "date_created": "2026-06-08T09:26:00+05:30",
+      "commit": "",
+      "commit_subject": "",
+      "version_introduced": "",
+      "files_changed": 0,
+      "insertions": 0,
+      "deletions": 0,
+      "net_lines": 0,
+      "active_lines_after": 0,
+      "stale_lines_after": 0,
+      "computed_status": "ok",
+      "serial_number": "SWITCHBOARD-BRICK-0064"
+    },
+    {
+      "brick_id": "suite-v1-pratikr-source-kanban-board",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "project": "switchboard",
+      "family": "source-registry",
+      "mode": "programmatic",
+      "status": "done",
+      "source_record": "pratikr-public-site-20260608",
+      "next_action": "PratikR data page exposes the Palimpsest sources bucket as visible Kanban lanes",
+      "source_task_timestamp": "2026-06-08T09:26:00+05:30",
+      "source_task_title": "PratikR public site resume and source board",
+      "seeded": false,
+      "entry_type": "explicit",
+      "input_format": "brick_id | family | mode | status | source_record | next_action [| wall_id=W1 | parent_wall_id=W0 | depends_on=id1,id2 | blocked_by=id3 | evidence_path=path | closeout_state=active | wall_membership=group]",
+      "output_schema": "switchboard-brick-registry-v0",
+      "evidence_refs": [
+        "switchboard/local/tasks-completed.md",
+        "switchboard/evidence/brick-registry.json",
+        "main/pratikr/frontend/src/app/data/page.tsx"
+      ],
+      "flow_evidence": {},
+      "wall_id": "suite-v1-palimpsest-source",
+      "parent_wall_id": "suite-v1-backend",
+      "evidence_path": "main/pratikr/frontend/src/app/data/page.tsx",
+      "closeout_state": "green",
+      "depends_on": [
+        "suite-v1-p3-b01-palimpsest-source-registry-bridge"
+      ],
+      "wall_membership": [
+        "pratikr",
+        "palimpsest",
+        "suitev1"
+      ],
+      "category_key": "source-registry",
+      "variant_key": "suite-v1-pratikr-source-kanban-board",
+      "surface": "palimpsest",
+      "suite_root": "Palimpsest",
+      "suite_layer": "adapters",
+      "source_kind": "source-registry",
+      "compatibility_key": "source-registry:source-registry",
+      "lineage_key": "58489660ce0d34d3",
+      "fingerprint": "d17900539afec463",
+      "date_created": "2026-06-08T09:26:00+05:30",
+      "commit": "",
+      "commit_subject": "",
+      "version_introduced": "",
+      "files_changed": 0,
+      "insertions": 0,
+      "deletions": 0,
+      "net_lines": 0,
+      "active_lines_after": 0,
+      "stale_lines_after": 0,
+      "computed_status": "ok",
+      "serial_number": "SWITCHBOARD-BRICK-0065"
     }
   ],
   "candidates": [],
@@ -4162,6 +4328,18 @@
         "suite-v1-sqlite-read-api",
         "suite-v1-lane-switchboard-project-trees",
         "suite-v1-lane-palimpsest-dated-timeline"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-pratikr-reference-page-previews",
+      "depends_on_brick_ids": [
+        "suite-v1-p3-b03-source-policy-enforcement"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-pratikr-source-kanban-board",
+      "depends_on_brick_ids": [
+        "suite-v1-p3-b01-palimpsest-source-registry-bridge"
       ]
     }
   ],
@@ -4590,133 +4768,26 @@
       "from_brick_id": "suite-v1-switchboard-ui-project-projection",
       "to_brick_id": "suite-v1-lane-switchboard-project-trees",
       "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-p3-b03-source-policy-enforcement",
+      "to_brick_id": "suite-v1-pratikr-reference-page-previews",
+      "relation": "depends_on"
+    },
+    {
+      "from_brick_id": "suite-v1-p3-b01-palimpsest-source-registry-bridge",
+      "to_brick_id": "suite-v1-pratikr-source-kanban-board",
+      "relation": "depends_on"
     }
   ],
   "used_by": [
     {
-      "brick_id": "suite-v1-api-docs",
-      "used_by_brick_ids": [
-        "suite-v1-readme-operator-guide"
-      ]
-    },
-    {
-      "brick_id": "suite-v1-common-line-counter",
-      "used_by_brick_ids": [
-        "suite-v1-lane-agent-ops-agent-timestamps"
-      ]
-    },
-    {
-      "brick_id": "suite-v1-dot47-human-package-runbook",
-      "used_by_brick_ids": []
-    },
-    {
-      "brick_id": "suite-v1-lane-agent-ops-agent-timestamps",
-      "used_by_brick_ids": []
-    },
-    {
-      "brick_id": "suite-v1-lane-agent-ops-agentops-md",
-      "used_by_brick_ids": [
-        "suite-v1-sqlite-read-api"
-      ]
-    },
-    {
-      "brick_id": "suite-v1-lane-agent-ops-canonical-editor",
-      "used_by_brick_ids": []
-    },
-    {
-      "brick_id": "suite-v1-lane-agent-ops-insultbench-md",
-      "used_by_brick_ids": []
-    },
-    {
-      "brick_id": "suite-v1-lane-agent-ops-mistakes-md",
-      "used_by_brick_ids": []
-    },
-    {
-      "brick_id": "suite-v1-lane-agent-ops-research-md",
-      "used_by_brick_ids": []
-    },
-    {
-      "brick_id": "suite-v1-lane-agent-ops-start-md",
-      "used_by_brick_ids": []
-    },
-    {
-      "brick_id": "suite-v1-lane-agent-ops-talk-to-agent",
-      "used_by_brick_ids": []
-    },
-    {
-      "brick_id": "suite-v1-lane-agent-ops-talk-to-chrome",
-      "used_by_brick_ids": []
-    },
-    {
-      "brick_id": "suite-v1-lane-palimpsest-ai-chat-ingest",
-      "used_by_brick_ids": []
-    },
-    {
-      "brick_id": "suite-v1-lane-palimpsest-dated-timeline",
-      "used_by_brick_ids": [
-        "suite-v1-sqlite-read-api",
-        "suite-v1-read-api-status-page"
-      ]
-    },
-    {
-      "brick_id": "suite-v1-lane-palimpsest-lineage-privacy-health",
-      "used_by_brick_ids": []
-    },
-    {
-      "brick_id": "suite-v1-lane-palimpsest-meeting-transcriber",
-      "used_by_brick_ids": []
-    },
-    {
-      "brick_id": "suite-v1-lane-palimpsest-project-tree",
-      "used_by_brick_ids": []
-    },
-    {
-      "brick_id": "suite-v1-lane-palimpsest-rag-sources",
-      "used_by_brick_ids": []
-    },
-    {
-      "brick_id": "suite-v1-lane-palimpsest-x-scraper",
-      "used_by_brick_ids": []
-    },
-    {
-      "brick_id": "suite-v1-lane-switchboard-brickboard",
-      "used_by_brick_ids": [
-        "suite-v1-sqlite-read-api"
-      ]
-    },
-    {
-      "brick_id": "suite-v1-lane-switchboard-canonical-editor",
-      "used_by_brick_ids": []
-    },
-    {
-      "brick_id": "suite-v1-lane-switchboard-git-backbone",
-      "used_by_brick_ids": []
-    },
-    {
-      "brick_id": "suite-v1-lane-switchboard-hooks-ingest",
-      "used_by_brick_ids": []
-    },
-    {
-      "brick_id": "suite-v1-lane-switchboard-hooks-record",
-      "used_by_brick_ids": []
-    },
-    {
-      "brick_id": "suite-v1-lane-switchboard-project-trees",
-      "used_by_brick_ids": [
-        "suite-v1-read-api-status-page"
-      ]
-    },
-    {
-      "brick_id": "suite-v1-lane-switchboard-pull-bundles",
-      "used_by_brick_ids": []
-    },
-    {
       "brick_id": "suite-v1-p2-b01-git-transaction-contract",
       "used_by_brick_ids": [
-        "suite-v1-lane-switchboard-git-backbone",
         "suite-v1-p2-b02-git-account-routing",
         "suite-v1-p2-b03-pull-bundle-sync-lane",
-        "suite-v1-p2-b04-commit-pr-lane"
+        "suite-v1-p2-b04-commit-pr-lane",
+        "suite-v1-lane-switchboard-git-backbone"
       ]
     },
     {
@@ -4728,9 +4799,9 @@
     {
       "brick_id": "suite-v1-p2-b03-pull-bundle-sync-lane",
       "used_by_brick_ids": [
-        "suite-v1-lane-switchboard-pull-bundles",
         "suite-v1-p2-b05-no-pull-push-back-to-back-gate",
-        "suite-v1-p2-b07-pull-bundle-secret-scan"
+        "suite-v1-p2-b07-pull-bundle-secret-scan",
+        "suite-v1-lane-switchboard-pull-bundles"
       ]
     },
     {
@@ -4749,24 +4820,17 @@
     {
       "brick_id": "suite-v1-p2-b06-switchboard-git-gateway-adapter",
       "used_by_brick_ids": [
-        "suite-v1-lane-switchboard-git-backbone",
-        "suite-v1-p3-b01-palimpsest-source-registry-bridge"
-      ]
-    },
-    {
-      "brick_id": "suite-v1-p2-b07-pull-bundle-secret-scan",
-      "used_by_brick_ids": [
-        "suite-v1-lane-switchboard-pull-bundles",
-        "suite-v1-palimpsest-git-event-timeline-importer",
-        "suite-v1-switchboard-project-tree-contract"
+        "suite-v1-p3-b01-palimpsest-source-registry-bridge",
+        "suite-v1-lane-switchboard-git-backbone"
       ]
     },
     {
       "brick_id": "suite-v1-p3-b01-palimpsest-source-registry-bridge",
       "used_by_brick_ids": [
-        "suite-v1-lane-palimpsest-x-scraper",
         "suite-v1-p3-b02-raw-word-preservation",
-        "suite-v1-p3-b03-source-policy-enforcement"
+        "suite-v1-p3-b03-source-policy-enforcement",
+        "suite-v1-lane-palimpsest-x-scraper",
+        "suite-v1-pratikr-source-kanban-board"
       ]
     },
     {
@@ -4779,18 +4843,19 @@
     {
       "brick_id": "suite-v1-p3-b03-source-policy-enforcement",
       "used_by_brick_ids": [
-        "suite-v1-lane-palimpsest-lineage-privacy-health",
         "suite-v1-p3-b04-ai-conversation-ingest",
         "suite-v1-p3-b06-palimpsest-rag-compatibility",
-        "suite-v1-p4-b05-approval-gate-enforcement"
+        "suite-v1-p4-b05-approval-gate-enforcement",
+        "suite-v1-lane-palimpsest-lineage-privacy-health",
+        "suite-v1-pratikr-reference-page-previews"
       ]
     },
     {
       "brick_id": "suite-v1-p3-b04-ai-conversation-ingest",
       "used_by_brick_ids": [
-        "suite-v1-lane-palimpsest-ai-chat-ingest",
         "suite-v1-p3-b05-complaint-pattern-ingest",
-        "suite-v1-p3-b07-source-reconciliation"
+        "suite-v1-p3-b07-source-reconciliation",
+        "suite-v1-lane-palimpsest-ai-chat-ingest"
       ]
     },
     {
@@ -4802,24 +4867,18 @@
     {
       "brick_id": "suite-v1-p3-b06-palimpsest-rag-compatibility",
       "used_by_brick_ids": [
-        "suite-v1-lane-palimpsest-rag-sources",
-        "suite-v1-p3-b07-source-reconciliation"
+        "suite-v1-p3-b07-source-reconciliation",
+        "suite-v1-lane-palimpsest-rag-sources"
       ]
     },
     {
       "brick_id": "suite-v1-p3-b07-source-reconciliation",
       "used_by_brick_ids": [
-        "suite-v1-lane-palimpsest-lineage-privacy-health",
-        "suite-v1-p3-b08-meeting-metadata-backfill",
         "suite-v1-p4-b01-switchboard-backend-ownership",
         "suite-v1-p4-b02-context-assembler",
-        "suite-v1-p4-b03-bric-registry-v2-adapter"
-      ]
-    },
-    {
-      "brick_id": "suite-v1-p3-b08-meeting-metadata-backfill",
-      "used_by_brick_ids": [
-        "suite-v1-lane-palimpsest-meeting-transcriber"
+        "suite-v1-p4-b03-bric-registry-v2-adapter",
+        "suite-v1-p3-b08-meeting-metadata-backfill",
+        "suite-v1-lane-palimpsest-lineage-privacy-health"
       ]
     },
     {
@@ -4832,16 +4891,16 @@
     {
       "brick_id": "suite-v1-p4-b02-context-assembler",
       "used_by_brick_ids": [
-        "suite-v1-lane-switchboard-hooks-ingest",
         "suite-v1-p4-b07-agent-control-state",
-        "suite-v1-switchboard-hook-injector-provider-gate"
+        "suite-v1-switchboard-hook-injector-provider-gate",
+        "suite-v1-lane-switchboard-hooks-ingest"
       ]
     },
     {
       "brick_id": "suite-v1-p4-b03-bric-registry-v2-adapter",
       "used_by_brick_ids": [
-        "suite-v1-lane-switchboard-brickboard",
-        "suite-v1-p4-b04-task-ledger-bridge"
+        "suite-v1-p4-b04-task-ledger-bridge",
+        "suite-v1-lane-switchboard-brickboard"
       ]
     },
     {
@@ -4862,8 +4921,8 @@
     {
       "brick_id": "suite-v1-p4-b06-canonical-backend-edit-path",
       "used_by_brick_ids": [
-        "suite-v1-lane-switchboard-canonical-editor",
-        "suite-v1-p4-b07-agent-control-state"
+        "suite-v1-p4-b07-agent-control-state",
+        "suite-v1-lane-switchboard-canonical-editor"
       ]
     },
     {
@@ -4874,6 +4933,70 @@
     },
     {
       "brick_id": "suite-v1-p4-b08-backend-compatibility-ui-freeze",
+      "used_by_brick_ids": []
+    },
+    {
+      "brick_id": "suite-v1-phase1-governance-foundation",
+      "used_by_brick_ids": [
+        "suite-v1-p4-b04-task-ledger-bridge",
+        "suite-v1-p4-b05-approval-gate-enforcement",
+        "suite-v1-p4-b06-canonical-backend-edit-path",
+        "suite-v1-lane-agent-ops-agentops-md",
+        "suite-v1-lane-agent-ops-research-md",
+        "suite-v1-lane-agent-ops-mistakes-md",
+        "suite-v1-lane-agent-ops-insultbench-md",
+        "suite-v1-lane-agent-ops-canonical-editor",
+        "suite-v1-lane-agent-ops-talk-to-agent",
+        "suite-v1-lane-agent-ops-talk-to-chrome",
+        "suite-v1-lane-agent-ops-start-md"
+      ]
+    },
+    {
+      "brick_id": "switchboard-task-202605312046-suite-v1-clean-backend-branch",
+      "used_by_brick_ids": []
+    },
+    {
+      "brick_id": "suite-v1-p3-b08-meeting-metadata-backfill",
+      "used_by_brick_ids": [
+        "suite-v1-lane-palimpsest-meeting-transcriber"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-common-line-counter",
+      "used_by_brick_ids": [
+        "suite-v1-lane-agent-ops-agent-timestamps"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-p2-b07-pull-bundle-secret-scan",
+      "used_by_brick_ids": [
+        "suite-v1-switchboard-project-tree-contract",
+        "suite-v1-palimpsest-git-event-timeline-importer",
+        "suite-v1-lane-switchboard-pull-bundles"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-switchboard-project-tree-contract",
+      "used_by_brick_ids": [
+        "suite-v1-switchboard-control-file-node-actions",
+        "suite-v1-palimpsest-git-event-timeline-importer",
+        "suite-v1-palimpsest-switchboard-project-tree-sync",
+        "suite-v1-lane-switchboard-project-trees"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-switchboard-task-activity-rollup",
+      "used_by_brick_ids": []
+    },
+    {
+      "brick_id": "suite-v1-switchboard-hook-injector-provider-gate",
+      "used_by_brick_ids": [
+        "suite-v1-lane-switchboard-hooks-record",
+        "suite-v1-lane-switchboard-hooks-ingest"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-switchboard-control-file-node-actions",
       "used_by_brick_ids": []
     },
     {
@@ -4889,19 +5012,131 @@
       ]
     },
     {
-      "brick_id": "suite-v1-phase1-governance-foundation",
+      "brick_id": "suite-v1-switchboard-ui-project-projection",
       "used_by_brick_ids": [
-        "suite-v1-lane-agent-ops-agentops-md",
-        "suite-v1-lane-agent-ops-canonical-editor",
-        "suite-v1-lane-agent-ops-insultbench-md",
-        "suite-v1-lane-agent-ops-mistakes-md",
-        "suite-v1-lane-agent-ops-research-md",
-        "suite-v1-lane-agent-ops-start-md",
-        "suite-v1-lane-agent-ops-talk-to-agent",
-        "suite-v1-lane-agent-ops-talk-to-chrome",
-        "suite-v1-p4-b04-task-ledger-bridge",
-        "suite-v1-p4-b05-approval-gate-enforcement",
-        "suite-v1-p4-b06-canonical-backend-edit-path"
+        "suite-v1-lane-switchboard-project-trees"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-lane-switchboard-pull-bundles",
+      "used_by_brick_ids": []
+    },
+    {
+      "brick_id": "suite-v1-lane-switchboard-project-trees",
+      "used_by_brick_ids": [
+        "suite-v1-read-api-status-page"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-lane-switchboard-brickboard",
+      "used_by_brick_ids": [
+        "suite-v1-sqlite-read-api"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-lane-switchboard-hooks-record",
+      "used_by_brick_ids": []
+    },
+    {
+      "brick_id": "suite-v1-lane-switchboard-hooks-ingest",
+      "used_by_brick_ids": []
+    },
+    {
+      "brick_id": "suite-v1-lane-switchboard-canonical-editor",
+      "used_by_brick_ids": []
+    },
+    {
+      "brick_id": "suite-v1-lane-switchboard-git-backbone",
+      "used_by_brick_ids": []
+    },
+    {
+      "brick_id": "suite-v1-lane-palimpsest-dated-timeline",
+      "used_by_brick_ids": [
+        "suite-v1-sqlite-read-api",
+        "suite-v1-read-api-status-page"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-lane-palimpsest-project-tree",
+      "used_by_brick_ids": []
+    },
+    {
+      "brick_id": "suite-v1-lane-palimpsest-x-scraper",
+      "used_by_brick_ids": []
+    },
+    {
+      "brick_id": "suite-v1-lane-palimpsest-meeting-transcriber",
+      "used_by_brick_ids": []
+    },
+    {
+      "brick_id": "suite-v1-lane-palimpsest-lineage-privacy-health",
+      "used_by_brick_ids": []
+    },
+    {
+      "brick_id": "suite-v1-lane-palimpsest-rag-sources",
+      "used_by_brick_ids": []
+    },
+    {
+      "brick_id": "suite-v1-lane-palimpsest-ai-chat-ingest",
+      "used_by_brick_ids": []
+    },
+    {
+      "brick_id": "suite-v1-lane-agent-ops-agentops-md",
+      "used_by_brick_ids": [
+        "suite-v1-sqlite-read-api"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-lane-agent-ops-research-md",
+      "used_by_brick_ids": []
+    },
+    {
+      "brick_id": "suite-v1-lane-agent-ops-mistakes-md",
+      "used_by_brick_ids": []
+    },
+    {
+      "brick_id": "suite-v1-lane-agent-ops-insultbench-md",
+      "used_by_brick_ids": []
+    },
+    {
+      "brick_id": "suite-v1-lane-agent-ops-canonical-editor",
+      "used_by_brick_ids": []
+    },
+    {
+      "brick_id": "suite-v1-lane-agent-ops-talk-to-agent",
+      "used_by_brick_ids": []
+    },
+    {
+      "brick_id": "suite-v1-lane-agent-ops-talk-to-chrome",
+      "used_by_brick_ids": []
+    },
+    {
+      "brick_id": "suite-v1-lane-agent-ops-agent-timestamps",
+      "used_by_brick_ids": []
+    },
+    {
+      "brick_id": "suite-v1-lane-agent-ops-start-md",
+      "used_by_brick_ids": []
+    },
+    {
+      "brick_id": "suite-v1-sqlite-read-api",
+      "used_by_brick_ids": [
+        "suite-v1-start-runtime-logs",
+        "suite-v1-api-docs",
+        "suite-v1-read-api-status-page"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-start-runtime-logs",
+      "used_by_brick_ids": [
+        "suite-v1-readme-operator-guide",
+        "suite-v1-dot47-human-package-runbook"
+      ]
+    },
+    {
+      "brick_id": "suite-v1-api-docs",
+      "used_by_brick_ids": [
+        "suite-v1-readme-operator-guide"
       ]
     },
     {
@@ -4911,56 +5146,23 @@
       ]
     },
     {
-      "brick_id": "suite-v1-sqlite-read-api",
-      "used_by_brick_ids": [
-        "suite-v1-api-docs",
-        "suite-v1-start-runtime-logs",
-        "suite-v1-read-api-status-page"
-      ]
-    },
-    {
-      "brick_id": "suite-v1-start-runtime-logs",
-      "used_by_brick_ids": [
-        "suite-v1-dot47-human-package-runbook",
-        "suite-v1-readme-operator-guide"
-      ]
+      "brick_id": "suite-v1-dot47-human-package-runbook",
+      "used_by_brick_ids": []
     },
     {
       "brick_id": "suite-v1-read-api-status-page",
       "used_by_brick_ids": []
     },
     {
-      "brick_id": "suite-v1-switchboard-control-file-node-actions",
+      "brick_id": "suite-v1-pratikr-resume-stream-pdf",
       "used_by_brick_ids": []
     },
     {
-      "brick_id": "suite-v1-switchboard-hook-injector-provider-gate",
-      "used_by_brick_ids": [
-        "suite-v1-lane-switchboard-hooks-ingest",
-        "suite-v1-lane-switchboard-hooks-record"
-      ]
-    },
-    {
-      "brick_id": "suite-v1-switchboard-project-tree-contract",
-      "used_by_brick_ids": [
-        "suite-v1-lane-switchboard-project-trees",
-        "suite-v1-palimpsest-git-event-timeline-importer",
-        "suite-v1-palimpsest-switchboard-project-tree-sync",
-        "suite-v1-switchboard-control-file-node-actions"
-      ]
-    },
-    {
-      "brick_id": "suite-v1-switchboard-task-activity-rollup",
+      "brick_id": "suite-v1-pratikr-reference-page-previews",
       "used_by_brick_ids": []
     },
     {
-      "brick_id": "suite-v1-switchboard-ui-project-projection",
-      "used_by_brick_ids": [
-        "suite-v1-lane-switchboard-project-trees"
-      ]
-    },
-    {
-      "brick_id": "switchboard-task-202605312046-suite-v1-clean-backend-branch",
+      "brick_id": "suite-v1-pratikr-source-kanban-board",
       "used_by_brick_ids": []
     }
   ],
@@ -5584,6 +5786,36 @@
       "contract_version": "2026-05-26",
       "source_record": "suite-v1-root-lane-normalization-20260604",
       "note": "Suite v1 root lane normalization"
+    },
+    {
+      "timestamp": "2026-06-08T09:26:00+05:30",
+      "event_type": "created",
+      "brick_id": "suite-v1-pratikr-resume-stream-pdf",
+      "status": "done",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "source_record": "pratikr-public-site-20260608",
+      "note": "PratikR public site resume and source board"
+    },
+    {
+      "timestamp": "2026-06-08T09:26:00+05:30",
+      "event_type": "created",
+      "brick_id": "suite-v1-pratikr-reference-page-previews",
+      "status": "done",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "source_record": "pratikr-public-site-20260608",
+      "note": "PratikR public site resume and source board"
+    },
+    {
+      "timestamp": "2026-06-08T09:26:00+05:30",
+      "event_type": "created",
+      "brick_id": "suite-v1-pratikr-source-kanban-board",
+      "status": "done",
+      "bric_version": 1,
+      "contract_version": "2026-05-26",
+      "source_record": "pratikr-public-site-20260608",
+      "note": "PratikR public site resume and source board"
     }
   ]
 }

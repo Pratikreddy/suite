@@ -7,7 +7,6 @@ from pathlib import Path
 
 IMPORT_PATH = (
     Path(__file__).resolve().parents[3]
-    / "sysdocs"
     / "documentation"
     / "imports"
     / "2026-06-01-palimpsest-lineage-privacy-health-import.json"

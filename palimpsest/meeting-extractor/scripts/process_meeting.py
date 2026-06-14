@@ -24,6 +24,28 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 VIDEO_EXTENSIONS = {".mov", ".mp4", ".m4v", ".qt"}
+
+
+def artifact_stem(meeting_dir: Path) -> str:
+    """Self-describing artifact stem for a meeting: its meeting_id (timeline + name).
+
+    Every generated file is named ``<meeting_id>.<property>.<ext>`` so a stray
+    file remains identifiable out of its folder (when it was made, what it is).
+    """
+    return meeting_dir.name
+
+
+def proxy_path_for(meeting_dir: Path) -> Path:
+    return meeting_dir / "compressed" / f"{artifact_stem(meeting_dir)}.proxy.mp4"
+
+
+def audio_path_for(meeting_dir: Path) -> Path:
+    return meeting_dir / "audio" / f"{artifact_stem(meeting_dir)}.audio.wav"
+
+
+def transcript_path_for(meeting_dir: Path, ext: str) -> Path:
+    # Whisper derives transcript names from the audio stem (``<meeting_id>.audio``).
+    return meeting_dir / "transcripts_whisper" / f"{artifact_stem(meeting_dir)}.audio.{ext}"
 OLD_MLX_PYTHON = Path(
     "/Users/p/Desktop/work/zappextraction/meeting_analysis_2026-05-05/"
     "mlx_python3_venv/bin/python"
@@ -799,7 +821,7 @@ def build_breakdown_artifacts(
     data = json.loads(transcript_json.read_text(encoding="utf-8"))
     segments = data.get("segments") or []
     duration = 0.0
-    proxy = meeting_dir / "compressed" / "source_proxy.mp4"
+    proxy = proxy_path_for(meeting_dir)
     if proxy.exists():
         duration = float(ffprobe_json(proxy).get("format", {}).get("duration", 0) or 0)
     if segments:
@@ -984,7 +1006,7 @@ def transcribe_existing_meeting(root: Path, meeting_id: str, force: bool = False
     logs_dir = meeting_dir / "logs"
     logs_dir.mkdir(parents=True, exist_ok=True)
     log_path = logs_dir / "processing.log"
-    audio_path = Path(artifacts.get("audio_wav", meeting_dir / "audio" / "source_proxy.wav"))
+    audio_path = Path(artifacts.get("audio_wav", audio_path_for(meeting_dir)))
     frames_dir = Path(artifacts.get("frames_10s", meeting_dir / "frames_10s"))
     transcripts_dir = meeting_dir / "transcripts_whisper"
     screenshots_dir = meeting_dir / "screenshots_mlx"
@@ -1083,8 +1105,8 @@ def validate_artifact_bundle(
     expected_frame_count: int | None = None,
 ) -> dict[str, Any]:
     artifacts = manifest.get("artifacts") or {}
-    proxy = Path(artifacts.get("compressed_proxy", meeting_dir / "compressed" / "source_proxy.mp4"))
-    audio = Path(artifacts.get("audio_wav", meeting_dir / "audio" / "source_proxy.wav"))
+    proxy = Path(artifacts.get("compressed_proxy", proxy_path_for(meeting_dir)))
+    audio = Path(artifacts.get("audio_wav", audio_path_for(meeting_dir)))
     frames_dir = Path(artifacts.get("frames_10s", meeting_dir / "frames_10s"))
 
     if not (meeting_dir / "manifest.json").exists():
@@ -1338,13 +1360,13 @@ def import_legacy_analysis(args: argparse.Namespace) -> int:
 
         log_path = logs_dir / "processing.log"
         source_probe = ffprobe_json(source, log_path)
-        proxy_path = compressed_dir / "source_proxy.mp4"
+        proxy_path = compressed_dir / f"{meeting_id}.proxy.mp4"
         smoke_path = compressed_dir / "smoke_60s.mp4"
-        audio_path = audio_dir / "source_proxy.wav"
+        audio_path = audio_dir / f"{meeting_id}.audio.wav"
         transcript_mlx_json = transcripts_mlx_dir / f"{meeting_id}.json"
         transcript_mlx_text = transcripts_mlx_dir / f"{meeting_id}.txt"
-        transcript_json = transcripts_whisper_dir / "source_proxy.json"
-        transcript_text = transcripts_whisper_dir / "source_proxy.txt"
+        transcript_json = transcripts_whisper_dir / f"{meeting_id}.audio.json"
+        transcript_text = transcripts_whisper_dir / f"{meeting_id}.audio.txt"
 
         append_log(log_path, f"importing legacy analysis {old_id} from {legacy_dir}")
         shutil.copy2(source, proxy_path)
@@ -1607,7 +1629,7 @@ def process_meeting(args: argparse.Namespace) -> int:
             manifest_path,
         )
 
-    proxy_path = compressed_dir / "source_proxy.mp4"
+    proxy_path = proxy_path_for(meeting_dir)
     if proxy_path.exists() and not args.force:
         mark_stage(manifest, "full_compression", "skipped_existing", {"path": str(proxy_path)}, manifest_path)
     else:
@@ -1646,7 +1668,7 @@ def process_meeting(args: argparse.Namespace) -> int:
     manifest["artifacts"]["smoke_proxy"] = str(smoke_path)
     mark_stage(manifest, "ffprobe_proxy", "ok", {"summary": proxy_summary}, manifest_path)
 
-    audio_path = audio_dir / "source_proxy.wav"
+    audio_path = audio_path_for(meeting_dir)
     if audio_path.exists() and not args.force:
         mark_stage(manifest, "audio_extract", "skipped_existing", {"path": str(audio_path)}, manifest_path)
     else:

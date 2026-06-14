@@ -10,7 +10,9 @@ dist/
 build/
 archive/
 logs/
-runtime/
+runtime/*
+!runtime/services/
+!runtime/services/*.py
 palimpsest/private/
 **/.local-runtime/
 **/.ssh/
@@ -24,6 +26,8 @@ palimpsest/private/
 *.jpeg
 *.webp
 *.gif
+*.pt
+agent-ops/football extraction/
 *.env
 .env*
 *.pem

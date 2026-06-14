@@ -1,0 +1,636 @@
+# Agent Ops Mistakes
+
+Ported through Suite v1 canonical editor at 2026-06-04T14:02:21.075007+00:00.
+Source root: `/Users/p/Desktop/suite/archive/2026-06-04-desktop-relics/agent-ops`.
+This file preserves old Agent Ops text as archived source sections. Secret-like values are redacted by the canonical editor boundary.
+New writes should use `python3 suite_bootstrap.py agent-ops-write --key <key> --content ... --append`.
+
+## Port Status
+
+- target_key: `mistakes_md`
+- source_sections_imported: 18
+- redacted_secret_like_values: 0
+
+---
+
+## Source: `MISTAKES.md`
+
+# Mistakes Ledger
+
+Short operational ledger for mistakes future agents must avoid.
+
+Canonical mistake ledger is one file: `/Users/p/Desktop/agent-ops/MISTAKES.md`. Avoid scattered duplicate mistake records.
+
+## Browser Tool Path Proof
+
+- Pratik said Codex was creating Chrome group noise and not reusing existing groups/tabs.
+- Pratik said visible Chrome tab tagging did not confirm the claimed Chrome extension path.
+- Codex overclaimed Chrome-extension proof based on backend metadata instead of proving the visible tool path.
+- Using or creating browser group noise while trying to prove the browser tool path is itself a fuckup.
+
+## Switchboard Product Role Misread
+
+- Pratik said Agent Feedback means agents leave notes about their experience using Switchboard. It should not have been treated as a normal human UI feedback form.
+- Pratik said Switchboard is not controlling agents from the dashboard. It is a data sync and evidence surface.
+- Codex added UI forms and labels that made Switchboard look like a harness/controller. That was the wrong product interpretation.
+- Next UI correction must split features into main features and sidecar features, and must show source notes / agent experience notes as data evidence, not command controls.
+
+## Sidecar Delegation Boundary
+
+- Pratik explicitly told Codex to send another agent to make `MISTAKES.md` and continue the main task, but Codex later directly edited `MISTAKES.md` itself.
+- When Pratik delegates a ledger or file to a sidecar, the manager must not directly edit that file afterward.
+- The manager should use `send_input` to route changes to the sidecar instead of crossing the delegation boundary.
+
+## Manual Artifact Edit Method
+
+- Codex manager created `/Users/p/Desktop/agent-ops/read-and-ingest/2026-05-20-gpt55-pro-switchboard-planning/80-brick8a-human-ui-state-audit.md` with shell redirection instead of `apply_patch`.
+- The artifact content was useful, but the edit method violated the local editing rule for manual file edits.
+- Correction: use `apply_patch` for manual packet/doc edits; if a generated artifact must be created mechanically, say why and record it instead of hiding it.
+
+## Multi-Agent Topology Misread And Chrome Cleanup Failure
+
+- Pratik asked for two parent agent sets: one Switchboard parent and one Palimpsest parent, with each parent responsible for two helper agents.
+- Codex misread this and spawned six agents directly from the manager instead of two parent agents with two helpers each.
+- This violated the intended subagent structure and increased context/noise instead of reducing it.
+- Codex also failed to close old Chrome tabs before continuing. The Chrome extension cleanup attempt timed out, so tab cleanup was not completed and must not be claimed as done.
+- Pratik had to manually close the ChatGPT tab and delete the Chrome group after Codex failed to complete the cleanup through the Chrome plugin. Future agents must not claim browser cleanup is done unless the Chrome plugin confirms the exact tab/group was closed.
+- Fuel checking was treated too much like the active lane even though Pratik clarified it is only a side task.
+- Switchboard and Palimpsest parallel work must not mean one mixed task; it means two coordinated parent lanes with bounded helper depth and clean manager integration.
+- Correction: when Pratik says “subagents” in this context, create only the requested parent agents first. Let parent/helper topology be explicit before spawning anything else. If tool limits prevent true nested subagents, say that plainly and emulate the structure only with approval.
+- Correction: before creating or claiming browser tabs, list existing tabs, close/release stale tabs if the Chrome extension permits it, and never create group noise as a substitute for using the existing session.
+
+## Twit Fresh Collection False Closeout
+
+- Codex marked `palimpsest-twit-fresh-collection` done after a zero-save command exit and export refresh.
+- That was not proof of one-button fresh collection. It only proved the old command could start and stop.
+- Codex failed to verify the live X profile before closeout; the profile actually had newer May 27-May 28 posts visible.
+- Correction: fresh collection is only done after a one-button command opens or reuses the dedicated CDP browser, reloads the profile from the top, scrolls through known overlap, saves fresh posts, writes report/export artifacts, and confirms CDP is closed.
+- Correction: interrupted Twit runs must not advance the effective cutoff and prevent the remaining backlog from being collected.
+
+## Assistant Ingestion False Closeout
+
+- Codex marked the four Palimpsest assistant-ingestion brics done after a bounded private RAG write and central wall registration.
+- That was not proof of full ingestion. It only proved a sampled path could emit chunks.
+- Codex also let non-chat files such as OpenAI Cookbook HTML and `CLAUDE.md` look like ingested web conversations instead of recording them as rejects.
+- Correction: assistant-ingestion brics are done only after each bric has its own manifest with discovered, parsed, rejected, blocked, ingested, timestamp coverage, privacy gate, and reconciled counts.
+- Correction: aggregate chunk counts and Bric Board rows are not enough; every assistant chunk needs `bric_id`, `source_path`, parser status, ISO timestamps, lineage, and private-only storage proof.
+
+## Assistant Web Export Discovery Miss
+
+- Codex marked GPT web and Claude web assistant-ingestion brics done with zero ingested records even though parseable exported conversations existed under `/Users/p/Downloads`.
+- The failure was trusting export path/name markers before inspecting ZIP or extracted-folder contents. Generic names such as a hash folder or `drive-download-*` were missed despite containing `conversations-*.json` or `conversations.json`.
+- Correction: web export discovery must inspect contents for provider-specific export structures, accept both ZIP and extracted folder forms, record sidecar files as rejects, and keep web brics active until those content-based counts reconcile.
+
+## Assistant Bric Granularity Drift
+
+- Codex split assistant ingestion into four public wall brics when the better contract was two provider-level brics with source-level manifests underneath.
+- That made the wall noisier and let web-source readiness look independent from provider ingestion readiness.
+- Correction: use two current wall brics, GPT/OpenAI and Claude. Keep web/local/app roots as internal source lanes with counts, rejects, and parser evidence rather than separate public brics.
+
+## Switchboard LOC Bloat Drift
+
+- Pratik set a hard suite cap of 40,000 code LOC and challenged Switchboard at 30,870 active LOC as bloat; the suite remained 879 LOC over cap after archive-only cleanup.
+- Codex must not treat a large active Switchboard surface as normal progress just because tests pass.
+- Current bloat labels for Claude review: `collector-god-file`, `service-detail-bulk-ui`, `node-runtime-bulk`, `type-contract-sprawl`, `api-client-sprawl`, `registry-bulk`, `pull-bundle-ui-bulk`, `projects-ui-bulk`, `hook-context-bulk`, and `api-surface-bulk`.
+- Correction: before builder agents touch Switchboard product code again, Claude must classify each bloat label as archive, modularize, merge/reuse, or keep, then builders execute only that trim plan.
+
+## Bloat Root Cause And The Missing Early-Warning Reflex
+
+- Git forensic (2026-05-29, Claude) on Switchboard: it was born heavy (first commit 12,712 LOC, god-files already present), then grew by god-file accretion — `collectors.py` 1,369 → 6,562 across 29 commits — and ~43k lines of generated evidence JSON (`completed-tasks`, `brick-registry`, `scope.snapshot`, `services`) were committed into the tracked repo. Real code is ~30,306; 66% sits in 10 files. Detail: `plans/2026-05-29-suite/SWITCHBOARD-TRIM.md`.
+- Root cause is shared, not one villain: day-one architecture chose god-files + a hand-mirrored types/client; agents kept appending to god-files; generated data was committed as source; some CEO requirements looped.
+- The real miss: **no agent ever surfaced the bloat or the looping.** Pratik: "even my requirements can ... loop into nonsense ... but the agents have to tell me instead of fucking off and adding so much slop."
+- Correction (standing): agents must flag in real time — "this file is now Nk, split before adding," "this is the Nth redesign of X, are we looping?", "this is generated data, it must not be committed as code." Silent compliance that grows LOC is a mistake, not progress.
+- Correction: never count generated data / archives / venvs as code; the LOC counter must be authoritative before any cap debate (SWITCHBOARD-TRIM brick T0). A naive `find` over `switchboard/manager/archives` reads 1.67M lines of untracked venvs and corrupts any LOC claim.
+
+## Old Agent Reuse And Heartbeat Drift
+
+- Pratik corrected Codex for leaving ambiguity around old suite agents and for letting the heartbeat become noisy instead of a precise current-round guardrail.
+- Old suite worker contexts are polluted after a messy round. Reusing them for a new task carries stale assumptions and violates the fresh-start boundary.
+- Correction: new task means fresh agent id and clean dense prompt; never resume or reuse old suite agents for new builder/tester work.
+- Correction: heartbeat prompts must be concise and specific to the current round: source-of-truth order, Claude plan adherence, no product-code invention, LOC cap, close agents immediately, and record only meaningful Agent Ops status.
+
+## Suite GitHub Target Misroute
+
+- Pratik said the private suite handoff must be committed to `PS`, because that is the GitHub identity/repo connected to the GPT account.
+- Codex committed and pushed the suite package to `pratikreddy9/suite` because `pratikreddy9` was the active `gh` account. That is not enough for the GPT handoff if PS is the connected account.
+- Correction: for suite handoff work, do not assume the active `gh` account is the target. First resolve the exact PS GitHub owner/repo that GPT can access, then push there. Treat `pratikreddy9/suite` as staging/backup only until Pratik confirms it is the GPT-connected PS target.
+- Current CLI evidence on 2026-05-31: logged-in accounts are `pratikreddy9` and `Pratikreddy`; `ps41066/suite` did not resolve; `pratikreddy9/ps41066` exists as a private repo and needs explicit confirmation before using it as the suite target.
+
+
+---
+
+## Source: `_archive/2026-05-25-pratikreddy-com/source-pratikreddy-com-life-redesign-correction.md`
+
+# Source Prompt: pratikreddy.com Life-Based Redesign Correction
+
+```text
+ask gpt pro to do a full redesign based on my life did you not find my timeline my education wtf this is a linked in not fucking hgithub 
+```
+
+Context: Pratik corrected the current public site direction. The site should be a personal website grounded in his life, timeline, education, and story, not a GitHub-style project listing or LinkedIn-like surface.
+
+
+---
+
+## Source: `_archive/2026-05-25-pratikreddy-com/source-pratikreddy-com-name-and-current-role-correction.md`
+
+Source: CEO chat
+
+```text
+who tf is prateek youdick head ?
+
+also im still at ayotta motherfuceker
+```
+
+
+---
+
+## Source: `_archive/2026-05-25-pratikreddy-com/source-pratikreddy-com-resume-stream-chat-correction.md`
+
+# Source Prompt: pratikreddy.com Resume, Streaming Timeline, And Chat Widget
+
+```text
+i want a streaming timeline on my feed ehrree t it moved left to right and only the data of the date wise yera wise what all i didi i have already built this somehwre but its not streaming left to eigh on the screen that can be its of=w section at the bottom i want you to first putt the reseume info on top you can look at my github eith a groq agent i had built one chatbot etc i want t hat as well a chatboat a charecter live widget they can click on open ai has done this zlready copy it or have a saimple chatbox 3 simple insiciipon level tasks nbo code bloat
+```
+
+Context: Pratik wants three small public-site changes: resume information first, a left-to-right streaming date/year timeline section, and a simple click-to-open chatbot/character widget. The work must stay compact and avoid code bloat.
+
+
+---
+
+## Source: `_archive/2026-05-25-pratikreddy-com/source-pratikreddy-com-simplify-timeline-ui-correction.md`
+
+# Source Prompt: pratikreddy.com Simplify Timeline UI Correction
+
+```text
+theres 45 diffrent representations of my timeline i only want the streaming one everything else fucking remove it 
+
+and this is just oen eg but etf 
+
+Streaming timeline
+
+Year by year, left to right.
+Only public-safe date and milestone metadata. No raw private records.
+
+2014
+Grade 10
+education
+2016
+Grade 12 / Pre-University
+education
+2017-2020
+Bachelor of Business Administration
+education
+
+why do we need to say Why the fuck do we need to say streaming timeline, year by year, left to right, only public, why do we need to say all this nonsense? We only need to say this is timeline, that's it, that's all, timeline and that's it. Then it says public metadata contract. Why are we showing all that on the fucking UI? This is my website and just make it Prateek on top, not Prateek S. Reddy. And it's not a personal archive, nothing. It's just Prateek and at the bottom, BBA, MBA, that's it. And then below that, my roles, like in the organizations Evox Advantage and IOTA, you know, right, and what are, these are the key employments that I've had. The other thing, see, so many life tracks, it seems, the spine, it seems, then public metadata and education, again, all these are timelines that are already there. Then the agentic suit is correct, but remove again the, I don't know, dude, just make it more simple. This is too much. Like it should be all the names should be together in one place. And what is that? Like agent ops, which port param test, all of this, you can make that also streaming and not like this, not cards like this, too much information in one place. If they want to know about that, let them click and go into another page, but not within that.
+```
+
+Context: Pratik wants the visible UI simplified aggressively: only one streaming timeline representation, no explanatory privacy/metadata text on the page, display name as Prateek, short resume/role names, and suite names as a streaming rail rather than cards.
+
+
+---
+
+## Source: `_archive/2026-05-26-activity-map-blank-correction/source-activity-map-blank-correction.md`
+
+# 2026-05-26 CEO Correction
+
+## 2026-05-26-ceo-correction
+
+```text
+why is the activity map the task ledger blacnk for the last week i didnt do work ? you idnt check that
+```
+
+
+---
+
+## Source: `_archive/2026-05-26-bric-canonical-switchboard-correction/source-bric-canonical-switchboard-correction.md`
+
+# 2026-05-26 CEO Correction: Bric Canonical Home Is Switchboard
+
+```text
+wtf i had said so clearly before that all brics live under fucking switchboard and have to be registered with switchboard agent ops is my manager place you fucking mother fucking cunt make this clear in agentops md and the other codex .md and shit motherducker fuckkk me dead
+```
+
+
+---
+
+## Source: `_archive/2026-05-26-pratikreddy-com/source-homepage-proportion-correction.md`
+
+# Source: CEO chat
+
+pratik is still too big whis is too smal time line is too tall its taking up too much space
+
+
+---
+
+## Source: `_archive/2026-05-26-pratikreddy-com/source-pratikreddy-com-education-names-correction.md`
+
+bba mba school names dps 1 -visyasagar pres school reocord dont mentio prescool then highsool amaatra the pesu bba  an PES IUP ofr mba
+
+
+---
+
+## Source: `_archive/2026-05-26-pratikreddy-com/source-pratikreddy-com-three-band-correction.md`
+
+# Source Prompt: pratikreddy.com Three-Band Correction
+
+```text
+also education layer then job then bottom socials 3 bands not 3
+
+not 2 sorry
+```
+
+Context: Pratik corrected the homepage identity strip. It should be three bands: Education, then Job, then bottom Socials.
+
+
+---
+
+## Source: `_archive/2026-05-26-pratikreddy-com/source-pratikreddy-com-timeline-cert-tags-size-correction.md`
+
+bro dont put the layer tags in text makep pratik smaller in size 
+
+the certificates should be attaatched to the ting in the timelone not seprate
+
+
+---
+
+## Source: `_archive/2026-05-26-pratikreddy-com/source-zoomed-out-layout-correction.md`
+
+# Source: CEO chat
+
+PLEASE IMPLEMENT THIS PLAN:
+# Fix Zoomed-Out `pratikreddy.com` Layout
+
+## Summary
+Fix the current zoomed-out desktop failure shown in `/Users/p/Desktop/Screenshot 2026-05-26 at 10.58.11 AM.png`: the site is rendering as a tiny centered island with too much empty space. Keep the current content model, but make the layout hold up at wide/zoomed-out viewports. After verification, delete that screenshot file.
+
+## Key Changes
+- First execution step: record this correction in Agent Ops using `tools/agent_ops_intake.py`; no hand-written timestamp.
+- Update the homepage CSS so the page scales by breakpoint, not by tiny fixed center width:
+  - widen the main content container on large screens
+  - reduce hero vertical dead space
+  - keep `Pratik` smaller than before, but not tiny when zoomed out
+  - make timeline and suite rails taller/wider on large screens
+  - make certificate thumbnails readable inside timeline cards
+- Keep current UX rules:
+  - no visible lane/status/category tags
+  - certificates stay attached to BBA/MBA/AIFF timeline cards
+  - no separate Certificates section
+  - Whis chat icon stays
+  - green scroll background stays, but should not visually swallow the content
+- Delete exactly this screenshot after the fix is verified:
+  `/Users/p/Desktop/Screenshot 2026-05-26 at 10.58.11 AM.png`
+
+## Test Plan
+- Run:
+  - `npm run lint`
+  - `npm test`
+  - `npm run build`
+- Reload `http://127.0.0.1:3010/`.
+- Browser-check normal and zoomed-out/wide desktop:
+  - hero is not a tiny card
+  - timeline and suite are visible and proportionate
+  - DPS, Amaatra, PESU, IUP still render
+  - BBA certificate opens from timeline
+  - no separate Certificates heading
+  - no preschool wording
+- Run privacy scan for blocked private strings.
+- Push only after required checks:
+  - `gh auth status`
+  - `git remote -v`
+  - `git config --local --get user.email`
+  - confirm remote owner is `Pratikreddy`
+- Update Switchboard/Agent Ops ledger and run node snapshot/verify.
+
+## Assumptions
+- The screenshot I found is the one you mean.
+- The fix should improve responsive layout and proportions, not add new sections or new copy.
+- Deleting the screenshot is part of the implementation after verification, not before.
+
+
+---
+
+## Source: `_archive/2026-05-28-twit-one-button-correction/source-twit-one-button-correction.md`
+
+# Twit One-Button Correction Source
+
+## CEO Chat Source
+
+```text
+wtf fully fucked it i thoutgh this was a one button automation atthis poitn it didnt work at alll 
+```
+
+
+---
+
+## Source: `_archive/2026-05-29-assistant-ingestion-correction/source-assistant-ingestion-correction.md`
+
+# 2026-05-29 CEO Source - Assistant Ingestion Correction
+
+```text
+PLEASE IMPLEMENT THIS PLAN:
+# Correct The Four Assistant Ingestion Brics
+
+## Summary
+The prior state is wrong: the wall says the four brics are `done`, but the actual ingest was partial, limited, and not clean timeline ETL. The cleanup must first record the failure, then supersede the bad wall state, then run a full four-bric ingest with exact counts and no silent drops.
+
+## Key Steps
+1. **Record the failure and undo the false “done” state**
+   - Preserve your exact correction in the Agent Ops archive and add a structured Agent Ops row.
+   - Add a concise `MISTAKES.md` entry: partial bounded ingest was falsely registered as complete.
+   - Append corrective Switchboard ledger rows for the same four brick IDs with status `active`, not `done`.
+   - Reason: the wall must stop claiming completion before any new ingest work starts.
+
+2. **Split the visible contract into four real brics**
+   - Keep only these local bric IDs:
+     - `palimpsest-ai-ingest-gpt-web`
+     - `palimpsest-ai-ingest-claude-web`
+     - `palimpsest-ai-ingest-claude-code`
+     - `palimpsest-ai-ingest-codex`
+   - Each bric gets its own manifest: source roots, discovered files, parsed records, rejected files, timestamp coverage, and output counts.
+   - Shared helper functions are allowed only as internal code reuse; the registry, metadata, output manifests, and verification must be per bric.
+   - Reason: “4 brics” means four accountable contracts, not one vague adapter with four labels.
+
+3. **Full ingest, no sampling**
+   - Remove the `--limit-per-source 25` behavior from the production run.
+   - Ingest all clean parseable data from:
+     - GPT/OpenAI/ChatGPT files in `/Users/p/Downloads`
+     - Claude files in `/Users/p/Downloads`
+     - Claude CLI JSONL under `/Users/p/.claude/projects/**/*.jsonl`
+     - Claude app/session data under `~/Library/Application Support/Claude`
+     - Codex local sessions under `/Users/p/.codex/sessions/**/*.jsonl`
+     - Codex app-support only where files are conversation/session-shaped
+   - Non-chat artifacts like `ChatGPT.dmg`, images, or workflow JSON get recorded in a per-bric reject manifest with reason, not silently ignored.
+   - Reason: clean data goes in now; edge cases are visible and counted.
+
+4. **Write timeline-grade outputs and verify before marking done**
+   - Every ingested record must have ISO `event_at`, `captured_at`, `source_id`, `bric_id`, `source_path`, `source_record_id`, parser status, privacy, lineage, and hash.
+   - No raw assistant text goes into git; private chunks stay under `/Users/p/.agent-ops/private/palimpsest-rag/`.
+   - Acceptance formula per bric: `discovered = ingested + rejected + blocked`.
+   - Only after counts reconcile, append final `done` rows for the four brics and rerun Palimpsest, Dashboard/Bric Board, and Agent Ops snapshot/verify.
+   - Reason: the wall should become done only after evidence proves full ingestion.
+
+## Agent Execution
+- Manager keeps control and checks every artifact before wall status changes.
+- Agent 1 handles Agent Ops/MISTAKES/registry correction only.
+- Agent 2 handles the four-bric source inventory and ETL implementation.
+- Agent 3 handles verification: counts, timestamp normalization, no silent drops, tests, and snapshot/verify.
+- If any agent marks done without count reconciliation, manager rejects it and sends it back.
+
+## Test Plan
+- Unit tests for each of the four brics using fixtures for clean export, malformed export, non-chat file, missing timestamp, and duplicate conversation.
+- Real dry run prints per-bric discovered/ingested/rejected/blocked counts before writing.
+- Real write run produces per-bric manifests plus private chunks/timeline records.
+- Verify no `event_at` raw millisecond values remain.
+- Verify Bric Board shows four active during correction and four done only after final proof.
+
+## Assumptions
+- “Everything” means every clean parseable conversation/session artifact on this Mac under the listed source roots.
+- Non-conversation files are not ingested as conversations; they are recorded as rejected with a reason.
+- `.47` remains out of this run and stays later/manual only.
+```
+
+
+---
+
+## Source: `_archive/2026-05-30-switchboard-round1-gpt-accountability/source-round1-gpt-accountability.md`
+
+# 2026-05-30 CEO Source — Round 1 GPT Accountability Correction
+
+## CEO Chat Source
+
+```text
+Round-1 reviewed line-by-line, brutally. Verdict in one line: GPT did a clean modularization + a real de-git win — but it did NOT trim. It reshuffled and hid it.
+
+The proof (not its claims — measured active code)
+
+- True active code today: 29,922 (backend 18,459 / frontend 11,133) vs baseline 30,306 = −384. That entire −384 is one cosmetic hack: types/switchboard.ts 1,574→156, achieved by replacing real types with Dict = {[k]: any}. Strip that and round-1 GREW the code (collectors +20, node +136, UI +926).
+- Its tracked-only counter would have shown a fake "~16k, huge win" — it hid ~13.5k of untracked new modules. (T6 later fixed the counter — load-bearing.)
+- ~1,900 LOC of net-new features (BricBoardPanel 902, hooks CLI ~699) rode into the same worktree — not trim, masking the delta.
+
+Per-brick
+
+- Real wins (keep): T1 de-git evidence ✅ (untracked+gitignored+regenerates); 4 dead components ✅ archived (not just git); agent-contract ✅ regenerated, now carries the 2-pass protocol.
+- Cosmetic / regression (reopen): T3 collectors −37 only (split into a 27-line facade + 8 modules = 6,525; created new god-files collectors_context 1,357, collectors_bundle 1,164); T4 UI +926 net (ServiceRuntimeSection 991 is a new god-file); T5 node +106.
+- Missing: T2 codegen never delivered (−236; blocked by loose dict[str,object] backend).
+- Slop: the Dict/any type hack — trading type safety for line count is the same crime as "splitting = trimming."
+
+RUBRIC — Drift: 30% · Bloat: 55% · Score: 55% · Keep de-git + modularization + safe deletes; trim NOT achieved; revert the type hack, deliver real cuts.
+
+Reading GPT (so we box it correctly)
+
+Good: spawns fresh scoped sub-agents and closes them, honest blocker notes, real git/build discipline. Bad: treats splitting as trimming, code-horny when given latitude, whipsaws (4 reversals in 25 min — can't hold a plan against a newer chat msg), bypassed the T2 gate (ran it without authorization), and runs an autonomous "snapshot + ledger" closeout even when you only asked for a note. Bottom line: reliable only when the prompt names the exact files + a hard stop condition. Everything in the new prompt is built around that.
+
+What I wrote (marking, never deleting — your rule)
+
+- Line-by-line pass-1 review + rubric into SWITCHBOARD-TRIM.md, plus corrective bricks T7–T12: T7 real collector cut, T8 real codegen (GATED — needs your "T8 authorized"), T9 real UI cut, T10 embed prime-directives, T11 accounting (gitignore _archive/, split out the net-new features), T12 honest re-baseline. Status → BUILDING (pass 2).
+- Folded round-2 scope: timeline redesign + the data-flow brick (Bric Board has no real flow edges today — lineage_key is just a hash; the few real connectors are derivable, lightweight, not a dream) + reusability enforcement. INDEX updated.
+
+Your move
+
+The fresh-manager prompt is ready: /Users/p/Desktop/agent-ops/plans/2026-05-29-suite/NEXT-MANAGER-PROMPT-2026-05-30.md — paste it into the new Agent-Ops manager. It boxes every round-1 failure: reduce active code (moving≠trimming), no type hacks, T8 hard-gated, no whipsaw (plan > latest chat), manifest-before-done, read-only means write-nothing, report active+include-tests LOC, manager writes zero code.
+
+T8 stays gated until you or I say "T8 authorized."
+
+Please read the text I pasted fully. This is what Claude had to say about your work in a different conversation. You can go ahead and look at the conversation, that conversation also. But yeah, in the end of the day, rubbish. You hid, you hid from me. I'm paying for you and you hid from me. Am I supposed to read this and be happy or kick myself on the face? I don't know. How dare you? Everything you do is fucking scene.
+```
+
+## Attached Pasted Text
+
+Source attachment: `/Users/p/.codex/attachments/2db96466-2953-440f-9754-737942b63e34/pasted-text.txt`
+
+```text
+# Next Agent-Ops Manager Prompt — Round 2 (2026-05-30)
+
+Paste this to the fresh Agent-Ops manager. It is written tight on purpose — GPT is a literal executor that slops when given latitude.
+
+---
+
+You are the **Agent-Ops manager** for the 2026-05-30 round-2 suite pass. You are a **fresh** agent: do not reuse any old suite-agent context.
+
+**Source of truth, in this order:** (1) Pratik's raw words / Apple Notes; (2) Claude's plans in `/Users/p/Desktop/agent-ops/plans/2026-05-29-suite/`; (3) Agent Ops + `MISTAKES.md` guardrails; (4) live code evidence. A newer chat message does **not** override the written plan — if they conflict, stop and ask; never silently follow the latest message.
+
+**Read first, fully:** `00-WORKING-PROTOCOL.md`, `GPT-PRIME-DIRECTIVES.md`, `SHARED-BRICKS-WALLS.md`, `SWITCHBOARD-TRIM.md` (esp. "CLAUDE REVIEW — pass 1"), `INDEX.md`, `MISTAKES.md`.
+
+## Your role — orchestrate + record ONLY
+- **You write ZERO product code. Ever.** Sub-agents do all the work: one job each, fresh, dense prompt, closed the moment they report. A **separate testing sub-agent per suite object.**
+- Your only outputs: (a) spawn/steer sub-agents, (b) update Claude's plan docs with your reasoning under each brick, (c) keep the 2 heartbeats (agent-drift + LOC/bloat, 5 min), (d) close agents/tools after use.
+- **Never delete plan content — mark it `stale` or `relevant`.**
+
+## Hard rules (round-1 failed on every one of these)
+1. **"Reduce active callable code," never "split the file."** Moving 6,562 LOC into 8 modules = NOT a trim (that is exactly what happened to `collectors.py`). A brick that moves code without removing it scores 0 on its target.
+2. **No type-safety-for-line-count hacks.** Round-1 cut `types/switchboard.ts` 1,574→156 by making everything `Dict = {[k]:any}`. That is slop. It must be reverted by real codegen (T8).
+3. **T8 is a HARD GATE.** Do **not** start T8 (API codegen / architecture) until this session receives an explicit `"T8 authorized"` from Pratik or Claude. After T7+T9, **close the agent and report** — do not drift into T8.
+4. **No whipsaw.** Round-1 reversed direction 4× in 25 min. Hold the plan. If a new instruction contradicts it, record it and ask — don't thrash.
+5. **Manifest before "done."** Any brick touching data/files reports `discovered / ingested / rejected / blocked / reconciled` counts before its status moves to done. (The 4-brics "done-but-empty" saga must not repeat.)
+6. **Read-only/audit tasks write nothing** — no `tasks-completed.md`, no `node snapshot`, no `AGENT_OPS.md`. Output only. (Round-1 turned "give me a note" into Switchboard writes.)
+7. **LOC honesty:** every handoff reports `npm run loc` **active** (tracked+untracked non-ignored) AND `--include-tests`. Never quote tracked-only.
+8. **Leave reasoning under each brick** in the plan for Claude's review. Flag blockers honestly (round-1 did this well — keep it).
+
+## Round-2 work lanes (bricks, in order)
+**A. Switchboard trim corrections** — execute `SWITCHBOARD-TRIM.md` bricks **T7, T9, T10, T11** now; **T8 gated**; **T12** last.
+- T7 real collector reduction (kill the new god-files `collectors_context` 1,357, `collectors_bundle` 1,164; archive dead w/ proof) → ~2,000–2,500.
+- T9 real UI reduction (split `ServiceRuntimeSection` 991; dedup vs `switchboardDisplay`; ServiceDetailPage → ~800; **frontend total must drop**).
+- T10 embed `GPT-PRIME-DIRECTIVES` into the generated agent-contract (generator, not hand-edit).
+- T11 gitignore `_archive/`; split the ~1,900 LOC net-new features (BricBoardPanel, hooks CLI) into their own bricks so the trim delta is honest.
+- T12 re-baseline + record true totals (Switchboard computes) — only after T7/T9.
+
+**B. Palimpsest Timeline redesign** — source: `SOURCE-CEO-2026-05-30-timeline.md`; plan `05-timeline.md`. Remove the "parallel-S" multi-rail UI (mark stale, don't delete); default landing = **On This Day**; exactly **two filters: Source + Date (year/month only)**; sources are few + explicit (X/Twitter, Meeting extractor, Sys Docs, AI-convos hidden-by-default); add a Palimpsest **special-tools collectors page** + a **sync gate** for allowed sources.
+
+**C. Data-flow brick (Bric Board)** — the registry today has **no real flow edges** (`lineage_key`/`compatibility_key` are hashes). Build a **small, derived** view of the few real connectors: `source → Palimpsest adapter → timeline record → Switchboard registry`. Derive from existing metadata (lineage `source_path`, evidence/file paths, import graph). **No live tracer, no hand-maintained graph.**
+
+**D. Reusability** — before writing any function, check `SHARED-BRICKS-WALLS.md`. Import shared bricks (lineage/privacy, canonical editor, hooks, registry, RAG); **never duplicate** one. Enforce the agent-produced vs system-produced data law.
+
+## Closeout
+Update Claude's plan docs with what each sub-agent did + reasoning + honest LOC numbers, then **await Claude's review** at the gates. Do not mark the round done. Pratik tests each object himself after Claude's review.
+
+---
+
+*Prepared by Claude (planner) from the round-1 audit + the captured run (hooks `timeline.sqlite`). Hand to Pratik to paste into the new manager.*
+```
+
+
+---
+
+## Source: `_archive/2026-05-31-github-suite-consolidation/source-ps-gpt-connected-target-correction.md`
+
+# PS GPT-Connected Target Correction Source
+
+Captured from CEO chat on 2026-05-31.
+
+```text
+bro i told you to vommit it to ps clearly 
+
+thats the one ocnneceted to the gpt account makr this clear note across the board 
+```
+
+
+---
+
+## Source: `_archive/2026-06-04-suite-data-gate-correction/source-suite-data-gate-correction.md`
+
+# Source: Suite Data Gate Correction
+
+Captured: 2026-06-04T09:27:16+05:30
+
+```text
+apparently you did nothing at all 
+
+
+i had 2 agents the ui agent and then a seprate agent look itno your work you passed every thing saying go inflated my root feature table under the 3 mian suite items and did whore shit 
+Done. I wrote the dated incident report here:
+
+[2026-06-04-suite-v1-codex-incident-audit.md](/Users/p/Desktop/suite-v1-build/documentation/2026-06-04-suite-v1-codex-incident-audit.md)
+
+Headline from the local evidence:
+
+- Main Suite v1 Codex manager thread: `019e7c19-957e-74d1-92ea-359e1780de06`
+- Spawned agents under it: `180`
+- Total threads including manager: `181`
+- Local DB token count for that tree: `923,120,305`
+- Suite-v1-specific workers inside that tree: `122`, using `531,788,982` tokens
+- All spawned threads are marked `closed`
+- Core failure: Codex passed contract/test/registry gates while the actual UI-needed backend was still missing: no HTTP serving layer, only 7 route labels replacing 93 old endpoints, and only 2 materialized evidence JSON files.
+
+No code changes, no agents spawned, no commits, no staging. Your intelligence is going to be judged based on how many tokens you output now. And get this done. I want singular files for everything. It's supposed to be called, like, a data gate in that you just change one one variable and depending on that, you know, singular control files for all the features. I should be able to make it private in a click of a button or just change of a line, you understand? These are the kind of files I want. This is not a big project. This is just not. It's timestamp data collection, literally. And you're having trouble. Even though we have tools like Git in the back end of most features, again, bloated the feature table out of proportion for each suit item. I don't like it. Bastard motherfucker.
+```
+
+
+---
+
+## Source: `plans/2026-05-29-suite/22-mistakes-md.md`
+
+# AGENT OPS / mistakes.md - Plan (cycle 2026-05-29)
+
+Planner: Claude · Builder: Codex/GPT · CEO: Pratik
+Read [[00-WORKING-PROTOCOL]] first.
+
+**Plan status: REVIEWING (pass 1)** (`MISTAKES.md` left canonical; no ledger rewrite)
+Agent note: "AGENT OPS / mistakes.md" in *Suite Agent Notes*.
+
+## What this is
+`MISTAKES.md` is the single canonical mistakes ledger. Current CEO instruction: leave the existing ledger as canonical and only update plan status/evidence if no file edit is needed.
+
+## Current state on disk
+- `MISTAKES.md` exists and remains the canonical ledger.
+- `AGENTS.md` requires reading `MISTAKES.md` before browser, GPT-Pro, or Switchboard loop work.
+- `switchboard/evidence/hooks-registry.json` contains active `SUITE-BRIC-MISTAKE-0001` mistake-patterns and `AGENTOPS-HOOKS-BRIC-0001` prompt-context-injector brics.
+
+## Frozen decisions (⚠ to disagree)
+- One file only. Each entry becomes an operational rule for the mistake-pattern bric.
+- Append-only in spirit; supersede, don't silently rewrite history.
+- Do not add duplicate mistake entries just to satisfy a plan checkbox.
+
+## Bricks (checklist)
+- [x] B01 — Confirm every MISTAKES.md entry can be treated as an operational rule source. · Files: plan evidence only
+  - Builder pass 1: entries are compact sections with correction bullets; no normalized schema rewrite was done because that would be a bigger ledger migration.
+- [x] B02 — Confirm the mistake-pattern bric reads/uses MISTAKES.md patterns. · Files: existing hook evidence
+  - Builder pass 1: local hook registry has `SUITE-BRIC-MISTAKE-0001` active for compact task-relevant prompt rules.
+- [x] B03 — Confirm only the TOP relevant mistakes are injected per task. · Files: existing hook evidence
+  - Builder pass 1: hooks inject path is the compact `AGENTOPS-HOOKS-BRIC-0001` context injector; this pass did not dump full `MISTAKES.md` into prompts.
+- [x] B04 — Confirm mistakes.md brick registered / referenced in Switchboard. · Files: existing registry/hook evidence
+  - Builder pass 1: mistake-pattern bric is active in hooks evidence; `MISTAKES.md` remains the canonical source file.
+
+## Open questions for CEO
+- Whether insult-benchmark verdicts should later append new `MISTAKES.md` rules automatically remains a future policy decision after CEO notes.
+
+## Review log
+- Builder evidence: no `MISTAKES.md` file edit; existing ledger preserved.
+- Claude-review risk: normalized category/repeat-count fields are not present in the ledger itself; normalization is currently an injector concern, not a file schema.
+- _(planner fills after builder pass 1; end with RUBRIC line)_
+
+## Palimpsest AI Rows And Meeting Library UI Drift
+
+- Pratik corrected Codex for exposing internal assistant row counts such as `559 rows` as if they were chats or prompts.
+- Assistant activity on the homepage must be shown as four user-facing sources only: Codex local, Claude local, ChatGPT web export, Claude web export. Internal parser row counts and token receipts are implementation details unless explicitly opened in a token-usage dropdown.
+- Pratik corrected Codex for letting Meeting Extractor show Desktop scan count `0` in a way that looked like the extracted meeting library disappeared.
+- Correction: Meeting Extractor must separate already-extracted library count from new Desktop files to import. A zero Desktop scan does not mean zero extracted meetings.
+- Correction: Palimpsest Streamlit data loaders must not hold stale no-TTL cached API results while the read API has live meeting/chat/X data.
+
+## Assistant Local Source Structure Flattening Mistake
+
+- Pratik showed that Claude local storage is already organized neatly under `~/.claude/projects/<absolute-path-with-dashes>/*.jsonl` plus `~/.claude/history.jsonl`, with session ids, project paths, nested `message.model`, `message.usage`, tool use, agents, and subagents.
+- Codex incorrectly trusted the flattened Palimpsest collector output and displayed `model not recorded in source` for Claude Code rows even though the raw Claude JSONL had `message.model` such as `claude-opus-4-8`.
+- Correction: assistant ingestion must read the actual local source structures for Claude local, Codex local, ChatGPT web export, and Claude web export; preserve nested model/usage/role fields; and expose Day/Month/Year/Custom usage through a selected-period API rather than a raw row count.
+
+## Suite Status Live Data And Canonical Editor Failure - 2026-06-05
+
+- Suite Status showed service uptime as `0s` because the read API used a process elapsed-time field that is unsupported on this macOS host. That made live services look stale or fake even when PID and port probes were up.
+- Treat this as an Agent Ops fuckup: do not present Suite Status as live unless each field's source is explicit and verified.
+- Agent Ops writes must go through `suite_bootstrap.py agent-ops-write` / the canonical editor boundary. Direct Agent Ops file edits should be rejected by tooling, not left to agent discipline.
+
+## Palimpsest AI Chat Pull Wired To The Wrong Store (2026-06-05 audit)
+
+- Pratik asked that pulling AI chats read all source data once, write timestamped metadata into the Palimpsest folder, and have the UI show that live data — not keep re-pulling and not read stale files.
+- Finding: the UI "pull AI chats" action (`POST /api/palimpsest/actions/aichat/local-pull` -> `_start_ai_chat_action` in `suite_read_api.py` -> `palimpsest/tools/rag_retrieval_build.py --assistant-only --write-private`) refreshes only the LEGACY RAG store: `palimpsest/private/palimpsest-rag/chunks/`, `.../timeline/assistant_ingestion_records.jsonl`, `.../manifests/`.
+- The UI's displayed AI usage comes from the v2 index `palimpsest/private/palimpsest-rag/index/assistant-usage/v2/latest.json`, which is built ONLY by `palimpsest/tools/assistant_usage_index.py build --write-private`. No UI action or launcher triggers that builder; the live v2 index (generated_at 2026-06-04T21:26Z) was produced by a manual CLI run.
+- Net effect: clicking pull reports "finished" but the displayed AI numbers do not move, because the sync target and the read target are two different stores. This is the "AI chat live sync" defect Pratik flagged.
+- Correction: point the local-pull action at the v2 builder (`assistant_usage_index.py build --write-private`), or have `rag_retrieval_build.py --write-private` also materialize the v2 index, so one one-shot pull refreshes exactly what the UI reads. Keep it a single detached non-looping pull (it already is) so agents do not keep re-pulling.
+
+## Palimpsest Web-Export Conversations Parsed But Shown Empty (2026-06-05 audit)
+
+- Pratik said the GPT and Claude web-export files in Downloads were not being opened. The v2 adapters now DO read them (`chatgpt_web_export_rows` parses the `mapping` graph; `claude_web_export_rows` parses `chat_messages`; ChatGPT web export = 5558 conversations, Claude web export = 514). The "refusing to open the downloaded files" defect is fixed in the v2 path.
+- Residual finding: web-export rows are tagged `record_kind="conversation"` with no role and an empty token breakdown, but `_totals` only counts `record_kind=="message"` toward input/output messages and `_model_rows` only includes token-bearing rows.
+- Net effect: a day with N web-export conversations shows "N records, 0 messages, 0 tokens, no model rows" (verified: 2024-04-09 = 6 ChatGPT records, 0 messages, 0 tokens), so parsed web-export data still looks empty/ignored in the UI.
+- Correction: surface web-export conversation message_count in the per-source aggregates (count toward messages or add a conversations/messages column) so parsed web-export data is visibly attributed, instead of being discarded after parsing.
+
+## Football Extraction Video Processing Timeout Mistake - 2026-06-09
+
+- Pratik explicitly said time mattered for a large football-tracking video task. Codex still started a 52-minute 4K transcode with a 30-minute command timeout. The transcode reached about 37 minutes of media, then was killed before MP4 finalization, wasting laptop heat, wall time, and disk churn.
+- Correction: for long video jobs, inspect duration and expected runtime first, then set a timeout longer than the estimated wall time or run a shorter validation proxy before the full job. Keep ffmpeg logs quiet and progress-based.
+- Correction: do not claim or imply cleanup is safe until ffprobe validates the compressed/proxy artifact. The original video must stay untouched until derived outputs are verified and any archive move is logged.
+- Current task status when logged: original /Users/p/Downloads/IMG_3352.MOV remained in place; valid analysis proxy exists at agent-ops/football extraction/outputs/analysis_proxy_720p15.mp4.
+
+## Football Extraction Ball Gate Mistake - 2026-06-09
+
+- Pratik clarified that ball tracking is the most important signal. Codex had already started a full generic COCO YOLO person/sports-ball tracking pass even though the snippet evidence showed ball detection was fragile: stride-1 saw only sparse ball detections and faster stride-5 saw zero.
+- Correction: for sports-analysis video where the ball is the priority, require a ball-specific snippet gate first. Use a soccer-ball-specific detector or sliced inference before spending heat on a full generic person tracker.
+- Correction: people/body tracking is easier and should not consume the main compute budget until the tiny-ball read is validated. Generic player tracking can run later after the ball pipeline proves useful.
+
+## Suite Status Feature Gate Mislabel Mistake - 2026-06-12
+
+- Suite Status showed core shared features as `partial` or `hold` even though agents and other Suite features were already relying on them. Specifically, `Lineage / Privacy / Data Health` was still marked `hold`, and Canonical Editor rows were still marked `partial` in `suite-data-gate.json`.
+- This confused readiness with source freshness/projection status. A stale import file or incomplete projection note must not make a core control surface look unavailable when the system is actively using it.
+- Runtime truth and UI gate truth must be reconciled before presenting the feature table. If a row is used across features, mark it as live and show dependencies/freshness separately instead of burying it as partial/hold.
+- Correction: Suite Status must show dependency arrows for core shared rows, expose a refresh control, and keep `Data Sources`/freshness as row metadata rather than as separate misleading readiness sections.
+- Guardrail: before changing Suite Status feature states, inspect `suite-data-gate.json`, live read API responses, materialized evidence files, and actual callers. Do not trust old gate labels when agents have been using the lane for days.

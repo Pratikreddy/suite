@@ -43,7 +43,7 @@ SECRET_VALUE_PATTERNS = (
     re.compile(r"(?i)\b[A-Z_]*(SECRET|TOKEN|PASSWORD|API_KEY)[A-Z_]*="),
 )
 REPO_ROOT = Path(__file__).resolve().parents[3]
-IMPORTS_DIR = REPO_ROOT / "sysdocs" / "documentation" / "imports"
+IMPORTS_DIR = REPO_ROOT / "documentation" / "imports"
 SWITCHBOARD_ROOT_CANDIDATES = (
     REPO_ROOT / "switchboard" / "switchboard",
     REPO_ROOT / "archive" / "2026-06-04-desktop-relics" / "dashboard" / "switchboard",

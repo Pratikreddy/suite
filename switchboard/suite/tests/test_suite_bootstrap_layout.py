@@ -2,9 +2,15 @@ from __future__ import annotations
 
 import tempfile
 import unittest
+import importlib.util
 from pathlib import Path
 
-import suite_bootstrap
+
+ROOT = Path(__file__).resolve().parents[3]
+SPEC = importlib.util.spec_from_file_location("suite_bootstrap", ROOT / "runtime" / "services" / "suite_bootstrap.py")
+assert SPEC and SPEC.loader
+suite_bootstrap = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(suite_bootstrap)
 
 
 class SuiteBootstrapLayoutTests(unittest.TestCase):
@@ -13,7 +19,7 @@ class SuiteBootstrapLayoutTests(unittest.TestCase):
             root = Path(tmp)
             payload = suite_bootstrap.ensure_install_layout(root)
             self.assertEqual(payload["schema_version"], "suite-install-layout-v1")
-            for relative in ("agent-ops", "documentation", "sysdocs/documentation"):
+            for relative in ("agent-ops", "documentation", "runtime", "runtime/logs"):
                 self.assertTrue((root / relative).is_dir(), relative)
             for relative in suite_bootstrap.AGENT_OPS_FILES.values():
                 self.assertFalse((root / relative).exists(), relative.as_posix())

@@ -108,8 +108,11 @@ def _approved_record(
     approval = approvals.get(row.approval_event_id)
     if completion is None or approval is None:
         return {}, "missing_completion_or_approval_event"
-    validate_completion_event(completion)
-    validate_approval_event(approval)
+    try:
+        validate_completion_event(completion)
+        validate_approval_event(approval)
+    except (WorkLedgerError, ApprovalLedgerError):
+        return {}, "completed_row_requires_approved_approval_event"
     if completion.approval_status != "approved" or approval.decision != "approved":
         return {}, "completed_row_requires_approved_approval_event"
     if approval.approval_event_id != completion.approval_event_id:
@@ -173,7 +176,6 @@ def _index_approvals(items: Iterable[ApprovalEvent | Mapping[str, Any]]) -> dict
     indexed: dict[str, ApprovalEvent] = {}
     for item in items:
         event = item if isinstance(item, ApprovalEvent) else ApprovalEvent.from_mapping(item)
-        validate_approval_event(event)
         if event.approval_event_id in indexed:
             raise ApprovalLedgerError(f"duplicate approval_event_id: {event.approval_event_id}")
         indexed[event.approval_event_id] = event

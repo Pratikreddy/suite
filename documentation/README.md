@@ -1,7 +1,7 @@
 # Suite v1
 
-Suite v1 is a local manager node with one read-only HTTP API and two Streamlit
-frontends. The current backend is one local SQLite database at
+Suite v1 is a local manager node with one read-only HTTP API, one Streamlit
+Switchboard UI, and one HTML Palimpsest UI. The current backend is one local SQLite database at
 `runtime/suite-v1.sqlite3`. JSON files in this repository are bootstrap/import
 source material; the API serves materialized rows from SQLite and rebuilds that
 database when source files are newer.
@@ -18,8 +18,9 @@ for another node.
 - Palimpsest UI: `http://127.0.0.1:8788`
 
 The read API is implemented with Python standard-library HTTP code in
-`suite_read_api.py`. The product UIs are Streamlit apps under
-`switchboard/ui/app.py` and `palimpsest/ui/app.py`.
+`runtime/services/runtime/services/suite_read_api.py`. Switchboard is a Streamlit app at `switchboard/ui/app.py`.
+Palimpsest is the fast HTML UI at `palimpsest/html/palimpsest_fast.html`,
+served by `runtime/services/runtime/services/suite_palimpsest_fast_server.py`.
 
 ## Install
 
@@ -30,7 +31,7 @@ python3 -m venv runtime/venv
 . runtime/venv/bin/activate
 python -m pip install --upgrade pip
 python -m pip install streamlit==1.58.0
-chmod +x ./start.sh ./suite_read_api.py
+chmod +x ./start.sh
 ./start.sh reload
 ```
 
@@ -57,9 +58,9 @@ all services in the foreground.
 
 Logs:
 
-- `logs/read-api.log`
-- `logs/switchboard-ui.log`
-- `logs/palimpsest-ui.log`
+- `runtime/logs/read-api.log`
+- `runtime/logs/switchboard-ui.log`
+- `runtime/logs/palimpsest-ui.log`
 
 PID files:
 
@@ -94,12 +95,12 @@ Current root items:
 Fresh installs create these root folders automatically:
 
 - `agent-ops/`
+- `runtime/`
 - `documentation/`
-- `sysdocs/documentation/`
 
 Agent Ops content files are lazy: `AGENT_OPS.md`, `research.md`, `MISTAKES.md`,
 `start.md`, proof logs, and canonical logs are created only on first canonical
-editor write through `suite_bootstrap.py`, not assumed to exist at checkout.
+editor write through `runtime/services/runtime/services/suite_bootstrap.py`, not assumed to exist at checkout.
 
 Lane state semantics:
 

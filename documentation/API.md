@@ -2,7 +2,7 @@
 
 Base URL: `http://127.0.0.1:8790`
 
-All endpoints are read-only `GET` endpoints served by `suite_read_api.py`.
+All endpoints are read-only `GET` endpoints served by `runtime/services/runtime/services/suite_read_api.py`.
 
 Suite v1 bootstraps `agent-ops/` and `documentation/` as install-time folders.
 Agent Ops content files are created lazily by canonical editor writes, so read
@@ -432,7 +432,7 @@ Example:
     "make_running_action": "Keep serving redacted project tree projection from SQLite.",
     "materialized_files": [
       "switchboard/switchboard/evidence/project-tree-projection.json",
-      "sysdocs/documentation/imports/sample-switchboard-project-trees-import.json"
+      "documentation/imports/sample-switchboard-project-trees-import.json"
     ],
     "actions": [
       {
@@ -624,12 +624,12 @@ Example:
   "freshness": {
     "meetings": {
       "status": "fresh",
-      "path": "sysdocs/documentation/sample-meetings.json",
+      "path": "documentation/sample-meetings.json",
       "exists": true
     },
     "source_refs": {
       "status": "fresh",
-      "path": "sysdocs/documentation/sample-source-ref-index.json",
+      "path": "documentation/sample-source-ref-index.json",
       "exists": true
     }
   }
@@ -692,7 +692,7 @@ Example:
   ],
   "freshness": {
     "status": "stale",
-    "path": "sysdocs/documentation/2026-06-01-suite-v1-local-source-ref-index.json",
+    "path": "documentation/2026-06-01-suite-v1-local-source-ref-index.json",
     "exists": true
   }
 }
@@ -734,7 +734,7 @@ Example:
   ],
   "freshness": {
     "status": "fresh",
-    "path": "sysdocs/documentation/sample-meetings.json",
+    "path": "documentation/sample-meetings.json",
     "exists": true
   }
 }
@@ -776,7 +776,7 @@ Example:
   },
   "freshness": {
     "status": "fresh",
-    "path": "sysdocs/documentation/sample-meetings.json",
+    "path": "documentation/sample-meetings.json",
     "exists": true
   }
 }
@@ -837,7 +837,7 @@ Example:
   ],
   "freshness": {
     "status": "fresh",
-    "path": "sysdocs/documentation/sample-source-ref-index.json",
+    "path": "documentation/sample-source-ref-index.json",
     "exists": true
   }
 }

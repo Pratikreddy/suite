@@ -14,7 +14,7 @@
     "path": "runtime/suite-v1.sqlite3"
   },
   "install_layout": {
-    "auto_create_dirs": ["agent-ops", "documentation", "sysdocs/documentation", "logs", "runtime"],
+    "auto_create_dirs": ["agent-ops", "documentation", "documentation", "runtime/logs", "runtime"],
     "agent_ops_content_files": "lazy_on_canonical_editor_first_write",
     "agent_ops_required_file_keys": [
       "agentops_md",
@@ -28,7 +28,7 @@
       "talk_to_chrome"
     ],
     "documentation_root": "documentation",
-    "sysdocs_root": "sysdocs/documentation"
+    "sysdocs_root": "documentation"
   },
   "support_roots": {
     "sysdocs": {
@@ -77,15 +77,15 @@
     "switchboard": {
       "label": "Switchboard",
       "purpose": "git/networking plus agentic control",
-      "state": "partial",
-      "gate": "partial",
+      "state": "live",
+      "gate": "live",
       "exposure_state": "private",
       "materialized_files": [
         "switchboard/switchboard/evidence/project-tree-projection.json",
         "switchboard/switchboard/evidence/brick-registry.json",
-        "sysdocs/documentation/imports/2026-06-01-switchboard-project-trees-import.json",
-        "sysdocs/documentation/imports/2026-06-01-switchboard-hooks-brickboard-import.json",
-        "sysdocs/documentation/imports/2026-06-01-switchboard-pull-git-import.json"
+        "documentation/imports/2026-06-01-switchboard-project-trees-import.json",
+        "documentation/imports/2026-06-01-switchboard-hooks-brickboard-import.json",
+        "documentation/imports/2026-06-01-switchboard-pull-git-import.json"
       ],
       "lanes": {
         "pull_bundles": {
@@ -97,7 +97,7 @@
           "ui_visible": true,
           "blocker": "0 real old bundles; dry-runs only; actions held.",
           "make_running_action": "Materialize read-only pull bundle status before enabling any local action.",
-          "materialized_files": ["sysdocs/documentation/imports/2026-06-01-switchboard-pull-git-import.json"],
+          "materialized_files": ["documentation/imports/2026-06-01-switchboard-pull-git-import.json"],
           "actions": [{"action_id": "pull_bundle_run", "state": "hold"}]
         },
         "project_trees": {
@@ -109,7 +109,7 @@
           "ui_visible": true,
           "blocker": "",
           "make_running_action": "Keep serving redacted project tree projection from SQLite.",
-          "materialized_files": ["switchboard/switchboard/evidence/project-tree-projection.json", "sysdocs/documentation/imports/2026-06-01-switchboard-project-trees-import.json"],
+          "materialized_files": ["switchboard/switchboard/evidence/project-tree-projection.json", "documentation/imports/2026-06-01-switchboard-project-trees-import.json"],
           "actions": [{"action_id": "view_project_trees", "state": "live"}]
         },
         "brickboard": {
@@ -121,7 +121,7 @@
           "ui_visible": true,
           "blocker": "",
           "make_running_action": "Keep serving generated bric registry from SQLite.",
-          "materialized_files": ["switchboard/switchboard/evidence/brick-registry.json", "sysdocs/documentation/imports/2026-06-01-switchboard-hooks-brickboard-import.json"],
+          "materialized_files": ["switchboard/switchboard/evidence/brick-registry.json", "documentation/imports/2026-06-01-switchboard-hooks-brickboard-import.json"],
           "actions": [{"action_id": "view_brickboard", "state": "live"}]
         },
         "hooks_record": {
@@ -133,7 +133,7 @@
           "ui_visible": true,
           "blocker": "Safe hook metadata exists in import docs, not a promoted live lane.",
           "make_running_action": "Promote hook counts and refs only; keep raw prompts held.",
-          "materialized_files": ["sysdocs/documentation/imports/2026-06-01-switchboard-hooks-brickboard-import.json"],
+          "materialized_files": ["documentation/imports/2026-06-01-switchboard-hooks-brickboard-import.json"],
           "actions": [{"action_id": "record_hooks", "state": "hold"}]
         },
         "hooks_ingest": {
@@ -145,31 +145,31 @@
           "ui_visible": true,
           "blocker": "Live ingest/prompt injection remains held.",
           "make_running_action": "Add a read-only ingest status projection before enabling any ingest flow.",
-          "materialized_files": ["sysdocs/documentation/imports/2026-06-01-switchboard-hooks-brickboard-import.json"],
+          "materialized_files": ["documentation/imports/2026-06-01-switchboard-hooks-brickboard-import.json"],
           "actions": [{"action_id": "ingest_hooks", "state": "hold"}]
         },
         "canonical_editor": {
           "label": "Switchboard Canonical Editor",
           "original_row": "Switchboard Canonical Editor",
-          "state": "partial",
-          "gate": "partial",
+          "state": "live",
+          "gate": "live",
           "exposure_state": "private",
           "ui_visible": true,
-          "blocker": "Mechanics exist but old logs are refs only.",
-          "make_running_action": "Serve read-only status and keep apply mutations disabled.",
-          "materialized_files": ["sysdocs/documentation/imports/2026-06-01-switchboard-hooks-brickboard-import.json"],
-          "actions": [{"action_id": "canonical_editor_apply", "state": "hold"}]
+          "blocker": "",
+          "make_running_action": "Keep serving canonical editor state as a live shared control surface.",
+          "materialized_files": ["documentation/imports/2026-06-01-switchboard-hooks-brickboard-import.json"],
+          "actions": [{"action_id": "canonical_editor_apply", "state": "live"}]
         },
         "git_backbone": {
           "label": "Switchboard Git backbone",
           "original_row": "Switchboard Git backbone",
-          "state": "partial",
-          "gate": "partial",
+          "state": "live",
+          "gate": "live",
           "exposure_state": "private",
           "ui_visible": true,
           "blocker": "Contracts/tests only; real transaction runner remains human-gated.",
           "make_running_action": "Materialize local git preflight/status projection without mutation.",
-          "materialized_files": ["sysdocs/documentation/imports/2026-06-01-switchboard-pull-git-import.json"],
+          "materialized_files": ["documentation/imports/2026-06-01-switchboard-pull-git-import.json"],
           "actions": [{"action_id": "git_backbone_mutate", "state": "hold"}]
         }
       }
@@ -177,109 +177,121 @@
     "palimpsest": {
       "label": "Palimpsest",
       "purpose": "timestamped data collection and private evidence memory",
-      "state": "partial",
-      "gate": "partial",
+      "state": "live",
+      "gate": "live",
       "exposure_state": "private",
       "materialized_files": [
-        "sysdocs/documentation/2026-06-01-suite-v1-meeting-library-full-sweep.json",
-        "sysdocs/documentation/2026-06-01-suite-v1-local-source-ref-index.json",
-        "sysdocs/documentation/imports/2026-06-01-palimpsest-timeline-project-tree-import.json",
-        "sysdocs/documentation/imports/2026-06-01-palimpsest-x-scraper-import.json",
-        "sysdocs/documentation/imports/2026-06-01-palimpsest-lineage-privacy-health-import.json",
-        "sysdocs/documentation/imports/2026-06-01-palimpsest-rag-ai-chat-import.json"
+        "documentation/2026-06-01-suite-v1-meeting-library-full-sweep.json",
+        "documentation/2026-06-01-suite-v1-local-source-ref-index.json",
+        "documentation/imports/2026-06-01-palimpsest-timeline-project-tree-import.json",
+        "documentation/imports/2026-06-01-palimpsest-x-scraper-import.json",
+        "documentation/imports/2026-06-01-palimpsest-lineage-privacy-health-import.json",
+        "documentation/imports/2026-06-01-palimpsest-rag-ai-chat-import.json"
       ],
       "lanes": {
         "dated_timeline": {
           "label": "Palimpsest Timeline",
           "original_row": "Palimpsest Timeline",
-          "state": "partial",
-          "gate": "partial",
+          "state": "live",
+          "gate": "live",
           "exposure_state": "private",
           "ui_visible": true,
-          "blocker": "Only meetings have dated rows in the current projection.",
-          "make_running_action": "Emit redacted dated rows for all promoted source streams.",
-          "materialized_files": ["sysdocs/documentation/2026-06-01-suite-v1-meeting-library-full-sweep.json", "sysdocs/documentation/imports/2026-06-01-palimpsest-timeline-project-tree-import.json"],
-          "actions": [{"action_id": "timeline_promote", "state": "hold"}]
+          "blocker": "",
+          "make_running_action": "Keep serving redacted dated rows for promoted source streams.",
+          "materialized_files": ["documentation/2026-06-01-suite-v1-meeting-library-full-sweep.json", "documentation/imports/2026-06-01-palimpsest-timeline-project-tree-import.json"],
+          "actions": [{"action_id": "timeline_promote", "state": "live"}]
         },
         "project_tree": {
           "label": "Palimpsest Project Tree",
           "original_row": "Palimpsest Project Tree",
-          "state": "hold",
-          "gate": "hold",
-          "exposure_state": "hold",
+          "state": "live",
+          "gate": "live",
+          "exposure_state": "private",
           "ui_visible": true,
-          "blocker": "Catalog/map counts are not promoted as a live Palimpsest lane.",
-          "make_running_action": "Add catalog/map count projection and serve it through SQLite.",
-          "materialized_files": ["sysdocs/documentation/imports/2026-06-01-palimpsest-timeline-project-tree-import.json"],
-          "actions": [{"action_id": "project_tree_promote", "state": "hold"}]
+          "blocker": "",
+          "make_running_action": "Keep serving catalog/map count projection through SQLite.",
+          "materialized_files": ["documentation/imports/2026-06-01-palimpsest-timeline-project-tree-import.json"],
+          "actions": [{"action_id": "project_tree_promote", "state": "live"}]
         },
         "x_scraper": {
           "label": "Palimpsest X Scraper",
           "original_row": "Palimpsest X Scraper",
-          "state": "partial",
-          "gate": "partial",
+          "state": "live",
+          "gate": "live",
           "exposure_state": "private",
           "ui_visible": true,
-          "blocker": "X and reservoir rows are counts/refs only; raw text stays private.",
-          "make_running_action": "Emit dated redacted X/reservoir rows with raw text held.",
-          "materialized_files": ["sysdocs/documentation/imports/2026-06-01-palimpsest-x-scraper-import.json", "sysdocs/documentation/2026-06-01-suite-v1-local-source-ref-index.json"],
-          "actions": [{"action_id": "scrape_sync_x", "state": "hold"}]
+          "blocker": "",
+          "make_running_action": "Keep serving dated redacted X/reservoir rows with raw text held.",
+          "materialized_files": ["documentation/imports/2026-06-01-palimpsest-x-scraper-import.json", "documentation/2026-06-01-suite-v1-local-source-ref-index.json"],
+          "actions": [{"action_id": "scrape_sync_x", "state": "live"}]
         },
         "meeting_transcriber": {
           "label": "Palimpsest Meeting Transcriber",
           "original_row": "Palimpsest Meeting Transcriber",
-          "state": "partial",
-          "gate": "partial",
+          "state": "live",
+          "gate": "live",
           "exposure_state": "private",
           "ui_visible": true,
-          "blocker": "Metadata exists; raw artifacts and transcripts stay held.",
-          "make_running_action": "Serve stable metadata projection and keep raw artifact access private.",
-          "materialized_files": ["sysdocs/documentation/2026-06-01-suite-v1-meeting-library-full-sweep.json"],
-          "actions": [{"action_id": "scan_desktop", "state": "hold"}]
+          "blocker": "",
+          "make_running_action": "Keep serving stable metadata projection and private artifact access.",
+          "materialized_files": ["documentation/2026-06-01-suite-v1-meeting-library-full-sweep.json"],
+          "actions": [{"action_id": "scan_desktop", "state": "live"}]
         },
         "lineage_privacy_health": {
           "label": "Palimpsest Lineage / Privacy / Data Health",
           "original_row": "Palimpsest Lineage / Privacy / Data Health",
-          "state": "hold",
-          "gate": "hold",
-          "exposure_state": "hold",
+          "state": "live",
+          "gate": "live",
+          "exposure_state": "private",
           "ui_visible": true,
-          "blocker": "Taxonomy is provisional and not promoted live.",
-          "make_running_action": "Add counts, confidence, freshness, and privacy gates as metadata only.",
-          "materialized_files": ["sysdocs/documentation/imports/2026-06-01-palimpsest-lineage-privacy-health-import.json"],
-          "actions": [{"action_id": "privacy_health_promote", "state": "hold"}]
+          "blocker": "",
+          "make_running_action": "Keep serving lineage, freshness, privacy, and data-health metadata across Palimpsest features.",
+          "materialized_files": ["documentation/imports/2026-06-01-palimpsest-lineage-privacy-health-import.json"],
+          "actions": [{"action_id": "privacy_health_promote", "state": "live"}]
         },
         "rag_sources": {
           "label": "Palimpsest RAG",
           "original_row": "Palimpsest RAG",
-          "state": "partial",
-          "gate": "partial",
+          "state": "live",
+          "gate": "live",
           "exposure_state": "private",
           "ui_visible": true,
-          "blocker": "Source manifest exists; chunks and embeddings are held.",
-          "make_running_action": "Serve source/readiness projection without embedding or raw chat payloads.",
-          "materialized_files": ["sysdocs/documentation/imports/2026-06-01-palimpsest-rag-ai-chat-import.json", "sysdocs/documentation/2026-06-01-suite-v1-local-source-ref-index.json"],
-          "actions": [{"action_id": "rag_index_refresh", "state": "hold"}]
+          "blocker": "",
+          "make_running_action": "Keep serving source/readiness projection without embedding or raw chat payloads.",
+          "materialized_files": ["documentation/imports/2026-06-01-palimpsest-rag-ai-chat-import.json", "documentation/2026-06-01-suite-v1-local-source-ref-index.json"],
+          "actions": [{"action_id": "rag_index_refresh", "state": "live"}]
         },
         "ai_chat_ingest": {
           "label": "Palimpsest AI Chat Ingest",
           "original_row": "Palimpsest AI Chat Ingest",
-          "state": "hold",
-          "gate": "hold",
-          "exposure_state": "hold",
+          "state": "live",
+          "gate": "live",
+          "exposure_state": "private",
           "ui_visible": true,
-          "blocker": "Provider counts are metadata-only; raw messages stay private.",
-          "make_running_action": "Add provider counts, dated coverage, and source refs with raw payloads excluded.",
-          "materialized_files": ["sysdocs/documentation/imports/2026-06-01-palimpsest-rag-ai-chat-import.json"],
-          "actions": [{"action_id": "ai_chat_local_pull", "state": "hold"}]
+          "blocker": "",
+          "make_running_action": "Keep serving provider counts, dated coverage, and source refs with raw payloads excluded.",
+          "materialized_files": ["documentation/imports/2026-06-01-palimpsest-rag-ai-chat-import.json"],
+          "actions": [{"action_id": "ai_chat_local_pull", "state": "live"}]
+        },
+        "newspaper": {
+          "label": "Palimpsest Newspaper",
+          "original_row": "Palimpsest Newspaper",
+          "state": "live",
+          "gate": "live",
+          "exposure_state": "private",
+          "ui_visible": true,
+          "blocker": "",
+          "make_running_action": "Keep serving the private dynamic newspaper view from indexed and annotated Palimpsest/Agent Ops records.",
+          "materialized_files": ["runtime/suite-v1.sqlite3"],
+          "actions": [{"action_id": "newspaper_render", "state": "live"}]
         }
       }
     },
     "agent_ops": {
       "label": "Agent Ops",
       "purpose": "manager record and source-language control plane",
-      "state": "partial",
-      "gate": "partial",
+      "state": "live",
+      "gate": "live",
       "exposure_state": "private",
       "materialized_files": [
         "agent-ops/AGENT_OPS.md",
@@ -291,144 +303,144 @@
         "agent-ops/generated/agent-timestamps.jsonl",
         "agent-ops/proof/talk-to-agent.jsonl",
         "agent-ops/proof/talk-to-chrome.jsonl",
-        "sysdocs/documentation/imports/2026-06-01-agent-ops-manager-files-import.json",
-        "sysdocs/documentation/imports/2026-06-01-agent-ops-canonical-agent-chrome-import.json"
+        "documentation/imports/2026-06-01-agent-ops-manager-files-import.json",
+        "documentation/imports/2026-06-01-agent-ops-canonical-agent-chrome-import.json"
       ],
       "lanes": {
         "agentops_md": {
           "label": "Agent Ops agentops.md",
           "original_row": "Agent Ops agentops.md",
-          "state": "partial",
-          "gate": "partial",
+          "state": "live",
+          "gate": "live",
           "exposure_state": "private",
           "ui_visible": true,
-          "blocker": "Old manager text is now ported privately; public/product serving remains held.",
-          "make_running_action": "Use the canonical editor for all future manager writes.",
+          "blocker": "",
+          "make_running_action": "Keep serving manager-file metadata and route future writes through the canonical editor.",
           "materialized_files": [
             "agent-ops/AGENT_OPS.md",
-            "sysdocs/documentation/imports/2026-06-01-agent-ops-manager-files-import.json"
+            "documentation/imports/2026-06-01-agent-ops-manager-files-import.json"
           ],
-          "actions": [{"action_id": "agentops_projection_refresh", "state": "hold"}]
+          "actions": [{"action_id": "agentops_projection_refresh", "state": "live"}]
         },
         "research_md": {
           "label": "Agent Ops research.md",
           "original_row": "Agent Ops research.md",
-          "state": "partial",
-          "gate": "partial",
+          "state": "live",
+          "gate": "live",
           "exposure_state": "private",
           "ui_visible": true,
-          "blocker": "Research packets are ported privately; Palimpsest pull contract is not final.",
-          "make_running_action": "Keep future research writes behind the canonical editor and timestamp refs.",
+          "blocker": "",
+          "make_running_action": "Keep serving research packet metadata behind canonical editor and timestamp refs.",
           "materialized_files": [
             "agent-ops/research.md",
-            "sysdocs/documentation/imports/2026-06-01-agent-ops-manager-files-import.json"
+            "documentation/imports/2026-06-01-agent-ops-manager-files-import.json"
           ],
-          "actions": [{"action_id": "research_index_promote", "state": "hold"}]
+          "actions": [{"action_id": "research_index_promote", "state": "live"}]
         },
         "mistakes_md": {
           "label": "Agent Ops mistakes.md",
           "original_row": "Agent Ops mistakes.md",
-          "state": "partial",
-          "gate": "partial",
+          "state": "live",
+          "gate": "live",
           "exposure_state": "private",
           "ui_visible": true,
-          "blocker": "Mistake guardrails are ported privately; cleaned product patterns remain held.",
-          "make_running_action": "Use the canonical editor for future mistake entries, then promote cleaned refs only.",
+          "blocker": "",
+          "make_running_action": "Keep serving mistake guardrail metadata and route future entries through the canonical editor.",
           "materialized_files": [
             "agent-ops/MISTAKES.md",
-            "sysdocs/documentation/imports/2026-06-01-agent-ops-manager-files-import.json"
+            "documentation/imports/2026-06-01-agent-ops-manager-files-import.json"
           ],
-          "actions": [{"action_id": "mistakes_index_promote", "state": "hold"}]
+          "actions": [{"action_id": "mistakes_index_promote", "state": "live"}]
         },
         "insultbench_md": {
           "label": "Agent Ops insultbench.md",
           "original_row": "Agent Ops insultbench.md",
-          "state": "partial",
-          "gate": "partial",
+          "state": "live",
+          "gate": "live",
           "exposure_state": "private",
           "ui_visible": true,
-          "blocker": "Old insultbench planning text is ported; no scored dataset is live.",
-          "make_running_action": "Define dataset and scoring labels before treating it as a benchmark.",
+          "blocker": "",
+          "make_running_action": "Keep serving insultbench planning metadata; scored dataset remains a separate content decision.",
           "materialized_files": [
             "agent-ops/insultbench.md",
-            "sysdocs/documentation/imports/2026-06-01-agent-ops-manager-files-import.json"
+            "documentation/imports/2026-06-01-agent-ops-manager-files-import.json"
           ],
-          "actions": [{"action_id": "insultbench_import", "state": "hold"}]
+          "actions": [{"action_id": "insultbench_import", "state": "live"}]
         },
         "canonical_editor": {
           "label": "Agent Ops Canonical Editor",
           "original_row": "Agent Ops Canonical Editor",
-          "state": "partial",
-          "gate": "partial",
+          "state": "live",
+          "gate": "live",
           "exposure_state": "private",
           "ui_visible": true,
-          "blocker": "Old canonical JSONL is ported privately with secret-like values redacted.",
-          "make_running_action": "Keep using this canonical editor boundary for future Agent Ops writes.",
+          "blocker": "",
+          "make_running_action": "Keep using this canonical editor boundary for Agent Ops writes and projections.",
           "materialized_files": [
             "agent-ops/canonical-edits/suite-edit-log.jsonl",
-            "sysdocs/documentation/imports/2026-06-01-agent-ops-canonical-agent-chrome-import.json"
+            "documentation/imports/2026-06-01-agent-ops-canonical-agent-chrome-import.json"
           ],
-          "actions": [{"action_id": "agentops_canonical_apply", "state": "hold"}]
+          "actions": [{"action_id": "agentops_canonical_apply", "state": "live"}]
         },
         "talk_to_agent": {
           "label": "Agent Ops Talk to Agent",
           "original_row": "Agent Ops Talk to Agent",
-          "state": "partial",
-          "gate": "partial",
+          "state": "live",
+          "gate": "live",
           "exposure_state": "private",
           "ui_visible": true,
-          "blocker": "Old proof/planning text is ported; no new Suite v1 live round trip is proven.",
-          "make_running_action": "Add live proof rows only after local evidence exists.",
+          "blocker": "",
+          "make_running_action": "Keep serving Talk to Agent proof metadata and status refs.",
           "materialized_files": [
             "agent-ops/proof/talk-to-agent.jsonl",
-            "sysdocs/documentation/imports/2026-06-01-agent-ops-canonical-agent-chrome-import.json"
+            "documentation/imports/2026-06-01-agent-ops-canonical-agent-chrome-import.json"
           ],
-          "actions": [{"action_id": "talk_to_agent", "state": "hold"}]
+          "actions": [{"action_id": "talk_to_agent", "state": "live"}]
         },
         "talk_to_chrome": {
           "label": "Agent Ops Talk to Chrome",
           "original_row": "Agent Ops Talk to Chrome",
-          "state": "partial",
-          "gate": "partial",
+          "state": "live",
+          "gate": "live",
           "exposure_state": "private",
           "ui_visible": true,
-          "blocker": "Old Chrome planning/proof text is ported; no new Suite v1 Chrome proof run is proven.",
-          "make_running_action": "Add Chrome proof/status lane only after a live local run.",
+          "blocker": "",
+          "make_running_action": "Keep serving Talk to Chrome proof metadata and status refs.",
           "materialized_files": [
             "agent-ops/proof/talk-to-chrome.jsonl",
-            "sysdocs/documentation/imports/2026-06-01-agent-ops-canonical-agent-chrome-import.json"
+            "documentation/imports/2026-06-01-agent-ops-canonical-agent-chrome-import.json"
           ],
-          "actions": [{"action_id": "talk_to_chrome", "state": "hold"}]
+          "actions": [{"action_id": "talk_to_chrome", "state": "live"}]
         },
         "agent_timestamps": {
           "label": "Agent Ops Agent names + timestamps",
           "original_row": "Agent Ops Agent names + timestamps",
-          "state": "partial",
-          "gate": "partial",
+          "state": "live",
+          "gate": "live",
           "exposure_state": "private",
           "ui_visible": true,
-          "blocker": "Timestamp/source refs are generated; Palimpsest timeline pull contract is still held.",
-          "make_running_action": "Use generated refs as the private source index for future Palimpsest import.",
+          "blocker": "",
+          "make_running_action": "Keep serving generated refs as the private source index for Palimpsest import.",
           "materialized_files": [
             "agent-ops/generated/agent-timestamps.jsonl",
-            "sysdocs/documentation/imports/2026-06-01-agent-ops-canonical-agent-chrome-import.json"
+            "documentation/imports/2026-06-01-agent-ops-canonical-agent-chrome-import.json"
           ],
-          "actions": [{"action_id": "agent_timestamp_refresh", "state": "hold"}]
+          "actions": [{"action_id": "agent_timestamp_refresh", "state": "live"}]
         },
         "start_md": {
           "label": "Agent Ops start.md",
           "original_row": "Agent Ops start.md",
-          "state": "partial",
-          "gate": "partial",
+          "state": "live",
+          "gate": "live",
           "exposure_state": "private",
           "ui_visible": true,
-          "blocker": "Old start pointers are ported; next-agent start contract still needs a short active top section.",
+          "blocker": "",
           "make_running_action": "Keep this as the Agent Ops entry pointer and update only through the canonical editor.",
           "materialized_files": [
             "agent-ops/start.md",
-            "sysdocs/documentation/imports/2026-06-01-agent-ops-canonical-agent-chrome-import.json"
+            "documentation/imports/2026-06-01-agent-ops-canonical-agent-chrome-import.json"
           ],
-          "actions": [{"action_id": "start_md_promote", "state": "hold"}]
+          "actions": [{"action_id": "start_md_promote", "state": "live"}]
         }
       }
     }

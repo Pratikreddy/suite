@@ -8,6 +8,7 @@ Run: /Users/p/Desktop/suite/runtime/venv/bin/python -m streamlit run switchboard
 """
 
 import json
+from html import escape
 from collections import Counter
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -24,7 +25,7 @@ PROJECTION = SWITCHBOARD_ROOT / "switchboard" / "evidence" / "project-tree-proje
 BRIC_REGISTRY = SWITCHBOARD_ROOT / "switchboard" / "evidence" / "brick-registry.json"
 GREEN, YELLOW = "#22c55e", "#eab308"
 CARD_H = 184
-API_TIMEOUT_SEC = 2
+API_TIMEOUT_SEC = 8
 
 st.set_page_config(page_title="Switchboard", page_icon="🔀", layout="wide",
                    initial_sidebar_state="collapsed")
@@ -123,6 +124,26 @@ def registry():
     return api_get("/api/switchboard/bric-board", _load(BRIC_REGISTRY, {"summary": {}, "bricks": []}))
 
 
+def code_lines():
+    return api_get("/api/code-lines", {"lanes_by_product": {"switchboard": {}}})
+
+
+def task_ledger():
+    return api_get("/api/switchboard/task-ledger", {"row_count": 0, "unique_count": 0, "source_count": 0, "sources": [], "rows": []})
+
+
+def _lane_plain_english(lane_key):
+    return {
+        "pull_bundles": "Tracks imported/pulled bundles; mutation stays gated.",
+        "project_trees": "Shows companies, projects, services, and safe server labels.",
+        "brickboard": "Shows implementation bricks, statuses, and next actions.",
+        "hooks_record": "Stores safe hook metadata and references.",
+        "hooks_ingest": "Future hook ingest path; raw prompts stay held.",
+        "canonical_editor": "Shared canonical edit/status surface.",
+        "git_backbone": "Git contracts and preflight status; real mutation is human-gated.",
+    }.get(lane_key, "Switchboard feature row.")
+
+
 def bric_daily_counts():
     c = Counter()
     for b in registry().get("bricks", []):
@@ -144,9 +165,36 @@ def css():
           .chip{display:inline-block;padding:1px 8px;border-radius:6px;font-size:11px;
                 border:1px solid #2a2f3a;margin-right:5px;color:#cbd5e1;}
           .chip.dot{font-family:ui-monospace,monospace;color:#9aa4b2;}
+          .switchboard-title a{color:inherit;text-decoration:none;}
+          .switchboard-title a:hover{text-decoration:underline;text-decoration-thickness:1px;}
           [data-testid="stVerticalBlockBorderWrapper"]{border-radius:12px;}
           .hm{display:flex;gap:3px;} .hm .wk{display:flex;flex-direction:column;gap:3px;}
           .hm .cell{width:13px;height:13px;border-radius:3px;}
+          .ledger-list{display:grid;gap:10px;margin-top:10px;}
+          .ledger-card{border:1px solid #2a2f3a;border-radius:8px;background:#0f1117;}
+          .ledger-card summary{list-style:none;cursor:pointer;padding:12px 14px;display:flex;
+                gap:10px;align-items:flex-start;justify-content:space-between;}
+          .ledger-card summary::-webkit-details-marker{display:none;}
+          .ledger-card .ledger-main{min-width:0;}
+          .ledger-card .ledger-title{font-weight:700;color:#f8fafc;line-height:1.25;}
+          .ledger-card .ledger-meta{color:#9aa4b2;font-size:12px;margin-top:6px;display:flex;
+                flex-wrap:wrap;gap:6px;}
+          .ledger-badge{display:inline-flex;align-items:center;height:23px;border-radius:7px;
+                border:1px solid #344050;padding:0 8px;font-size:11px;font-weight:750;}
+          .ledger-badge.service{color:#22c55e;border-color:#15803d;background:rgba(34,197,94,.12);}
+          .ledger-badge.agent{color:#38bdf8;border-color:#0369a1;background:rgba(56,189,248,.12);}
+          .ledger-badge.tool{color:#a78bfa;border-color:#6d28d9;background:rgba(167,139,250,.12);}
+          .ledger-badge.task{color:#fbbf24;border-color:#b45309;background:rgba(251,191,36,.12);}
+          .ledger-badge.tag{color:#f472b6;border-color:#be185d;background:rgba(244,114,182,.12);}
+          .ledger-badge.time{color:#cbd5e1;border-color:#475569;background:rgba(148,163,184,.10);}
+          .ledger-card .ledger-open{color:#9aa4b2;font-size:18px;line-height:1;}
+          .ledger-card[open] .ledger-open{transform:rotate(90deg);}
+          .ledger-body{border-top:1px solid #202633;padding:12px 14px 14px;color:#d8dee9;}
+          .ledger-label{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:#9aa4b2;
+                font-weight:700;margin-top:8px;margin-bottom:4px;}
+          .ledger-body p{margin:0 0 8px 0;line-height:1.45;}
+          .ledger-paths{font-family:ui-monospace,Menlo,monospace;font-size:12px;white-space:pre-wrap;
+                color:#cbd5e1;background:#090b10;border:1px solid #202633;border-radius:6px;padding:8px;}
         </style>
         """,
         unsafe_allow_html=True,
@@ -166,6 +214,10 @@ def chip(text, color=None, mono=False):
     style = f"border-color:{color}77;color:{color};" if color else ""
     cls = "chip dot" if mono else "chip"
     return f'<span class="{cls}" style="{style}">{text}</span>'
+
+
+def ledger_badge(text, kind):
+    return f'<span class="ledger-badge {kind}">{escape(str(text))}</span>'
 
 
 def heatmap(counts, weeks=18):
@@ -228,7 +280,12 @@ def gate_pills(item_id):
 def top_bar(crumb=None):
     left, right = st.columns([0.74, 0.26])
     with left:
-        st.markdown("## 🔀 Switchboard " + gate_pills("switchboard"), unsafe_allow_html=True)
+        st.markdown(
+            '<div class="switchboard-title"><h2><a href="?view=explain">🔀 Switchboard</a> '
+            + gate_pills("switchboard")
+            + "</h2></div>",
+            unsafe_allow_html=True,
+        )
         if crumb:
             st.caption(crumb)
     with right:
@@ -237,18 +294,163 @@ def top_bar(crumb=None):
             goto("bric")
 
 
-def ledger_and_heatmap(scope):
+def _task_text(row):
+    parts = [
+        row.get("service_id", ""),
+        row.get("project_root", ""),
+        row.get("source_path", ""),
+        row.get("title", ""),
+        row.get("summary", ""),
+        " ".join(row.get("changed_paths", []) or []),
+    ]
+    return " ".join(str(part).lower() for part in parts if part)
+
+
+def _match_task(row, needles):
+    text = _task_text(row)
+    return any(needle and needle.lower() in text for needle in needles)
+
+
+def _ledger_rows_for(scope_item=None, project_item=None):
+    rows = task_ledger().get("rows", [])
+    if project_item:
+        needles = [project_item.get("id", ""), project_item.get("name", "")]
+        return [row for row in rows if _match_task(row, needles)]
+    if scope_item:
+        needles = [scope_item.get("id", ""), scope_item.get("name", "")]
+        for service in scope_item.get("services", []):
+            needles.extend([service.get("id", ""), service.get("name", "")])
+        return [row for row in rows if _match_task(row, needles)]
+    return rows
+
+
+def task_ledger_rows(rows):
+    cards = []
+    for idx, row in enumerate(rows[:25]):
+        title = row.get("title") or "Untitled task"
+        timestamp = row.get("timestamp") or ""
+        tags = row.get("tags") or []
+        agent = row.get("agent") or ""
+        tool = row.get("tool") or ""
+        task_id = row.get("task_id") or ""
+        meta = []
+        if timestamp:
+            meta.append(ledger_badge(timestamp, "time"))
+        if row.get("service_id"):
+            meta.append(ledger_badge(row["service_id"], "service"))
+        if agent:
+            meta.append(ledger_badge(agent, "agent"))
+        if tool:
+            meta.append(ledger_badge(tool, "tool"))
+        if task_id:
+            meta.append(ledger_badge(task_id, "task"))
+        meta.extend(ledger_badge(f"#{tag}", "tag") for tag in tags[:6])
+        changed = row.get("changed_paths") or []
+        source = row.get("source_path") or ""
+        body = []
+        if row.get("summary"):
+            body.append(f"<div class='ledger-label'>Summary</div><p>{escape(str(row['summary']))}</p>")
+        if changed:
+            visible_paths = "\n".join(str(path) for path in changed[:24])
+            more = f"\n... {len(changed) - 24} more path(s)" if len(changed) > 24 else ""
+            body.append(
+                "<div class='ledger-label'>Changed paths</div>"
+                f"<div class='ledger-paths'>{escape(visible_paths + more)}</div>"
+            )
+        for label, key in (
+            ("Runtime services", "runtime_services"),
+            ("Dependencies", "dependencies"),
+            ("Cross dependencies", "cross_dependencies"),
+        ):
+            items = row.get(key) or []
+            if items:
+                lines = [json.dumps(item, sort_keys=True) for item in items[:12]]
+                if len(items) > 12:
+                    lines.append(f"... {len(items) - 12} more")
+                body.append(
+                    f"<div class='ledger-label'>{label}</div>"
+                    f"<div class='ledger-paths'>{escape(chr(10).join(lines))}</div>"
+                )
+        if source:
+            body.append(
+                "<div class='ledger-label'>Source</div>"
+                f"<div class='ledger-paths'>{escape(source)}#{escape(str(row.get('source_index', idx)))}</div>"
+            )
+        open_attr = " open" if idx == 0 else ""
+        cards.append(
+            f"<details class='ledger-card'{open_attr}>"
+            "<summary>"
+            "<div class='ledger-main'>"
+            f"<div class='ledger-title'>{escape(str(title))}</div>"
+            f"<div class='ledger-meta'>{''.join(meta)}</div>"
+            "</div><div class='ledger-open'>›</div>"
+            "</summary>"
+            f"<div class='ledger-body'>{''.join(body) or '<p>No detail fields in this source row.</p>'}</div>"
+            "</details>"
+        )
+    st.markdown("<div class='ledger-list'>" + "".join(cards) + "</div>", unsafe_allow_html=True)
+    if len(rows) > 25:
+        st.caption(f"Showing 25 of {len(rows)} matching task row(s).")
+
+
+def task_ledger_section(scope, scope_item=None, project_item=None):
     st.divider()
-    left, right = st.columns([0.4, 0.6])
-    with left:
-        st.markdown(f"#### {scope} task ledger " + pill("lineage-only", YELLOW), unsafe_allow_html=True)
-        total = st.session_state.projection.get("task_activity", {}).get("global", {}).get("total", 0)
-        st.caption(f"Old Switchboard task history is projected as {total} lineage-only row(s); "
-                   "it does not enter Bric Board truth.")
-    with right:
-        st.markdown("#### Task activity · kit map " + pill("Bric Board", GREEN),
-                    unsafe_allow_html=True)
-        heatmap(bric_daily_counts())
+    ledger = task_ledger()
+    rows = _ledger_rows_for(scope_item, project_item)
+    st.markdown(f"#### {scope} task ledger " + pill("lineage-only", YELLOW), unsafe_allow_html=True)
+    st.caption(
+        f"{len(rows)} matching old task row(s) here. "
+        f"{ledger.get('row_count', 0)} total source row(s), {ledger.get('unique_count', 0)} unique. "
+        "This does not enter Bric Board truth."
+    )
+    if rows:
+        task_ledger_rows(rows)
+    else:
+        st.caption("No matching old task rows for this scope.")
+
+
+def bric_board_git_ledger(rows):
+    st.markdown("#### Bric Board git ledger " + pill("inside Bric Board", GREEN), unsafe_allow_html=True)
+    st.caption("This is Bric Board lineage only. It does not appear in company or project task ledgers.")
+    cards = []
+    for idx, row in enumerate(rows[:25]):
+        title = row.get("source_task_title") or row.get("brick_id") or "Bric lineage row"
+        meta = [
+            row.get("source_task_timestamp"),
+            row.get("source_kind"),
+            row.get("source_record"),
+            row.get("status"),
+            row.get("family"),
+        ]
+        body = [
+            f"<div class='ledger-label'>Brick</div><p>{escape(str(row.get('brick_id') or ''))}</p>",
+            f"<div class='ledger-label'>Next action</div><p>{escape(str(row.get('next_action') or ''))}</p>",
+        ]
+        for label, key in (
+            ("Depends on", "depends_on"),
+            ("Used by", "used_by"),
+            ("Member paths", "member_paths"),
+        ):
+            items = row.get(key) or []
+            if items:
+                body.append(
+                    f"<div class='ledger-label'>{label}</div>"
+                    f"<div class='ledger-paths'>{escape(chr(10).join(str(item) for item in items[:24]))}</div>"
+                )
+        open_attr = " open" if idx == 0 else ""
+        cards.append(
+            f"<details class='ledger-card'{open_attr}>"
+            "<summary><div class='ledger-main'>"
+            f"<div class='ledger-title'>{escape(str(title))}</div>"
+            f"<div class='ledger-meta'>{''.join(chip(escape(str(item))) for item in meta if item)}</div>"
+            "</div><div class='ledger-open'>›</div></summary>"
+            f"<div class='ledger-body'>{''.join(body)}</div>"
+            "</details>"
+        )
+    if cards:
+        st.markdown("<div class='ledger-list'>" + "".join(cards) + "</div>", unsafe_allow_html=True)
+    else:
+        st.caption("No Bric Board lineage rows.")
 
 
 # ============================ views ============================
@@ -276,7 +478,126 @@ def home_view():
                 "id": name.strip().lower().replace(" ", "-"), "name": name.strip(),
                 "tier": "none", "server_ids": ["local_mac"], "services": []})
             goto("company", company=name.strip().lower().replace(" ", "-"))
-    ledger_and_heatmap("Global")
+    task_ledger_section("Global")
+
+
+def switchboard_explain_view():
+    top_bar(crumb="Home / Switchboard explanation")
+    if st.button("← Home", key="bexh"):
+        goto("home")
+
+    companies, _, projection = load_projection_data()
+    reg = registry()
+    code = code_lines()
+    ledger = task_ledger()
+    gate = data_gate()
+    switchboard_gate = gate.get("root_items", {}).get("switchboard", {})
+    lanes = switchboard_gate.get("lanes", {})
+    live_lanes = sum(1 for lane in lanes.values() if lane.get("state") == "live")
+    held_lanes = sum(1 for lane in lanes.values() if lane.get("state") == "hold")
+
+    st.markdown("# What Switchboard Is")
+    st.write(
+        "Switchboard is the Suite control surface for project trees, brics, pull/git lanes, "
+        "and agent-facing coordination. The UI is read-only by default: it shows the current "
+        "manager node state, but it does not mutate canonical files or remote systems from this page."
+    )
+
+    m = st.columns(4)
+    m[0].metric("Companies", len(companies))
+    m[1].metric("Projects", sum(len(company.get("services", [])) for company in companies))
+    m[2].metric("Live lanes", live_lanes)
+    m[3].metric("Held lanes", held_lanes)
+
+    st.markdown("### Feature Table Files")
+    file_rows = []
+    lane_metrics = code.get("lanes_by_product", {}).get("switchboard", {})
+    for lane_key, lane in lanes.items():
+        metric = lane_metrics.get(lane_key, {})
+        file_rows.append({
+            "table item": lane.get("label") or lane_key,
+            "state": lane.get("state") or lane.get("gate"),
+            "files": metric.get("files", 0),
+            "code lines": metric.get("total", 0),
+            "what it does": _lane_plain_english(lane_key),
+        })
+    file_rows.append({
+        "table item": "Switchboard Task Ledger",
+        "state": "read-only lineage",
+        "files": ledger.get("source_count", 0),
+        "code lines": 0,
+        "what it does": f"Old completed-task history: {ledger.get('row_count', 0)} source rows, {ledger.get('unique_count', 0)} unique task rows.",
+    })
+    st.dataframe(file_rows, width="stretch", hide_index=True)
+
+    st.markdown("### How The Page Gets Its Data")
+    st.write(
+        "The Streamlit app first asks the local read API on port 8790. If that request fails, "
+        "it falls back to the local JSON projection files. The read API itself treats JSON files "
+        "as import sources, materializes them into the local SQLite store, then serves stable JSON "
+        "endpoints back to the UI."
+    )
+    st.markdown(
+        "- Read API port: `suite-data-gate.json:42-46`.\n"
+        "- Switchboard source files and lane contracts: `suite-data-gate.json:76-175`.\n"
+        "- UI API helper and fallback path: `switchboard/ui/app.py:50-58` and `switchboard/ui/app.py:86-123`.\n"
+        "- SQLite lane materialization: `suite_read_api.py:529-565`.\n"
+        "- Project tree and Bric Board payloads: `suite_read_api.py:1422-1433`.\n"
+        "- Route dispatch for `/api/switchboard/companies` and `/api/switchboard/bric-board`: `suite_read_api.py:3724-3755`."
+    )
+
+    st.markdown("### What The Main Table Means")
+    st.write(
+        "The Companies view is a redacted project-tree projection. Each company card groups project "
+        "or service references with server labels, but the UI intentionally shows display labels instead "
+        "of raw hosts. Opening a company drills into its projects. Opening a project shows held or live "
+        "actions for sync and pull without running remote work unless the matching lane is live."
+    )
+
+    st.markdown("### What Bric Board Means")
+    st.write(
+        "Bric Board is the implementation ledger view. It reads the generated bric registry and shows "
+        "brick IDs, families, status, and next action. Old Switchboard task history is shown only as "
+        "lineage context; it does not become Bric Board truth."
+    )
+    st.markdown(
+        f"- Current brics: `{reg.get('summary', {}).get('brick_count', 0)}`.\n"
+        f"- Current done brics: `{reg.get('summary', {}).get('done_count', 0)}`.\n"
+        f"- Project tree generated at: `{projection.get('generated_at', 'unknown')}`."
+    )
+
+    st.markdown("### What Task Ledger Means")
+    st.write(
+        "Task Ledger is separate from Project Trees and Bric Board. Project Trees answer "
+        "'what projects exist?' Bric Board answers 'what implementation bricks exist?' "
+        "Task Ledger answers 'what old completed task rows did the old Switchboard record?'"
+    )
+    st.markdown(
+        f"- Source files imported: `{ledger.get('source_count', 0)}`.\n"
+        f"- Source rows imported: `{ledger.get('row_count', 0)}`.\n"
+        f"- Unique task rows: `{ledger.get('unique_count', 0)}`.\n"
+        "- API: `/api/switchboard/task-ledger`."
+    )
+    st.dataframe(
+        [
+            {
+                "time": row.get("timestamp"),
+                "title": row.get("title"),
+                "service": row.get("service_id"),
+                "source": row.get("source_path"),
+            }
+            for row in ledger.get("rows", [])[:20]
+        ],
+        width="stretch",
+        hide_index=True,
+    )
+
+    st.markdown("### Current Safety Boundary")
+    st.write(
+        "This page is explanatory. It reads the same API and fallback files as the rest of the UI. "
+        "It does not write canonical edits, regenerate projections, change lane gates, run pull bundles, "
+        "or touch GitHub account routing."
+    )
 
 
 def company_view(cid):
@@ -322,7 +643,7 @@ def company_view(cid):
             c["services"].append({"id": name.strip().lower().replace(" ", "-"),
                                   "name": name.strip(), "tier": "none"})
             goto("company", company=cid)
-    ledger_and_heatmap(c["name"])
+    task_ledger_section(c["name"], scope_item=c)
 
 
 def action_with_note(label, source, holds, key, disabled=False):
@@ -371,7 +692,7 @@ def project_view(cid, pid):
         st.success("Sync recorded locally.")
     else:
         st.caption("Sync is held until the Git backbone lane is live.")
-    ledger_and_heatmap(s["name"])
+    task_ledger_section(s["name"], scope_item=c, project_item=s)
 
 
 def bric_board_view():
@@ -396,6 +717,10 @@ def bric_board_view():
           "status": b.get("status"), "next action": b.get("next_action")} for b in rows],
         width="stretch", hide_index=True,
     )
+    st.divider()
+    st.markdown("#### Task activity · kit map " + pill("Bric Board", GREEN), unsafe_allow_html=True)
+    heatmap(bric_daily_counts())
+    bric_board_git_ledger(rows)
 
 
 # ============================ dispatch ============================
@@ -406,5 +731,7 @@ elif _v == "project":
     project_view(st.query_params.get("company"), st.query_params.get("project"))
 elif _v == "bric":
     bric_board_view()
+elif _v == "explain":
+    switchboard_explain_view()
 else:
     home_view()

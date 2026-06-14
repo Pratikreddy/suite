@@ -33,7 +33,7 @@ class SuiteDataGateTests(unittest.TestCase):
         self.assertNotIn("sysdocs", self.gate["root_items"])
         self.assertFalse(self.gate["support_roots"]["sysdocs"]["product_root"])
         self.assertEqual(len(self.gate["root_items"]["switchboard"]["lanes"]), 7)
-        self.assertEqual(len(self.gate["root_items"]["palimpsest"]["lanes"]), 7)
+        self.assertEqual(len(self.gate["root_items"]["palimpsest"]["lanes"]), 8)
         self.assertEqual(len(self.gate["root_items"]["agent_ops"]["lanes"]), 9)
 
     def test_private_mode_is_global_and_lane_exposure_is_one_value(self) -> None:
@@ -56,8 +56,8 @@ class SuiteDataGateTests(unittest.TestCase):
         self.assertFalse(self.gate["rules"]["remote_runner_actions_allowed"])
         self.assertEqual(self.gate["root_items"]["switchboard"]["lanes"]["pull_bundles"]["gate"], "hold")
         self.assertEqual(self.gate["root_items"]["switchboard"]["lanes"]["pull_bundles"]["exposure_state"], "hold")
-        self.assertEqual(self.gate["root_items"]["palimpsest"]["lanes"]["project_tree"]["gate"], "hold")
-        self.assertEqual(self.gate["root_items"]["palimpsest"]["lanes"]["project_tree"]["exposure_state"], "hold")
+        self.assertEqual(self.gate["root_items"]["palimpsest"]["lanes"]["newspaper"]["gate"], "live")
+        self.assertEqual(self.gate["root_items"]["palimpsest"]["lanes"]["newspaper"]["exposure_state"], "private")
         for item in self.gate["root_items"].values():
             for lane in item["lanes"].values():
                 if lane["state"] != "live":
@@ -75,7 +75,7 @@ class SuiteDataGateTests(unittest.TestCase):
         self.assertIn("agent-ops", layout["auto_create_dirs"])
         self.assertIn("documentation", layout["auto_create_dirs"])
         self.assertEqual(layout["documentation_root"], "documentation")
-        self.assertEqual(layout["sysdocs_root"], "sysdocs/documentation")
+        self.assertEqual(layout["sysdocs_root"], "documentation")
         self.assertEqual(layout["agent_ops_content_files"], "lazy_on_canonical_editor_first_write")
         self.assertIn("agentops_md", layout["agent_ops_required_file_keys"])
         self.assertIn("canonical_log", layout["agent_ops_required_file_keys"])

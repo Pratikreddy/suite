@@ -71,3 +71,19 @@ This clean branch records only Suite v1 backend brics. Historical full-suite arc
   - Local pull/import policy now records secret findings as review metadata; GitHub commit/push/PR remains human-gated.
 - Brick Entries:
   - suite-v1-switchboard-ui-project-projection | switchboard-control | programmatic | done | suite-v1-switchboard-ui-projection-20260603 | Redacted old Switchboard company/project/task activity projection present for Streamlit UI | wall_id=suite-v1-switchboard-control | parent_wall_id=suite-v1-backend | evidence_path=switchboard/switchboard/project_projection_adapter.py | closeout_state=green | wall_membership=phase4,switchboard,ui-projection
+
+## 2026-06-08T09:26:00+05:30 | PratikR public site resume and source board
+- Tags: suite-v1, pratikr, public-site, bric-registration
+- Summary: Registered the current PratikR public-site pass as Suite v1 brics: streamed resume surface, ATS resume download artifact, cleaned reference page previews, and Palimpsest-style source Kanban board.
+- Changed Paths: main/pratikr/frontend/src/app/page.tsx, main/pratikr/frontend/public/resume/pratik-reddy-resume.html, main/pratikr/frontend/public/resume/pratik-reddy-resume.pdf, main/pratikr/frontend/public/data/reference-images.json, main/pratikr/frontend/public/data/reference-images, main/pratikr/frontend/src/app/data/page.tsx
+- Agent: Codex manager
+- Tool: Next.js, Playwright, Pillow, Switchboard bric ledger
+- Read Back: PratikR is public-site work derived from Suite v1; the public homepage must stream resume content, keep a direct download, and show only clean public-safe reference previews.
+- Scope Check: No Suite v1 app code edits; no Suite remote mutation; no Suite dirty-tree cleanup; no generated/fake certificate images; no Suite V1 unrelated files touched.
+- Notes:
+  - Reference previews were rendered from existing redacted certificate assets into consistent 1200x1600 page previews.
+  - Public reference image JSON no longer exposes local source paths.
+- Brick Entries:
+  - suite-v1-pratikr-resume-stream-pdf | public-website | programmatic | done | pratikr-public-site-20260608 | Homepage streams resume content and resume download points to an ATS-readable PDF artifact | wall_id=suite-v1-pratikr-public-site | parent_wall_id=suite-v1-backend | evidence_path=main/pratikr/frontend/src/app/page.tsx | closeout_state=green | wall_membership=pratikr,website,suitev1
+  - suite-v1-pratikr-reference-page-previews | public-website | programmatic | done | pratikr-public-site-20260608 | Public reference images use clean redacted page previews instead of contact sheets or private portrait sheets | wall_id=suite-v1-pratikr-public-site | parent_wall_id=suite-v1-backend | depends_on=suite-v1-p3-b03-source-policy-enforcement | evidence_path=main/pratikr/frontend/public/data/reference-images.json | closeout_state=green | wall_membership=pratikr,website,suitev1
+  - suite-v1-pratikr-source-kanban-board | source-registry | programmatic | done | pratikr-public-site-20260608 | PratikR data page exposes the Palimpsest sources bucket as visible Kanban lanes | wall_id=suite-v1-palimpsest-source | parent_wall_id=suite-v1-backend | depends_on=suite-v1-p3-b01-palimpsest-source-registry-bridge | evidence_path=main/pratikr/frontend/src/app/data/page.tsx | closeout_state=green | wall_membership=pratikr,palimpsest,suitev1

@@ -15,7 +15,7 @@ from suite.walls.project_tree.project_tree import (
 
 
 GENERATED_AT = "2026-06-01T14:05:00+05:30"
-FIXTURE = Path("sysdocs/documentation/imports/2026-06-01-switchboard-project-trees-import.json")
+FIXTURE = Path("documentation/imports/2026-06-01-switchboard-project-trees-import.json")
 
 
 class ProjectTreeContractTests(unittest.TestCase):

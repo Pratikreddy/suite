@@ -1,0 +1,95 @@
+#!/usr/bin/env python3
+from __future__ import annotations
+
+import argparse
+import json
+import socket
+import time
+from datetime import UTC, datetime
+from pathlib import Path
+from urllib.error import URLError
+from urllib.request import urlopen
+
+
+ROOT = Path(__file__).resolve().parents[2]
+GATE_PATH = ROOT / "suite-data-gate.json"
+DEFAULT_OUTPUT = ROOT / "runtime" / "portchecker.jsonl"
+
+
+def gate_ports() -> dict[str, int]:
+    payload = json.loads(GATE_PATH.read_text())
+    ports = payload.get("ports", {})
+    return {
+        "read-api": int(ports.get("read_api", 8790)),
+        "switchboard-ui": int(ports.get("switchboard_ui", 8787)),
+        "palimpsest-ui": int(ports.get("palimpsest_ui", 8788)),
+    }
+
+
+def tcp_listening(host: str, port: int, timeout: float) -> bool:
+    try:
+        with socket.create_connection((host, port), timeout=timeout):
+            return True
+    except OSError:
+        return False
+
+
+def http_ok(url: str, timeout: float) -> bool:
+    try:
+        with urlopen(url, timeout=timeout) as response:
+            return 200 <= int(response.status) < 500
+    except (OSError, URLError):
+        return False
+
+
+def sample(host: str, timeout: float) -> dict[str, object]:
+    ports = gate_ports()
+    services: list[dict[str, object]] = []
+    for service, port in ports.items():
+        listening = tcp_listening(host, port, timeout)
+        row: dict[str, object] = {
+            "service": service,
+            "host": host,
+            "port": port,
+            "tcp_listening": listening,
+        }
+        if service == "read-api":
+            url = f"http://{host}:{port}/api/health"
+            row["health_url"] = url
+            row["http_ok"] = http_ok(url, timeout)
+        services.append(row)
+    return {
+        "schema_version": "suite-portchecker-v1",
+        "sampled_at": datetime.now(UTC).isoformat(),
+        "services": services,
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Poll Suite v1 service ports")
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--interval", type=float, default=15.0)
+    parser.add_argument("--timeout", type=float, default=1.0)
+    parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
+    args = parser.parse_args()
+
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    print(f"Suite portchecker writing samples to {args.output}", flush=True)
+    while True:
+        payload = sample(args.host, args.timeout)
+        with args.output.open("a", encoding="utf-8") as handle:
+            handle.write(json.dumps(payload, sort_keys=True) + "\n")
+        parts = []
+        for row in payload["services"]:  # type: ignore[index]
+            if row["service"] == "read-api":
+                state = "up" if row["tcp_listening"] and row.get("http_ok") else "down"
+            else:
+                state = "up" if row["tcp_listening"] else "down"
+            parts.append(f"{row['service']}:{state}")
+        status = ", ".join(parts)
+        print(f"{payload['sampled_at']} {status}", flush=True)
+        time.sleep(args.interval)
+
+
+if __name__ == "__main__":
+    main()

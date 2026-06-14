@@ -1,0 +1,572 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Palimpsest Fast</title>
+  <style>
+    :root {
+      --bg:#0b0f0d; --board:#101612; --panel:#151c17; --panel2:#0f1512;
+      --ink:#e7ece8; --muted:#9aa4a0; --line:#2a352e;
+      --green:#22c55e; --yellow:#eab308; --red:#ef4444; --blue:#38bdf8;
+      --shadow:0 18px 50px rgba(0,0,0,.32);
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:0}
+    button,input,select,textarea{font:inherit;letter-spacing:0}
+    button,select,input{height:34px;border:1px solid var(--line);background:#0d130f;color:var(--ink);border-radius:6px;padding:0 10px}
+    button{cursor:pointer}
+    button:hover{border-color:#526157;background:#121a15}
+    button.active,button.primary{background:rgba(34,197,94,.16);border-color:rgba(34,197,94,.65);color:var(--green)}
+    button.warn{background:rgba(234,179,8,.12);border-color:rgba(234,179,8,.5);color:var(--yellow)}
+    button:disabled{opacity:.45;cursor:not-allowed}
+    .app{min-height:100%;display:grid;grid-template-columns:300px minmax(0,1fr)}
+    .app.nav-collapsed{grid-template-columns:56px minmax(0,1fr)}
+    aside{min-height:100vh;border-right:1px solid var(--line);background:#080d0a;display:flex;flex-direction:column}
+    .nav-collapsed aside{overflow:hidden}.nav-collapsed .side-head input,.nav-collapsed .gate,.nav-collapsed .side-section,.nav-collapsed .nav-label{display:none}.nav-collapsed h1{font-size:0}.nav-collapsed h1:before{content:"P";font-size:20px}.nav-collapsed .nav{padding:8px}.nav-collapsed .nav button{justify-content:center;padding:0}.nav-collapsed .brand{justify-content:center}
+    .side-head{padding:14px;border-bottom:1px solid var(--line);display:grid;gap:12px}
+    .brand{display:flex;justify-content:space-between;align-items:center;gap:12px}
+    h1{font-size:20px;margin:0}.gate{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.side-toggle{width:34px;padding:0}
+    .pill{display:inline-flex;align-items:center;height:22px;border-radius:999px;border:1px solid currentColor;padding:0 8px;font-size:11px;font-weight:700}
+    .green{color:var(--green)}.yellow{color:var(--yellow)}.muted{color:var(--muted)}
+    .nav{display:grid;gap:7px;padding:10px}
+    .nav button{height:40px;text-align:left;display:flex;align-items:center;gap:8px}
+    .side-section{padding:12px;border-top:1px solid var(--line);display:grid;gap:8px}
+    .stream{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;color:var(--muted)}
+    main{min-width:0;min-height:100vh;display:grid;grid-template-rows:auto minmax(0,1fr)}
+    .topbar{border-bottom:1px solid var(--line);background:rgba(11,15,13,.92);backdrop-filter:blur(10px);padding:12px 16px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center}
+    h2{margin:0;font-size:20px;line-height:1.2}.sub{font-size:12px;color:var(--muted);margin-top:3px}
+    .actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:end}
+    .content{min-height:0;overflow:auto;padding:16px;display:grid;gap:14px}
+    .grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+    .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+    .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+    .layout{display:grid;grid-template-columns:minmax(360px,1.2fr) minmax(320px,.8fr);gap:14px;align-items:start}
+    .card{background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow);overflow:hidden}
+    .card-pad{padding:14px}.card-head{padding:12px 14px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;align-items:center;background:var(--panel2)}
+    .metric{padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+    .metric b{display:block;font-size:18px}.metric span{font-size:12px;color:var(--muted)}
+    .seg{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.seg button{height:32px}.seg input{height:32px;max-width:160px}
+    .list{display:grid;gap:8px}.row{border:1px solid var(--line);border-radius:7px;background:#0d130f;padding:10px;display:grid;gap:6px}
+    .row.active{border-color:rgba(34,197,94,.7);background:rgba(34,197,94,.08)}
+    .row-title{font-weight:720;overflow-wrap:anywhere}.row-meta{font-size:12px;color:var(--muted);display:flex;gap:8px;flex-wrap:wrap}
+    .split{display:grid;grid-template-columns:280px minmax(0,1fr);gap:14px;align-items:start}.split [data-tool]{height:42px}.split>.list{align-self:start;position:sticky;top:0}
+    .scroll{max-height:62vh;overflow:auto}.reader{white-space:pre-wrap;font:12px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+    video{width:100%;aspect-ratio:16/10;background:#020403;display:block}audio{width:100%}
+    .tabs{display:flex;gap:6px;padding:10px;border-bottom:1px solid var(--line);background:var(--panel2)}
+    .path{font-size:11px;color:var(--muted);overflow-wrap:anywhere}.empty{border:1px dashed var(--line);border-radius:8px;min-height:160px;display:grid;place-items:center;color:var(--muted)}
+    table{width:100%;border-collapse:collapse;font-size:12px}th,td{border-bottom:1px solid var(--line);padding:8px;text-align:left;vertical-align:top}th{color:var(--muted);font-weight:700}
+    .calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px}.day{min-height:74px;border:1px solid var(--line);border-radius:7px;background:#0d130f;padding:8px;text-align:left}.day.has{border-color:rgba(34,197,94,.55);background:rgba(34,197,94,.08)}
+    .hours{display:grid;gap:8px;margin-top:12px}.hour-row{display:grid;grid-template-columns:72px minmax(0,1fr);gap:10px;align-items:start}.hour-label{color:#76a0ff;font-weight:800}.hour-items{display:grid;grid-template-columns:repeat(3,minmax(180px,1fr));gap:8px}
+    .kanban{display:grid;grid-template-columns:repeat(4,minmax(220px,1fr));gap:10px;align-items:start}.lane{background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:260px}.lane h3{font-size:13px;text-transform:uppercase;color:var(--muted);margin:0;padding:11px;border-bottom:1px solid var(--line)}.lane-body{padding:10px;display:grid;gap:8px}.source-card{border:1px solid var(--line);background:#0d130f;border-radius:7px;padding:9px;display:grid;gap:5px}.source-card b{overflow-wrap:anywhere}.source-card .tag{font-size:11px;color:var(--yellow)}
+    .day-summary{display:flex;gap:8px;flex-wrap:wrap;padding:4px 0 12px}.summary-tab{border:1px solid var(--line);border-radius:7px;background:#0d130f;padding:8px 10px}.summary-tab b{font-size:16px}.summary-tab span{color:var(--muted);font-size:12px;margin-left:6px}
+    .timeline{position:relative;margin-left:22px;padding:4px 0 8px 28px}.timeline:before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:#5f8cff}.time-item{position:relative;margin:0 0 26px}.time-item:before{content:"";position:absolute;left:-37px;top:6px;width:14px;height:14px;border-radius:50%;border:3px solid #76a0ff;background:var(--board);box-shadow:0 0 0 3px rgba(118,160,255,.13)}.time-year{font-size:24px;font-weight:800;color:#76a0ff}.time-age{font-size:13px;color:#cbd5d1;font-weight:700;margin-bottom:10px}.type-cards{display:grid;grid-template-columns:repeat(3,minmax(180px,1fr));gap:10px}.type-card{height:auto;min-height:94px;text-align:left;border:1px solid var(--line);background:#202622;border-radius:7px;padding:10px;display:grid;gap:5px;box-shadow:0 8px 20px rgba(0,0,0,.22)}.type-card b{font-size:18px}.type-card .big{font-size:24px;font-weight:850}.type-card .desc{font-size:12px;color:#c6ccc8;line-height:1.35}
+    .paper{display:grid;gap:14px}.paper-mast{border:1px solid var(--line);border-radius:8px;background:#f2ead7;color:#15110a;padding:12px 14px;display:grid;grid-template-columns:1fr auto;gap:12px;align-items:end}.paper-mast h2{font:800 30px/1.05 Georgia,serif;color:#15110a}.paper-mast .sub{color:#544b39}.paper-grid{display:grid;grid-template-columns:1.35fr .9fr .9fr;gap:10px;align-items:start}.paper-section{background:#f6f0df;color:#17130d;border:1px solid #c9bea7;border-radius:6px;overflow:hidden}.paper-section h3{margin:0;padding:8px 10px;border-bottom:1px solid #c9bea7;font:800 13px/1.1 Georgia,serif;text-transform:uppercase;letter-spacing:.04em;color:#221b10}.paper-card{display:grid;gap:5px;text-align:left;width:100%;height:auto;min-height:84px;max-height:126px;overflow:hidden;border:0;border-bottom:1px solid #d8ccb3;border-radius:0;background:transparent;color:#17130d;padding:9px 10px}.paper-card:hover{background:#ece2ca}.paper-card:last-child{border-bottom:0}.paper-card.lead{min-height:178px;max-height:230px}.paper-card b{font:800 18px/1.12 Georgia,serif;color:#111;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.paper-card.lead b{font-size:28px}.paper-card p{margin:0;color:#3f392d;font-size:12px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.paper-card.lead p{-webkit-line-clamp:4}.paper-meta{display:flex;gap:7px;flex-wrap:wrap;font-size:11px;color:#6d624d}.article{max-width:860px;margin:0 auto;background:#f6f0df;color:#17130d;border:1px solid #c9bea7;border-radius:8px;padding:18px}.article h2{font:850 34px/1.08 Georgia,serif;color:#111;margin:6px 0}.article .dek{font-size:16px;line-height:1.45;color:#3f392d}.article dl{display:grid;grid-template-columns:140px 1fr;gap:8px 12px;font-size:13px}.article dt{font-weight:800;color:#5d523f}.article dd{margin:0;overflow-wrap:anywhere}.article button{background:#ebe1ca;color:#17130d;border-color:#c9bea7}
+    @media(max-width:1000px){.app{grid-template-columns:1fr}aside{min-height:auto}.layout,.split{grid-template-columns:1fr}.grid4,.grid3,.grid2{grid-template-columns:1fr}.topbar{grid-template-columns:1fr}.actions{justify-content:start}}
+    @media(max-width:1000px){.paper-grid{grid-template-columns:1fr}.paper-mast{grid-template-columns:1fr}.paper-card.lead{min-height:120px}}
+  </style>
+</head>
+<body>
+<div class="app">
+  <aside>
+    <div class="side-head">
+      <div class="brand">
+        <button id="sideToggle" class="side-toggle">☰</button>
+        <h1>📜 Palimpsest</h1>
+        <div class="gate"><span class="pill green">Private</span><span id="gatePill" class="pill yellow">Hold</span></div>
+      </div>
+      <input id="globalSearch" placeholder="Filter activity">
+    </div>
+    <div class="nav">
+      <button data-page="today" class="active">🕰️ <span class="nav-label">On This Day</span></button>
+      <button data-page="tools">🧰 <span class="nav-label">Tools</span></button>
+      <button data-page="sources">📚 <span class="nav-label">Sources</span></button>
+      <button data-page="newspaper">🗞️ <span class="nav-label">Newspaper</span></button>
+    </div>
+    <div class="side-section">
+      <strong>Streams</strong>
+      <div id="streams" class="list"></div>
+    </div>
+  </aside>
+  <main>
+    <div class="topbar">
+      <div><h2 id="pageTitle"></h2><div id="pageSub" class="sub"></div></div>
+      <div class="actions">
+        <button id="refresh">↻ Refresh</button>
+        <button id="openApi" class="warn">API health</button>
+      </div>
+    </div>
+    <div id="content" class="content"></div>
+  </main>
+</div>
+
+<script>
+const API = location.port === "8790" ? location.origin : "http://127.0.0.1:8790";
+const st = {page:"today", todayView:"wiki", grain:"Day", focusDate:"", tool:"aichat", drill:null, activities:[], activitiesLoaded:false, streams:[], refs:[], sourceInventory:[], actions:[], health:null, selectedMeeting:"", detail:null, reader:"transcript", newspaper:null, article:null};
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+const bytes = n => {n=Number(n||0); if(!n)return "-"; const u=["B","KB","MB","GB"]; let i=0; while(n>=1024&&i<u.length-1){n/=1024;i++} return `${n>=10?n.toFixed(0):n.toFixed(1)} ${u[i]}`};
+const dur = s => {s=Math.round(Number(s||0)); if(!s)return "-"; const h=Math.floor(s/3600), m=Math.floor((s%3600)/60), x=s%60; return h?`${h}:${String(m).padStart(2,"0")}:${String(x).padStart(2,"0")}`:`${m}:${String(x).padStart(2,"0")}`};
+const media = p => `${API}/api/palimpsest/media?path=${encodeURIComponent(p)}`;
+async function json(path, opts){const r=await fetch(`${API}${path}`, opts); if(!r.ok) throw new Error(`${r.status} ${r.statusText}`); return r.json()}
+async function post(path, payload){return json(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload||{})})}
+async function openTarget(path){ if(path) await post("/api/palimpsest/actions/open-target",{target:path}); }
+function setTitle(t,s){$("pageTitle").textContent=t;$("pageSub").textContent=s||""}
+function setContent(html){$("content").innerHTML=html}
+function filtered(rows, fields){const q=$("globalSearch").value.trim().toLowerCase(); if(!q)return rows; return rows.filter(r=>fields.map(f=>String(r[f]??"")).join(" ").toLowerCase().includes(q))}
+function todayLocalISO(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`}
+function focusDate(){return st.focusDate || todayLocalISO()}
+
+async function boot(){
+  render();
+  loadFastHome().then(render).catch(async()=> {
+    loadHealth().then(render).catch(()=>{});
+    loadStreams().then(()=>{renderStreams();render()}).catch(()=>renderStreams());
+    loadActivities().then(render).catch(()=>render());
+    loadRefs().then(()=>{if(st.page==="sources")renderSources()}).catch(()=>{});
+    loadActions().then(()=>{if(st.page==="tools")renderTools()}).catch(()=>{});
+    loadNewspaper().then(()=>{if(st.page==="newspaper")renderNewspaper()}).catch(()=>{});
+  });
+}
+async function loadFastHome(){
+  const p = await json("/api/palimpsest/fast-home?limit=500");
+  st.health = p.health || null;
+  st.streams = p.streams || [];
+  st.activities = p.activities || [];
+  st.activitiesLoaded = true;
+  st.refs = p.source_refs || [];
+  st.sourceInventory = p.source_inventory || [];
+  st.actions = p.actions || [];
+  renderStreams();
+}
+async function loadStreams(){const p=await json("/api/palimpsest/streams"); st.streams=p.streams||[]; renderStreams()}
+async function loadHealth(){st.health=await json("/api/health")}
+async function loadActivities(q="limit=500"){const p=await json(`/api/palimpsest/activities?${q}`); st.activities=p.activities||[]; st.activitiesLoaded=true}
+async function loadScopeActivities(){
+  const d=focusDate();
+  let q = "limit=1000";
+  if(st.todayView==="wiki"){
+    if(st.grain==="Day") q = `month_day=${encodeURIComponent(d.slice(5,10))}`;
+    if(st.grain==="Month") q = `month=${Number(d.slice(5,7))}`;
+    if(st.grain==="Year") q = "";
+  } else {
+    if(st.grain==="Day") q = `date=${encodeURIComponent(d)}`;
+    if(st.grain==="Month") q = `year=${encodeURIComponent(d.slice(0,4))}&month=${Number(d.slice(5,7))}`;
+    if(st.grain==="Year") q = `year=${encodeURIComponent(d.slice(0,4))}`;
+  }
+  await loadActivities(q);
+}
+async function loadRefs(){const p=await json("/api/palimpsest/source-refs"); st.refs=p.refs||[]}
+async function loadActions(){const p=await json("/api/palimpsest/actions"); st.actions=p.actions||[]}
+async function loadNewspaper(){st.newspaper=await json(`/api/search/newspaper?limit=8&t=${Date.now()}`)}
+function renderStreams(){
+  $("streams").innerHTML = st.streams.map(x=>`<div class="stream"><span>${icon(x.key)}</span><span>${esc(x.plain_name)}</span><b>${Number(x.count||0).toLocaleString()}</b></div>`).join("") || `<div class="muted">Loading streams...</div>`;
+}
+function icon(k){return ({meeting:"🎬",x:"𝕏",ai_chat:"💬",code:"#"})[k]||"•"}
+
+function render(){
+  document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===st.page));
+  if(st.page==="today") return renderToday();
+  if(st.page==="tools") return renderTools();
+  if(st.page==="newspaper") return renderNewspaper();
+  return renderSources();
+}
+
+function streamMetrics(){
+  if(!st.streams.length) return `<div class="grid4"><div class="metric"><b>loading</b><span>Streams</span></div><div class="metric"><b>loading</b><span>Events</span></div><div class="metric"><b>loading</b><span>Sources</span></div><div class="metric"><b>live</b><span>Read API</span></div></div>`;
+  const stale = st.health?.freshness?.status || "checking";
+  return `<div class="grid4">${st.streams.map(s=>`<div class="metric"><b>${Number(s.count||0).toLocaleString()}</b><span>${icon(s.key)} ${esc(s.plain_name)} · ${esc(s.mode||"")}</span></div>`).join("")}<div class="metric"><b class="${stale==="fresh"?"green":"yellow"}">${esc(stale)}</b><span>Freshness gate</span></div></div>`;
+}
+
+function renderToday(){
+  setTitle("", "");
+  const rows = filtered(st.activities,["title","detail","status","date","stream","source_type","record_kind","role","model"]);
+  setContent(`
+    <div class="card">
+      <div class="card-head">
+        <div class="seg">
+          <button data-view="wiki" class="${st.todayView==="wiki"?"active":""}">Wiki view</button>
+          <button data-view="calendar" class="${st.todayView==="calendar"?"active":""}">Calendar view</button>
+        </div>
+        <div class="seg">
+          ${["Day","Month","Year","Custom"].map(g=>`<button data-grain="${g}" class="${st.grain===g?"active":""}">${g}</button>`).join("")}
+          ${datePicker()}
+        </div>
+      </div>
+      <div class="card-pad" id="todayBody"></div>
+    </div>
+  `);
+  document.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>{st.todayView=b.dataset.view;loadScopeActivities().then(renderToday)});
+  document.querySelectorAll("[data-grain]").forEach(b=>b.onclick=()=>{st.grain=b.dataset.grain;loadScopeActivities().then(renderToday)});
+  const picker=$("dateScope"); if(picker) picker.onchange=()=>{st.focusDate=normalizeFocusDate(picker.value);loadScopeActivities().then(renderToday)};
+  st.todayView==="calendar" ? renderCalendar(rows) : renderWiki(rows);
+}
+
+function datePicker(){
+  const d=focusDate();
+  if(st.grain==="Day") return `<input id="dateScope" type="date" value="${esc(d)}">`;
+  if(st.grain==="Month") return `<input id="dateScope" type="month" value="${esc(d.slice(0,7))}">`;
+  if(st.grain==="Year") return `<input id="dateScope" type="number" min="2000" max="2100" value="${esc(d.slice(0,4))}">`;
+  return `<input id="dateScope" type="date" value="${esc(d)}">`;
+}
+function normalizeFocusDate(value){
+  const d=focusDate();
+  if(st.grain==="Month") return `${value}-01`;
+  if(st.grain==="Year") return `${value}-${d.slice(5,10)}`;
+  return value || d;
+}
+function scopeLabel(dateValue){
+  const d = new Date(`${dateValue}T00:00:00`);
+  if(st.todayView==="wiki" && st.grain==="Month") return d.toLocaleDateString(undefined,{month:"long"});
+  if(st.grain==="Month") return d.toLocaleDateString(undefined,{month:"long",year:"numeric"});
+  if(st.todayView==="wiki" && st.grain==="Year") return "All years";
+  if(st.grain==="Year") return dateValue.slice(0,4);
+  return d.toLocaleDateString(undefined,{month:"short",day:"numeric"});
+}
+
+function renderWiki(rows){
+  const body = $("todayBody");
+  if(!st.activitiesLoaded){
+    body.innerHTML = `<div class="empty">Loading events...</div>`;
+    return;
+  }
+  const scoped = wikiScopeRows(rows);
+  const yearsGrouped = groupByYear(scoped);
+  const yearsList = Object.keys(yearsGrouped).sort().reverse();
+  const chosenDate = focusDate();
+  const years = scoped.map(r=>Number(String(r.date||"").slice(0,4))).filter(Boolean);
+  const minYear = years.length ? Math.min(...years) : "";
+  const maxYear = years.length ? Math.max(...years) : "";
+  const headlineDate = scopeLabel(chosenDate);
+  body.innerHTML = scoped.length ? `
+    <div class="day-summary">${daySummaryTabs(scoped, headlineDate, minYear, maxYear)}</div>
+    <div class="timeline">${yearsList.map(year => yearBlock(year, yearsGrouped[year])).join("")}</div>
+  ` : `<div class="empty">No activity found.</div>`;
+  bindTypeCards();
+}
+function scopeRows(rows){
+  if(!rows.length) return rows;
+  const sorted = [...rows].sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  const d = focusDate();
+  if(st.grain==="Day"){
+    const md = d.slice(5,10);
+    return sorted.filter(r=>String(r.date||"").slice(5,10)===md);
+  }
+  if(st.grain==="Month"){const ym=d.slice(0,7); return sorted.filter(r=>String(r.date).startsWith(ym))}
+  if(st.grain==="Year"){const y=d.slice(0,4); return sorted.filter(r=>String(r.date).startsWith(y))}
+  return sorted;
+}
+function wikiScopeRows(rows){
+  if(!rows.length) return rows;
+  const sorted = [...rows].sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  const d = focusDate();
+  if(st.grain==="Day") return sorted.filter(r=>String(r.date||"").slice(5,10)===d.slice(5,10));
+  if(st.grain==="Month") return sorted.filter(r=>String(r.date||"").slice(5,7)===d.slice(5,7));
+  return sorted;
+}
+function groupByYear(rows){return rows.reduce((a,r)=>{const y=String(r.date||"").slice(0,4)||"unknown";(a[y] ||= []).push(r);return a},{})}
+function daySummaryTabs(rows, dateLabel, minYear, maxYear){
+  const scopeName = st.grain==="Month" ? "Month" : st.grain==="Year" ? "Scope" : "Date";
+  return [
+    [scopeName, dateLabel],
+    ["Years", minYear && maxYear ? `${minYear} - ${maxYear}` : "-"],
+    ["Meetings", countType(rows,"meeting")],
+    ["Chats", countType(rows,"ai_chat")],
+    ["Posts", countType(rows,"x")],
+  ].map(([k,v])=>`<div class="summary-tab"><b>${esc(v)}</b><span>${esc(k)}</span></div>`).join("");
+}
+function yearBlock(year, rows){
+  const y = Number(year);
+  const age = new Date().getFullYear() - y;
+  const md = String(rows[0]?.date||"").slice(5,10);
+  const cards = ["meeting","ai_chat","x"].map(stream => typeCard(stream, year, md, rows.filter(r=>r.stream===stream))).filter(Boolean).join("");
+  return `<div class="time-item">
+    <div class="time-year">${y}</div>
+    <div class="time-age">${age ? `${age} years ago` : "this year"}</div>
+    <div class="type-cards">${cards}</div>
+  </div>`;
+}
+function chatUnitCount(rows){const keys=new Set(rows.map(r=>r.thread_key||r.source_record_id).filter(Boolean)); return keys.size || rows.length}
+function typeCount(rows, stream){const scoped=rows.filter(r=>r.stream===stream); return stream==="ai_chat" ? chatUnitCount(scoped) : scoped.length}
+function countType(rows, stream){return typeCount(rows, stream).toLocaleString()}
+function typeCard(stream, year, md, rows){
+  if(!rows.length) return "";
+  const text = streamSummary(stream, rows);
+  const big = stream==="ai_chat" ? chatUnitCount(rows) : rows.length;
+  return `<button class="type-card" data-stream="${esc(stream)}" data-year="${esc(year)}" data-md="${esc(md)}">
+    <b>${icon(stream)} ${esc(label(stream))}</b>
+    <div class="big">${big.toLocaleString()}</div>
+    <div class="desc">${esc(text)}</div>
+  </button>`;
+}
+function streamSummary(stream, rows){
+  if(!rows.length) return "No activity for this date.";
+  if(stream==="meeting") return `${rows.length} extracted meeting${rows.length===1?"":"s"} with video/transcript artifacts.`;
+  if(stream==="x") return `${rows.length} collected post/comment event${rows.length===1?"":"s"}.`;
+  const threads = chatUnitCount(rows);
+  const conversations = rows.filter(r=>r.record_kind==="conversation").length;
+  const messages = rows.filter(r=>r.record_kind==="message" || r.role).length;
+  const tokenReceipts = rows.filter(r=>r.record_kind==="token_receipt" || Number(r.token_count||0)>0).length;
+  const tokens = rows.reduce((sum,r)=>sum+Number(r.token_count||0),0);
+  if(tokens) return `${threads.toLocaleString()} thread${threads===1?"":"s"}, ${messages.toLocaleString()} messages, ${tokenReceipts.toLocaleString()} token receipts, ${tokens.toLocaleString()} provider tokens.`;
+  if(conversations) return `${conversations.toLocaleString()} exported conversation${conversations===1?"":"s"}, ${rows.reduce((sum,r)=>sum+Number(r.message_count||0),0).toLocaleString()} messages; token receipts unavailable.`;
+  return `${threads.toLocaleString()} thread${threads===1?"":"s"}; token receipts unavailable.`;
+}
+function bindTypeCards(){
+  document.querySelectorAll("[data-stream][data-year]").forEach(b=>b.onclick=()=>openStreamViewer(b.dataset.stream,b.dataset.year,b.dataset.md));
+}
+function openStreamViewer(stream, year, md){
+  st.drill = {stream, year, md};
+  st.page = "tools";
+  st.tool = stream==="meeting" ? "meeting" : stream==="x" ? "x" : "aichat";
+  render();
+}
+function renderCalendar(rows){
+  const scoped = st.grain==="Custom" ? rows : scopeRows(rows);
+  const selected = focusDate();
+  if(st.grain==="Day"){
+    const day = rows.filter(r=>r.date===selected);
+    $("todayBody").innerHTML = `<div class="day-summary">${daySummaryTabs(day, scopeLabel(selected), selected.slice(0,4), selected.slice(0,4))}</div>${hourBreakdown(day, selected)}`;
+    bindTypeCards();
+    return;
+  }
+  if(st.grain==="Year"){
+    $("todayBody").innerHTML = yearCalendar(scoped);
+    document.querySelectorAll("[data-month]").forEach(b=>b.onclick=()=>{st.grain="Month";st.focusDate=`${b.dataset.month}-01`;loadScopeActivities().then(renderToday)});
+    return;
+  }
+  const base = new Date(`${selected}T00:00:00`);
+  const year = base.getFullYear(), month = base.getMonth();
+  const first = new Date(year,month,1), start = new Date(first); start.setDate(1-((first.getDay()+6)%7));
+  const counts = {}; scoped.forEach(r=>counts[r.date]=(counts[r.date]||0)+1);
+  let html = `<div class="calendar">`;
+  for(let i=0;i<42;i++){const d=new Date(start); d.setDate(start.getDate()+i); const iso=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; const inMonth=d.getMonth()===month; const n=counts[iso]||0; html += `<button class="day ${n?"has":""} ${iso===selected?"active":""}" data-date="${iso}" ${inMonth?"":"style='opacity:.35'"}><b>${d.getDate()}</b><br><span class="muted">${n} activity</span></button>`}
+  html += `</div><div id="dayRows" class="hours"></div>`;
+  $("todayBody").innerHTML = html;
+  document.querySelectorAll(".day").forEach(b=>b.onclick=()=>{st.focusDate=b.dataset.date; const day=rows.filter(r=>r.date===b.dataset.date); $("dayRows").innerHTML=hourBreakdown(day,b.dataset.date); bindTypeCards();});
+  const day = rows.filter(r=>r.date===selected);
+  $("dayRows").innerHTML = hourBreakdown(day, selected);
+  bindTypeCards();
+}
+function hourBreakdown(rows,date){
+  if(!rows.length) return `<div class="empty">No activity on ${date}</div>`;
+  const buckets = {};
+  for(const row of rows){
+    const stamp = row.event_at || row.collected_at || `${row.date}T00:00:00`;
+    const match = String(stamp).match(/T(\d{2}):/);
+    const hour = match ? `${match[1]}:00` : "date only";
+    (buckets[hour] ||= []).push(row);
+  }
+  return `<div class="hours">${Object.keys(buckets).sort().map(hour=>`<div class="hour-row"><div class="hour-label">${hour}</div><div class="hour-items">${["meeting","ai_chat","x"].map(stream=>typeCard(stream, String(date).slice(0,4), String(date).slice(5,10), buckets[hour].filter(r=>r.stream===stream))).filter(Boolean).join("")}</div></div>`).join("")}</div>`;
+}
+function yearCalendar(rows){
+  const byMonth = rows.reduce((acc,row)=>{const ym=String(row.date||"").slice(0,7);(acc[ym] ||= []).push(row);return acc},{});
+  const months = Object.keys(byMonth).sort();
+  if(!months.length) return `<div class="empty">No activity found.</div>`;
+  return `<div class="type-cards">${months.map(ym=>`<button class="type-card" data-month="${esc(ym)}"><b>${esc(new Date(`${ym}-01T00:00:00`).toLocaleDateString(undefined,{month:"long",year:"numeric"}))}</b><div class="big">${(typeCount(byMonth[ym],"meeting")+typeCount(byMonth[ym],"ai_chat")+typeCount(byMonth[ym],"x")).toLocaleString()}</div><div class="desc">${countType(byMonth[ym],"meeting")} meetings · ${countType(byMonth[ym],"ai_chat")} chats · ${countType(byMonth[ym],"x")} posts</div></button>`).join("")}</div>`;
+}
+function activityRow(a){
+  return `<div class="row" data-meeting="${a.stream==="meeting"?esc(a.source_record_id):""}" data-open="${esc(a.open_target||a.external_url||a.source_path||"")}">
+    <div class="row-title">${icon(a.stream)} ${esc(a.title)}</div>
+    <div class="row-meta"><span>${esc(a.date)}</span><span>${esc(a.status)}</span><span>${esc(a.detail)}</span></div>
+    ${a.stream==="ai_chat"?`<div class="row-meta">provider ${Number(a.token_count||0).toLocaleString()} · in ${Number(a.input_token_count||0).toLocaleString()} · out ${Number(a.output_token_count||0).toLocaleString()} · ${esc(aiGroup(a))}</div>`:""}
+  </div>`;
+}
+function bindActivityRows(){document.querySelectorAll(".row[data-meeting]").forEach(r=>{r.onclick=()=>{if(r.dataset.meeting){st.page="tools";st.tool="meeting";renderTools();selectMeeting(r.dataset.meeting)}else if(r.dataset.open)openTarget(r.dataset.open)}})}
+
+function renderTools(){
+  setTitle("Tools", "Same Palimpsest tool slots as Streamlit: AI Chat, Meeting, X, Switchboard, Agent Ops.");
+  setContent(`<div class="split"><div class="card card-pad list">${[
+    ["aichat","💬","AI Chat Sync"],["meeting","🎬","Meeting Extractor"],["x","𝕏","X Scraper"],["switchboard","🔀","Switchboard Sync"],["agentops","🛠️","Agent Ops Sync"]
+  ].map(t=>`<button data-tool="${t[0]}" class="${st.tool===t[0]?"active":""}">${t[1]} ${t[2]}</button>`).join("")}</div><div id="toolBody"></div></div>`);
+  document.querySelectorAll("[data-tool]").forEach(b=>b.onclick=()=>{st.tool=b.dataset.tool;renderTools()});
+  if(st.tool==="meeting") return renderToolMeeting();
+  if(st.tool==="x") return renderToolX();
+  if(st.tool==="switchboard") return renderToolSwitchboard();
+  if(st.tool==="agentops") return renderToolAgentOps();
+  return renderToolAi();
+}
+async function toolPayload(t){try{return await json(`/api/palimpsest/tool/${t}`)}catch{return {metrics:[]}}}
+function metricGrid(metrics){return `<div class="grid4">${(metrics||[]).map(m=>`<div class="metric"><b>${esc(m.value)}</b><span>${esc(m.label)}</span></div>`).join("")}</div>`}
+async function renderToolAi(){
+  const p=await toolPayload("aichat");
+  $("toolBody").innerHTML=`<div class="card card-pad"><h2>💬 AI Chat Sync</h2><p class="muted">ChatGPT / Claude content stays private. The viewer shows metadata, message counts, token receipts, and source type.</p>${metricGrid(p.metrics)}<div class="seg" style="margin-top:12px"><button id="localPull" class="primary">Local pull</button><button disabled>.47 pull 🔒</button></div><div style="margin-top:12px"><input id="exportRoot" placeholder="/path/to/specific ChatGPT or Claude export" style="width:70%"><button id="pullExport">Pull source root</button></div></div>${drillViewer("ai_chat")}${actionHistory("aichat")}`;
+  $("localPull").onclick=()=>post("/api/palimpsest/actions/aichat/local-pull",{}).then(loadActions).then(renderToolAi);
+  $("pullExport").onclick=()=>{const path=$("exportRoot").value.trim(); if(path) post("/api/palimpsest/actions/aichat/add-export-root",{path}).then(loadActions).then(renderToolAi)};
+}
+async function renderToolX(){const p=await toolPayload("x"); $("toolBody").innerHTML=`<div class="card card-pad"><h2>𝕏 X Scraper</h2><p class="muted">One local X/Twit collector: fresh posts, comments, Palimpsest export, and dated events.</p>${metricGrid(p.metrics)}<button class="primary" id="xSync">Collect fresh X</button></div>${drillViewer("x")}${actionHistory("x")}`; $("xSync").onclick=()=>post("/api/palimpsest/actions/x/sync",{}).then(loadActions).then(renderToolX)}
+async function renderToolSwitchboard(){const p=await toolPayload("switchboard"); $("toolBody").innerHTML=`<div class="card card-pad"><h2>🔀 Switchboard Sync</h2><p class="muted">Companies, projects and finished tasks become timeline material.</p>${metricGrid(p.metrics)}<button disabled>Sync Switchboard</button></div>`}
+function renderToolAgentOps(){$("toolBody").innerHTML=`<div class="card card-pad"><h2>🛠️ Agent Ops Sync <span class="pill yellow">not built</span></h2><p class="muted">Agent Ops is a reserved tool slot. This mirrors the Streamlit placeholder.</p><button disabled>Sync Agent Ops</button></div>`}
+function renderToolMeeting(){
+  const meetings=st.activities.filter(a=>a.stream==="meeting" && (!st.drill || st.drill.stream!=="meeting" || String(a.date||"").slice(0,4)===st.drill.year)).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  $("toolBody").innerHTML=`<div class="layout"><div class="card"><div class="card-head"><strong>🎬 Meeting Extractor</strong><span>${meetings.length} extracted</span></div><div class="card-pad"><p class="muted">Screen-recorded meetings, turned into audio, transcript and screenshots.</p>${drillNotice("meeting")}<div class="grid2"><div class="metric"><b>${meetings.length}</b><span>Extracted meetings</span></div><div class="metric"><b>Desktop</b><span>Scan newest screen recording</span></div></div><div style="margin-top:12px" class="seg"><button id="scanDesktop" class="primary">Scan Desktop</button><input id="meetingPath" placeholder="/Users/p/Desktop/recording.mov" style="min-width:280px;flex:1"><button id="startMeeting">Start from path</button></div><div class="list scroll" style="margin-top:12px">${meetings.map(m=>`<button class="row ${m.source_record_id===st.selectedMeeting?"active":""}" data-mid="${esc(m.source_record_id)}"><div class="row-title">${esc(m.title)}</div><div class="row-meta">${esc(m.date)} · ${esc(m.detail)} · ${esc(m.status)}</div></button>`).join("")}</div></div></div><div id="meetingDetail">${meetingEmpty()}</div></div>${actionHistory("meeting")}`;
+  document.querySelectorAll("[data-mid]").forEach(b=>b.onclick=()=>selectMeeting(b.dataset.mid));
+  $("scanDesktop").onclick=()=>post("/api/palimpsest/actions/meeting/scan-desktop",{}).then(loadActions).then(renderToolMeeting);
+  $("startMeeting").onclick=()=>post("/api/palimpsest/actions/meeting/start",{path:$("meetingPath").value}).then(loadActions).then(renderToolMeeting);
+  if(st.selectedMeeting) selectMeeting(st.selectedMeeting);
+}
+function meetingEmpty(){return `<div class="card card-pad"><div class="empty">Select a meeting.</div></div>`}
+async function selectMeeting(id){
+  st.selectedMeeting=id; st.detail=await json(`/api/palimpsest/meeting/${encodeURIComponent(id)}`);
+  const d=st.detail, a=d.artifacts||{}, s=d.artifact_summary||{};
+  $("meetingDetail").innerHTML=`<div class="card"><video controls preload="metadata" src="${a.compressed_proxy?media(a.compressed_proxy):""}"></video><div class="card-pad grid4"><div class="metric"><b>${dur(s.duration_sec)}</b><span>Duration</span></div><div class="metric"><b>${bytes(s.compressed_proxy_size_bytes)}</b><span>Video</span></div><div class="metric"><b>${s.selected_screenshots??"-"}</b><span>Screenshots</span></div><div class="metric"><b>${Number(s.transcript_chars||0).toLocaleString()}</b><span>Transcript chars</span></div></div></div><div class="card" style="margin-top:10px"><div class="tabs"><button data-reader="transcript" class="${st.reader==="transcript"?"active":""}">Transcript</button><button data-reader="breakdown" class="${st.reader==="breakdown"?"active":""}">Breakdown</button></div><div id="reader" class="card-pad reader scroll">${esc(st.reader==="breakdown"?d.breakdown:d.transcript)}</div></div><div class="card card-pad" style="margin-top:10px"><strong>Parallel Context</strong><div class="list" style="margin-top:8px">${(d.parallel_context||[]).map(ctx=>`<div class="row"><div class="row-title">${esc(ctx.label||ctx.id)}</div>${ctx.converted_mp4?`<audio controls preload="metadata" src="${media(ctx.converted_mp4)}"></audio>`:""}<div class="row-meta">${esc(ctx.relationship)} · ${dur(ctx.ffprobe?.duration_sec)} · ${bytes(ctx.ffprobe?.size_bytes)}</div><button data-memo="${esc(ctx.whisper?.transcript_text||"")}">Show Memo Transcript</button></div>`).join("")||`<span class="muted">No attached context.</span>`}</div></div><div class="card card-pad" style="margin-top:10px"><strong>Artifacts</strong><div class="list" style="margin-top:8px">${(d.output_targets||[]).map(t=>`<div class="row"><div class="row-title">${esc(t.label)} <span class="${t.exists?"green":"yellow"}">${t.exists?"ready":"missing"}</span></div><div class="path">${esc(t.path)}</div><button data-open="${esc(t.path)}">Open</button></div>`).join("")}</div></div>`;
+  document.querySelectorAll("[data-reader]").forEach(b=>b.onclick=()=>{st.reader=b.dataset.reader;selectMeeting(st.selectedMeeting)});
+  document.querySelectorAll("[data-memo]").forEach(b=>b.onclick=async()=>{const r=await fetch(media(b.dataset.memo)); $("reader").textContent=await r.text();});
+  document.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>openTarget(b.dataset.open));
+}
+
+function drillNotice(stream){
+  if(!st.drill || st.drill.stream!==stream) return "";
+  return `<div class="pill yellow" style="margin:0 0 10px">Viewing ${esc(label(stream))} for ${esc(st.drill.year)}${st.drill.md ? ` · ${esc(st.drill.md)}` : ""}</div>`;
+}
+function drillRows(stream){
+  return st.activities
+    .filter(a=>a.stream===stream && (!st.drill || st.drill.stream!==stream || (String(a.date||"").slice(0,4)===st.drill.year && (!st.drill.md || String(a.date||"").slice(5,10)===st.drill.md))))
+    .sort((a,b)=>String(b.event_at||b.date).localeCompare(String(a.event_at||a.date)));
+}
+function drillViewer(stream){
+  const rows = drillRows(stream);
+  const title = st.drill && st.drill.stream===stream ? `${label(stream)} · ${st.drill.year}` : `${label(stream)} viewer`;
+  return `<div class="card card-pad" style="margin-top:12px">
+    <div class="card-head" style="margin:-14px -14px 12px"><strong>${esc(title)}</strong><span>${rows.length.toLocaleString()} ${stream==="ai_chat"?"metadata items":"events"}</span></div>
+    <div class="list scroll">${rows.slice(0,80).map(a=>`<div class="row" data-open="${esc(a.open_target||a.external_url||a.source_path||"")}">
+      <div class="row-title">${icon(a.stream)} ${esc(a.title)}</div>
+      <div class="row-meta"><span>${esc(a.event_at||a.date)}</span><span>${esc(a.status)}</span><span>${esc(a.detail)}</span></div>
+      ${stream==="ai_chat"?`<div class="row-meta"><span>${esc(aiGroup(a))}</span><span>${esc(a.record_kind||"metadata")}</span><span>${esc(a.role||"")}</span><span>${Number(a.token_count||0) ? `${Number(a.token_count||0).toLocaleString()} provider tokens` : "token receipts unavailable"}</span></div>`:""}
+    </div>`).join("") || `<div class="empty">No matching activity.</div>`}</div>
+  </div>`;
+}
+
+function actionHistory(filter){
+  const rows=st.actions.filter(a=>!filter||String(a.action_type||a.action_id||"").includes(filter)).slice(0,8);
+  return `<div class="card card-pad" style="margin-top:12px"><strong>Action status</strong><table><thead><tr><th>Action</th><th>Status</th><th>Started</th><th>Output</th></tr></thead><tbody>${rows.map(a=>`<tr><td>${esc(a.display_name||a.action_type)}</td><td>${esc(a.status)}</td><td>${esc(a.created_at||"")}</td><td>${esc(a.output_video||"")}</td></tr>`).join("")||`<tr><td colspan="4" class="muted">No actions recorded.</td></tr>`}</tbody></table></div>`;
+}
+
+function renderSources(){
+  setTitle("Sources", "Kanban for the same sources feeding Meetings, Chats, Posts, and sync slots.");
+  const rows=filtered(st.sourceInventory,["source","lane","summary","stream"]);
+  const lanes = sourceKanban(rows);
+  setContent(`${streamMetrics()}<div class="kanban">${Object.entries(lanes).map(([name,items])=>`
+    <section class="lane"><h3>${esc(name)} · ${items.length}</h3><div class="lane-body">${items.map(sourceCard).join("") || `<div class="muted">No cards</div>`}</div></section>
+  `).join("")}</div>`);
+}
+
+async function renderNewspaper(){
+  setTitle("Newspaper", "Private daily newspaper: tweet text, meeting summaries, AI usage, and Agent Ops.");
+  if(!st.article){
+    setContent(`<div class="empty">Loading newspaper...</div>`);
+    await loadNewspaper();
+  }
+  if(st.article) return renderArticle();
+  const sections = st.newspaper?.sections || [];
+  const allCards = sections.flatMap(section => section.cards || []);
+  const editionDate = st.newspaper?.edition_date || allCards.map(card => card.date).filter(Boolean).sort().pop() || new Date().toISOString().slice(0, 10);
+  const editionTitle = st.newspaper?.edition_title || "Palimpsest Daily";
+  setContent(`
+    <div class="paper">
+      <header class="paper-mast">
+        <div>
+          <h2>${esc(editionTitle)}</h2>
+          <div class="sub">Private edition. Cards show readable X text and meeting summaries when available; full source opens from each article.</div>
+        </div>
+        <div class="paper-meta"><span>${esc(editionDate)}</span><span>${sections.length} sections</span><span>${allCards.length} items</span></div>
+      </header>
+      <div class="paper-grid">
+        ${sections.map((section, sectionIndex)=>newspaperSection(section, sectionIndex)).join("")}
+      </div>
+    </div>
+  `);
+  document.querySelectorAll("[data-article]").forEach(b=>b.onclick=()=>{st.article=JSON.parse(decodeURIComponent(b.dataset.article));renderNewspaper()});
+}
+
+function newspaperSection(section, sectionIndex){
+  const cards = section.cards || [];
+  return `<section class="paper-section">
+    <h3>${esc(section.title || section.key)} · ${cards.length}</h3>
+    ${cards.slice(0, sectionIndex===0 ? 5 : 4).map((card, cardIndex)=>newspaperCard(section, card, sectionIndex===0 && cardIndex===0)).join("") || `<div class="paper-card"><p>No items yet.</p></div>`}
+  </section>`;
+}
+
+function newspaperCard(section, card, lead=false){
+  const article = encodeURIComponent(JSON.stringify({section: section.title || section.key, card}));
+  const summary = card.summary || card.status || card.source_ref || "";
+  const meta = [card.date, card.lane_key, card.kind].filter(Boolean);
+  return `<button class="paper-card ${lead ? "lead" : ""}" data-article="${article}">
+    <b>${esc(card.title || "Untitled")}</b>
+    ${summary?`<p>${esc(summary)}</p>`:""}
+    <div class="paper-meta">${meta.map(x=>`<span>${esc(x)}</span>`).join("")}</div>
+  </button>`;
+}
+
+function renderArticle(){
+  const payload = st.article || {};
+  const card = payload.card || {};
+  const target = card.external_url || card.open_target || card.source_ref || "";
+  const mediaRefs = card.media_refs || [];
+  const articleText = card.article_text || card.summary || "";
+  setContent(`<article class="article">
+    <button id="backToPaper">← Back to newspaper</button>
+    <div class="paper-meta" style="margin-top:12px"><span>${esc(payload.section || "Section")}</span>${card.date?`<span>${esc(card.date)}</span>`:""}${card.lane_key?`<span>${esc(card.lane_key)}</span>`:""}</div>
+    <h2>${esc(card.title || "Untitled")}</h2>
+    ${articleText?`<p class="dek">${esc(articleText)}</p>`:""}
+    <dl>
+      <dt>Status</dt><dd>${esc(card.status || "metadata")}</dd>
+      <dt>Kind</dt><dd>${esc(card.kind || "")}</dd>
+      <dt>Source ref</dt><dd>${esc(card.source_ref || "")}</dd>
+      <dt>Open target</dt><dd>${target ? `<button id="openArticleTarget">Open source</button> ${esc(target)}` : ""}</dd>
+      <dt>Media</dt><dd>${mediaRefs.length ? mediaRefs.map(ref=>esc(ref.path || ref)).join("<br>") : ""}</dd>
+      <dt>Privacy</dt><dd>Private local view. Article text comes from local source records and is not public export.</dd>
+    </dl>
+  </article>`);
+  $("backToPaper").onclick=()=>{st.article=null;renderNewspaper()};
+  const openButton=$("openArticleTarget"); if(openButton) openButton.onclick=()=>openTarget(target);
+}
+
+function sourceKanban(rows){
+  const lanes = {"New data present": [], "To collect": [], "Collected not annotated": [], "Finalised": []};
+  for (const row of rows) (lanes[row.lane] ||= []).push(row);
+  return lanes;
+}
+function sourceCard(r){
+  const meta = [
+    r.quality_label ? `${r.quality_label} · ${Number(r.quality_score||0)}/100` : "",
+    r.stream ? `${icon(r.stream)} ${label(r.stream)}` : "",
+    r.thread_count ? `${Number(r.thread_count).toLocaleString()} threads` : "",
+    r.turn_count ? `${Number(r.turn_count).toLocaleString()} turns` : "",
+    r.human_turn_count ? `${Number(r.human_turn_count).toLocaleString()} human turns` : "",
+    r.agent_turn_count ? `${Number(r.agent_turn_count).toLocaleString()} agent turns` : "",
+    r.token_usage_record_count ? `${Number(r.token_usage_record_count).toLocaleString()} token usage records` : "",
+    r.provider_total_tokens ? `${Number(r.provider_total_tokens).toLocaleString()} total tokens` : "",
+    r.model_count ? `${Number(r.model_count).toLocaleString()} models` : "",
+  ].filter(Boolean);
+  const tokenTypes = r.token_types ? Object.entries(r.token_types).filter(([,v])=>Number(v||0)).map(([k,v])=>`${k} ${Number(v||0).toLocaleString()}`) : [];
+  const providers = r.providers ? Object.entries(r.providers).map(([k,v])=>`${k} ${Number(v||0).toLocaleString()}`) : [];
+  return `<div class="source-card">
+    <b>${esc(r.source || "source")}</b>
+    ${r.feature_key?`<div class="row-meta"><span>${esc(r.feature_root)}.${esc(r.feature_key)}</span><span>${esc(r.feature_label||"")}</span></div>`:""}
+    ${r.feature_flow?`<div class="row-meta"><span>${r.feature_flow.map(esc).join(" -> ")}</span></div>`:""}
+    <div class="row-meta"><span>${Number(r.records||0).toLocaleString()} records</span>${meta.map(x=>`<span>${esc(x)}</span>`).join("")}</div>
+    ${providers.length?`<div class="row-meta">${providers.map(x=>`<span>${esc(x)}</span>`).join("")}</div>`:""}
+    ${r.record_kinds?`<div class="row-meta">${Object.entries(r.record_kinds).map(([k,v])=>`<span>${esc(k)} ${Number(v||0).toLocaleString()}</span>`).join("")}</div>`:""}
+    ${tokenTypes.length?`<div class="row-meta">${tokenTypes.map(x=>`<span>${esc(x)}</span>`).join("")}</div>`:""}
+    ${r.model_breakdown?`<div class="row-meta">${r.model_breakdown.slice(0,4).map(m=>`<span>${esc(m.model)} · ${Number(m.records||0).toLocaleString()} rec · ${Number(m.provider_tokens||0).toLocaleString()} tok</span>`).join("")}</div>`:""}
+    ${(r.limitations||[]).length?`<div class="row-meta">${r.limitations.map(x=>`<span>${esc(x)}</span>`).join("")}</div>`:""}
+    <div class="path">${esc(r.summary || "")}</div>
+  </div>`;
+}
+
+function aiGroup(r){const t=r.source_type||""; if(t.startsWith("codex"))return"Codex local"; if(t.startsWith("claude_code")||t.startsWith("claude_desktop"))return"Claude local"; if(t==="chatgpt_web_export")return"ChatGPT web export"; if(t==="claude_web_export")return"Claude web export"; return"Unmapped assistant source"}
+function aiSummary(rows){const counts={}; rows.forEach(r=>counts[aiGroup(r)]=(counts[aiGroup(r)]||0)+1); const tokens=rows.reduce((a,r)=>a+Number(r.token_count||0),0); return `<div class="grid3"><div class="metric"><b>${rows.length.toLocaleString()}</b><span>metadata items</span></div><div class="metric"><b>${tokens.toLocaleString()}</b><span>provider tokens</span></div><div class="metric"><b>${Object.keys(counts).length}</b><span>sources</span></div></div><table><tbody>${Object.entries(counts).map(([k,v])=>`<tr><td>${esc(k)}</td><td>${v.toLocaleString()} items</td></tr>`).join("")}</tbody></table>`}
+function group(rows,key){return rows.reduce((a,r)=>((a[r[key]||"unknown"]??=[]).push(r),a),{})}
+function label(k){return ({meeting:"Meetings",x:"Posts",ai_chat:"Chats"})[k]||k}
+
+document.querySelectorAll(".nav button").forEach(b=>b.onclick=()=>{st.page=b.dataset.page;st.drill=null;render()});
+$("globalSearch").oninput=render;
+$("refresh").onclick=()=>boot();
+$("sideToggle").onclick=()=>document.querySelector(".app").classList.toggle("nav-collapsed");
+$("openApi").onclick=()=>window.open(`${API}/api/health`,"_blank");
+boot().catch(e=>{setContent(`<div class="empty">Palimpsest API error: ${esc(e.message)}</div>`)});
+</script>
+</body>
+</html>

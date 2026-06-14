@@ -14,7 +14,6 @@ from suite.walls.timeline_records import build_meeting_timeline_row
 
 DEFAULT_SWEEP_PATH = (
     Path(__file__).resolve().parents[3]
-    / "sysdocs"
     / "documentation"
     / "2026-06-01-suite-v1-meeting-library-full-sweep.json"
 )

@@ -104,11 +104,11 @@ class Phase4BricRegistryTests(unittest.TestCase):
         brics = {row["brick_id"]: row for row in payload["bricks"]}
 
         self.assertEqual(payload["summary"]["brick_count"], len(payload["bricks"]))
-        self.assertEqual(payload["summary"]["registered_bric_count"], 61)
-        self.assertEqual(payload["summary"]["code_backed_bric_count"], 61)
+        self.assertEqual(payload["summary"]["registered_bric_count"], 64)
+        self.assertEqual(payload["summary"]["code_backed_bric_count"], 64)
         self.assertEqual(payload["summary"]["branch_event_count"], 1)
         self.assertEqual(payload["summary"]["member_path_count"], 11)
-        self.assertEqual(payload["summary"]["done_count"], 62)
+        self.assertEqual(payload["summary"]["done_count"], 65)
         self.assertEqual(payload["summary"]["stale_count"], 0)
         self.assertEqual([row["brick_id"] for row in brics.values() if row["computed_status"] == "pending_commit"], [])
 
@@ -157,6 +157,9 @@ class Phase4BricRegistryTests(unittest.TestCase):
             "suite-v1-palimpsest-git-event-timeline-importer": "palimpsest/suite/walls/timeline_import_git.py",
             "suite-v1-palimpsest-switchboard-project-tree-sync": "palimpsest/suite/walls/timeline_import_trees.py",
             "suite-v1-switchboard-ui-project-projection": "switchboard/switchboard/project_projection_adapter.py",
+            "suite-v1-pratikr-resume-stream-pdf": "main/pratikr/frontend/src/app/page.tsx",
+            "suite-v1-pratikr-reference-page-previews": "main/pratikr/frontend/public/data/reference-images.json",
+            "suite-v1-pratikr-source-kanban-board": "main/pratikr/frontend/src/app/data/page.tsx",
         }
         for brick_id, evidence_path in newly_registered.items():
             self.assertIn(brick_id, brics)
@@ -197,19 +200,19 @@ class Phase4BricRegistryTests(unittest.TestCase):
             self.assertIn(brics[brick_id]["suite_root"], {"Switchboard", "Palimpsest", "Agent Ops"})
 
         recent_service_brics = {
-            "suite-v1-sqlite-read-api": "suite_read_api.py",
+            "suite-v1-sqlite-read-api": "runtime/services/suite_read_api.py",
             "suite-v1-start-runtime-logs": "start.sh",
             "suite-v1-api-docs": "documentation/API.md",
             "suite-v1-readme-operator-guide": "documentation/README.md",
             "suite-v1-dot47-human-package-runbook": "sysdocs/deploy/dot47-human-run-deploy.md",
-            "suite-v1-read-api-status-page": "suite_read_api.py",
+            "suite-v1-read-api-status-page": "runtime/services/suite_read_api.py",
         }
         for brick_id, evidence_path in recent_service_brics.items():
             self.assertIn(brick_id, brics)
             self.assertEqual(brics[brick_id]["evidence_path"], evidence_path)
 
         root_table_brics = {row["suite_root"] for row in brics.values()}
-        self.assertEqual(root_table_brics, {"Switchboard", "Palimpsest", "Agent Ops"})
+        self.assertEqual(root_table_brics, {"Switchboard", "Palimpsest", "Agent Ops", "Sys Docs"})
 
         for brick_id in (
             "suite-v1-p2-b02-git-account-routing",

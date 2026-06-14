@@ -53,6 +53,7 @@ APPROVED_RAW_ARCHIVE_CANDIDATES = {
     "/Users/p/Desktop/Screen Recording 2026-06-01 at 11.03.57\u202fAM.mov",
     "/Users/p/Desktop/Screen Recording 2026-06-02 at 11.10.04\u202fAM.mov",
     "/Users/p/Desktop/Screen Recording 2026-06-04 at 11.17.24\u202fAM.mov",
+    "/Users/p/Desktop/Screen Recording 2026-06-10 at 10.55.58\u202fAM.mov",
 }
 
 
@@ -245,14 +246,15 @@ def safe_load_json(path: Path) -> Any:
 
 
 def required_artifact_paths(meeting_dir: Path) -> dict[str, Path]:
+    stem = meeting_dir.name
     return {
         "manifest": meeting_dir / "manifest.json",
         "processing_status": meeting_dir / "PROCESSING_STATUS.md",
-        "compressed_proxy": meeting_dir / "compressed" / "source_proxy.mp4",
-        "audio_wav": meeting_dir / "audio" / "source_proxy.wav",
+        "compressed_proxy": meeting_dir / "compressed" / f"{stem}.proxy.mp4",
+        "audio_wav": meeting_dir / "audio" / f"{stem}.audio.wav",
         "frames_10s": meeting_dir / "frames_10s",
-        "transcript_text": meeting_dir / "transcripts_whisper" / "source_proxy.txt",
-        "transcript_json": meeting_dir / "transcripts_whisper" / "source_proxy.json",
+        "transcript_text": meeting_dir / "transcripts_whisper" / f"{stem}.audio.txt",
+        "transcript_json": meeting_dir / "transcripts_whisper" / f"{stem}.audio.json",
         "meeting_breakdown_json": meeting_dir / "meeting_breakdown_mlx.json",
         "meeting_breakdown_jsonl": meeting_dir / "meeting_breakdown_mlx.jsonl",
         "meeting_breakdown_md": meeting_dir / "meeting_breakdown_mlx.md",
@@ -265,7 +267,7 @@ def collect_manifest_summary(meeting_id: str) -> dict[str, Any]:
     manifest_path = meeting_dir / "manifest.json"
     manifest = safe_load_json(manifest_path) or {}
     artifacts = manifest.get("artifacts", {})
-    transcript_path = Path(artifacts.get("transcript_text") or meeting_dir / "transcripts_whisper" / "source_proxy.txt")
+    transcript_path = Path(artifacts.get("transcript_text") or meeting_dir / "transcripts_whisper" / f"{meeting_id}.audio.txt")
     screenshots_index = meeting_dir / "screenshots_index_mlx.json"
     screenshots = safe_load_json(screenshots_index)
     screenshot_count = len(screenshots) if isinstance(screenshots, list) else int(artifacts.get("selected_screenshots") or 0)
@@ -471,7 +473,6 @@ def process_command(args: argparse.Namespace, source: Path, meeting_id: str) -> 
         str(source),
         "--meeting-id",
         meeting_id,
-        "--keep-raw",
         "--compression-mode",
         args.compression_mode,
     ]
@@ -493,7 +494,7 @@ def base_payload(mode: str) -> dict[str, Any]:
         "source": None,
         "meeting_id": None,
         "meeting_root": str(MEETING_ROOT),
-        "raw_policy": "keep-raw enforced",
+        "raw_policy": "delete-raw after artifact validation",
         "source_verification": None,
         "process_command": None,
         "manifest_summary": None,
@@ -533,7 +534,7 @@ def doctor_payload() -> dict[str, Any]:
         "ffprobe": tool_path("ffprobe"),
         "ffmpeg": tool_path("ffmpeg"),
         "lsof": tool_path("lsof"),
-        "raw_preservation_policy": "keep-raw enforced by bric command",
+        "raw_preservation_policy": "raw deleted by process_meeting after artifact validation",
     }
     ok = all(bool(checks[key]) for key in ("meeting_root_exists", "process_meeting_exists", "ffprobe", "ffmpeg"))
     payload["status"] = "ready" if ok else "blocked"
@@ -612,7 +613,7 @@ def run_check_or_extract(args: argparse.Namespace) -> int:
 
     print(f"[{BRIC_ID}] source ok: {source}", flush=True)
     print(f"[{BRIC_ID}] meeting_id: {meeting_id}", flush=True)
-    print(f"[{BRIC_ID}] running process_meeting.py with --keep-raw", flush=True)
+    print(f"[{BRIC_ID}] running process_meeting.py (raw deleted after artifact validation)", flush=True)
     result = subprocess.run(cmd, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     payload["process_result"] = {
         "exit_code": result.returncode,

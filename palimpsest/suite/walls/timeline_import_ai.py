@@ -17,7 +17,7 @@ PALIMPSEST_ROOT = Path(__file__).resolve().parents[2]
 PRIVATE_MANIFEST_DIR = PALIMPSEST_ROOT / "private" / "palimpsest-rag" / "manifests" / "assistant-brics"
 DEFAULT_GPT_OPENAI_MANIFEST = PRIVATE_MANIFEST_DIR / "palimpsest-ai-ingest-gpt-openai.json"
 DEFAULT_CLAUDE_MANIFEST = PRIVATE_MANIFEST_DIR / "palimpsest-ai-ingest-claude.json"
-DEFAULT_IMPORT_SUMMARY = SUITE_ROOT / "sysdocs" / "documentation" / "imports" / "2026-06-01-palimpsest-rag-ai-chat-import.json"
+DEFAULT_IMPORT_SUMMARY = SUITE_ROOT / "documentation" / "imports" / "2026-06-01-palimpsest-rag-ai-chat-import.json"
 DEFAULT_PROVIDER_MANIFESTS = {"gpt_openai": DEFAULT_GPT_OPENAI_MANIFEST, "claude": DEFAULT_CLAUDE_MANIFEST}
 SOURCE_TYPE_TO_LANE = {
     "chatgpt_web_export": "assistant-gpt-web-export",
