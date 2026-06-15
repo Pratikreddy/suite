@@ -1,10 +1,12 @@
-# Suite v1
+# Suite v1.5
 
-Suite v1 is a local manager node with one read-only HTTP API, one Streamlit
-Switchboard UI, and one HTML Palimpsest UI. The current backend is one local SQLite database at
-`runtime/suite-v1.sqlite3`. JSON files in this repository are bootstrap/import
-source material; the API serves materialized rows from SQLite and rebuilds that
-database when source files are newer.
+Suite v1.5 is a local manager node with one read-only HTTP API, one Streamlit
+Switchboard UI, and one HTML Palimpsest UI. The current backend is one local
+SQLite database whose path is resolved from `suite-data-gate.json`
+`storage.path_template`; the current configured path is
+`runtime/suite-v1.5.sqlite3`. JSON files in this repository are
+bootstrap/import source material; the API serves materialized rows from SQLite
+and rebuilds that database when source files are newer.
 
 This package is data-agnostic. The checked-in source file names show the
 expected shapes, but private raw data is not required and should not be exposed.
@@ -121,7 +123,7 @@ To run Suite against different data:
 2. Replace source JSON files with redacted/sample files that preserve the
    expected shapes, or point lanes in `suite-data-gate.json` at your own files.
 3. Keep `storage.path` set to a local SQLite path such as
-   `runtime/suite-v1.sqlite3`.
+   `runtime/suite-v1.5.sqlite3`.
 4. Run `./start.sh reload`.
 
 There is no separate polished importer command in this package. The read API

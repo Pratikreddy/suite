@@ -48,7 +48,7 @@ What the latest commit does:
 The actual SQLite database files are local runtime state and are intentionally not
 committed:
 
-- `runtime/suite-v1.sqlite3`
+- `runtime/suite-v1.5.sqlite3`
 - `runtime/suite-v1-discovery.sqlite3`
 - `runtime/twitter/db/twit.db`
 
@@ -68,9 +68,9 @@ artifact repo with an explicit privacy decision.
 
 Current health shape:
 
-- API node: `suite-v1-local-manager`
+- API node: `suite-v1.5-local-manager`
 - Storage engine: SQLite
-- Main DB path: `runtime/suite-v1.sqlite3`
+- Main DB path: `runtime/suite-v1.5.sqlite3`
 - Privacy default: private
 
 Useful live checks:
@@ -338,7 +338,7 @@ bodies, cookies, tokens, session payloads, embeddings, or raw source dumps.
 ## Data Flow In Plain English
 
 1. Source tools collect private local data.
-2. The read API materializes safe projections into `runtime/suite-v1.sqlite3`.
+2. The read API materializes safe projections into `runtime/suite-v1.5.sqlite3`.
 3. Palimpsest reads the daily timeline from `timeline_activities`.
 4. Search reads derived documents from `search_documents` and FTS5.
 5. Searchability reads lane-level audit rows from `searchability_audit`.

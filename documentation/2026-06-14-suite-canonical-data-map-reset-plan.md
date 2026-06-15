@@ -413,12 +413,12 @@ Files to create:
 Commands for the local agent:
 
 ```bash
-sqlite3 runtime/suite-v1.sqlite3 ".tables"
-sqlite3 runtime/suite-v1.sqlite3 "SELECT name, type FROM sqlite_master ORDER BY type, name;"
-sqlite3 runtime/suite-v1.sqlite3 "PRAGMA table_info(timeline_activities);"
-sqlite3 runtime/suite-v1.sqlite3 "PRAGMA table_info(search_documents);"
-sqlite3 runtime/suite-v1.sqlite3 "PRAGMA table_info(switchboard_task_ledger);"
-sqlite3 runtime/suite-v1.sqlite3 "PRAGMA table_info(searchability_audit);"
+sqlite3 runtime/suite-v1.5.sqlite3 ".tables"
+sqlite3 runtime/suite-v1.5.sqlite3 "SELECT name, type FROM sqlite_master ORDER BY type, name;"
+sqlite3 runtime/suite-v1.5.sqlite3 "PRAGMA table_info(timeline_activities);"
+sqlite3 runtime/suite-v1.5.sqlite3 "PRAGMA table_info(search_documents);"
+sqlite3 runtime/suite-v1.5.sqlite3 "PRAGMA table_info(switchboard_task_ledger);"
+sqlite3 runtime/suite-v1.5.sqlite3 "PRAGMA table_info(searchability_audit);"
 ```
 
 Acceptance:
@@ -525,8 +525,8 @@ Acceptance:
 
 ```bash
 python3 -m py_compile runtime/services/suite_read_api.py
-sqlite3 runtime/suite-v1.sqlite3 "PRAGMA table_info(items);"
-sqlite3 runtime/suite-v1.sqlite3 "PRAGMA table_info(item_runtime);"
+sqlite3 runtime/suite-v1.5.sqlite3 "PRAGMA table_info(items);"
+sqlite3 runtime/suite-v1.5.sqlite3 "PRAGMA table_info(item_runtime);"
 ```
 
 ### Landline 2: Backfill items from existing projections
@@ -787,8 +787,8 @@ Acceptance:
 ```bash
 python3 -m py_compile runtime/services/suite_read_api.py
 ./start.sh status
-sqlite3 runtime/suite-v1.sqlite3 "SELECT item_type, COUNT(*) FROM items GROUP BY item_type ORDER BY COUNT(*) DESC;"
-sqlite3 runtime/suite-v1.sqlite3 "SELECT COUNT(*) FROM items WHERE item_title = '' OR item_title IS NULL;"
+sqlite3 runtime/suite-v1.5.sqlite3 "SELECT item_type, COUNT(*) FROM items GROUP BY item_type ORDER BY COUNT(*) DESC;"
+sqlite3 runtime/suite-v1.5.sqlite3 "SELECT COUNT(*) FROM items WHERE item_title = '' OR item_title IS NULL;"
 ```
 
 Expected:
@@ -1212,9 +1212,9 @@ curl -fsS http://127.0.0.1:8790/api/status
 curl -fsS 'http://127.0.0.1:8790/api/palimpsest/fast-home?limit=20'
 curl -fsS 'http://127.0.0.1:8790/api/search?q=meeting&limit=10'
 curl -fsS 'http://127.0.0.1:8790/api/search/newspaper?limit=10'
-sqlite3 runtime/suite-v1.sqlite3 "SELECT item_type, COUNT(*) FROM items GROUP BY item_type ORDER BY COUNT(*) DESC;"
-sqlite3 runtime/suite-v1.sqlite3 "SELECT COUNT(*) FROM items WHERE item_title = '' OR item_title IS NULL;"
-sqlite3 runtime/suite-v1.sqlite3 "SELECT COUNT(*) FROM items WHERE privacy_level = 'public' AND export_state NOT IN ('approved', 'exported');"
+sqlite3 runtime/suite-v1.5.sqlite3 "SELECT item_type, COUNT(*) FROM items GROUP BY item_type ORDER BY COUNT(*) DESC;"
+sqlite3 runtime/suite-v1.5.sqlite3 "SELECT COUNT(*) FROM items WHERE item_title = '' OR item_title IS NULL;"
+sqlite3 runtime/suite-v1.5.sqlite3 "SELECT COUNT(*) FROM items WHERE privacy_level = 'public' AND export_state NOT IN ('approved', 'exported');"
 ```
 
 Expected:

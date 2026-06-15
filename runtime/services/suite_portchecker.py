@@ -66,7 +66,7 @@ def sample(host: str, timeout: float) -> dict[str, object]:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Poll Suite v1 service ports")
+    parser = argparse.ArgumentParser(description="Poll Suite service ports")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--interval", type=float, default=15.0)
     parser.add_argument("--timeout", type=float, default=1.0)

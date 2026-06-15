@@ -41,7 +41,7 @@ chmod +x ./start.sh
 ./start.sh reload
 ```
 
-The runtime has one local SQLite backend at `runtime/suite-v1.sqlite3`. JSON
+The runtime has one local SQLite backend at `runtime/suite-v1.5.sqlite3`. JSON
 files in the package are bootstrap/import source material. The read API is
 stdlib Python HTTP and serves the Suite status page; the two product frontends
 are Streamlit.
@@ -80,7 +80,7 @@ Expected local ports:
 ## Notes
 
 - The read API is stdlib Python and serves redacted/materialized Suite v1 data.
-- One local SQLite DB is the backend: `runtime/suite-v1.sqlite3`.
+- One local SQLite DB is the backend: `runtime/suite-v1.5.sqlite3`.
 - JSON files are import/bootstrap sources only.
 - Streamlit is the only external Python runtime dependency for the two product UIs.
 - Runtime logs are under `runtime/logs/`: `read-api.log`, `switchboard-ui.log`,

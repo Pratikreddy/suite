@@ -134,7 +134,7 @@ CREATE TABLE IF NOT EXISTS items (
     happened_at TEXT NOT NULL DEFAULT '',
     captured_at TEXT NOT NULL DEFAULT '',
     privacy_level TEXT NOT NULL DEFAULT 'private',
-    node_id TEXT NOT NULL DEFAULT 'suite-v1-local-manager',
+    node_id TEXT NOT NULL DEFAULT 'suite-v1.5-local-manager',
     content_hash TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -220,7 +220,7 @@ CREATE TABLE IF NOT EXISTS item_events (
     event_at TEXT NOT NULL,
     event_note TEXT NOT NULL DEFAULT '',
     actor TEXT NOT NULL DEFAULT 'system',
-    node_id TEXT NOT NULL DEFAULT 'suite-v1-local-manager',
+    node_id TEXT NOT NULL DEFAULT 'suite-v1.5-local-manager',
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY(item_id) REFERENCES items(item_id) ON DELETE CASCADE,
     CHECK (event_type IN ('captured', 'updated', 'annotated', 'rated', 'displayed', 'exported', 'blocked', 'verified'))
@@ -389,11 +389,11 @@ Acceptance:
 
 ```bash
 python -m py_compile runtime/services/suite_read_api.py
-rm -f runtime/suite-v1.sqlite3
+rm -f runtime/suite-v1.5.sqlite3
 ./start.sh reload
-sqlite3 runtime/suite-v1.sqlite3 ".tables"
-sqlite3 runtime/suite-v1.sqlite3 "PRAGMA foreign_key_list(item_text);"
-sqlite3 runtime/suite-v1.sqlite3 "SELECT name FROM sqlite_master WHERE type='view' AND name LIKE 'v_%';"
+sqlite3 runtime/suite-v1.5.sqlite3 ".tables"
+sqlite3 runtime/suite-v1.5.sqlite3 "PRAGMA foreign_key_list(item_text);"
+sqlite3 runtime/suite-v1.5.sqlite3 "SELECT name FROM sqlite_master WHERE type='view' AND name LIKE 'v_%';"
 ```
 
 ### Landline 2: Backfill canonical items
@@ -412,8 +412,8 @@ Do:
 Acceptance:
 
 ```bash
-sqlite3 runtime/suite-v1.sqlite3 "SELECT item_type, COUNT(*) FROM items GROUP BY item_type;"
-sqlite3 runtime/suite-v1.sqlite3 "SELECT * FROM v_items_join_map LIMIT 10;"
+sqlite3 runtime/suite-v1.5.sqlite3 "SELECT item_type, COUNT(*) FROM items GROUP BY item_type;"
+sqlite3 runtime/suite-v1.5.sqlite3 "SELECT * FROM v_items_join_map LIMIT 10;"
 ```
 
 ### Landline 3: Task ledger joins
@@ -561,7 +561,7 @@ Node profile fields:
   "node_role": "main_or_worker",
   "host": "127.0.0.1",
   "ports": {"read_api": 8790, "switchboard_ui": 8787, "palimpsest_ui": 8788},
-  "storage": {"engine": "sqlite", "path": "runtime/suite-v1.sqlite3"},
+  "storage": {"engine": "sqlite", "path": "runtime/suite-v1.5.sqlite3"},
   "access_control": {"mode": "password_required_for_non_local", "configured_from_environment": true},
   "github": {"cli_required": true, "allowed_remote_owner": "Pratikreddy", "allowed_repos": ["suite", "pratikr"]},
   "exports": {"allow_public_export": false, "receiver_repo": "Pratikreddy/pratikr"}

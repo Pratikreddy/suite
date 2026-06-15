@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Suite v1 install/bootstrap helpers.
+"""Suite install/bootstrap helpers.
 
-This keeps v1 layout creation separate from v0 archived evidence. A fresh Suite
-checkout should create root folders deterministically, while Agent Ops manager
-files are created lazily only when a canonical write targets them.
+This keeps the active layout creation separate from archived evidence. A fresh
+Suite checkout should create root folders deterministically, while Agent Ops
+manager files are created lazily only when a canonical write targets them.
 """
 
 from __future__ import annotations
@@ -133,7 +133,7 @@ def _default_agent_ops_content(key: str) -> str:
         "insultbench_md": "Agent Ops Insultbench",
         "start_md": "Agent Ops Start",
     }.get(key, key.replace("_", " ").title())
-    return f"# {title}\n\nGenerated lazily by Suite v1 canonical editor.\n"
+    return f"# {title}\n\nGenerated lazily by Suite canonical editor.\n"
 
 
 def _contains_secret_like_value(text: str) -> bool:
@@ -141,7 +141,7 @@ def _contains_secret_like_value(text: str) -> bool:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Suite v1 bootstrap helper")
+    parser = argparse.ArgumentParser(description="Suite bootstrap helper")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("ensure")
     sub.add_parser("agent-ops-status")

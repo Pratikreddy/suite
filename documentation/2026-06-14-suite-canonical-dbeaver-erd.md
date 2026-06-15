@@ -1,69 +1,79 @@
-# Suite Canonical DBeaver ERD
+# Suite Palimpsest DBeaver View
 
-Use `runtime/suite-v1.sqlite3` in DBeaver.
+Use the resolved storage path from `suite-data-gate.json`. With `suite_version: 1.5`, DBeaver should open:
 
-The persisted product schema is the item spine:
+- `runtime/suite-v1.5.sqlite3`
 
-- center: `items`
-- text: `item_text`
-- connectors: `item_links`, `item_relations`
-- labels: `item_tags`
-- lifecycle: `item_events`
-- gates: `item_exports`, `item_checks`
+The visible product schema is the parent Palimpsest table plus the approved
+child data tables:
 
-SQLite stores the connector lines as foreign keys. DBeaver colors are workspace UI metadata, not database schema, so this file is the color map to use when arranging the diagram.
+- `palimpsest`
+- `x`
+- `meetings`
+- `switchboard`
+- `agentops`
+- `maps`
+- `charts`
+- `aichats`
+- `articles`
+- `youtube`
+
+No compatibility views, API working tables, uptime tables, lane tables, or
+normalized Palimpsest side tables should appear in DBeaver.
 
 ```mermaid
-flowchart LR
-    items["items\ncanonical item spine"]
-    item_text["item_text\nreadable/search text"]
-    item_links["item_links\nopen targets + sources"]
-    item_tags["item_tags\nlabels + grouping"]
-    item_relations["item_relations\nparent/child links"]
-    item_events["item_events\ncaptured/updated/verified"]
-    item_exports["item_exports\npratikr/private gates"]
-    item_checks["item_checks\nquality/privacy checks"]
+flowchart TB
+    palimpsest["palimpsest\nparent timeline table"]
+    x["x"]
+    meetings["meetings"]
+    switchboard["switchboard"]
+    agentops["agentops"]
+    maps["maps"]
+    charts["charts"]
+    aichats["aichats"]
+    articles["articles"]
+    youtube["youtube"]
+    json["Palimpsest JSON columns\nlinks/tags/events/exports/checks/metadata"]
 
-    items --> item_text
-    items --> item_links
-    items --> item_tags
-    items --> item_events
-    items --> item_exports
-    items --> item_checks
-    items --> item_relations
-    item_relations --> items
+    x --> palimpsest
+    meetings --> palimpsest
+    switchboard --> palimpsest
+    agentops --> palimpsest
+    maps --> palimpsest
+    charts --> palimpsest
+    aichats --> palimpsest
+    articles --> palimpsest
+    youtube --> palimpsest
+    palimpsest --> json
 
     classDef spine fill:#0f766e,stroke:#99f6e4,color:#ffffff,stroke-width:3px;
-    classDef text fill:#1d4ed8,stroke:#bfdbfe,color:#ffffff,stroke-width:2px;
-    classDef connector fill:#7c3aed,stroke:#ddd6fe,color:#ffffff,stroke-width:2px;
-    classDef label fill:#ca8a04,stroke:#fef08a,color:#111827,stroke-width:2px;
-    classDef lifecycle fill:#047857,stroke:#bbf7d0,color:#ffffff,stroke-width:2px;
-    classDef gate fill:#be123c,stroke:#fecdd3,color:#ffffff,stroke-width:2px;
+    classDef support fill:#1d4ed8,stroke:#bfdbfe,color:#ffffff,stroke-width:2px;
 
-    class items spine;
-    class item_text text;
-    class item_links,item_relations connector;
-    class item_tags label;
-    class item_events lifecycle;
-    class item_exports,item_checks gate;
+    class palimpsest,x,meetings,switchboard,agentops,maps,charts,aichats,articles,youtube spine;
+    class json support;
 ```
 
 ## DBeaver Layout
 
-1. Put `items` in the center.
-2. Put `item_text` above it.
-3. Put `item_links` and `item_relations` left/right.
-4. Put `item_tags` below it.
-5. Put `item_events`, `item_exports`, and `item_checks` on the bottom row.
-6. Enable indexes and foreign keys in the diagram options.
+1. Open the resolved DB path, currently `runtime/suite-v1.5.sqlite3`.
+2. Confirm the visible tables are exactly the approved table names listed above.
+3. Confirm every child table joins to `palimpsest.palimpsest_id`.
+4. Do not draw a normalized ERD around temporary API projections; they should not exist in the file schema.
 
-Expected connector lines:
+Current verified totals:
 
-- `item_text.item_id -> items.item_id`
-- `item_links.item_id -> items.item_id`
-- `item_tags.item_id -> items.item_id`
-- `item_relations.parent_item_id -> items.item_id`
-- `item_relations.child_item_id -> items.item_id`
-- `item_events.item_id -> items.item_id`
-- `item_exports.item_id -> items.item_id`
-- `item_checks.item_id -> items.item_id`
+- `palimpsest` rows: 5,881
+- `x` rows: 1,324
+- `meetings` rows: 11
+- `switchboard` rows: 92
+- `agentops` rows: 367
+- `aichats` rows: 3,210
+- `articles` rows: 877
+- `maps` rows: 0
+- `charts` rows: 0
+- `youtube` rows: 0
+- embedded tag rows: 93,075
+- embedded link rows: 10,802
+- embedded event rows: 41,389
+- embedded export rows: 11,762
+- embedded check rows: 11,704

@@ -3489,7 +3489,7 @@
       "serial_number": "SWITCHBOARD-BRICK-0057",
       "member_paths": [
         "suite_read_api.py",
-        "runtime/suite-v1.sqlite3"
+        "runtime/suite-v1.5.sqlite3"
       ]
     },
     {

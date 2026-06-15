@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Suite v1 read API.
+"""Suite read API.
 
-Small stdlib HTTP server for the current Suite v1 UI. JSON files are import
+Small stdlib HTTP server for the current Suite UI. JSON files are import
 sources only; request handlers serve lane status and materialized projections
 from the local SQLite database.
 """
@@ -31,6 +31,13 @@ from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
 
 from suite_bootstrap import agent_ops_file_status, ensure_install_layout
+from suite_palimpsest_schema import (
+    CHILD_TABLE_ID_COLUMNS,
+    CHILD_TABLE_NAMES,
+    PALIMPSEST_API_COLUMNS,
+    PALIMPSEST_KIND_CONFIG,
+    create_palimpsest_schema,
+)
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -40,13 +47,19 @@ for package_root in (ROOT / "palimpsest", ROOT / "switchboard"):
 GATE_PATH = ROOT / "suite-data-gate.json"
 PROJECT_TREE_PATH = ROOT / "switchboard" / "switchboard" / "evidence" / "project-tree-projection.json"
 BRIC_REGISTRY_PATH = ROOT / "switchboard" / "switchboard" / "evidence" / "brick-registry.json"
+PRATIKR_FRONTEND_ROOT = Path(os.environ.get("SUITE_PRATIKR_FRONTEND_ROOT", "/Users/p/Desktop/main/pratikr/frontend"))
+PRATIKR_PUBLIC_DATA_ROOT = PRATIKR_FRONTEND_ROOT / "public" / "data"
+PRATIKR_ARTICLES_PATH = PRATIKR_FRONTEND_ROOT / "src" / "lib" / "articles.ts"
 DESKTOP_ROOT = Path("/Users/p/Desktop")
 SWITCHBOARD_TASK_LEDGER_ROOTS = (DESKTOP_ROOT / "main", DESKTOP_ROOT / "work")
 MEETINGS_PATH = ROOT / "documentation" / "2026-06-01-suite-v1-meeting-library-full-sweep.json"
 MEETING_EXTRACTOR_ROOT = ROOT / "palimpsest" / "meeting-extractor"
+MEETING_RAW_ARCHIVE_LEDGER = MEETING_EXTRACTOR_ROOT / "state" / "raw_archive_ledger.jsonl"
+MEETING_RAW_DELETION_LEDGER = MEETING_EXTRACTOR_ROOT / "state" / "raw_deletion_ledger.jsonl"
 PALIMPSEST_FAST_HTML = ROOT / "palimpsest" / "html" / "palimpsest_fast.html"
 MEETING_INDEX_PATH = MEETING_EXTRACTOR_ROOT / "state" / "meetings_index.json"
 SOURCE_REFS_PATH = ROOT / "documentation" / "2026-06-01-suite-v1-local-source-ref-index.json"
+SWITCHBOARD_TASKS_COMPLETED_MD = ROOT / "switchboard" / "switchboard" / "local" / "tasks-completed.md"
 ACTIONS_DIR = ROOT / "runtime" / "actions"
 MEETING_BRIC = ROOT / "palimpsest" / "meeting-extractor" / "scripts" / "meeting_bric.py"
 RAG_RETRIEVAL_BUILD = ROOT / "palimpsest" / "tools" / "rag_retrieval_build.py"
@@ -67,12 +80,41 @@ XSCRAPIN_PYTHON = XSCRAPIN_ROOT / ".venv" / "bin" / "python"
 XSCRAPIN_MAIN = XSCRAPIN_ROOT / "main.py"
 SCHEMA_VERSION = "suite-node-read-api-v1"
 LANE_SCHEMA_VERSION = "suite-lane-status-v1"
-NODE_ID = "suite-v1-local-manager"
+DEFAULT_SUITE_VERSION = "1.5"
+DEFAULT_NODE_ID_TEMPLATE = "suite-v{suite_version}-local-manager"
+NODE_ID = "suite-v1.5-local-manager"
 NODE_TYPE = "manager"
 PRIVACY_DEFAULT = "private"
-DEFAULT_STORAGE = {"engine": "sqlite", "path": "runtime/suite-v1.sqlite3"}
-CODE_EXTENSIONS = frozenset({".py", ".sh"})
-LOC_EXCLUDED_PARTS = frozenset({".git", "__pycache__", ".pytest_cache", "archive", "runtime/logs", "runtime"})
+DEFAULT_STORAGE = {"engine": "sqlite", "path_template": "runtime/suite-v{suite_version}.sqlite3"}
+CODE_EXTENSIONS = frozenset({".py", ".sh", ".html", ".css", ".js", ".jsx", ".ts", ".tsx"})
+LOC_EXCLUDED_PARTS = frozenset(
+    {
+        ".cache",
+        ".git",
+        ".mypy_cache",
+        ".pytest_cache",
+        ".ruff_cache",
+        ".venv",
+        "__pycache__",
+        "archive",
+        "build",
+        "dist",
+        "logs",
+        "models",
+        "node_modules",
+        "site-packages",
+        "venv",
+    }
+)
+LOC_EXCLUDED_PREFIXES = (
+    "palimpsest/private",
+    "runtime/archive",
+    "runtime/exports",
+    "runtime/logs",
+    "runtime/pids",
+    "runtime/twitter",
+    "runtime/venv",
+)
 UPTIME_RETENTION_DAYS = 7
 UPTIME_POLL_SECONDS = 60
 ASSISTANT_SOURCE_INVENTORY_CACHE: dict[str, Any] = {"stamp": None, "cards": []}
@@ -92,11 +134,12 @@ AGENT_OPS_MANAGER_IMPORT_PATH = ROOT / "documentation" / "imports" / "2026-06-01
 PAYLOAD_SOURCES = {
     "suite_data_gate": GATE_PATH,
     "project_tree": PROJECT_TREE_PATH,
-    "bric_registry": BRIC_REGISTRY_PATH,
     "meetings": MEETINGS_PATH,
     "source_refs": SOURCE_REFS_PATH,
 }
 DB_WRITE_LOCK = threading.Lock()
+PALIMPSEST_JSON_CACHE: dict[str, dict[str, list[dict[str, Any]]]] = {}
+PALIMPSEST_JSON_CACHE_ACTIVE = False
 
 
 class ClosingConnection(sqlite3.Connection):
@@ -117,17 +160,39 @@ def gate_source() -> dict[str, Any]:
     return load_json(GATE_PATH, {})
 
 
+def suite_version(cfg: dict[str, Any] | None = None) -> str:
+    return str((cfg or gate_source()).get("suite_version") or DEFAULT_SUITE_VERSION)
+
+
+def _render_suite_template(value: str, cfg: dict[str, Any] | None = None) -> str:
+    return value.replace("{suite_version}", suite_version(cfg))
+
+
+def node_id_value(cfg: dict[str, Any] | None = None) -> str:
+    active_cfg = cfg or gate_source()
+    template = str(active_cfg.get("node_id_template") or active_cfg.get("node_id") or DEFAULT_NODE_ID_TEMPLATE)
+    return _render_suite_template(template, active_cfg)
+
+
 def storage_info(cfg: dict[str, Any] | None = None) -> dict[str, str]:
-    storage = (cfg or gate_source()).get("storage", {}) or {}
+    active_cfg = cfg or gate_source()
+    storage = active_cfg.get("storage", {}) or {}
+    path_template = str(storage.get("path_template") or storage.get("path") or DEFAULT_STORAGE["path_template"])
     return {
         "engine": str(storage.get("engine") or DEFAULT_STORAGE["engine"]),
-        "path": str(storage.get("path") or DEFAULT_STORAGE["path"]),
+        "path": _render_suite_template(path_template, active_cfg),
+        "path_template": path_template,
+        "suite_version": suite_version(active_cfg),
     }
 
 
 def database_path(cfg: dict[str, Any] | None = None) -> Path:
     path = Path(storage_info(cfg)["path"])
     return path if path.is_absolute() else ROOT / path
+
+
+def storage_path_string(cfg: dict[str, Any] | None = None) -> str:
+    return storage_info(cfg)["path"]
 
 
 def ensure_database() -> None:
@@ -149,7 +214,7 @@ def ensure_database() -> None:
         with sqlite3.connect(db_path, timeout=30, factory=ClosingConnection) as conn:
             conn.row_factory = sqlite3.Row
             conn.execute("PRAGMA busy_timeout = 30000")
-            _create_schema(conn)
+            _create_schema(conn, reset_palimpsest=True)
             _clear_rows(conn)
             _insert_meta(conn, cfg)
             _insert_lanes(conn, cfg)
@@ -160,6 +225,9 @@ def ensure_database() -> None:
             _insert_search_documents(conn)
             _insert_searchability_audit(conn)
             _insert_canonical_items(conn)
+            _insert_additional_palimpsest_items(conn)
+            _flush_palimpsest_json_cache(conn)
+            _sync_child_tables_from_palimpsest(conn)
             _drop_legacy_projection_tables(conn)
         DB_FRESHNESS_CACHE["checked_at"] = time.monotonic()
 
@@ -167,39 +235,86 @@ def ensure_database() -> None:
 def _db_is_stale(db_path: Path, cfg: dict[str, Any]) -> bool:
     if not db_path.exists():
         return True
-    if _db_missing_table(db_path, "code_metrics") or _db_missing_columns(db_path, "code_metrics", {"lane_key"}):
+    if _db_has_forbidden_visible_objects(db_path):
         return True
-    if (
-        _db_missing_table(db_path, "uptime_samples")
-        or _db_missing_table(db_path, "items")
-        or _db_missing_table(db_path, "item_text")
-        or _db_missing_table(db_path, "item_links")
-        or _db_missing_table(db_path, "item_tags")
-        or _db_missing_table(db_path, "item_relations")
-        or _db_missing_table(db_path, "item_events")
-        or _db_missing_table(db_path, "item_exports")
-        or _db_missing_table(db_path, "item_checks")
-    ):
+    if _db_missing_table(db_path, "palimpsest") or any(_db_missing_table(db_path, table) for table in CHILD_TABLE_NAMES):
         return True
     if _db_missing_columns(
         db_path,
-        "items",
+        "palimpsest",
         {
-            "item_id",
-            "item_type",
-            "item_title",
-            "item_summary",
-            "item_status",
-            "source_name",
+            "palimpsest_id",
+            "kind",
+            "title",
+            "summary",
+            "status",
+            "source_system",
             "source_table",
-            "source_id",
+            "source_record_id",
             "privacy_level",
             "content_hash",
+            "body_text",
+            "body_preview",
+            "search_text",
+            "links_json",
+            "tags_json",
+            "connections_json",
+            "events_json",
+            "exports_json",
+            "checks_json",
+            "category",
+            "subcategory",
+            "feature_key",
+            "tool_key",
         },
     ):
         return True
-    source_paths = {GATE_PATH, ROOT / "runtime/services/suite_read_api.py", PALIMPSEST_FAST_HTML, MEETING_INDEX_PATH, *PAYLOAD_SOURCES.values()}
-    for external in (TWIT_DB, ASSISTANT_TIMELINE_RECORDS, ASSISTANT_USAGE_LATEST):
+    for table in CHILD_TABLE_NAMES:
+        if _db_missing_columns(
+            db_path,
+            table,
+            {
+                CHILD_TABLE_ID_COLUMNS[table],
+                "palimpsest_id",
+                "kind",
+                "title",
+                "summary",
+                "source_system",
+                "source_record_id",
+                "source_path",
+                "happened_at",
+                "captured_at",
+                "privacy_level",
+                "metadata_json",
+            },
+        ):
+            return True
+    if _db_table_count(db_path, "palimpsest") == 0:
+        return True
+    source_paths = {
+        GATE_PATH,
+        ROOT / "runtime/services/suite_read_api.py",
+        ROOT / "runtime/services/suite_palimpsest_schema.py",
+        PALIMPSEST_FAST_HTML,
+        MEETING_INDEX_PATH,
+        *PAYLOAD_SOURCES.values(),
+    }
+    for external in (
+        TWIT_DB,
+        ASSISTANT_TIMELINE_RECORDS,
+        ASSISTANT_USAGE_LATEST,
+        PRATIKR_PUBLIC_DATA_ROOT / "maps-annotations.json",
+        PRATIKR_PUBLIC_DATA_ROOT / "charts-annotations.json",
+        PRATIKR_PUBLIC_DATA_ROOT / "youtube-videos.json",
+        PRATIKR_PUBLIC_DATA_ROOT / "public-suite-feed.json",
+        PRATIKR_PUBLIC_DATA_ROOT / "tweets-timeline.json",
+        PRATIKR_PUBLIC_DATA_ROOT / "tweets-annotations.json",
+        PRATIKR_PUBLIC_DATA_ROOT / "cleanliness-report.json",
+        PRATIKR_ARTICLES_PATH,
+        MEETING_RAW_ARCHIVE_LEDGER,
+        MEETING_RAW_DELETION_LEDGER,
+        SWITCHBOARD_TASKS_COMPLETED_MD,
+    ):
         if external.exists():
             source_paths.add(external)
     source_paths.update(_switchboard_task_ledger_source_paths())
@@ -224,6 +339,23 @@ def _db_missing_table(db_path: Path, table: str) -> bool:
         return True
 
 
+def _db_has_forbidden_visible_objects(db_path: Path) -> bool:
+    allowed = {"palimpsest", *CHILD_TABLE_NAMES}
+    try:
+        with sqlite3.connect(db_path, factory=ClosingConnection) as conn:
+            rows = conn.execute(
+                """
+                SELECT name
+                FROM sqlite_master
+                WHERE type IN ('table', 'view')
+                  AND name NOT LIKE 'sqlite_%'
+                """
+            ).fetchall()
+            return any(str(row[0]) not in allowed for row in rows)
+    except sqlite3.Error:
+        return True
+
+
 def _db_missing_columns(db_path: Path, table: str, columns: set[str]) -> bool:
     try:
         with sqlite3.connect(db_path, factory=ClosingConnection) as conn:
@@ -233,259 +365,24 @@ def _db_missing_columns(db_path: Path, table: str, columns: set[str]) -> bool:
         return True
 
 
-def _create_canonical_schema(conn: sqlite3.Connection) -> None:
-    conn.execute(
-        """
-        CREATE TABLE IF NOT EXISTS items(
-            item_id TEXT PRIMARY KEY,
-            item_type TEXT NOT NULL,
-            item_title TEXT NOT NULL,
-            item_summary TEXT NOT NULL DEFAULT '',
-            item_status TEXT NOT NULL DEFAULT 'active',
-            source_name TEXT NOT NULL,
-            source_table TEXT NOT NULL DEFAULT '',
-            source_id TEXT NOT NULL DEFAULT '',
-            source_path TEXT NOT NULL DEFAULT '',
-            happened_at TEXT NOT NULL DEFAULT '',
-            captured_at TEXT NOT NULL DEFAULT '',
-            privacy_level TEXT NOT NULL DEFAULT 'private',
-            node_id TEXT NOT NULL DEFAULT 'suite-v1-local-manager',
-            content_hash TEXT NOT NULL DEFAULT '',
-            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            CHECK (item_type <> ''),
-            CHECK (item_title <> ''),
-            CHECK (privacy_level IN ('private', 'internal', 'public_safe'))
-        )
-        """
-    )
-    conn.execute("DROP INDEX IF EXISTS ux_items_source")
-    conn.execute(
-        """
-        CREATE UNIQUE INDEX IF NOT EXISTS ux_items_source
-        ON items(source_name, source_table, source_id)
-        WHERE source_name <> '' AND source_id <> ''
-        """
-    )
-    conn.execute("CREATE INDEX IF NOT EXISTS ix_items_type_time ON items(item_type, happened_at DESC)")
-    conn.execute("CREATE INDEX IF NOT EXISTS ix_items_privacy ON items(privacy_level, item_status)")
-    conn.execute("CREATE INDEX IF NOT EXISTS ix_items_status_time ON items(item_status, happened_at DESC)")
-    conn.execute("CREATE INDEX IF NOT EXISTS ix_items_source_lookup ON items(source_name, source_table, source_id)")
-    conn.execute(
-        """
-        CREATE TABLE IF NOT EXISTS item_text(
-            item_id TEXT PRIMARY KEY,
-            body_text TEXT NOT NULL DEFAULT '',
-            body_preview TEXT NOT NULL DEFAULT '',
-            search_text TEXT NOT NULL DEFAULT '',
-            text_policy TEXT NOT NULL DEFAULT 'private_summary',
-            language TEXT NOT NULL DEFAULT 'en',
-            word_count INTEGER NOT NULL DEFAULT 0,
-            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            FOREIGN KEY(item_id) REFERENCES items(item_id) ON DELETE CASCADE,
-            CHECK (text_policy IN ('private_summary', 'private_full_text', 'public_safe_summary', 'blocked'))
-        )
-        """
-    )
-    conn.execute(
-        """
-        CREATE TABLE IF NOT EXISTS item_links(
-            link_id TEXT PRIMARY KEY,
-            item_id TEXT NOT NULL,
-            link_kind TEXT NOT NULL,
-            label TEXT NOT NULL DEFAULT '',
-            target TEXT NOT NULL,
-            is_openable INTEGER NOT NULL DEFAULT 0,
-            is_private INTEGER NOT NULL DEFAULT 1,
-            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            FOREIGN KEY(item_id) REFERENCES items(item_id) ON DELETE CASCADE,
-            CHECK (link_kind IN ('source', 'open_target', 'external_url', 'file', 'media', 'repo', 'github', 'website'))
-        )
-        """
-    )
-    conn.execute(
-        """
-        CREATE UNIQUE INDEX IF NOT EXISTS ux_item_links_unique_target
-        ON item_links(item_id, link_kind, target)
-        """
-    )
-    conn.execute("CREATE INDEX IF NOT EXISTS ix_item_links_item_kind ON item_links(item_id, link_kind)")
-    conn.execute("CREATE INDEX IF NOT EXISTS ix_item_links_kind_target ON item_links(link_kind, target)")
-    conn.execute(
-        """
-        CREATE TABLE IF NOT EXISTS item_tags(
-            item_id TEXT NOT NULL,
-            tag_key TEXT NOT NULL,
-            tag_value TEXT NOT NULL,
-            source_name TEXT NOT NULL DEFAULT 'system',
-            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            PRIMARY KEY(item_id, tag_key, tag_value),
-            FOREIGN KEY(item_id) REFERENCES items(item_id) ON DELETE CASCADE
-        )
-        """
-    )
-    conn.execute("CREATE INDEX IF NOT EXISTS ix_item_tags_key_value ON item_tags(tag_key, tag_value, item_id)")
-    conn.execute(
-        """
-        CREATE TABLE IF NOT EXISTS item_relations(
-            parent_item_id TEXT NOT NULL,
-            child_item_id TEXT NOT NULL,
-            relation_type TEXT NOT NULL,
-            relation_note TEXT NOT NULL DEFAULT '',
-            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            PRIMARY KEY(parent_item_id, child_item_id, relation_type),
-            FOREIGN KEY(parent_item_id) REFERENCES items(item_id) ON DELETE CASCADE,
-            FOREIGN KEY(child_item_id) REFERENCES items(item_id) ON DELETE CASCADE,
-            CHECK (relation_type IN ('belongs_to', 'mentions', 'depends_on', 'used_by', 'same_source_as', 'derived_from', 'exported_as', 'agent_worked_on', 'task_for_project', 'task_for_company', 'comment_on_post', 'summary_of'))
-        )
-        """
-    )
-    conn.execute("CREATE INDEX IF NOT EXISTS ix_item_relations_child ON item_relations(child_item_id, relation_type)")
-    conn.execute("CREATE INDEX IF NOT EXISTS ix_item_relations_parent ON item_relations(parent_item_id, relation_type)")
-    conn.execute(
-        """
-        CREATE TABLE IF NOT EXISTS item_events(
-            event_id TEXT PRIMARY KEY,
-            item_id TEXT NOT NULL,
-            event_type TEXT NOT NULL,
-            event_at TEXT NOT NULL,
-            event_note TEXT NOT NULL DEFAULT '',
-            actor TEXT NOT NULL DEFAULT 'system',
-            node_id TEXT NOT NULL DEFAULT 'suite-v1-local-manager',
-            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            FOREIGN KEY(item_id) REFERENCES items(item_id) ON DELETE CASCADE,
-            CHECK (event_type IN ('captured', 'updated', 'annotated', 'rated', 'displayed', 'exported', 'blocked', 'verified'))
-        )
-        """
-    )
-    conn.execute("CREATE INDEX IF NOT EXISTS ix_item_events_item_time ON item_events(item_id, event_at DESC)")
-    conn.execute("CREATE INDEX IF NOT EXISTS ix_item_events_type_time ON item_events(event_type, event_at DESC)")
-    conn.execute(
-        """
-        CREATE TABLE IF NOT EXISTS item_exports(
-            export_id TEXT PRIMARY KEY,
-            item_id TEXT NOT NULL,
-            target_name TEXT NOT NULL,
-            export_state TEXT NOT NULL DEFAULT 'blocked',
-            export_reason TEXT NOT NULL DEFAULT '',
-            exported_payload_json TEXT NOT NULL DEFAULT '{}',
-            exported_at TEXT NOT NULL DEFAULT '',
-            reviewed_by TEXT NOT NULL DEFAULT '',
-            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            FOREIGN KEY(item_id) REFERENCES items(item_id) ON DELETE CASCADE,
-            CHECK (target_name IN ('pratikr', 'local_newspaper', 'private_search', 'backup')),
-            CHECK (export_state IN ('blocked', 'private_only', 'ready', 'exported'))
-        )
-        """
-    )
-    conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS ux_item_exports_target ON item_exports(item_id, target_name)")
-    conn.execute("CREATE INDEX IF NOT EXISTS ix_item_exports_target_state ON item_exports(target_name, export_state, item_id)")
-    conn.execute(
-        """
-        CREATE TABLE IF NOT EXISTS item_checks(
-            item_id TEXT NOT NULL,
-            check_name TEXT NOT NULL,
-            check_state TEXT NOT NULL,
-            check_note TEXT NOT NULL DEFAULT '',
-            checked_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            PRIMARY KEY(item_id, check_name),
-            FOREIGN KEY(item_id) REFERENCES items(item_id) ON DELETE CASCADE,
-            CHECK (check_state IN ('pass', 'fail', 'warn', 'unknown'))
-        )
-        """
-    )
-    conn.execute("CREATE INDEX IF NOT EXISTS ix_item_checks_name_state ON item_checks(check_name, check_state, item_id)")
-    _create_canonical_views(conn)
+def _db_table_count(db_path: Path, table: str) -> int:
+    try:
+        with sqlite3.connect(db_path, factory=ClosingConnection) as conn:
+            return int(conn.execute(f"SELECT COUNT(*) FROM {_quote_identifier(table)}").fetchone()[0] or 0)
+    except sqlite3.Error:
+        return 0
 
 
-def _create_canonical_views(conn: sqlite3.Connection) -> None:
-    conn.execute(
-        """
-        CREATE VIEW IF NOT EXISTS v_items_join_map AS
-        SELECT
-            i.item_id,
-            i.item_type,
-            i.item_title,
-            i.item_summary,
-            i.source_name,
-            i.source_table,
-            i.source_id,
-            i.happened_at,
-            i.privacy_level,
-            t.body_preview,
-            COUNT(DISTINCT l.link_id) AS link_count,
-            COUNT(DISTINCT e.event_id) AS event_count,
-            COUNT(DISTINCT r.child_item_id) AS child_count
-        FROM items i
-        LEFT JOIN item_text t ON t.item_id = i.item_id
-        LEFT JOIN item_links l ON l.item_id = i.item_id
-        LEFT JOIN item_events e ON e.item_id = i.item_id
-        LEFT JOIN item_relations r ON r.parent_item_id = i.item_id
-        GROUP BY i.item_id
-        """
-    )
-    conn.execute(
-        """
-        CREATE VIEW IF NOT EXISTS v_item_relations_readable AS
-        SELECT
-            p.item_id AS parent_item_id,
-            p.item_title AS parent_title,
-            p.item_type AS parent_type,
-            r.relation_type,
-            c.item_id AS child_item_id,
-            c.item_title AS child_title,
-            c.item_type AS child_type,
-            r.relation_note
-        FROM item_relations r
-        JOIN items p ON p.item_id = r.parent_item_id
-        JOIN items c ON c.item_id = r.child_item_id
-        """
-    )
-    conn.execute(
-        """
-        CREATE VIEW IF NOT EXISTS v_newspaper_ready_items AS
-        SELECT
-            i.item_id,
-            i.item_type,
-            i.item_title AS title,
-            i.item_summary AS summary,
-            t.body_preview,
-            i.happened_at,
-            i.source_name,
-            i.privacy_level,
-            COALESCE(MAX(CASE WHEN c.check_name = 'newspaper_quality' THEN c.check_state END), 'unknown') AS newspaper_quality,
-            COALESCE(MAX(CASE WHEN c.check_name = 'export_safety' THEN c.check_state END), 'unknown') AS export_safety
-        FROM items i
-        LEFT JOIN item_text t ON t.item_id = i.item_id
-        LEFT JOIN item_checks c ON c.item_id = i.item_id
-        WHERE i.item_status = 'active'
-        GROUP BY i.item_id
-        """
-    )
-    conn.execute(
-        """
-        CREATE VIEW IF NOT EXISTS v_export_gate AS
-        SELECT
-            i.item_id,
-            i.item_type,
-            i.item_title,
-            i.privacy_level,
-            e.target_name,
-            e.export_state,
-            e.export_reason,
-            e.exported_at
-        FROM items i
-        JOIN item_exports e ON e.item_id = i.item_id
-        """
-    )
+def _create_canonical_schema(conn: sqlite3.Connection, *, reset_palimpsest: bool = False) -> None:
+    create_palimpsest_schema(conn, reset=reset_palimpsest)
 
 
-def _create_schema(conn: sqlite3.Connection) -> None:
-    _create_canonical_schema(conn)
-    conn.execute("CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+def _create_schema(conn: sqlite3.Connection, *, reset_palimpsest: bool = False) -> None:
+    _create_canonical_schema(conn, reset_palimpsest=reset_palimpsest)
+    conn.execute("CREATE TEMP TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT NOT NULL)")
     conn.execute(
         """
-        CREATE TABLE IF NOT EXISTS lanes(
+        CREATE TEMP TABLE IF NOT EXISTS lanes(
             root_key TEXT,
             lane_key TEXT,
             label TEXT,
@@ -506,7 +403,7 @@ def _create_schema(conn: sqlite3.Connection) -> None:
     )
     conn.execute(
         """
-        CREATE TABLE IF NOT EXISTS payloads(
+        CREATE TEMP TABLE IF NOT EXISTS payloads(
             name TEXT PRIMARY KEY,
             source_path TEXT,
             generated_at TEXT,
@@ -517,7 +414,7 @@ def _create_schema(conn: sqlite3.Connection) -> None:
     )
     conn.execute(
         """
-        CREATE TABLE IF NOT EXISTS code_metrics(
+        CREATE TEMP TABLE IF NOT EXISTS code_metrics(
             path TEXT PRIMARY KEY,
             product TEXT NOT NULL,
             lane_key TEXT NOT NULL,
@@ -533,7 +430,7 @@ def _create_schema(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE code_metrics ADD COLUMN lane_key TEXT NOT NULL DEFAULT 'unknown'")
     conn.execute(
         """
-        CREATE TABLE IF NOT EXISTS uptime_samples(
+        CREATE TEMP TABLE IF NOT EXISTS uptime_samples(
             sampled_at TEXT NOT NULL,
             service TEXT NOT NULL,
             port INTEGER NOT NULL,
@@ -740,6 +637,7 @@ def _ensure_columns(conn: sqlite3.Connection, table: str, columns: dict[str, str
 
 
 def _clear_rows(conn: sqlite3.Connection) -> None:
+    _start_palimpsest_json_cache()
     conn.execute("DELETE FROM meta")
     conn.execute("DELETE FROM lanes")
     conn.execute("DELETE FROM payloads")
@@ -748,27 +646,67 @@ def _clear_rows(conn: sqlite3.Connection) -> None:
     conn.execute("DELETE FROM timeline_activities")
     conn.execute("DELETE FROM search_documents")
     conn.execute("DELETE FROM searchability_audit")
-    conn.execute("DELETE FROM item_checks")
-    conn.execute("DELETE FROM item_exports")
-    conn.execute("DELETE FROM item_events")
-    conn.execute("DELETE FROM item_relations")
-    conn.execute("DELETE FROM item_tags")
-    conn.execute("DELETE FROM item_links")
-    conn.execute("DELETE FROM item_text")
-    conn.execute("DELETE FROM items")
+    for table in CHILD_TABLE_NAMES:
+        conn.execute(f"DELETE FROM {_quote_identifier(table)}")
+    conn.execute("DELETE FROM palimpsest")
 
 
 def _drop_legacy_projection_tables(conn: sqlite3.Connection) -> None:
     for name in (
+        "meta",
+        "lanes",
+        "payloads",
+        "code_metrics",
+        "uptime_samples",
+        "xposts",
         "timeline_activities",
         "search_documents",
         "search_documents_fts",
         "searchability_audit",
         "switchboard_task_ledger",
+        "item_checks",
+        "item_exports",
+        "item_events",
+        "item_relations",
+        "item_tags",
+        "item_links",
+        "item_text",
+        "items",
     ):
-        conn.execute(f"DROP TABLE IF EXISTS {_quote_identifier(name)}")
+        conn.execute(f"DROP TABLE IF EXISTS main.{_quote_identifier(name)}")
     for suffix in ("config", "content", "data", "docsize", "idx"):
-        conn.execute(f"DROP TABLE IF EXISTS {_quote_identifier(f'search_documents_fts_{suffix}')}")
+        conn.execute(f"DROP TABLE IF EXISTS main.{_quote_identifier(f'search_documents_fts_{suffix}')}")
+    for name in (
+        "palimpsest_text",
+        "palimpsest_links",
+        "palimpsest_tags",
+        "palimpsest_connections",
+        "palimpsest_events",
+        "palimpsest_exports",
+        "palimpsest_checks",
+        "v_palimpsest_join_map",
+        "v_palimpsest_connections_readable",
+        "v_newspaper_ready_palimpsest",
+        "v_palimpsest_export_gate",
+        "v_items_join_map",
+        "v_item_relations_readable",
+        "v_newspaper_ready_items",
+        "v_export_gate",
+    ):
+        conn.execute(f"DROP VIEW IF EXISTS main.{_quote_identifier(name)}")
+
+
+def _prepare_runtime_tables(conn: sqlite3.Connection) -> None:
+    cfg = gate_source()
+    _create_schema(conn)
+    conn.execute("DELETE FROM meta")
+    conn.execute("DELETE FROM lanes")
+    conn.execute("DELETE FROM payloads")
+    conn.execute("DELETE FROM code_metrics")
+    _insert_meta(conn, cfg)
+    _insert_lanes(conn, cfg)
+    _insert_payloads(conn, cfg)
+    _insert_code_metrics(conn)
 
 
 def _insert_meta(conn: sqlite3.Connection, cfg: dict[str, Any]) -> None:
@@ -776,7 +714,7 @@ def _insert_meta(conn: sqlite3.Connection, cfg: dict[str, Any]) -> None:
         "schema_version": SCHEMA_VERSION,
         "lane_schema_version": LANE_SCHEMA_VERSION,
         "node_type": str(cfg.get("node_type") or NODE_TYPE),
-        "node_id": str(cfg.get("node_id") or NODE_ID),
+        "node_id": node_id_value(cfg),
         "privacy_default": str(cfg.get("privacy_default") or PRIVACY_DEFAULT),
         "ports_json": json.dumps(cfg.get("ports", {}), sort_keys=True),
         "enabled_surfaces_json": json.dumps(cfg.get("enabled_suite_items", []), sort_keys=True),
@@ -979,6 +917,461 @@ def _insert_canonical_items(conn: sqlite3.Connection) -> None:
         _insert_canonical_checks_from_audit(conn, dict(row))
 
 
+def _insert_additional_palimpsest_items(conn: sqlite3.Connection) -> None:
+    _insert_pratikr_maps(conn)
+    _insert_pratikr_charts(conn)
+    _insert_pratikr_youtube(conn)
+    _insert_pratikr_articles(conn)
+    _insert_pratikr_public_feed_articles(conn)
+    _insert_public_tweet_annotation_facts(conn)
+    _insert_meeting_raw_ledger_items(conn)
+    _insert_switchboard_markdown_task_sections(conn)
+
+
+def _insert_external_item(
+    conn: sqlite3.Connection,
+    *,
+    item_type: str,
+    source_name: str,
+    source_table: str,
+    source_id: str,
+    source_path: Path | str,
+    title: str,
+    summary: str,
+    body: str,
+    happened_at: str = "",
+    captured_at: str = "",
+    privacy_level: str = "private",
+    tags: list[Any] | None = None,
+    links: list[tuple[str, str, str, int, int]] | None = None,
+    metadata: dict[str, Any] | None = None,
+    export_state: str = "blocked",
+    export_reason: str = "Not curated for public website receiver",
+    checks: list[tuple[str, str, str]] | None = None,
+) -> str:
+    source_id = str(source_id or "").strip()
+    title = str(title or "").strip()
+    if not source_id or not title:
+        return ""
+    item_id = _stable_item_id(item_type, source_name, source_table, source_id)
+    metadata = metadata if isinstance(metadata, dict) else {}
+    clean_tags = sorted({str(tag).strip() for tag in (tags or []) if str(tag or "").strip()})
+    source_path_text = _relative(Path(source_path)) if isinstance(source_path, Path) else str(source_path or "")
+    content = {
+        "source_name": source_name,
+        "source_table": source_table,
+        "source_id": source_id,
+        "title": title,
+        "summary": summary,
+        "body": body,
+        "metadata": metadata,
+        "tags": clean_tags,
+    }
+    _insert_item_core(
+        conn,
+        {
+            "item_id": item_id,
+            "item_type": item_type,
+            "item_title": title[:240],
+            "item_summary": str(summary or "")[:1000],
+            "item_status": "active",
+            "source_name": source_name,
+            "source_table": source_table,
+            "source_id": source_id,
+            "source_path": source_path_text,
+            "happened_at": happened_at,
+            "captured_at": captured_at or happened_at,
+            "privacy_level": privacy_level,
+            "node_id": node_id_value(),
+            "content_hash": _content_hash(content),
+            "metadata_json": json.dumps(metadata, sort_keys=True, default=str),
+        },
+    )
+    text_policy = "public_summary" if privacy_level == "public_safe" else "private_summary"
+    _insert_item_text(conn, item_id, title, str(summary or ""), str(body or summary or title), text_policy, clean_tags)
+    _insert_item_links(conn, item_id, links or [])
+    _insert_item_tags(conn, item_id, clean_tags, source_name=source_name)
+    _insert_item_event(conn, item_id, "captured", happened_at or captured_at or datetime.now(UTC).isoformat(), f"Materialized from {source_table}")
+    _insert_item_export(conn, item_id, "private_search", "private_only", "Private Suite search item")
+    _insert_item_export(conn, item_id, "pratikr", export_state, export_reason)
+    for check_name, check_state, check_note in checks or []:
+        _insert_item_check(conn, item_id, check_name, check_state, check_note)
+    if not checks:
+        _insert_item_check(conn, item_id, "source_present", "pass", f"Imported from {source_table}")
+    return item_id
+
+
+def _insert_pratikr_maps(conn: sqlite3.Connection) -> None:
+    path = PRATIKR_PUBLIC_DATA_ROOT / "maps-annotations.json"
+    payload = load_json(path, {})
+    items = payload.get("items", []) if isinstance(payload, dict) else []
+    safety = _cleanliness_flags_by_type().get("maps", {})
+    for index, item in enumerate(items):
+        if not isinstance(item, dict):
+            continue
+        source_id = _clean_text(item.get("id")) or f"map-{index + 1:03d}"
+        public_src = _clean_text(item.get("publicSrc"))
+        flags = safety.get(source_id, {})
+        flag_values = _json_list(flags.get("flags") or [])
+        title = _clean_text(item.get("title")) or f"Map visual reference {index + 1}"
+        summary = _clean_text(item.get("subject")) or _clean_text(item.get("notes")) or "Collected map signal."
+        body_parts = [
+            summary,
+            _clean_text(item.get("inferredPlace")),
+            _clean_text(item.get("mapForm")),
+            " ".join(_json_list(item.get("visibleText") or [])),
+            _clean_text(item.get("notes")),
+        ]
+        tags = [
+            *(_json_list(item.get("tags") or [])),
+            *(_json_list(item.get("collectionTags") or [])),
+            _clean_text(item.get("inferredPlace")),
+            _clean_text(item.get("mapForm")),
+            _clean_text(item.get("subject")),
+            *flag_values,
+        ]
+        export_state, export_reason = _export_state_from_flags(flag_values, public_src)
+        checks = [
+            ("annotation_quality", "pass" if _float_value(item.get("annotationConfidence")) >= 0.55 else "warn", "Map annotation confidence recorded"),
+            ("export_safety", "warn" if flag_values else "pass", _clean_text(flags.get("reason")) or "Public map asset metadata imported"),
+        ]
+        _insert_external_item(
+            conn,
+            item_type="map",
+            source_name="pratikr_public_data",
+            source_table="maps-annotations.json",
+            source_id=source_id,
+            source_path=path,
+            title=title,
+            summary=summary,
+            body=" · ".join(part for part in body_parts if part),
+            happened_at=_date_from_slug(_clean_text(item.get("filename")) or public_src),
+            privacy_level="internal",
+            tags=tags,
+            links=[
+                ("source", "Source data", _relative(path), 1, 1),
+                ("public_asset", "Public asset", public_src, 1, 0),
+            ],
+            metadata={**item, "safety": flags},
+            export_state=export_state,
+            export_reason=export_reason,
+            checks=checks,
+        )
+
+
+def _insert_pratikr_charts(conn: sqlite3.Connection) -> None:
+    path = PRATIKR_PUBLIC_DATA_ROOT / "charts-annotations.json"
+    payload = load_json(path, {})
+    items = payload.get("items", []) if isinstance(payload, dict) else []
+    safety = _cleanliness_flags_by_type().get("charts", {})
+    for index, item in enumerate(items):
+        if not isinstance(item, dict):
+            continue
+        source_id = _clean_text(item.get("id")) or f"chart-{index + 1:03d}"
+        public_src = _clean_text(item.get("publicSrc"))
+        raw_flags = _json_list(item.get("safetyFlags") or [])
+        report_flags = _json_list((safety.get(source_id) or {}).get("flags") or [])
+        flag_values = sorted({flag for flag in [*raw_flags, *report_flags] if flag and flag != "none"})
+        title = _clean_text(item.get("title")) or _clean_text(item.get("fileName")) or f"Chart visual reference {index + 1}"
+        summary = _clean_text(item.get("summary")) or "Collected chart signal."
+        happened_at = _clean_text(item.get("capturedAt")) or _date_from_slug(_clean_text(item.get("fileName")) or public_src)
+        export_state, export_reason = _export_state_from_flags(flag_values, public_src)
+        checks = [
+            ("annotation_quality", "pass" if _float_value(item.get("confidence")) >= 0.55 else "warn", "Chart annotation confidence recorded"),
+            ("export_safety", "warn" if flag_values else "pass", _clean_text((safety.get(source_id) or {}).get("reason")) or "Public chart asset metadata imported"),
+        ]
+        _insert_external_item(
+            conn,
+            item_type="chart",
+            source_name="pratikr_public_data",
+            source_table="charts-annotations.json",
+            source_id=source_id,
+            source_path=path,
+            title=title,
+            summary=summary,
+            body=" · ".join(
+                part
+                for part in (
+                    summary,
+                    _clean_text(item.get("chartType")),
+                    _clean_text(item.get("domain")),
+                    _clean_text(item.get("signalType")),
+                )
+                if part
+            ),
+            happened_at=happened_at,
+            privacy_level="internal",
+            tags=[
+                *(_json_list(item.get("tags") or [])),
+                _clean_text(item.get("chartType")),
+                _clean_text(item.get("domain")),
+                _clean_text(item.get("signalType")),
+                *flag_values,
+            ],
+            links=[
+                ("source", "Source data", _relative(path), 1, 1),
+                ("public_asset", "Public asset", public_src, 1, 0),
+            ],
+            metadata={**item, "safety": safety.get(source_id, {})},
+            export_state=export_state,
+            export_reason=export_reason,
+            checks=checks,
+        )
+
+
+def _insert_pratikr_youtube(conn: sqlite3.Connection) -> None:
+    path = PRATIKR_PUBLIC_DATA_ROOT / "youtube-videos.json"
+    payload = load_json(path, {})
+    items = payload.get("items", []) if isinstance(payload, dict) else []
+    for index, item in enumerate(items):
+        if not isinstance(item, dict):
+            continue
+        source_id = _clean_text(item.get("id")) or f"youtube-{index + 1:03d}"
+        url = _clean_text(item.get("url"))
+        embed_url = _clean_text(item.get("embedUrl"))
+        thumbnail_url = _clean_text(item.get("thumbnailUrl"))
+        title = _clean_text(item.get("title")) or f"YouTube video {index + 1}"
+        summary = _clean_text(item.get("annotation")) or "YouTube video metadata."
+        _insert_external_item(
+            conn,
+            item_type="youtube",
+            source_name="pratikr_public_data",
+            source_table="youtube-videos.json",
+            source_id=source_id,
+            source_path=path,
+            title=title,
+            summary=summary,
+            body=summary,
+            happened_at=_date_from_public_text(_clean_text(item.get("publishedText"))),
+            privacy_level="public_safe",
+            tags=["youtube", "video"],
+            links=[
+                ("source", "Source data", _relative(path), 1, 1),
+                ("external_url", "YouTube", url, 1, 0),
+                ("embed", "Embed", embed_url, 1, 0),
+                ("thumbnail", "Thumbnail", thumbnail_url, 1, 0),
+            ],
+            metadata=item,
+            export_state="already_exported",
+            export_reason="Public PratikR YouTube metadata source",
+            checks=[("export_safety", "pass", "Public YouTube metadata imported")],
+        )
+
+
+def _insert_pratikr_articles(conn: sqlite3.Connection) -> None:
+    for index, item in enumerate(_parse_pratikr_articles()):
+        source_id = _clean_text(item.get("url")) or _clean_text(item.get("title")) or f"article-{index + 1:03d}"
+        title = _clean_text(item.get("title")) or f"Article {index + 1}"
+        summary = _clean_text(item.get("excerpt")) or "Article metadata."
+        _insert_external_item(
+            conn,
+            item_type="article",
+            source_name="pratikr_public_data",
+            source_table="articles.ts",
+            source_id=source_id,
+            source_path=PRATIKR_ARTICLES_PATH,
+            title=title,
+            summary=summary,
+            body=summary,
+            happened_at=_clean_text(item.get("date")),
+            privacy_level="public_safe",
+            tags=["article", _clean_text(item.get("topic"))],
+            links=[
+                ("source", "Source data", _relative(PRATIKR_ARTICLES_PATH), 1, 1),
+                ("external_url", "Article URL", _clean_text(item.get("url")), 1, 0),
+            ],
+            metadata=item,
+            export_state="already_exported",
+            export_reason="Public PratikR article card source",
+            checks=[("export_safety", "pass", "Public article metadata imported")],
+        )
+
+
+def _insert_pratikr_public_feed_articles(conn: sqlite3.Connection) -> None:
+    path = PRATIKR_PUBLIC_DATA_ROOT / "public-suite-feed.json"
+    payload = load_json(path, {})
+    if not isinstance(payload, dict):
+        return
+    section_specs = {
+        "timeline": ("date", ("publicSummary", "displayDetail", "lane")),
+        "education": ("year", ("publicSummary", "institution", "privacyBoundary")),
+        "proofItems": ("year", ("publicSummary", "issuer", "redactionNote")),
+        "resumeHighlights": ("year", ("detail", "kind")),
+        "lifeTracks": ("", ("summary", "label", "status")),
+        "suiteLanes": ("", ("publicSummary", "role", "state", "privacyBoundary")),
+        "projects": ("date", ("summary", "tools", "sourceStatus")),
+    }
+    for section, (date_key, summary_keys) in section_specs.items():
+        rows = payload.get(section, [])
+        if not isinstance(rows, list):
+            continue
+        for index, item in enumerate(rows):
+            if not isinstance(item, dict):
+                continue
+            source_id = f"{section}:{_clean_text(item.get('id')) or index + 1}"
+            title = _clean_text(item.get("title") or item.get("name")) or source_id
+            summary = " · ".join(_clean_text(item.get(key)) for key in summary_keys if _clean_text(item.get(key)))
+            happened_at = _clean_text(item.get(date_key)) if date_key else ""
+            if re.fullmatch(r"\d{4}", happened_at):
+                happened_at = f"{happened_at}-01-01"
+            elif "–" in happened_at or "-" in happened_at and not re.match(r"\d{4}-\d{2}-\d{2}$", happened_at):
+                happened_at = _date_from_slug(happened_at)
+            href = _clean_text(item.get("href") or item.get("imageHref"))
+            _insert_external_item(
+                conn,
+                item_type="article",
+                source_name="pratikr_public_data",
+                source_table="public-suite-feed.json",
+                source_id=source_id,
+                source_path=path,
+                title=title,
+                summary=summary or "Public Suite feed item.",
+                body=summary or title,
+                happened_at=happened_at,
+                privacy_level="public_safe",
+                tags=["public-suite-feed", section, _clean_text(item.get("lane") or item.get("track") or item.get("kind"))],
+                links=[
+                    ("source", "Source data", _relative(path), 1, 1),
+                    ("public_asset", "Public asset", href, 1, 0),
+                ],
+                metadata={"section": section, **item},
+                export_state="already_exported",
+                export_reason="Public PratikR suite feed source",
+                checks=[("export_safety", "pass", "Public Suite feed metadata imported")],
+            )
+
+
+def _insert_public_tweet_annotation_facts(conn: sqlite3.Connection) -> None:
+    timeline_path = PRATIKR_PUBLIC_DATA_ROOT / "tweets-timeline.json"
+    annotations_path = PRATIKR_PUBLIC_DATA_ROOT / "tweets-annotations.json"
+    timeline_payload = load_json(timeline_path, {})
+    annotations_payload = load_json(annotations_path, {})
+    timeline_items = timeline_payload.get("items", []) if isinstance(timeline_payload, dict) else []
+    annotation_items = annotations_payload.get("items", []) if isinstance(annotations_payload, dict) else []
+    status_ids = {
+        str(item.get("id") or ""): _status_id_from_url(str(item.get("url") or ""))
+        for item in timeline_items
+        if isinstance(item, dict)
+    }
+    safety = _cleanliness_flags_by_type().get("tweets", {})
+    for item in annotation_items:
+        if not isinstance(item, dict):
+            continue
+        public_id = str(item.get("id") or "")
+        status_id = status_ids.get(public_id)
+        if not status_id:
+            continue
+        item_id = _stable_item_id("tweet", status_id)
+        exists = conn.execute("SELECT 1 FROM palimpsest WHERE palimpsest_id = ? AND kind = 'tweet'", (item_id,)).fetchone()
+        if not exists:
+            continue
+        tags = [
+            _clean_text(item.get("primaryTopic")),
+            _clean_text(item.get("signalType")),
+            *(_json_list(item.get("systems") or [])),
+            *(_json_list(item.get("keywords") or [])),
+        ]
+        flag_row = safety.get(public_id, {})
+        flag_values = _json_list(flag_row.get("flags") or [])
+        for tag in [*tags, *flag_values]:
+            if tag:
+                _insert_item_tag(conn, item_id, "tag", tag, "pratikr_public_data")
+        annotation = _clean_text(item.get("annotation"))
+        if annotation:
+            _insert_item_tag(conn, item_id, "public_annotation", annotation, "pratikr_public_data")
+        if flag_values:
+            _insert_item_check(conn, item_id, "public_safety_annotation", "warn", _clean_text(flag_row.get("reason")) or ", ".join(flag_values))
+        _insert_item_event(conn, item_id, "public_annotation_imported", _source_mtime_iso(annotations_path), "PratikR public tweet annotation attached to existing X row")
+
+
+def _insert_meeting_raw_ledger_items(conn: sqlite3.Connection) -> None:
+    for row in _iter_jsonl(MEETING_RAW_ARCHIVE_LEDGER):
+        meeting_id = _clean_text(row.get("meeting_id"))
+        if not meeting_id:
+            continue
+        happened_at = _clean_text(row.get("archived_at_local")) or _date_from_slug(meeting_id)
+        _insert_external_item(
+            conn,
+            item_type="meeting",
+            source_name="meeting_raw_ledger",
+            source_table="raw_archive_ledger.jsonl",
+            source_id=f"{meeting_id}:archive",
+            source_path=MEETING_RAW_ARCHIVE_LEDGER,
+            title=f"{meeting_id} raw archive",
+            summary=f"{_clean_text(row.get('status')) or 'archived'} · raw source retained by local archive policy",
+            body=json.dumps(_meeting_ledger_public_fields(row), sort_keys=True, default=str),
+            happened_at=happened_at,
+            captured_at=happened_at,
+            privacy_level="private",
+            tags=["meeting", "raw_archive", _clean_text(row.get("status"))],
+            links=[
+                ("source", "Source data", _relative(MEETING_RAW_ARCHIVE_LEDGER), 1, 1),
+                ("manifest", "Manifest", _clean_text(row.get("manifest")), 1, 1),
+                ("meeting_dir", "Meeting directory", _clean_text(row.get("meeting_dir")), 1, 1),
+                ("archive_path", "Archive path", _clean_text(row.get("archive_path")), 1, 1),
+            ],
+            metadata=_meeting_ledger_public_fields(row),
+            export_state="blocked",
+            export_reason="Meeting raw archive rows stay local",
+            checks=[("raw_media_policy", "pass", "Raw video path is linked as private local evidence only")],
+        )
+    for row in _iter_jsonl(MEETING_RAW_DELETION_LEDGER):
+        meeting_id = _clean_text(row.get("meeting_id"))
+        if not meeting_id:
+            continue
+        happened_at = _clean_text(row.get("deleted_at_utc") or row.get("requested_at_utc")) or _date_from_slug(meeting_id)
+        _insert_external_item(
+            conn,
+            item_type="meeting",
+            source_name="meeting_raw_ledger",
+            source_table="raw_deletion_ledger.jsonl",
+            source_id=f"{meeting_id}:deletion",
+            source_path=MEETING_RAW_DELETION_LEDGER,
+            title=f"{meeting_id} raw deletion",
+            summary=_clean_text(row.get("reason")) or f"{_clean_text(row.get('status')) or 'deleted'} raw source evidence",
+            body=json.dumps(_meeting_ledger_public_fields(row), sort_keys=True, default=str),
+            happened_at=happened_at,
+            captured_at=happened_at,
+            privacy_level="private",
+            tags=["meeting", "raw_deletion", _clean_text(row.get("status"))],
+            links=[
+                ("source", "Source data", _relative(MEETING_RAW_DELETION_LEDGER), 1, 1),
+                ("manifest", "Manifest", _clean_text(row.get("manifest")), 1, 1),
+                ("meeting_dir", "Meeting directory", _clean_text(row.get("meeting_dir")), 1, 1),
+            ],
+            metadata=_meeting_ledger_public_fields(row),
+            export_state="blocked",
+            export_reason="Meeting raw deletion rows stay local",
+            checks=[("raw_media_policy", "pass", "Deletion ledger imported as private metadata only")],
+        )
+
+
+def _insert_switchboard_markdown_task_sections(conn: sqlite3.Connection) -> None:
+    for index, row in enumerate(_switchboard_markdown_task_sections(SWITCHBOARD_TASKS_COMPLETED_MD)):
+        source_id = row.get("source_id") or f"tasks-completed:{index + 1}"
+        title = row.get("title") or "Switchboard task ledger section"
+        summary = row.get("summary") or "Switchboard task ledger section."
+        _insert_external_item(
+            conn,
+            item_type="task",
+            source_name="switchboard_task_ledger",
+            source_table="tasks-completed.md",
+            source_id=source_id,
+            source_path=SWITCHBOARD_TASKS_COMPLETED_MD,
+            title=title,
+            summary=summary,
+            body=row.get("body") or summary,
+            happened_at=row.get("timestamp") or "",
+            privacy_level="internal",
+            tags=row.get("tags") or [],
+            links=[("source", "Source data", _relative(SWITCHBOARD_TASKS_COMPLETED_MD), 1, 1)],
+            metadata=row,
+            export_state="blocked",
+            export_reason="Switchboard task ledger rows are not public website exports by default",
+            checks=[("task_ledger_shape", "pass", "Imported top-level task section; Bric entries stayed control evidence")],
+        )
+
+
 def _insert_canonical_from_search_document(conn: sqlite3.Connection, row: dict[str, Any]) -> None:
     item_id = _canonical_item_id_from_search_doc(row)
     item_type = _canonical_item_type_from_search_doc(row)
@@ -1005,8 +1398,20 @@ def _insert_canonical_from_search_document(conn: sqlite3.Connection, row: dict[s
             "happened_at": happened_at,
             "captured_at": str(metadata.get("collected_at") or row.get("event_at") or row.get("event_date") or ""),
             "privacy_level": privacy_level,
-            "node_id": NODE_ID,
+            "node_id": node_id_value(),
             "content_hash": _content_hash(row),
+            "metadata_json": json.dumps(
+                {
+                    **metadata,
+                    "root_key": row.get("root_key") or "",
+                    "lane_key": row.get("lane_key") or "",
+                    "stream": row.get("stream") or "",
+                    "kind": row.get("kind") or "",
+                    "media_refs": _json_payload(row.get("media_refs_json"), []),
+                    "held_fields": _json_payload(row.get("held_fields_json"), []),
+                },
+                sort_keys=True,
+            ),
         },
     )
     _insert_item_text(conn, item_id, row["title"], summary, body_text, _text_policy_for_row(row, body_text), tags)
@@ -1064,7 +1469,7 @@ def _insert_canonical_from_task_ledger(conn: sqlite3.Connection, row: dict[str, 
             "happened_at": timestamp,
             "captured_at": timestamp,
             "privacy_level": "internal",
-            "node_id": NODE_ID,
+            "node_id": node_id_value(),
             "content_hash": _content_hash(row),
         },
     )
@@ -1103,11 +1508,11 @@ def _insert_canonical_checks_from_audit(conn: sqlite3.Connection, row: dict[str,
             "source_name": "searchability_audit",
             "source_table": "searchability_audit",
             "source_id": f"{row['root_key']}:{row['lane_key']}",
-            "source_path": "runtime/suite-v1.sqlite3",
+            "source_path": storage_path_string(),
             "happened_at": "",
             "captured_at": "",
             "privacy_level": "internal",
-            "node_id": NODE_ID,
+            "node_id": node_id_value(),
             "content_hash": _content_hash(row),
         },
     )
@@ -1135,30 +1540,44 @@ def _insert_canonical_checks_from_audit(conn: sqlite3.Connection, row: dict[str,
 
 
 def _insert_item_core(conn: sqlite3.Connection, row: dict[str, Any]) -> None:
+    taxonomy = PALIMPSEST_KIND_CONFIG.get(str(row.get("item_type") or ""), {})
+    row = {
+        **row,
+        "category": row.get("category") or taxonomy.get("category", ""),
+        "subcategory": row.get("subcategory") or taxonomy.get("subcategory", ""),
+        "feature_key": row.get("feature_key") or taxonomy.get("feature_key", ""),
+        "tool_key": row.get("tool_key") or taxonomy.get("tool_key", ""),
+        "metadata_json": row.get("metadata_json") or "{}",
+    }
     conn.execute(
         """
-        INSERT INTO items(
-            item_id,item_type,item_title,item_summary,item_status,source_name,source_table,source_id,
-            source_path,happened_at,captured_at,privacy_level,node_id,content_hash
+        INSERT INTO palimpsest(
+            palimpsest_id,kind,category,subcategory,feature_key,tool_key,title,summary,status,source_system,source_table,source_record_id,
+            source_path,happened_at,captured_at,privacy_level,node_id,content_hash,metadata_json
         )
         VALUES(
-            :item_id,:item_type,:item_title,:item_summary,:item_status,:source_name,:source_table,:source_id,
-            :source_path,:happened_at,:captured_at,:privacy_level,:node_id,:content_hash
+            :item_id,:item_type,:category,:subcategory,:feature_key,:tool_key,:item_title,:item_summary,:item_status,:source_name,:source_table,:source_id,
+            :source_path,:happened_at,:captured_at,:privacy_level,:node_id,:content_hash,:metadata_json
         )
-        ON CONFLICT(item_id) DO UPDATE SET
-            item_type=excluded.item_type,
-            item_title=excluded.item_title,
-            item_summary=excluded.item_summary,
-            item_status=excluded.item_status,
-            source_name=excluded.source_name,
+        ON CONFLICT(palimpsest_id) DO UPDATE SET
+            kind=excluded.kind,
+            category=excluded.category,
+            subcategory=excluded.subcategory,
+            feature_key=excluded.feature_key,
+            tool_key=excluded.tool_key,
+            title=excluded.title,
+            summary=excluded.summary,
+            status=excluded.status,
+            source_system=excluded.source_system,
             source_table=excluded.source_table,
-            source_id=excluded.source_id,
+            source_record_id=excluded.source_record_id,
             source_path=excluded.source_path,
             happened_at=excluded.happened_at,
             captured_at=excluded.captured_at,
             privacy_level=excluded.privacy_level,
             node_id=excluded.node_id,
             content_hash=excluded.content_hash,
+            metadata_json=excluded.metadata_json,
             updated_at=CURRENT_TIMESTAMP
         """,
         row,
@@ -1176,22 +1595,22 @@ def _insert_item_text(
 ) -> None:
     clean_body = " ".join(str(body_text or "").split())[:8000]
     body_preview = _plain_snippet(clean_body or summary, "", 320)
-    search_text = " ".join(part for part in (title, summary, clean_body) if part)[:12000]
+    tag_text = " ".join(str(tag) for tag in tags if str(tag or "").strip())
+    search_text = " ".join(part for part in (title, summary, clean_body, tag_text) if part)[:12000]
     word_count = len(clean_body.split())
     conn.execute(
         """
-        INSERT INTO item_text(item_id,body_text,body_preview,search_text,text_policy,language,word_count)
-        VALUES(?,?,?,?,?,?,?)
-        ON CONFLICT(item_id) DO UPDATE SET
-            body_text=excluded.body_text,
-            body_preview=excluded.body_preview,
-            search_text=excluded.search_text,
-            text_policy=excluded.text_policy,
-            language=excluded.language,
-            word_count=excluded.word_count,
+        UPDATE palimpsest
+        SET body_text = ?,
+            body_preview = ?,
+            search_text = ?,
+            text_policy = ?,
+            language = ?,
+            word_count = ?,
             updated_at=CURRENT_TIMESTAMP
+        WHERE palimpsest_id = ?
         """,
-        (item_id, clean_body, body_preview, search_text, text_policy, "en", word_count),
+        (clean_body, body_preview, search_text, text_policy, "en", word_count, item_id),
     )
 
 
@@ -1200,12 +1619,19 @@ def _insert_item_links(conn: sqlite3.Connection, item_id: str, links: list[tuple
         target = str(target or "").strip()
         if not target:
             continue
-        conn.execute(
-            """
-            INSERT OR IGNORE INTO item_links(link_id,item_id,link_kind,label,target,is_openable,is_private)
-            VALUES(?,?,?,?,?,?,?)
-            """,
-            (_stable_item_id("link", item_id, link_kind, target), item_id, link_kind, label, target, is_openable, is_private),
+        _upsert_palimpsest_json_entry(
+            conn,
+            item_id,
+            "links_json",
+            {
+                "link_id": _stable_item_id("link", item_id, link_kind, target),
+                "link_kind": link_kind,
+                "label": label,
+                "target": target,
+                "is_openable": int(is_openable),
+                "is_private": int(is_private),
+            },
+            ("link_kind", "target"),
         )
 
 
@@ -1218,43 +1644,247 @@ def _insert_item_tags(conn: sqlite3.Connection, item_id: str, tags: Any, *, sour
 
 
 def _insert_item_tag(conn: sqlite3.Connection, item_id: str, tag_key: str, tag_value: str, source_name: str) -> None:
-    conn.execute(
-        """
-        INSERT OR IGNORE INTO item_tags(item_id,tag_key,tag_value,source_name)
-        VALUES(?,?,?,?)
-        """,
-        (item_id, tag_key[:80], tag_value[:240], source_name[:120]),
+    _upsert_palimpsest_json_entry(
+        conn,
+        item_id,
+        "tags_json",
+        {
+            "tag_key": tag_key[:80],
+            "tag_value": tag_value[:240],
+            "tag_version": "v1",
+            "source_system": source_name[:120],
+        },
+        ("tag_key", "tag_value", "tag_version"),
     )
 
 
 def _insert_item_event(conn: sqlite3.Connection, item_id: str, event_type: str, event_at: str, event_note: str) -> None:
-    conn.execute(
-        """
-        INSERT OR IGNORE INTO item_events(event_id,item_id,event_type,event_at,event_note,actor,node_id)
-        VALUES(?,?,?,?,?,?,?)
-        """,
-        (_stable_item_id("event", item_id, event_type, event_at), item_id, event_type, event_at, event_note, "system", NODE_ID),
+    _upsert_palimpsest_json_entry(
+        conn,
+        item_id,
+        "events_json",
+        {
+            "event_id": _stable_item_id("event", item_id, event_type, event_at),
+            "event_type": event_type,
+            "event_at": event_at,
+            "event_note": event_note,
+            "actor": "system",
+            "node_id": node_id_value(),
+        },
+        ("event_id",),
     )
 
 
 def _insert_item_export(conn: sqlite3.Connection, item_id: str, target_name: str, export_state: str, export_reason: str) -> None:
-    conn.execute(
-        """
-        INSERT OR IGNORE INTO item_exports(export_id,item_id,target_name,export_state,export_reason,exported_payload_json)
-        VALUES(?,?,?,?,?,?)
-        """,
-        (_stable_item_id("export", item_id, target_name), item_id, target_name, export_state, export_reason, "{}"),
+    _upsert_palimpsest_json_entry(
+        conn,
+        item_id,
+        "exports_json",
+        {
+            "export_id": _stable_item_id("export", item_id, target_name),
+            "target_name": target_name,
+            "export_state": export_state,
+            "export_reason": export_reason,
+            "exported_payload_json": "{}",
+            "exported_at": "",
+            "reviewed_by": "",
+        },
+        ("target_name",),
     )
 
 
 def _insert_item_check(conn: sqlite3.Connection, item_id: str, check_name: str, check_state: str, check_note: str) -> None:
+    _upsert_palimpsest_json_entry(
+        conn,
+        item_id,
+        "checks_json",
+        {
+            "check_name": check_name,
+            "check_state": check_state,
+            "check_note": check_note,
+            "checked_at": datetime.now(UTC).isoformat(),
+        },
+        ("check_name",),
+    )
+
+
+_PALIMPSEST_JSON_ARRAY_COLUMNS = frozenset(
+    {
+        "links_json",
+        "tags_json",
+        "connections_json",
+        "events_json",
+        "exports_json",
+        "checks_json",
+    }
+)
+
+
+def _palimpsest_json_array(conn: sqlite3.Connection, item_id: str, column: str) -> list[dict[str, Any]]:
+    if column not in _PALIMPSEST_JSON_ARRAY_COLUMNS:
+        raise ValueError(f"unsupported Palimpsest JSON column: {column}")
+    if PALIMPSEST_JSON_CACHE_ACTIVE:
+        cached = PALIMPSEST_JSON_CACHE.setdefault(item_id, {})
+        if column in cached:
+            return [dict(item) for item in cached[column]]
+    row = conn.execute(f"SELECT {column} FROM palimpsest WHERE palimpsest_id = ?", (item_id,)).fetchone()
+    if not row:
+        return []
+    try:
+        payload = json.loads(str(row[0] or "[]"))
+    except json.JSONDecodeError:
+        return []
+    return [item for item in payload if isinstance(item, dict)] if isinstance(payload, list) else []
+
+
+def _write_palimpsest_json_array(conn: sqlite3.Connection, item_id: str, column: str, rows: list[dict[str, Any]]) -> None:
+    if column not in _PALIMPSEST_JSON_ARRAY_COLUMNS:
+        raise ValueError(f"unsupported Palimpsest JSON column: {column}")
+    if PALIMPSEST_JSON_CACHE_ACTIVE:
+        PALIMPSEST_JSON_CACHE.setdefault(item_id, {})[column] = [dict(item) for item in rows]
+        return
     conn.execute(
         """
-        INSERT OR REPLACE INTO item_checks(item_id,check_name,check_state,check_note)
-        VALUES(?,?,?,?)
+        UPDATE palimpsest
+        SET """ + column + """ = ?,
+            updated_at = CURRENT_TIMESTAMP
+        WHERE palimpsest_id = ?
         """,
-        (item_id, check_name, check_state, check_note),
+        (json.dumps(rows, sort_keys=True), item_id),
     )
+
+
+def _upsert_palimpsest_json_entry(
+    conn: sqlite3.Connection,
+    item_id: str,
+    column: str,
+    entry: dict[str, Any],
+    key_fields: tuple[str, ...],
+) -> None:
+    rows = _palimpsest_json_array(conn, item_id, column)
+    entry = {key: value for key, value in entry.items() if value is not None}
+    entry.setdefault("created_at", datetime.now(UTC).isoformat())
+    for index, existing in enumerate(rows):
+        if all(str(existing.get(key, "")) == str(entry.get(key, "")) for key in key_fields):
+            merged = {**existing, **entry}
+            rows[index] = merged
+            break
+    else:
+        rows.append(entry)
+    _write_palimpsest_json_array(conn, item_id, column, rows)
+
+
+def _start_palimpsest_json_cache() -> None:
+    global PALIMPSEST_JSON_CACHE_ACTIVE
+    PALIMPSEST_JSON_CACHE.clear()
+    PALIMPSEST_JSON_CACHE_ACTIVE = True
+
+
+def _flush_palimpsest_json_cache(conn: sqlite3.Connection) -> None:
+    global PALIMPSEST_JSON_CACHE_ACTIVE
+    for item_id, columns in PALIMPSEST_JSON_CACHE.items():
+        for column, rows in columns.items():
+            if column not in _PALIMPSEST_JSON_ARRAY_COLUMNS:
+                continue
+            conn.execute(
+                """
+                UPDATE palimpsest
+                SET """ + column + """ = ?,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE palimpsest_id = ?
+                """,
+                (json.dumps(rows, sort_keys=True), item_id),
+            )
+    PALIMPSEST_JSON_CACHE.clear()
+    PALIMPSEST_JSON_CACHE_ACTIVE = False
+
+
+CHILD_TABLE_KIND_MAP = {
+    "x": {"tweet"},
+    "meetings": {"meeting"},
+    "switchboard": {"task"},
+    "agentops": {"agentops_note"},
+    "maps": {"map"},
+    "charts": {"chart"},
+    "aichats": {"agent_session"},
+    "articles": {"article", "timeline_day", "readiness_note"},
+    "youtube": {"youtube"},
+}
+
+
+def _sync_child_tables_from_palimpsest(conn: sqlite3.Connection) -> None:
+    for table in CHILD_TABLE_NAMES:
+        conn.execute(f"DELETE FROM {_quote_identifier(table)}")
+    rows = conn.execute(
+        """
+        SELECT palimpsest_id, kind, title, summary, source_system, source_record_id,
+               source_path, happened_at, captured_at, privacy_level, metadata_json
+        FROM palimpsest
+        WHERE status = 'active'
+        ORDER BY happened_at, palimpsest_id
+        """
+    ).fetchall()
+    for row in rows:
+        table = _child_table_for_palimpsest_row(row)
+        if not table:
+            continue
+        id_column = CHILD_TABLE_ID_COLUMNS[table]
+        table_sql = _quote_identifier(table)
+        id_sql = _quote_identifier(id_column)
+        conn.execute(
+            f"""
+            INSERT INTO {table_sql}(
+                {id_sql},palimpsest_id,kind,title,summary,source_system,source_record_id,
+                source_path,happened_at,captured_at,privacy_level,metadata_json
+            )
+            VALUES(
+                :child_id,:palimpsest_id,:kind,:title,:summary,:source_system,:source_record_id,
+                :source_path,:happened_at,:captured_at,:privacy_level,:metadata_json
+            )
+            ON CONFLICT({id_sql}) DO UPDATE SET
+                palimpsest_id=excluded.palimpsest_id,
+                kind=excluded.kind,
+                title=excluded.title,
+                summary=excluded.summary,
+                source_system=excluded.source_system,
+                source_record_id=excluded.source_record_id,
+                source_path=excluded.source_path,
+                happened_at=excluded.happened_at,
+                captured_at=excluded.captured_at,
+                privacy_level=excluded.privacy_level,
+                metadata_json=excluded.metadata_json,
+                updated_at=CURRENT_TIMESTAMP
+            """,
+            {
+                "child_id": _stable_item_id(table, row["palimpsest_id"]),
+                "palimpsest_id": row["palimpsest_id"],
+                "kind": str(row["kind"] or ""),
+                "title": str(row["title"] or table),
+                "summary": str(row["summary"] or ""),
+                "source_system": str(row["source_system"] or ""),
+                "source_record_id": str(row["source_record_id"] or ""),
+                "source_path": str(row["source_path"] or ""),
+                "happened_at": str(row["happened_at"] or ""),
+                "captured_at": str(row["captured_at"] or ""),
+                "privacy_level": str(row["privacy_level"] or "private"),
+                "metadata_json": row["metadata_json"] or "{}",
+            },
+        )
+
+
+def _child_table_for_palimpsest_row(row: sqlite3.Row) -> str:
+    kind = str(row["kind"] or "")
+    metadata = _json_payload(row["metadata_json"], {})
+    feature_key = str(metadata.get("feature_key") or "") if isinstance(metadata, dict) else ""
+    category = str(metadata.get("category") or "") if isinstance(metadata, dict) else ""
+    for table, kinds in CHILD_TABLE_KIND_MAP.items():
+        if kind in kinds:
+            return table
+    if feature_key in CHILD_TABLE_NAMES:
+        return feature_key
+    if category in CHILD_TABLE_NAMES:
+        return category
+    return ""
 
 
 def _stable_item_id(*parts: object) -> str:
@@ -1288,6 +1918,8 @@ def _canonical_item_type_from_search_doc(row: dict[str, Any]) -> str:
     root_key = str(row.get("root_key") or "")
     lane_key = str(row.get("lane_key") or "")
     kind = str(row.get("kind") or "")
+    if kind == "lane_metadata":
+        return "readiness_note"
     if root_key == "palimpsest" and lane_key == "x_scraper":
         return "tweet"
     if root_key == "palimpsest" and lane_key == "meeting_transcriber":
@@ -1298,8 +1930,6 @@ def _canonical_item_type_from_search_doc(row: dict[str, Any]) -> str:
         return "timeline_day"
     if root_key == "agent_ops":
         return "agentops_note"
-    if kind == "lane_metadata":
-        return "readiness_note"
     return kind.replace("_activity", "") or "item"
 
 
@@ -1466,7 +2096,7 @@ def _palimpsest_calendar_search_documents(conn: sqlite3.Connection) -> list[dict
                 summary=f"{total} indexed activities · {summary}",
                 status="calendar-ready metadata",
                 source_ref="timeline_activities",
-                source_path="runtime/suite-v1.sqlite3",
+                source_path=storage_path_string(),
                 source_record_id=f"calendar:{event_date}",
                 searchable_fields=["event_date", "stream_counts", "title", "summary", "status"],
                 held_fields=_default_held_fields("palimpsest", "dated_timeline"),
@@ -1773,6 +2403,212 @@ def _json_payload(value: Any, default: Any) -> Any:
         return default
 
 
+def _clean_text(value: Any) -> str:
+    return str(value or "").strip()
+
+
+def _float_value(value: Any) -> float:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _date_from_slug(value: str) -> str:
+    text = _clean_text(value)
+    if not text:
+        return ""
+    iso = _date_from_iso(text)
+    if iso:
+        return iso
+    compact = re.search(r"(?<!\d)(20\d{2})[-_]?([01]\d)[-_]?([0-3]\d)(?!\d)", text)
+    if compact:
+        year, month, day = compact.groups()
+        try:
+            return date(int(year), int(month), int(day)).isoformat()
+        except ValueError:
+            return ""
+    year = re.search(r"(?<!\d)(20\d{2})(?!\d)", text)
+    return f"{year.group(1)}-01-01" if year else ""
+
+
+def _date_from_public_text(value: str) -> str:
+    text = _clean_text(value)
+    if not text:
+        return ""
+    for fmt in ("%b %d, %Y", "%B %d, %Y"):
+        try:
+            return datetime.strptime(text, fmt).date().isoformat()
+        except ValueError:
+            continue
+    return _date_from_slug(text)
+
+
+def _source_mtime_iso(path: Path) -> str:
+    try:
+        return datetime.fromtimestamp(path.stat().st_mtime, UTC).isoformat()
+    except OSError:
+        return datetime.now(UTC).isoformat()
+
+
+def _status_id_from_url(value: str) -> str:
+    match = re.search(r"/status/(\d+)", value or "")
+    return match.group(1) if match else ""
+
+
+def _export_state_from_flags(flags: list[str], public_ref: str) -> tuple[str, str]:
+    clean_flags = [flag for flag in flags if flag and flag != "none"]
+    if clean_flags:
+        return ("review_needed", "Safety flags require review before public export: " + ", ".join(clean_flags[:6]))
+    if public_ref:
+        return ("already_exported", "Public asset metadata already exists in PratikR public data")
+    return ("blocked", "No public asset reference")
+
+
+def _cleanliness_flags_by_type() -> dict[str, dict[str, dict[str, Any]]]:
+    payload = load_json(PRATIKR_PUBLIC_DATA_ROOT / "cleanliness-report.json", {})
+    out: dict[str, dict[str, dict[str, Any]]] = {}
+    if not isinstance(payload, dict):
+        return out
+    rows = payload.get("flaggedItems", [])
+    if not isinstance(rows, list):
+        return out
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        data_type = _clean_text(row.get("dataType"))
+        item_id = _clean_text(row.get("id"))
+        if data_type and item_id:
+            out.setdefault(data_type, {})[item_id] = row
+    return out
+
+
+def _parse_pratikr_articles() -> list[dict[str, str]]:
+    try:
+        text = PRATIKR_ARTICLES_PATH.read_text(encoding="utf-8")
+    except OSError:
+        return []
+    match = re.search(r"export\s+const\s+ARTICLES\s*:\s*Article\[\]\s*=\s*\[(?P<body>.*?)\];", text, re.S)
+    if not match:
+        return []
+    rows: list[dict[str, str]] = []
+    for item_match in re.finditer(r"\{(?P<object>.*?)\}", match.group("body"), re.S):
+        block = item_match.group("object")
+        row: dict[str, str] = {}
+        for field in ("topic", "title", "date", "url", "excerpt"):
+            field_match = re.search(rf"{field}\s*:\s*\"(?P<value>(?:\\.|[^\"\\])*)\"", block, re.S)
+            if not field_match:
+                continue
+            try:
+                row[field] = json.loads(f"\"{field_match.group('value')}\"")
+            except json.JSONDecodeError:
+                row[field] = field_match.group("value")
+        if row.get("title") and row.get("url"):
+            rows.append(row)
+    return rows
+
+
+def _meeting_ledger_public_fields(row: dict[str, Any]) -> dict[str, Any]:
+    allowed = {
+        "meeting_id",
+        "schema",
+        "status",
+        "reason",
+        "archived_at_local",
+        "deleted_at_utc",
+        "requested_at_utc",
+        "permanent_delete",
+        "verified_absent",
+        "source_size_bytes",
+        "source_mtime_epoch",
+        "source_path",
+        "original_path",
+        "archive_path",
+        "manifest",
+        "meeting_dir",
+    }
+    out = {key: value for key, value in row.items() if key in allowed and value not in (None, "")}
+    validation = row.get("artifact_validation", {})
+    if isinstance(validation, dict):
+        out["artifact_validation"] = {
+            key: validation.get(key)
+            for key in (
+                "missing_required_artifacts",
+                "compressed_proxy_size_bytes",
+                "audio_wav_size_bytes",
+                "frame_count",
+                "row_count",
+                "selected_screenshots",
+                "missing_screenshots",
+                "validated_at_utc",
+            )
+            if validation.get(key) not in (None, "")
+        }
+    return out
+
+
+def _switchboard_markdown_task_sections(path: Path) -> list[dict[str, Any]]:
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return []
+    sections: list[dict[str, Any]] = []
+    current: dict[str, Any] | None = None
+    body: list[str] = []
+
+    def flush() -> None:
+        nonlocal current, body
+        if not current:
+            return
+        cleaned_body: list[str] = []
+        skip = False
+        for line in body:
+            stripped = line.strip()
+            if stripped in {"- Brick Entries:", "- Scope Entries:", "- Runtime:"}:
+                skip = True
+                continue
+            if skip and stripped.startswith("- ") and not stripped.startswith("- Tags:") and not stripped.startswith("- Summary:"):
+                continue
+            if skip and stripped and not stripped.startswith("- "):
+                skip = False
+            if not skip:
+                cleaned_body.append(line)
+        text = "\n".join(cleaned_body).strip()
+        current["body"] = text
+        current.setdefault("summary", _extract_markdown_field(cleaned_body, "Summary") or _plain_snippet(text, "", 180))
+        current.setdefault("tags", [part.strip() for part in _extract_markdown_field(cleaned_body, "Tags").split(",") if part.strip()])
+        sections.append(current)
+        current = None
+        body = []
+
+    for line in lines:
+        heading = re.match(r"^##\s+(?P<timestamp>[^|]+?)\s*\|\s*(?P<title>.+?)\s*$", line)
+        if heading:
+            flush()
+            timestamp = heading.group("timestamp").strip()
+            title = heading.group("title").strip()
+            current = {
+                "timestamp": timestamp,
+                "title": title,
+                "source_id": "tasks-completed:" + uuid.uuid5(uuid.NAMESPACE_URL, f"{path}:{timestamp}:{title}").hex,
+            }
+            body = []
+            continue
+        if current is not None:
+            body.append(line)
+    flush()
+    return sections
+
+
+def _extract_markdown_field(lines: list[str], field: str) -> str:
+    prefix = f"- {field}:"
+    for line in lines:
+        stripped = line.strip()
+        if stripped.startswith(prefix):
+            return stripped[len(prefix):].strip()
+    return ""
+
+
 def _default_held_fields(root_key: str, lane_key: str) -> list[str]:
     if root_key == "palimpsest":
         return {
@@ -1842,7 +2678,7 @@ def _lane_freshness(lane: dict[str, Any]) -> dict[str, Any]:
     files = lane.get("materialized_files", []) or []
     if not files:
         return freshness_for_path(GATE_PATH)
-    freshness_values = [freshness_for_path(ROOT / relative) for relative in files]
+    freshness_values = [freshness_for_path(ROOT / _render_suite_template(str(relative))) for relative in files]
     first = dict(freshness_values[0])
     statuses = {item.get("status") for item in freshness_values}
     if "missing" in statuses:
@@ -1876,6 +2712,7 @@ def db_connect() -> sqlite3.Connection:
     conn = sqlite3.connect(database_path(), timeout=30, factory=ClosingConnection)
     conn.execute("PRAGMA busy_timeout = 30000")
     conn.row_factory = sqlite3.Row
+    _prepare_runtime_tables(conn)
     return conn
 
 
@@ -1972,7 +2809,7 @@ def node_payload() -> dict[str, Any]:
         return {
             "schema_version": SCHEMA_VERSION,
             "node_type": m.get("node_type", NODE_TYPE),
-            "node_id": m.get("node_id", NODE_ID),
+            "node_id": m.get("node_id", node_id_value()),
             "mode": "read_api",
             "ports": m.get("ports", {}),
             "enabled_surfaces": m.get("enabled_surfaces", []),
@@ -1993,7 +2830,7 @@ def health_payload() -> dict[str, Any]:
             "ok": True,
             "schema_version": SCHEMA_VERSION,
             "node_type": m.get("node_type", NODE_TYPE),
-            "node_id": m.get("node_id", NODE_ID),
+            "node_id": m.get("node_id", node_id_value()),
             "privacy_default": m.get("privacy_default", PRIVACY_DEFAULT),
             "storage": m.get("storage", DEFAULT_STORAGE),
             "install_layout": {
@@ -2017,7 +2854,7 @@ def lanes_payload() -> dict[str, Any]:
         return {
             "schema_version": LANE_SCHEMA_VERSION,
             "node_type": m.get("node_type", NODE_TYPE),
-            "node_id": m.get("node_id", NODE_ID),
+            "node_id": m.get("node_id", node_id_value()),
             "privacy_default": m.get("privacy_default", PRIVACY_DEFAULT),
             "storage": m.get("storage", DEFAULT_STORAGE),
             "roots": roots,
@@ -2032,7 +2869,7 @@ def agent_ops_files_payload() -> dict[str, Any]:
         return {
             "schema_version": "suite-agent-ops-files-v1",
             "node_type": m.get("node_type", NODE_TYPE),
-            "node_id": m.get("node_id", NODE_ID),
+            "node_id": m.get("node_id", node_id_value()),
             "privacy_default": m.get("privacy_default", PRIVACY_DEFAULT),
             "install_layout": agent_ops_file_status(ROOT),
             "note": "Agent Ops content files are created on first canonical editor write.",
@@ -2082,12 +2919,12 @@ def switchboard_task_ledger_payload() -> dict[str, Any]:
         rows = [
             dict(row)
             for row in conn.execute(
-                """
-                SELECT i.*, t.body_preview
-                FROM items i
-                LEFT JOIN item_text t ON t.item_id = i.item_id
-                WHERE i.item_type = 'task'
-                ORDER BY i.happened_at DESC, i.source_path, i.source_id
+                f"""
+                SELECT {PALIMPSEST_API_COLUMNS}, t.body_preview
+                FROM palimpsest i
+                LEFT JOIN palimpsest_text t ON t.palimpsest_id = i.palimpsest_id
+                WHERE i.kind = 'task'
+                ORDER BY i.happened_at DESC, i.source_path, i.source_record_id
                 """
             )
         ]
@@ -2095,7 +2932,7 @@ def switchboard_task_ledger_payload() -> dict[str, Any]:
         unique_count = len({row["source_id"] for row in rows if row["source_id"]})
         return {
             "schema_version": "switchboard-task-ledger-projection-v1",
-            "mode": "canonical_item_projection",
+            "mode": "read_only_lineage_projection",
             "row_count": len(rows),
             "unique_count": unique_count,
             "source_count": len(source_counts),
@@ -2118,7 +2955,7 @@ def switchboard_task_ledger_payload() -> dict[str, Any]:
                     "tags": [
                         tag["tag_value"]
                         for tag in conn.execute(
-                            "SELECT tag_value FROM item_tags WHERE item_id = ? AND tag_key = 'tag' ORDER BY tag_value",
+                            "SELECT tag_value FROM palimpsest_tags WHERE palimpsest_id = ? AND tag_key = 'tag' ORDER BY tag_value",
                             (row["item_id"],),
                         )
                     ],
@@ -2136,10 +2973,10 @@ def switchboard_task_ledger_payload() -> dict[str, Any]:
 def canonical_stream_counts(conn: sqlite3.Connection) -> dict[str, int]:
     rows = conn.execute(
         """
-        SELECT item_type, COUNT(*) AS count
-        FROM items
-        WHERE item_status = 'active'
-        GROUP BY item_type
+        SELECT kind AS item_type, COUNT(*) AS count
+        FROM palimpsest
+        WHERE status = 'active'
+        GROUP BY kind
         """
     ).fetchall()
     by_type = {str(row["item_type"]): int(row["count"] or 0) for row in rows}
@@ -2189,7 +3026,7 @@ def palimpsest_fast_home_payload(params: dict[str, list[str]]) -> dict[str, Any]
             "ok": True,
             "schema_version": SCHEMA_VERSION,
             "node_type": m.get("node_type", NODE_TYPE),
-            "node_id": m.get("node_id", NODE_ID),
+            "node_id": m.get("node_id", node_id_value()),
             "privacy_default": m.get("privacy_default", PRIVACY_DEFAULT),
             "storage": m.get("storage", DEFAULT_STORAGE),
             "install_layout": {
@@ -2263,7 +3100,7 @@ def source_inventory_payload(conn: sqlite3.Connection | None = None) -> list[dic
 
 def assistant_source_inventory_from_db(conn: sqlite3.Connection) -> list[dict[str, Any]]:
     rows = []
-    for item in conn.execute("SELECT item_id FROM items WHERE item_type = 'agent_session'"):
+    for item in conn.execute("SELECT palimpsest_id AS item_id FROM palimpsest WHERE kind = 'agent_session'"):
         item_id = str(item["item_id"])
         rows.append(
             {
@@ -2545,17 +3382,17 @@ def activities_payload(params: dict[str, list[str]]) -> dict[str, Any]:
         if stream:
             activities = [item for item in activities if item.get("stream") == stream]
         if exact:
-            activities = [item for item in activities if date.fromisoformat(item["date"]) == exact]
+            activities = [item for item in activities if _activity_row_date(item) == exact]
         if month_day:
-            activities = [item for item in activities if item["date"][5:] == month_day]
+            activities = [item for item in activities if str(item.get("date") or "")[5:] == month_day]
         if year:
-            activities = [item for item in activities if date.fromisoformat(item["date"]).year == year]
+            activities = [item for item in activities if (day := _activity_row_date(item)) and day.year == year]
         if month:
-            activities = [item for item in activities if date.fromisoformat(item["date"]).month == month]
+            activities = [item for item in activities if (day := _activity_row_date(item)) and day.month == month]
         if start:
-            activities = [item for item in activities if date.fromisoformat(item["date"]) >= start]
+            activities = [item for item in activities if (day := _activity_row_date(item)) and day >= start]
         if end:
-            activities = [item for item in activities if date.fromisoformat(item["date"]) <= end]
+            activities = [item for item in activities if (day := _activity_row_date(item)) and day <= end]
         if limit:
             activities = activities[-limit:]
         row = payload_row(conn, "meetings")
@@ -2567,6 +3404,14 @@ def activities_payload(params: dict[str, list[str]]) -> dict[str, Any]:
             "token_summary": token_summary(activities),
             "freshness": row["freshness"],
         }
+
+
+def _activity_row_date(item: dict[str, Any]) -> date | None:
+    try:
+        value = str(item.get("date") or "")
+        return date.fromisoformat(value) if value else None
+    except ValueError:
+        return None
 
 
 def activity_index_payload() -> dict[str, Any]:
@@ -2609,16 +3454,16 @@ def token_stats_payload() -> dict[str, Any]:
         for row in conn.execute(
             """
             SELECT substr(i.happened_at, 1, 10) AS event_date, COUNT(*) AS rows, SUM(t.word_count) AS words
-            FROM items i
-            LEFT JOIN item_text t ON t.item_id = i.item_id
-            WHERE i.item_type = 'agent_session'
+            FROM palimpsest i
+            LEFT JOIN palimpsest_text t ON t.palimpsest_id = i.palimpsest_id
+            WHERE i.kind = 'agent_session'
             GROUP BY substr(i.happened_at, 1, 10)
             ORDER BY event_date
             """
         ):
             tokens = 0
             for item in conn.execute(
-                "SELECT item_id FROM items WHERE item_type = 'agent_session' AND substr(happened_at, 1, 10) = ?",
+                "SELECT palimpsest_id AS item_id FROM palimpsest WHERE kind = 'agent_session' AND substr(happened_at, 1, 10) = ?",
                 (row["event_date"],),
             ):
                 tokens += _int_item_tag(conn, str(item["item_id"]), "token_count")
@@ -3027,32 +3872,39 @@ def code_lines_payload() -> dict[str, Any]:
         rows = [dict(row) for row in conn.execute("SELECT * FROM code_metrics ORDER BY product, layer, path")]
         products: dict[str, Any] = {}
         lanes_by_product: dict[str, dict[str, Any]] = {}
-        global_totals = {"backend": 0, "frontend": 0, "operations": 0, "manager": 0, "total": 0}
+        global_totals = {"backend": 0, "frontend": 0, "tests": 0, "operations": 0, "manager": 0, "total": 0}
         for row in rows:
             product = row["product"]
             layer = row["layer"]
             lane_key = row["lane_key"]
             code_lines = int(row["code_lines"])
-            bucket = products.setdefault(product, {"backend": 0, "frontend": 0, "operations": 0, "manager": 0, "total": 0, "files": 0})
+            bucket = products.setdefault(product, {"backend": 0, "frontend": 0, "tests": 0, "operations": 0, "manager": 0, "total": 0, "files": 0})
             bucket[layer] = int(bucket.get(layer, 0)) + code_lines
             bucket["total"] += code_lines
             bucket["files"] += 1
             lane_bucket = lanes_by_product.setdefault(product, {}).setdefault(
-                lane_key, {"backend": 0, "frontend": 0, "operations": 0, "manager": 0, "total": 0, "files": 0}
+                lane_key, {"backend": 0, "frontend": 0, "tests": 0, "operations": 0, "manager": 0, "total": 0, "files": 0}
             )
             lane_bucket[layer] = int(lane_bucket.get(layer, 0)) + code_lines
             lane_bucket["total"] += code_lines
             lane_bucket["files"] += 1
             global_totals[layer] = int(global_totals.get(layer, 0)) + code_lines
             global_totals["total"] += code_lines
-        products.setdefault("agent_ops", {"backend": 0, "frontend": 0, "operations": 0, "manager": 0, "total": 0, "files": 0})
+        products.setdefault("agent_ops", {"backend": 0, "frontend": 0, "tests": 0, "operations": 0, "manager": 0, "total": 0, "files": 0})
         lanes_by_product.setdefault("agent_ops", {})
+        for bucket in products.values():
+            _add_line_count_aliases(bucket)
+        for lanes in lanes_by_product.values():
+            for bucket in lanes.values():
+                _add_line_count_aliases(bucket)
+        _add_line_count_aliases(global_totals)
         return {
             "schema_version": "suite-code-lines-v1",
-            "count_rule": "nonblank non-comment lines for active code files; archives, runtime, logs, sysdocs, and documentation are excluded from product code counts",
+            "count_rule": "nonblank non-comment lines for active code/UI files; archives, logs, virtualenvs, vendor packages, model caches, sysdocs, and documentation are excluded; runtime/services is included",
             "products": products,
             "lanes_by_product": lanes_by_product,
             "global": global_totals,
+            "totals": global_totals,
             "agent_ops_note": {
                 "has_backend": False,
                 "has_frontend": False,
@@ -3061,6 +3913,155 @@ def code_lines_payload() -> dict[str, Any]:
             },
             "files": rows,
         }
+
+
+def _add_line_count_aliases(bucket: dict[str, Any]) -> None:
+    bucket["backend_lines"] = int(bucket.get("backend") or 0)
+    bucket["ui_lines"] = int(bucket.get("frontend") or 0)
+    bucket["test_lines"] = int(bucket.get("tests") or 0)
+    bucket["manager_lines"] = int(bucket.get("manager") or 0)
+    bucket["operations_lines"] = int(bucket.get("operations") or 0)
+    bucket["code_lines"] = int(bucket.get("total") or 0)
+
+
+def data_lines_payload() -> dict[str, Any]:
+    with db_connect() as conn:
+        rows = [
+            dict(row)
+            for row in conn.execute(
+                """
+                SELECT
+                    palimpsest_id,
+                    kind,
+                    category,
+                    subcategory,
+                    feature_key,
+                    tool_key,
+                    source_system,
+                    source_table,
+                    source_record_id,
+                    json_array_length(tags_json) AS tag_lines,
+                    json_array_length(links_json) AS link_lines,
+                    json_array_length(events_json) AS event_lines,
+                    json_array_length(exports_json) AS export_lines,
+                    json_array_length(checks_json) AS check_lines,
+                    word_count
+                FROM palimpsest
+                WHERE status = 'active'
+                """
+            )
+        ]
+        totals = _empty_data_line_bucket()
+        by_tool: dict[str, dict[str, Any]] = {}
+        lanes_by_root: dict[str, dict[str, dict[str, Any]]] = {}
+        for row in rows:
+            facts = _data_line_facts(row)
+            _add_data_line_bucket(totals, facts)
+            tool_key = str(row.get("tool_key") or row.get("feature_key") or row.get("kind") or "unknown")
+            tool_bucket = by_tool.setdefault(
+                tool_key,
+                {
+                    **_empty_data_line_bucket(),
+                    "tool_key": tool_key,
+                    "feature_keys": set(),
+                    "kinds": set(),
+                    "categories": set(),
+                },
+            )
+            _add_data_line_bucket(tool_bucket, facts)
+            tool_bucket["feature_keys"].add(str(row.get("feature_key") or ""))
+            tool_bucket["kinds"].add(str(row.get("kind") or ""))
+            tool_bucket["categories"].add(str(row.get("category") or ""))
+            lane = _status_lane_for_data_row(row)
+            if lane:
+                root_key, lane_key = lane
+                lane_bucket = lanes_by_root.setdefault(root_key, {}).setdefault(lane_key, _empty_data_line_bucket())
+                _add_data_line_bucket(lane_bucket, facts)
+        tools = []
+        for key, bucket in sorted(by_tool.items()):
+            cleaned = {
+                key_name: value
+                for key_name, value in bucket.items()
+                if key_name not in {"feature_keys", "kinds", "categories"}
+            }
+            cleaned["feature_keys"] = sorted(value for value in bucket["feature_keys"] if value)
+            cleaned["kinds"] = sorted(value for value in bucket["kinds"] if value)
+            cleaned["categories"] = sorted(value for value in bucket["categories"] if value)
+            tools.append(cleaned)
+        return {
+            "schema_version": "suite-data-lines-v1",
+            "count_rule": "one data line is one active row in the singular palimpsest table; fact lines are embedded JSON records on those rows",
+            "totals": totals,
+            "tools": tools,
+            "lanes_by_root": lanes_by_root,
+        }
+
+
+def _empty_data_line_bucket() -> dict[str, int]:
+    return {
+        "data_lines": 0,
+        "tag_lines": 0,
+        "link_lines": 0,
+        "event_lines": 0,
+        "export_lines": 0,
+        "check_lines": 0,
+        "fact_lines": 0,
+        "word_count": 0,
+    }
+
+
+def _data_line_facts(row: dict[str, Any]) -> dict[str, int]:
+    tag_lines = int(row.get("tag_lines") or 0)
+    link_lines = int(row.get("link_lines") or 0)
+    event_lines = int(row.get("event_lines") or 0)
+    export_lines = int(row.get("export_lines") or 0)
+    check_lines = int(row.get("check_lines") or 0)
+    return {
+        "data_lines": 1,
+        "tag_lines": tag_lines,
+        "link_lines": link_lines,
+        "event_lines": event_lines,
+        "export_lines": export_lines,
+        "check_lines": check_lines,
+        "fact_lines": tag_lines + link_lines + event_lines + export_lines + check_lines,
+        "word_count": int(row.get("word_count") or 0),
+    }
+
+
+def _add_data_line_bucket(bucket: dict[str, Any], values: dict[str, int]) -> None:
+    for key, value in values.items():
+        bucket[key] = int(bucket.get(key) or 0) + int(value or 0)
+
+
+def _status_lane_for_data_row(row: dict[str, Any]) -> tuple[str, str] | None:
+    kind = str(row.get("kind") or "")
+    if kind == "tweet":
+        return ("palimpsest", "x_scraper")
+    if kind == "meeting":
+        return ("palimpsest", "meeting_transcriber")
+    if kind == "agent_session":
+        return ("palimpsest", "ai_chat_ingest")
+    if kind == "timeline_day":
+        return ("palimpsest", "dated_timeline")
+    if kind in {"article", "map", "chart", "youtube"}:
+        return ("palimpsest", "newspaper")
+    if kind == "task":
+        return ("switchboard", "task_ledger")
+    source_id = str(row.get("source_record_id") or "")
+    if source_id.startswith("palimpsest:"):
+        return ("palimpsest", source_id.split(":", 1)[1])
+    if source_id.startswith("agent_ops:"):
+        return ("agent_ops", source_id.split(":", 1)[1])
+    source_path = str(row.get("source_system") or "") + " " + str(row.get("source_table") or "")
+    if "talk-to-chrome" in source_path:
+        return ("agent_ops", "talk_to_chrome")
+    if "talk-to-agent" in source_path:
+        return ("agent_ops", "talk_to_agent")
+    if "agent-timestamps" in source_path:
+        return ("agent_ops", "agent_timestamps")
+    if "suite-edit-log" in source_path or "canonical" in source_path:
+        return ("agent_ops", "canonical_editor")
+    return None
 
 
 def search_payload(params: dict[str, list[str]]) -> dict[str, Any]:
@@ -3099,22 +4100,22 @@ def items_payload(params: dict[str, list[str]]) -> dict[str, Any]:
     privacy = (params.get("privacy") or [""])[0].strip()
     source_name = (params.get("source_name") or [""])[0].strip()
     values: list[Any] = []
-    filters = ["i.item_status = 'active'"]
+    filters = ["i.status = 'active'"]
     if item_type:
-        filters.append("i.item_type = ?")
+        filters.append("i.kind = ?")
         values.append(item_type)
     if privacy:
         filters.append("i.privacy_level = ?")
         values.append(privacy)
     if source_name:
-        filters.append("i.source_name = ?")
+        filters.append("i.source_system = ?")
         values.append(source_name)
     sql = f"""
-        SELECT i.*, t.body_preview, t.text_policy, t.word_count
-        FROM items i
-        LEFT JOIN item_text t ON t.item_id = i.item_id
+        SELECT {PALIMPSEST_API_COLUMNS}, t.body_preview, t.text_policy, t.word_count
+        FROM palimpsest i
+        LEFT JOIN palimpsest_text t ON t.palimpsest_id = i.palimpsest_id
         WHERE {' AND '.join(filters)}
-        ORDER BY CASE WHEN i.happened_at = '' THEN 1 ELSE 0 END, i.happened_at DESC, i.item_id
+        ORDER BY CASE WHEN i.happened_at = '' THEN 1 ELSE 0 END, i.happened_at DESC, i.palimpsest_id
         LIMIT ?
     """
     values.append(limit)
@@ -3148,25 +4149,25 @@ def item_search_payload(params: dict[str, list[str]]) -> dict[str, Any]:
 
 
 def _item_search_rows(conn: sqlite3.Connection, query: str, *, item_type: str, limit: int) -> list[dict[str, Any]]:
-    filters = ["i.item_status = 'active'"]
+    filters = ["i.status = 'active'"]
     values: list[Any] = []
     if item_type:
-        filters.append("i.item_type = ?")
+        filters.append("i.kind = ?")
         values.append(item_type)
     if query:
         terms = _search_terms(query)
         if not terms:
             return []
         for term in terms:
-            filters.append("(i.item_title LIKE ? OR i.item_summary LIKE ? OR t.search_text LIKE ?)")
+            filters.append("(i.title LIKE ? OR i.summary LIKE ? OR t.search_text LIKE ?)")
             needle = f"%{term}%"
             values.extend([needle, needle, needle])
     sql = f"""
-        SELECT i.*, t.body_preview, t.text_policy, t.word_count, 0.0 AS rank
-        FROM items i
-        LEFT JOIN item_text t ON t.item_id = i.item_id
+        SELECT {PALIMPSEST_API_COLUMNS}, t.body_preview, t.text_policy, t.word_count, 0.0 AS rank
+        FROM palimpsest i
+        LEFT JOIN palimpsest_text t ON t.palimpsest_id = i.palimpsest_id
         WHERE {' AND '.join(filters)}
-        ORDER BY CASE WHEN i.happened_at = '' THEN 1 ELSE 0 END, i.happened_at DESC, i.item_id
+        ORDER BY CASE WHEN i.happened_at = '' THEN 1 ELSE 0 END, i.happened_at DESC, i.palimpsest_id
         LIMIT ?
     """
     return [dict(row) for row in conn.execute(sql, (*values, limit))]
@@ -3183,28 +4184,28 @@ def _item_api_row(conn: sqlite3.Connection, row: dict[str, Any], *, query: str =
             "is_private": bool(link["is_private"]),
         }
         for link in conn.execute(
-            "SELECT link_kind,label,target,is_openable,is_private FROM item_links WHERE item_id = ? ORDER BY link_kind,target",
+            "SELECT link_kind,label,target,is_openable,is_private FROM palimpsest_links WHERE palimpsest_id = ? ORDER BY link_kind,target",
             (item_id,),
         )
     ]
     tags = [
         {"tag_key": tag["tag_key"], "tag_value": tag["tag_value"], "source_name": tag["source_name"]}
         for tag in conn.execute(
-            "SELECT tag_key,tag_value,source_name FROM item_tags WHERE item_id = ? ORDER BY tag_key,tag_value",
+            "SELECT tag_key,tag_value,source_system AS source_name FROM palimpsest_tags WHERE palimpsest_id = ? ORDER BY tag_key,tag_value",
             (item_id,),
         )
     ]
     checks = {
         check["check_name"]: {"state": check["check_state"], "note": check["check_note"], "checked_at": check["checked_at"]}
         for check in conn.execute(
-            "SELECT check_name,check_state,check_note,checked_at FROM item_checks WHERE item_id = ? ORDER BY check_name",
+            "SELECT check_name,check_state,check_note,checked_at FROM palimpsest_checks WHERE palimpsest_id = ? ORDER BY check_name",
             (item_id,),
         )
     }
     exports = {
         export["target_name"]: {"state": export["export_state"], "reason": export["export_reason"], "exported_at": export["exported_at"]}
         for export in conn.execute(
-            "SELECT target_name,export_state,export_reason,exported_at FROM item_exports WHERE item_id = ? ORDER BY target_name",
+            "SELECT target_name,export_state,export_reason,exported_at FROM palimpsest_exports WHERE palimpsest_id = ? ORDER BY target_name",
             (item_id,),
         )
     }
@@ -3249,11 +4250,11 @@ def searchability_payload(params: dict[str, list[str]] | None = None) -> dict[st
             indexed_records = conn.execute(
                 """
                 SELECT COUNT(*)
-                FROM items i
-                WHERE i.item_status = 'active'
+                FROM palimpsest i
+                WHERE i.status = 'active'
                   AND (
-                    (? = 'palimpsest' AND i.item_type IN ('tweet','meeting','agent_session','timeline_day','readiness_note'))
-                    OR (? = 'agent_ops' AND i.item_type = 'agentops_note')
+                    (? = 'palimpsest' AND i.kind IN ('tweet','meeting','agent_session','timeline_day','readiness_note','article','map','chart','youtube'))
+                    OR (? = 'agent_ops' AND i.kind = 'agentops_note')
                   )
                 """,
                 (root_key, root_key),
@@ -3266,7 +4267,7 @@ def searchability_payload(params: dict[str, list[str]] | None = None) -> dict[st
                     "state": item["state"],
                     "exposure_state": item["exposure_state"],
                     "indexed_records": int(indexed_records or 0),
-                    "searchable_fields": ["item_title", "item_summary", "item_text", "tags"],
+                    "searchable_fields": ["item_title", "item_summary", "palimpsest_text", "tags"],
                     "held_fields": _default_held_fields(root_key, lane_key),
                     "media_refs": 0,
                     "calendar_fit": fits["calendar_fit"],
@@ -3320,6 +4321,7 @@ def newspaper_payload(params: dict[str, list[str]]) -> dict[str, Any]:
                 "cards": (
                     [_newspaper_card(item) for item in _latest_search_docs(conn, "palimpsest", "dated_timeline", max(2, limit // 2))]
                     + [_newspaper_card(item) for item in _latest_search_docs(conn, "palimpsest", "project_tree", max(2, limit // 2))]
+                    + [_newspaper_card(item) for item in _latest_search_docs(conn, "palimpsest", "newspaper", max(2, limit))]
                     + _ai_usage_newspaper_cards(conn, max(2, limit // 2))
                 )[:limit],
             },
@@ -3404,7 +4406,7 @@ def _search_rows(
     end: date | None,
     limit: int,
 ) -> list[dict[str, Any]]:
-    filters = ["i.item_status = 'active'"]
+    filters = ["i.status = 'active'"]
     values: list[Any] = []
     if root:
         root_sql = _root_filter_sql(root)
@@ -3422,7 +4424,7 @@ def _search_rows(
         if "?" in stream_sql:
             values.append(stream)
     if kind:
-        filters.append("i.item_type = ?")
+        filters.append("i.kind = ?")
         values.append(kind)
     if start:
         filters.append("substr(i.happened_at, 1, 10) >= ?")
@@ -3435,15 +4437,15 @@ def _search_rows(
         if not terms:
             return []
         for term in terms:
-            filters.append("(i.item_title LIKE ? OR i.item_summary LIKE ? OR t.search_text LIKE ?)")
+            filters.append("(i.title LIKE ? OR i.summary LIKE ? OR t.search_text LIKE ?)")
             needle = f"%{term}%"
             values.extend([needle, needle, needle])
     sql = f"""
-        SELECT i.*, t.body_preview, t.search_text, t.text_policy, t.word_count, 0.0 AS rank
-        FROM items i
-        LEFT JOIN item_text t ON t.item_id = i.item_id
+        SELECT {PALIMPSEST_API_COLUMNS}, t.body_preview, t.search_text, t.text_policy, t.word_count, 0.0 AS rank
+        FROM palimpsest i
+        LEFT JOIN palimpsest_text t ON t.palimpsest_id = i.palimpsest_id
         WHERE {' AND '.join(filters)}
-        ORDER BY CASE WHEN i.happened_at = '' THEN 1 ELSE 0 END, i.happened_at DESC, i.item_id
+        ORDER BY CASE WHEN i.happened_at = '' THEN 1 ELSE 0 END, i.happened_at DESC, i.palimpsest_id
         LIMIT ?
     """
     return [_search_doc_row_from_item(conn, dict(row)) for row in conn.execute(sql, (*values, limit))]
@@ -3451,57 +4453,73 @@ def _search_rows(
 
 def _root_filter_sql(root: str) -> str:
     if root == "palimpsest":
-        return "i.item_type IN ('tweet','meeting','agent_session','timeline_day','readiness_note')"
+        return "i.kind IN ('tweet','meeting','agent_session','timeline_day','readiness_note','article','map','chart','youtube')"
     if root == "agent_ops":
-        return "i.item_type = 'agentops_note'"
+        return "i.kind = 'agentops_note'"
     if root == "switchboard":
-        return "i.item_type = 'task'"
-    return "i.source_name = ?"
+        return "i.kind = 'task'"
+    return "i.source_system = ?"
 
 
 def _lane_filter_sql(lane_key: str) -> str:
     if lane_key == "x_scraper":
-        return "i.item_type = 'tweet'"
+        return "i.kind = 'tweet'"
     if lane_key == "meeting_transcriber":
-        return "i.item_type = 'meeting'"
+        return "i.kind = 'meeting'"
     if lane_key == "ai_chat_ingest":
-        return "i.item_type = 'agent_session'"
+        return "i.kind = 'agent_session'"
     if lane_key == "dated_timeline":
-        return "i.item_type = 'timeline_day'"
+        return "i.kind = 'timeline_day'"
+    if lane_key == "newspaper":
+        return "i.kind IN ('article','map','chart','youtube')"
     if lane_key == "task_ledger":
-        return "i.item_type = 'task'"
-    return "EXISTS (SELECT 1 FROM item_tags tg WHERE tg.item_id = i.item_id AND tg.tag_value = ?)"
+        return "i.kind = 'task'"
+    return "COALESCE(json_extract(i.metadata_json, '$.lane_key'), '') = ?"
 
 
 def _stream_filter_sql(stream: str) -> str:
     return {
-        "x": "i.item_type = 'tweet'",
-        "meeting": "i.item_type = 'meeting'",
-        "ai_chat": "i.item_type = 'agent_session'",
-        "task": "i.item_type = 'task'",
-    }.get(stream, "i.item_type = ?")
+        "x": "i.kind = 'tweet'",
+        "meeting": "i.kind = 'meeting'",
+        "ai_chat": "i.kind = 'agent_session'",
+        "task": "i.kind = 'task'",
+    }.get(stream, "i.kind = ?")
 
 
 def _search_doc_row_from_item(conn: sqlite3.Connection, row: dict[str, Any]) -> dict[str, Any]:
     root_key, lane_key, stream, kind = _item_projection_keys(str(row["item_type"]))
+    metadata = _json_payload(row.get("item_metadata_json"), {})
+    if isinstance(metadata, dict):
+        lane_key = str(metadata.get("lane_key") or lane_key)
+        stream = str(metadata.get("stream") or stream)
+        kind = str(metadata.get("kind") or kind)
+        root_key = str(metadata.get("root_key") or root_key)
+    if row["item_type"] == "agentops_note" and not lane_key:
+        source_id = str(row.get("source_id") or "")
+        if source_id.startswith("agent_ops:"):
+            lane_key = source_id.split(":", 1)[1]
     tags = [
         tag["tag_value"]
         for tag in conn.execute(
-            "SELECT tag_value FROM item_tags WHERE item_id = ? AND tag_key IN ('tag','service_id','project_root') ORDER BY tag_value",
+            "SELECT tag_value FROM palimpsest_tags WHERE palimpsest_id = ? AND tag_key IN ('tag','service_id','project_root') ORDER BY tag_value",
             (row["item_id"],),
         )
     ]
     links = {
         link["link_kind"]: link["target"]
         for link in conn.execute(
-            "SELECT link_kind,target FROM item_links WHERE item_id = ? ORDER BY link_kind",
+            "SELECT link_kind,target FROM palimpsest_links WHERE palimpsest_id = ? ORDER BY link_kind",
             (row["item_id"],),
         )
     }
     checks = {
         check["check_name"]: check["check_state"]
-        for check in conn.execute("SELECT check_name,check_state FROM item_checks WHERE item_id = ?", (row["item_id"],))
+        for check in conn.execute("SELECT check_name,check_state FROM palimpsest_checks WHERE palimpsest_id = ?", (row["item_id"],))
     }
+    media_refs = metadata.get("media_refs", []) if isinstance(metadata, dict) else []
+    held_fields = metadata.get("held_fields", []) if isinstance(metadata, dict) else []
+    default_held_fields = _default_held_fields(root_key, lane_key) if root_key else _held_fields_for_item_type(str(row["item_type"]))
+    held_fields = [*held_fields, *default_held_fields]
     happened = str(row.get("happened_at") or "")
     return {
         "item_id": row["item_id"],
@@ -3520,9 +4538,9 @@ def _search_doc_row_from_item(conn: sqlite3.Connection, row: dict[str, Any]) -> 
         "source_record_id": row["source_id"],
         "open_target": links.get("open_target") or links.get("source") or "",
         "external_url": links.get("external_url") or "",
-        "media_refs_json": "[]",
-        "searchable_fields_json": json.dumps(["item_title", "item_summary", "item_text", "tags"], sort_keys=True),
-        "held_fields_json": json.dumps(_held_fields_for_item_type(str(row["item_type"])), sort_keys=True),
+        "media_refs_json": json.dumps(media_refs, sort_keys=True),
+        "searchable_fields_json": json.dumps(["item_title", "item_summary", "palimpsest_text", "tags"], sort_keys=True),
+        "held_fields_json": json.dumps(sorted(set(str(value) for value in held_fields if str(value))), sort_keys=True),
         "tags_json": json.dumps(tags, sort_keys=True),
         "metadata_json": json.dumps({"checks": checks, "privacy_level": row["privacy_level"]}, sort_keys=True),
         "rank": float(row.get("rank") or 0.0),
@@ -3535,6 +4553,10 @@ def _item_projection_keys(item_type: str) -> tuple[str, str, str, str]:
         "meeting": ("palimpsest", "meeting_transcriber", "meeting", "meeting_activity"),
         "agent_session": ("palimpsest", "ai_chat_ingest", "ai_chat", "ai_chat_activity"),
         "timeline_day": ("palimpsest", "dated_timeline", "timeline", "calendar_day"),
+        "article": ("palimpsest", "newspaper", "article", "article"),
+        "map": ("palimpsest", "newspaper", "map", "map"),
+        "chart": ("palimpsest", "newspaper", "chart", "chart"),
+        "youtube": ("palimpsest", "newspaper", "youtube", "youtube"),
         "task": ("switchboard", "task_ledger", "task", "task"),
         "readiness_note": ("palimpsest", "lineage_privacy_health", "", "readiness_note"),
         "agentops_note": ("agent_ops", "", "", "agentops_note"),
@@ -3546,6 +4568,10 @@ def _held_fields_for_item_type(item_type: str) -> list[str]:
         "tweet": _default_held_fields("palimpsest", "x_scraper"),
         "meeting": _default_held_fields("palimpsest", "meeting_transcriber"),
         "agent_session": _default_held_fields("palimpsest", "ai_chat_ingest"),
+        "article": _default_held_fields("palimpsest", "newspaper"),
+        "map": _default_held_fields("palimpsest", "newspaper"),
+        "chart": _default_held_fields("palimpsest", "newspaper"),
+        "youtube": _default_held_fields("palimpsest", "newspaper"),
         "agentops_note": _default_held_fields("agent_ops", ""),
         "task": ["raw_task_payloads", "private_notes"],
     }.get(item_type, ["raw_payloads"])
@@ -3605,7 +4631,7 @@ def _plain_snippet(text: str, query: str, window: int = 90) -> str:
 
 
 def _latest_search_docs(conn: sqlite3.Connection, root_key: str, lane_key: str, limit: int) -> list[dict[str, Any]]:
-    filters = ["i.item_status = 'active'"]
+    filters = ["i.status = 'active'"]
     values: list[Any] = []
     if root_key:
         root_sql = _root_filter_sql(root_key)
@@ -3618,11 +4644,11 @@ def _latest_search_docs(conn: sqlite3.Connection, root_key: str, lane_key: str, 
         if "?" in lane_sql:
             values.append(lane_key)
     sql = f"""
-        SELECT i.*, t.body_preview, t.search_text, t.text_policy, t.word_count, 0.0 AS rank
-        FROM items i
-        LEFT JOIN item_text t ON t.item_id = i.item_id
+        SELECT {PALIMPSEST_API_COLUMNS}, t.body_preview, t.search_text, t.text_policy, t.word_count, 0.0 AS rank
+        FROM palimpsest i
+        LEFT JOIN palimpsest_text t ON t.palimpsest_id = i.palimpsest_id
         WHERE {' AND '.join(filters)}
-        ORDER BY CASE WHEN i.happened_at = '' THEN 1 ELSE 0 END, i.happened_at DESC, i.item_id
+        ORDER BY CASE WHEN i.happened_at = '' THEN 1 ELSE 0 END, i.happened_at DESC, i.palimpsest_id
         LIMIT ?
     """
     values.append(limit)
@@ -3854,8 +4880,8 @@ def _ai_usage_newspaper_cards(conn: sqlite3.Connection, limit: int) -> list[dict
     rows = conn.execute(
         """
         SELECT substr(happened_at, 1, 10) AS event_date, COUNT(*) AS rows
-        FROM items
-        WHERE item_type = 'agent_session'
+        FROM palimpsest
+        WHERE kind = 'agent_session'
         GROUP BY substr(happened_at, 1, 10)
         ORDER BY event_date DESC
         LIMIT ?
@@ -4020,12 +5046,12 @@ def _activity_rows_from_sources(conn: sqlite3.Connection) -> list[dict[str, Any]
 def all_palimpsest_activities(conn: sqlite3.Connection) -> list[dict[str, Any]]:
     out = []
     rows = conn.execute(
-        """
-        SELECT i.*, t.body_preview, t.word_count
-        FROM items i
-        LEFT JOIN item_text t ON t.item_id = i.item_id
-        WHERE i.item_type IN ('tweet','meeting','agent_session','timeline_day')
-          AND i.item_status = 'active'
+        f"""
+        SELECT {PALIMPSEST_API_COLUMNS}, t.body_preview, t.word_count
+        FROM palimpsest i
+        LEFT JOIN palimpsest_text t ON t.palimpsest_id = i.palimpsest_id
+        WHERE i.kind IN ('tweet','meeting','agent_session','timeline_day')
+          AND i.status = 'active'
         ORDER BY i.happened_at
         """
     ).fetchall()
@@ -4034,11 +5060,11 @@ def all_palimpsest_activities(conn: sqlite3.Connection) -> list[dict[str, Any]]:
         root_key, lane_key, stream, kind = _item_projection_keys(str(item["item_type"]))
         tags = [
             tag["tag_value"]
-            for tag in conn.execute("SELECT tag_value FROM item_tags WHERE item_id = ? ORDER BY tag_key,tag_value", (item["item_id"],))
+            for tag in conn.execute("SELECT tag_value FROM palimpsest_tags WHERE palimpsest_id = ? ORDER BY tag_key,tag_value", (item["item_id"],))
         ]
         links = {
             link["link_kind"]: link["target"]
-            for link in conn.execute("SELECT link_kind,target FROM item_links WHERE item_id = ?", (item["item_id"],))
+            for link in conn.execute("SELECT link_kind,target FROM palimpsest_links WHERE palimpsest_id = ?", (item["item_id"],))
         }
         happened = str(item.get("happened_at") or "")
         activity = {
@@ -4083,7 +5109,7 @@ def all_palimpsest_activities(conn: sqlite3.Connection) -> list[dict[str, Any]]:
 
 
 def _str_item_tag(conn: sqlite3.Connection, item_id: str, tag_key: str) -> str:
-    row = conn.execute("SELECT tag_value FROM item_tags WHERE item_id = ? AND tag_key = ? LIMIT 1", (item_id, tag_key)).fetchone()
+    row = conn.execute("SELECT tag_value FROM palimpsest_tags WHERE palimpsest_id = ? AND tag_key = ? LIMIT 1", (item_id, tag_key)).fetchone()
     return str(row[0] or "") if row else ""
 
 
@@ -4501,40 +5527,85 @@ def status_payload() -> dict[str, Any]:
     record_uptime_sample()
     health = health_payload()
     lane_status = lanes_payload()
-    brics = bric_board_payload()
     totals = {"live": 0, "partial": 0, "hold": 0, "total": 0}
     for counts in lane_status.get("lane_summary", {}).values():
         for key in totals:
             totals[key] += int(counts.get(key, 0) or 0)
+    code = code_lines_payload()
+    data_lines = data_lines_payload()
     lane_rows = []
     for root in lane_status.get("roots", []):
+        root_key = str(root.get("root_key") or "")
+        lane_metrics = code.get("lanes_by_product", {}).get(root_key, {})
+        data_metrics = data_lines.get("lanes_by_root", {}).get(root_key, {})
         for item in root.get("lanes", []):
-            lane_rows.append({**item, "root_label": root.get("label") or item.get("root_key")})
+            lane_key = str(item.get("lane_key") or "")
+            metric = lane_metrics.get(lane_key, {})
+            data_metric = data_metrics.get(lane_key, {})
+            lane_rows.append(
+                {
+                    **item,
+                    "root_label": root.get("label") or item.get("root_key"),
+                    "code_files": int(metric.get("files") or 0),
+                    "code_lines": int(metric.get("total") or 0),
+                    "backend_lines": int(metric.get("backend_lines") or metric.get("backend") or 0),
+                    "ui_lines": int(metric.get("ui_lines") or metric.get("frontend") or 0),
+                    "data_lines": int(data_metric.get("data_lines") or 0),
+                    "data_fact_lines": int(data_metric.get("fact_lines") or 0),
+                }
+            )
     return {
         "schema_version": "suite-status-v1",
         "generated_at": datetime.now(UTC).isoformat(),
         "health": health,
         "services": service_uptime_rows(),
         "uptime_window": uptime_window_payload(),
-        "code_lines": code_lines_payload(),
+        "code_lines": code,
+        "data_lines": data_lines,
+        "data_model": data_model_payload(),
         "lane_totals": totals,
         "lane_summary": lane_status.get("lane_summary", {}),
         "lanes": lane_rows,
-        "bric_summary": {
-            key: brics.get("summary", {}).get(key)
-            for key in ("brick_count", "registered_bric_count", "branch_event_count", "code_backed_bric_count", "stale_count")
-        },
         "source_modes": status_source_modes(),
         "storage": health.get("storage", DEFAULT_STORAGE),
     }
 
 
 def status_source_modes() -> dict[str, str]:
+    storage_path = storage_path_string()
     return {
-        "services": "live PID files, process liveness, TCP listen probes, and process elapsed time; 7d percentages are from runtime/suite-v1.sqlite3 uptime_samples",
-        "lanes": "materialized from suite-data-gate.json into runtime/suite-v1.sqlite3",
-        "bric_summary": "materialized from switchboard/switchboard/evidence/brick-registry.json into runtime/suite-v1.sqlite3",
-        "code_lines": "active file walk materialized into runtime/suite-v1.sqlite3 when source files change",
+        "services": "live PID files, process liveness, TCP listen probes, and process elapsed time; uptime history is a connection-local runtime projection, not a product DB table",
+        "lanes": "tool/control rows loaded from suite-data-gate.json; these gate, rate, maintain, import, and display the data, but are not product data tables",
+        "code_lines": "tool/code inventory computed into a connection-local runtime projection; it is maintenance metadata, not product data",
+        "data_lines": f"live aggregate over approved product tables in {storage_path}; palimpsest is the parent table and every child table joins to it by palimpsest_id",
+    }
+
+
+def data_model_payload() -> dict[str, Any]:
+    approved_tables = ["palimpsest", *CHILD_TABLE_NAMES]
+    with sqlite3.connect(database_path(), timeout=30, factory=ClosingConnection) as conn:
+        conn.row_factory = sqlite3.Row
+        tables = []
+        for table_name in approved_tables:
+            try:
+                row_count = int(conn.execute(f"SELECT COUNT(*) FROM {_quote_identifier(table_name)}").fetchone()[0] or 0)
+            except sqlite3.Error:
+                row_count = 0
+            tables.append(
+                {
+                    "name": table_name,
+                    "role": "parent timeline table" if table_name == "palimpsest" else "child data table",
+                    "row_count": row_count,
+                    "joins_to": "" if table_name == "palimpsest" else "palimpsest.palimpsest_id",
+                    "join_column": "palimpsest_id",
+                }
+            )
+    return {
+        "schema_version": "suite-data-model-v1",
+        "approved_tables": approved_tables,
+        "parent_table": "palimpsest",
+        "join_rule": "Every non-parent table has palimpsest_id as a foreign key to palimpsest.palimpsest_id.",
+        "tables": tables,
     }
 
 
@@ -4664,6 +5735,11 @@ def start_uptime_poller() -> None:
 
 def status_page_html() -> str:
     payload = lanes_payload()
+    code = code_lines_payload()
+    data = data_lines_payload()
+    data_model = data_model_payload()
+    global_code = code.get("global", {})
+    global_data = data.get("totals", {})
     refreshed_at = datetime.now(UTC).astimezone().strftime("%d/%m/%y %I:%M %p %Z")
     root_order = [str(root.get("root_key") or "") for root in payload.get("roots", [])]
     root_labels: dict[str, str] = {}
@@ -4692,6 +5768,28 @@ def status_page_html() -> str:
             "</tr>"
         )
 
+    data_table_rows = []
+    for table in data_model.get("tables", []):
+        join_text = str(table.get("joins_to") or "parent")
+        data_table_rows.append(
+            "<tr>"
+            f"<td>{html.escape(str(table.get('name') or ''))}</td>"
+            f"<td>{html.escape(str(table.get('role') or ''))}</td>"
+            f"<td>{int(table.get('row_count') or 0):,}</td>"
+            f"<td>{html.escape(join_text)}</td>"
+            "</tr>"
+        )
+    tool_rows = []
+    for tool in data.get("tools", []):
+        tool_rows.append(
+            "<tr>"
+            f"<td>{html.escape(str(tool.get('tool_key') or ''))}</td>"
+            f"<td>{int(tool.get('data_lines') or 0):,}</td>"
+            f"<td>{int(tool.get('fact_lines') or 0):,}</td>"
+            f"<td>{html.escape(', '.join(str(item) for item in tool.get('feature_keys', []) if item))}</td>"
+            "</tr>"
+        )
+
     def display_label(root_key: str, label: str) -> str:
         root_label = root_labels.get(root_key, "")
         if root_label and label.startswith(f"{root_label} "):
@@ -4699,12 +5797,6 @@ def status_page_html() -> str:
         return label
 
     dependency_map = {
-        ("switchboard", "canonical_editor"): {"feeds": ["Project Trees", "Brickboard", "Hooks Record", "Hooks Ingest", "Git backbone"]},
-        ("switchboard", "project_trees"): {"depends": ["Canonical Editor"]},
-        ("switchboard", "brickboard"): {"depends": ["Canonical Editor"]},
-        ("switchboard", "hooks_record"): {"depends": ["Canonical Editor"]},
-        ("switchboard", "hooks_ingest"): {"depends": ["Canonical Editor"]},
-        ("switchboard", "git_backbone"): {"depends": ["Canonical Editor"]},
         ("palimpsest", "lineage_privacy_health"): {"feeds": ["Timeline", "Project Tree", "X Scraper", "Meeting Transcriber", "RAG", "AI Chat Ingest"]},
         ("palimpsest", "dated_timeline"): {"depends": ["Lineage / Privacy / Data Health", "Meeting Transcriber", "X Scraper", "AI Chat Ingest"]},
         ("palimpsest", "project_tree"): {"depends": ["Lineage / Privacy / Data Health"]},
@@ -4736,18 +5828,25 @@ def status_page_html() -> str:
 
     def table_for_root(root_key: str) -> str:
         rows = []
+        lane_metrics = code.get("lanes_by_product", {}).get(root_key, {})
+        data_metrics = data.get("lanes_by_root", {}).get(root_key, {})
         for item in grouped.get(root_key, []):
             next_step = item.get("blocker") or item.get("make_running_action") or ""
             sources = item.get("materialized_files") or []
             source_html = "<br>".join(html.escape(str(source)) for source in sources) or "-"
             running = "yes" if item.get("running") else "no"
             lane_key = str(item.get("lane_key") or "")
+            metric = lane_metrics.get(lane_key, {})
+            data_metric = data_metrics.get(lane_key, {})
             label = display_label(root_key, str(item.get("label") or item.get("lane_key") or ""))
             rows.append(
                 "<tr>"
                 f"<td>{html.escape(label)}</td>"
                 f"<td><span class='pill {html.escape(str(item.get('state') or 'hold'))}'>{html.escape(str(item.get('state') or 'hold'))}</span></td>"
                 f"<td>{running}</td>"
+                f"<td>{int(metric.get('total') or 0):,}</td>"
+                f"<td>{int(metric.get('frontend') or 0):,}</td>"
+                f"<td>{int(data_metric.get('data_lines') or 0):,}</td>"
                 f"<td>{html.escape(str(item.get('exposure_state') or ''))}</td>"
                 f"<td class='deps'>{dependency_html(root_key, lane_key)}</td>"
                 f"<td>{html.escape(str(next_step))}</td>"
@@ -4768,7 +5867,7 @@ def status_page_html() -> str:
             "<details open>"
             f"<summary><span>{summary_label}</span><span class='muted'>{html.escape(summary)}</span></summary>"
             "<table>"
-            "<thead><tr><th>Feature</th><th>State</th><th>Running</th><th>Exposure</th><th>Dependencies</th><th>Blocker / Next Action</th><th>Data Sources</th></tr></thead>"
+            "<thead><tr><th>Tool / Feature</th><th>State</th><th>Running</th><th>Code Lines</th><th>UI Lines</th><th>Data Lines Fed</th><th>Exposure</th><th>Dependencies</th><th>Gate / Rating / Maintenance Action</th><th>Data Sources</th></tr></thead>"
             f"<tbody>{''.join(rows)}</tbody>"
             "</table>"
             "</details>"
@@ -4800,6 +5899,10 @@ def status_page_html() -> str:
     .pill.down {{ color:#eab308; background:#eab30822; border-color:#eab30866; }}
     .bar {{ width:100%; height:12px; border-radius:999px; background:#1f2937; overflow:hidden; }}
     .bar span {{ display:block; height:100%; background:#22c55e; }}
+    .metrics {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin:16px 0; }}
+    .metric {{ border:1px solid #273142; background:#111827; border-radius:8px; padding:12px; }}
+    .metric b {{ display:block; font-size:24px; }}
+    .metric span {{ color:#9aa4b2; font-size:12px; }}
     .toolbar {{ display:flex; align-items:center; gap:12px; margin:12px 0 18px; }}
     button {{ border:1px solid #3b82f6; background:#1d4ed8; color:#eff6ff; border-radius:6px; padding:7px 11px; font-weight:700; cursor:pointer; }}
     button:hover {{ background:#2563eb; }}
@@ -4814,53 +5917,58 @@ def status_page_html() -> str:
 <body>
 <main>
   <h1>Suite Status</h1>
-  <p class="muted">Three root feature tables. Data sources are shown per feature row.</p>
+  <p class="muted">Approved data tables are the source of truth. Everything else on this page is a tool to collect, gatekeep, rate, maintain, import, or display that data.</p>
   <div class="toolbar">
     <button type="button" onclick="window.location.reload()">Refresh data</button>
     <span class="muted">Loaded {html.escape(refreshed_at)}</span>
   </div>
+  <div class="metrics">
+    <div class="metric"><b>{int(global_code.get('code_lines') or global_code.get('total') or 0):,}</b><span>active code lines</span></div>
+    <div class="metric"><b>{int(global_code.get('backend_lines') or 0):,}</b><span>backend lines</span></div>
+    <div class="metric"><b>{int(global_code.get('ui_lines') or 0):,}</b><span>UI lines</span></div>
+    <div class="metric"><b>{int(global_code.get('test_lines') or 0):,}</b><span>test lines</span></div>
+    <div class="metric"><b>{int(global_data.get('data_lines') or 0):,}</b><span>parent Palimpsest rows</span></div>
+  </div>
+  <h2>Approved Data Tables</h2>
+  <p class="muted">`palimpsest` is the parent timeline table. Every other approved data table has `palimpsest_id` joined back to `palimpsest.palimpsest_id` so DBeaver can draw the lines.</p>
+  <table>
+    <thead><tr><th>Table</th><th>Role</th><th>Rows</th><th>Join</th></tr></thead>
+    <tbody>{''.join(data_table_rows)}</tbody>
+  </table>
+  <h2>Tools / Gates / Maintenance</h2>
+  <p class="muted">These are not extra data tables. They are tool outputs and control paths feeding or protecting the approved tables.</p>
+  <table>
+    <thead><tr><th>Tool</th><th>Parent Rows Fed</th><th>Fact Lines</th><th>Feature Keys</th></tr></thead>
+    <tbody>{''.join(tool_rows)}</tbody>
+  </table>
   <h2>Uptime</h2>
   <table>
     <thead><tr><th>Service</th><th>Port</th><th>PID</th><th>Status</th><th>24h uptime bar</th><th>Uptime</th><th>7d logged</th></tr></thead>
     <tbody>{''.join(service_rows)}</tbody>
   </table>
+  <h2>Tool Control Rows</h2>
   {root_tables}
-  <p class="muted">API: <a href="/api/health">health</a> · <a href="/api/status">status JSON</a> · <a href="/api/lanes">lanes</a> · <a href="/api/switchboard/bric-board">Bric Board</a></p>
+  <p class="muted">API: <a href="/api/health">health</a> · <a href="/api/status">status JSON</a> · <a href="/api/lanes">lanes</a> · <a href="/api/switchboard/task-ledger">Task Ledger</a></p>
 </main>
 </body>
 </html>"""
 
 
 def switchboard_explain_page_html() -> str:
-    lanes_payload_data = lanes_payload()
-    code = code_lines_payload()
-    companies = switchboard_companies_payload()
-    brics = bric_board_payload()
-    inventory = _switchboard_file_inventory()
-    switchboard_root = next((root for root in lanes_payload_data.get("roots", []) if root.get("root_key") == "switchboard"), {"lanes": []})
-    lane_metrics = code.get("lanes_by_product", {}).get("switchboard", {})
-    feature_rows = []
-    for lane in switchboard_root.get("lanes", []):
-        lane_key = str(lane.get("lane_key") or "")
-        metric = lane_metrics.get(lane_key, {})
-        sources = "<br>".join(html.escape(str(item)) for item in (lane.get("materialized_files") or [])) or "-"
-        feature_rows.append(
-            "<tr>"
-            f"<td>{html.escape(str(lane.get('label') or lane_key))}</td>"
-            f"<td><span class='pill {html.escape(str(lane.get('state') or 'hold'))}'>{html.escape(str(lane.get('state') or 'hold'))}</span></td>"
-            f"<td>{int(metric.get('files') or 0)}</td>"
-            f"<td>{int(metric.get('total') or 0)}</td>"
-            f"<td>{html.escape(_switchboard_lane_plain_english(lane_key))}</td>"
-            f"<td class='sources'>{sources}</td>"
-            "</tr>"
-        )
-    inventory_sections = "".join(_switchboard_inventory_section(group, files) for group, files in inventory["groups"].items())
+    payload = switchboard_task_ledger_payload()
+    data = data_lines_payload()
+    task_tool = next((item for item in data.get("tools", []) if item.get("tool_key") == "switchboard_task_ledger"), {})
+    cards = "".join(_switchboard_task_card(row, index) for index, row in enumerate(payload.get("rows", [])[:100]))
+    sources = "".join(
+        f"<tr><td class='sources'>{html.escape(str(item.get('path') or ''))}</td><td>{int(item.get('rows') or 0):,}</td></tr>"
+        for item in payload.get("sources", [])
+    )
     return f"""<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Switchboard Explained</title>
+  <title>Switchboard Task Ledger</title>
   <style>
     :root {{ color-scheme: dark; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background:#0b0d12; color:#e5e7eb; }}
     body {{ margin:0; padding:24px; }}
@@ -4873,55 +5981,36 @@ def switchboard_explain_page_html() -> str:
     .metric {{ border:1px solid #273142; background:#111827; border-radius:8px; padding:14px; }}
     .metric b {{ display:block; font-size:24px; }}
     .metric span {{ color:#9aa4b2; font-size:12px; }}
-    .mini {{ color:#9aa4b2; font-size:12px; }}
     table {{ width:100%; border-collapse:collapse; background:#111827; border:1px solid #273142; border-radius:8px; overflow:hidden; }}
     th,td {{ text-align:left; border-top:1px solid #273142; padding:9px 8px; vertical-align:top; }}
     th {{ color:#9aa4b2; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }}
-    .pill {{ display:inline-block; border-radius:999px; padding:2px 9px; font-size:12px; border:1px solid #4b5563; }}
-    .pill.live {{ color:#22c55e; background:#22c55e22; border-color:#22c55e66; }}
-    .pill.partial {{ color:#eab308; background:#eab30822; border-color:#eab30866; }}
-    .pill.hold {{ color:#f87171; background:#f8717122; border-color:#f8717166; }}
     .sources {{ color:#cbd5e1; font-size:12px; line-height:1.45; overflow-wrap:anywhere; }}
-    .steps {{ display:grid; gap:8px; }}
-    .step {{ border:1px solid #273142; background:#111827; border-radius:8px; padding:12px; }}
     .chip {{ display:inline-block; border:1px solid #334155; background:#0f172a; color:#cbd5e1; border-radius:999px; padding:2px 8px; font-size:11px; }}
-    .file-group {{ margin-top:14px; }}
-    .file-path {{ font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; color:#bfdbfe; overflow-wrap:anywhere; }}
-    .file-purpose {{ color:#d1d5db; }}
+    .task-card {{ border:1px solid #273142; background:#111827; border-radius:8px; margin:10px 0; overflow:hidden; }}
+    .task-card summary {{ cursor:pointer; display:flex; justify-content:space-between; gap:16px; padding:12px 14px; }}
+    .task-title {{ display:flex; align-items:center; flex-wrap:wrap; gap:8px; font-weight:700; }}
+    .task-meta {{ color:#9aa4b2; display:flex; gap:10px; flex-wrap:wrap; font-size:12px; }}
+    .task-body {{ border-top:1px solid #273142; padding:12px 14px; display:grid; gap:10px; }}
+    .task-body h3 {{ margin:0 0 4px; font-size:13px; color:#cbd5e1; }}
+    .task-body p {{ margin:0; }}
+    .path-list {{ margin:0; padding-left:18px; color:#cbd5e1; overflow-wrap:anywhere; }}
   </style>
 </head>
 <body>
 <main>
   <p><a href="/">← Suite Status</a></p>
-  <h1>Switchboard Explained</h1>
-  <p>Switchboard is the Suite table for project maps, implementation bricks, task history, hooks, canonical edit state, and Git/pull safety. In simple words: it tells you what projects exist, what work bricks exist, what old tasks were completed, and which actions are still held.</p>
+  <h1>Switchboard Task Ledger</h1>
+  <p>Switchboard is represented here only as read-only task lineage rows stored in the singular Palimpsest table.</p>
   <div class="grid">
-    <div class="metric"><b>{len(companies.get('companies', []))}</b><span>companies</span></div>
-    <div class="metric"><b>{sum(len(company.get('projects', [])) + len(company.get('service_only_refs', [])) for company in companies.get('companies', []))}</b><span>project/service rows</span></div>
-    <div class="metric"><b>{brics.get('summary', {}).get('brick_count', 0)}</b><span>brics</span></div>
-    <div class="metric"><b>{inventory.get('file_count', 0)}</b><span>Switchboard files</span></div>
+    <div class="metric"><b>{int(payload.get('row_count') or 0):,}</b><span>task rows</span></div>
+    <div class="metric"><b>{int(payload.get('unique_count') or 0):,}</b><span>unique task ids</span></div>
+    <div class="metric"><b>{int(task_tool.get('data_lines') or 0):,}</b><span>Palimpsest data lines</span></div>
+    <div class="metric"><b>{int(task_tool.get('fact_lines') or 0):,}</b><span>embedded fact lines</span></div>
   </div>
-  <h2>End To End</h2>
-  <div class="steps">
-    <div class="step"><b>1. suite-data-gate.json decides the table.</b><p>It names the Switchboard feature rows, their live/hold state, privacy exposure, actions, and materialized source files.</p></div>
-    <div class="step"><b>2. 8790 materializes the data into SQLite.</b><p>The read API imports safe JSON/file metadata into <code>runtime/suite-v1.sqlite3</code>. It does not mutate the old source ledgers.</p></div>
-    <div class="step"><b>3. Switchboard UI reads 8790.</b><p>The UI asks 8790 for companies, Bric Board, gates, and code/file counts. If a lane is held, the UI should show it as held instead of pretending it can run.</p></div>
-    <div class="step"><b>4. Files explain the system.</b><p>Contracts define the rules, walls implement the rules, adapters expose them to Switchboard, evidence JSON is the current safe data, and tests prove boundaries.</p></div>
-  </div>
-  <h2>Feature Table Files</h2>
-  <table>
-    <thead><tr><th>Feature</th><th>State</th><th>Files</th><th>Code Lines</th><th>Plain English</th><th>Data Sources</th></tr></thead>
-    <tbody>{''.join(feature_rows)}</tbody>
-  </table>
-  <h2>Switchboard File Inventory</h2>
-  <p>Every file under <code>switchboard/</code>, grouped by role. This is an explanation view only; it does not change any file.</p>
-  <div class="grid">
-    <div class="metric"><b>{inventory.get('file_count', 0)}</b><span>all files</span></div>
-    <div class="metric"><b>{inventory.get('code_count', 0)}</b><span>code files</span></div>
-    <div class="metric"><b>{inventory.get('json_count', 0)}</b><span>JSON/schema files</span></div>
-    <div class="metric"><b>{inventory.get('test_count', 0)}</b><span>test files</span></div>
-  </div>
-  {inventory_sections}
+  <h2>Sources</h2>
+  <table><thead><tr><th>Source</th><th>Rows</th></tr></thead><tbody>{sources}</tbody></table>
+  <h2>Rows</h2>
+  {cards or '<p>No task rows loaded.</p>'}
 </main>
 </body>
 </html>"""
@@ -5001,13 +6090,13 @@ def _switchboard_file_kind(path: Path) -> str:
 def _switchboard_file_purpose(relative: str) -> str:
     name = Path(relative).name
     if name == "project-tree-projection.json":
-        return "Current safe company/project/service map used by 8790 and the Switchboard UI."
+        return "Retired Switchboard project-tree projection kept on disk until archive."
     if name == "brick-registry.json":
-        return "Current Bric Board registry: brick ids, families, status, dependencies, and evidence."
+        return "Retired Switchboard implementation registry kept on disk until archive."
     if name == "tasks-completed.md":
-        return "Local historical completed-task notes; lineage only, not Bric Board truth."
+        return "Local historical completed-task notes; lineage only."
     if name == "app.py" and "/ui/" in relative:
-        return "Streamlit Switchboard UI: companies, projects, Bric Board, and scoped task ledger view."
+        return "Streamlit Switchboard UI: read-only Task Ledger surface."
     if name == "config.toml":
         return "Streamlit UI config."
     if name.endswith(".schema.json"):
@@ -5137,13 +6226,7 @@ def _mini_table(rows: list[dict[str, Any]], columns: tuple[str, ...]) -> str:
 
 def _switchboard_lane_plain_english(lane_key: str) -> str:
     return {
-        "pull_bundles": "Tracks old pulled/imported bundles. Real mutation stays gated.",
-        "project_trees": "Company, project, service, and safe server-label map.",
-        "brickboard": "Implementation brick registry: brick ids, families, status, next action.",
-        "hooks_record": "Safe hook metadata and hook references.",
-        "hooks_ingest": "Future hook ingest lane. Raw prompts stay held.",
-        "canonical_editor": "Shared canonical status/edit surface used by other lanes.",
-        "git_backbone": "Git contracts and preflight/status. Real Git mutation remains gated.",
+        "task_ledger": "Read-only completed-task lineage imported into Palimpsest.",
     }.get(lane_key, "Switchboard feature row.")
 
 
@@ -5238,8 +6321,12 @@ def iter_code_metric_rows() -> list[dict[str, Any]]:
             current_relative = current_path.relative_to(ROOT)
         except ValueError:
             continue
-        dirs[:] = [name for name in dirs if name not in LOC_EXCLUDED_PARTS and name != "__pycache__"]
-        if any(part in LOC_EXCLUDED_PARTS for part in current_relative.parts):
+        dirs[:] = [
+            name
+            for name in dirs
+            if name not in LOC_EXCLUDED_PARTS and not _loc_path_excluded(current_relative / name)
+        ]
+        if _loc_path_excluded(current_relative):
             continue
         for name in sorted(files):
             path = current_path / name
@@ -5262,6 +6349,13 @@ def iter_code_metric_rows() -> list[dict[str, Any]]:
                 }
             )
     return rows
+
+
+def _loc_path_excluded(path: Path) -> bool:
+    if any(part in LOC_EXCLUDED_PARTS for part in path.parts):
+        return True
+    text = path.as_posix()
+    return any(text == prefix or text.startswith(f"{prefix}/") for prefix in LOC_EXCLUDED_PREFIXES)
 
 
 def _switchboard_task_ledger_source_paths() -> list[Path]:
@@ -5327,15 +6421,20 @@ def _switchboard_task_ledger_rows() -> list[dict[str, Any]]:
 def classify_code_path(path: Path) -> tuple[str, str, str]:
     parts = path.parts
     if parts[0] == "switchboard":
-        if len(parts) > 1 and parts[1] == "ui":
-            return ("switchboard", "ui", "frontend")
-        lane = "tests" if "tests" in parts else _switchboard_lane(path)
-        return ("switchboard", lane, "backend")
+        text = path.as_posix()
+        if text == "switchboard/ui/app.py":
+            return ("switchboard", "task_ledger", "frontend")
+        if "task_ledger" not in text and "work_ledger" not in text:
+            return ("support", "retired_switchboard", "manager")
+        if "tests" in parts:
+            return ("switchboard", "task_ledger", "tests")
+        return ("switchboard", "task_ledger", "backend")
     if parts[0] == "palimpsest":
-        if len(parts) > 1 and parts[1] == "ui":
+        if len(parts) > 1 and parts[1] in {"ui", "html"}:
             return ("palimpsest", "ui", "frontend")
-        lane = "tests" if "tests" in parts else _palimpsest_lane(path)
-        return ("palimpsest", lane, "backend")
+        if "tests" in parts:
+            return ("palimpsest", "tests", "tests")
+        return ("palimpsest", _palimpsest_lane(path), "backend")
     if parts[0] == "agent-ops":
         return ("agent_ops", "manager_files", "manager")
     if parts[0] in {"sysdocs", "documentation"}:
@@ -5349,21 +6448,9 @@ def classify_code_path(path: Path) -> tuple[str, str, str]:
 
 def _switchboard_lane(path: Path) -> str:
     text = path.as_posix()
-    if "git_gateway" in text or "git_" in path.name:
-        return "git_backbone"
-    if "project_tree" in text or "project_projection" in text:
-        return "project_trees"
-    if "bric" in text or "registry" in text:
-        return "brickboard"
-    if "hook" in text:
-        return "hooks_record"
-    if "canonical" in text:
-        return "canonical_editor"
-    if "pull_bundle" in text:
-        return "pull_bundles"
-    if "context" in text or "agent_control" in text:
-        return "agentic_control"
-    return "switchboard_core"
+    if "task_ledger" in text or "work_ledger" in text:
+        return "task_ledger"
+    return "retired_switchboard"
 
 
 def _palimpsest_lane(path: Path) -> str:
@@ -5779,6 +6866,8 @@ def build_response(path: str, params: dict[str, list[str]] | None = None) -> tup
         return 200, newspaper_payload(params)
     if path == "/api/code-lines":
         return 200, code_lines_payload()
+    if path == "/api/data-lines":
+        return 200, data_lines_payload()
     if path == "/api/node":
         return 200, node_payload()
     if path == "/api/lanes":
@@ -5794,9 +6883,9 @@ def build_response(path: str, params: dict[str, list[str]] | None = None) -> tup
     if path == "/api/suite-data-gate":
         return 200, node_payload()
     if path == "/api/switchboard/companies":
-        return 200, switchboard_companies_payload()
+        return 410, {"error": "removed", "replacement": "/api/switchboard/task-ledger"}
     if path == "/api/switchboard/bric-board":
-        return 200, bric_board_payload()
+        return 410, {"error": "removed", "replacement": "/api/switchboard/task-ledger"}
     if path == "/api/switchboard/task-ledger":
         return 200, switchboard_task_ledger_payload()
     if path == "/api/palimpsest/streams":
@@ -5979,7 +7068,7 @@ def _node_meta(conn: sqlite3.Connection, row: dict[str, Any]) -> dict[str, Any]:
     m = meta(conn)
     return {
         "node_type": m.get("node_type", NODE_TYPE),
-        "node_id": m.get("node_id", NODE_ID),
+        "node_id": m.get("node_id", node_id_value()),
         "privacy_default": m.get("privacy_default", PRIVACY_DEFAULT),
         "storage": m.get("storage", DEFAULT_STORAGE),
         "generated_at": row.get("generated_at") or m.get("generated_at"),
@@ -6090,7 +7179,7 @@ def _ai_chat_db_stats(conn: sqlite3.Connection | None = None) -> dict[str, int]:
         conn = db_connect()
         close_conn = True
     try:
-        item_ids = [str(row["item_id"]) for row in conn.execute("SELECT item_id FROM items WHERE item_type = 'agent_session'")]
+        item_ids = [str(row["item_id"]) for row in conn.execute("SELECT palimpsest_id AS item_id FROM palimpsest WHERE kind = 'agent_session'")]
         provider_tokens = sum(_int_item_tag(conn, item_id, "token_count") for item_id in item_ids)
         source_types = {value for item_id in item_ids if (value := _str_item_tag(conn, item_id, "source_type"))}
         source_sessions = {value for item_id in item_ids if (value := _str_item_tag(conn, item_id, "thread_key"))}
@@ -6409,7 +7498,7 @@ def _int_param(params: dict[str, list[str]], key: str, default: int) -> int:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Serve Suite v1 redacted read API")
+    parser = argparse.ArgumentParser(description="Serve Suite redacted read API")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=int(gate_source().get("ports", {}).get("read_api") or 8790))
     parser.add_argument("--reload", action="store_true", help="Restart the read API worker when local source files change")

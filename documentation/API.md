@@ -1,10 +1,10 @@
-# Suite v1 HTTP API
+# Suite v1.5 HTTP API
 
 Base URL: `http://127.0.0.1:8790`
 
 All endpoints are read-only `GET` endpoints served by `runtime/services/runtime/services/suite_read_api.py`.
 
-Suite v1 bootstraps `agent-ops/` and `documentation/` as install-time folders.
+Suite v1.5 bootstraps `agent-ops/` and `documentation/` as install-time folders.
 Agent Ops content files are created lazily by canonical editor writes, so read
 endpoints must not require `agent-ops/AGENT_OPS.md` or sibling files to exist.
 Requests use no body. `/` and `/status` return the HTML Suite Status page.
@@ -16,15 +16,18 @@ endpoints in this API.
 The Suite status page is served by the read API at `http://127.0.0.1:8790/`.
 Switchboard and Palimpsest product UIs do not own the full Suite lane table.
 
-The backing store is `runtime/suite-v1.sqlite3`. JSON files are bootstrap/import
-source material. The API rebuilds SQLite when the database is missing or stale.
+The backing store path is resolved from `suite-data-gate.json`
+`storage.path_template`; the current configured path is
+`runtime/suite-v1.5.sqlite3`. JSON files are bootstrap/import source material.
+The API rebuilds SQLite when the database is missing or stale.
 
 ## Common Fields
 
 - `node_type`: node role, currently `manager`.
-- `node_id`: local node id, for example `suite-v1-local-manager`.
+- `node_id`: local node id, for example `suite-v1.5-local-manager`.
 - `privacy_default`: default exposure, currently `private`.
-- `storage`: `{ "engine": "sqlite", "path": "runtime/suite-v1.sqlite3" }`.
+- `storage`: SQLite storage metadata, including the resolved `path`,
+  `path_template`, and `suite_version`.
 - `generated_at`: source generation timestamp when available.
 - `freshness`: source/database freshness metadata.
 
@@ -98,11 +101,11 @@ Example:
     "ok": true,
     "schema_version": "suite-node-read-api-v1",
     "node_type": "manager",
-    "node_id": "suite-v1-local-manager",
+    "node_id": "suite-v1.5-local-manager",
     "privacy_default": "private",
     "storage": {
       "engine": "sqlite",
-      "path": "runtime/suite-v1.sqlite3"
+      "path": "runtime/suite-v1.5.sqlite3"
     }
   },
   "services": [
@@ -164,7 +167,7 @@ Example:
   },
   "storage": {
     "engine": "sqlite",
-    "path": "runtime/suite-v1.sqlite3"
+    "path": "runtime/suite-v1.5.sqlite3"
   }
 }
 ```
@@ -193,11 +196,11 @@ Example:
   "ok": true,
   "schema_version": "suite-node-read-api-v1",
   "node_type": "manager",
-  "node_id": "suite-v1-local-manager",
+  "node_id": "suite-v1.5-local-manager",
   "privacy_default": "private",
   "storage": {
     "engine": "sqlite",
-    "path": "runtime/suite-v1.sqlite3"
+    "path": "runtime/suite-v1.5.sqlite3"
   },
   "freshness": {
     "status": "fresh",
@@ -208,7 +211,7 @@ Example:
     },
     "database": {
       "status": "fresh",
-      "path": "runtime/suite-v1.sqlite3",
+      "path": "runtime/suite-v1.5.sqlite3",
       "exists": true
     }
   }
@@ -232,7 +235,7 @@ Example:
 {
   "schema_version": "suite-node-read-api-v1",
   "node_type": "manager",
-  "node_id": "suite-v1-local-manager",
+  "node_id": "suite-v1.5-local-manager",
   "mode": "read_api",
   "ports": {
     "switchboard_ui": 8787,
@@ -243,7 +246,7 @@ Example:
   "privacy_default": "private",
   "storage": {
     "engine": "sqlite",
-    "path": "runtime/suite-v1.sqlite3"
+    "path": "runtime/suite-v1.5.sqlite3"
   },
   "root_items": {
     "switchboard": {
@@ -294,11 +297,11 @@ Example:
 {
   "schema_version": "suite-lane-status-v1",
   "node_type": "manager",
-  "node_id": "suite-v1-local-manager",
+  "node_id": "suite-v1.5-local-manager",
   "privacy_default": "private",
   "storage": {
     "engine": "sqlite",
-    "path": "runtime/suite-v1.sqlite3"
+    "path": "runtime/suite-v1.5.sqlite3"
   },
   "roots": [
     {
@@ -383,7 +386,7 @@ Example:
   },
   "storage": {
     "engine": "sqlite",
-    "path": "runtime/suite-v1.sqlite3"
+    "path": "runtime/suite-v1.5.sqlite3"
   }
 }
 ```
@@ -448,7 +451,7 @@ Example:
   },
   "storage": {
     "engine": "sqlite",
-    "path": "runtime/suite-v1.sqlite3"
+    "path": "runtime/suite-v1.5.sqlite3"
   }
 }
 ```
@@ -483,11 +486,11 @@ Example:
 ```json
 {
   "node_type": "manager",
-  "node_id": "suite-v1-local-manager",
+  "node_id": "suite-v1.5-local-manager",
   "privacy_default": "private",
   "storage": {
     "engine": "sqlite",
-    "path": "runtime/suite-v1.sqlite3"
+    "path": "runtime/suite-v1.5.sqlite3"
   },
   "generated_at": "2026-06-03T20:52:00+05:30",
   "schema_version": "switchboard-ui-project-projection-v1",
@@ -549,11 +552,11 @@ Example:
 ```json
 {
   "node_type": "manager",
-  "node_id": "suite-v1-local-manager",
+  "node_id": "suite-v1.5-local-manager",
   "privacy_default": "private",
   "storage": {
     "engine": "sqlite",
-    "path": "runtime/suite-v1.sqlite3"
+    "path": "runtime/suite-v1.5.sqlite3"
   },
   "generated_at": "2026-06-01T19:00:34Z",
   "schema_version": "switchboard-brick-registry-v0",
@@ -594,11 +597,11 @@ Example:
 ```json
 {
   "node_type": "manager",
-  "node_id": "suite-v1-local-manager",
+  "node_id": "suite-v1.5-local-manager",
   "privacy_default": "private",
   "storage": {
     "engine": "sqlite",
-    "path": "runtime/suite-v1.sqlite3"
+    "path": "runtime/suite-v1.5.sqlite3"
   },
   "generated_at": "2026-06-01T12:26:36+05:30",
   "streams": [
@@ -655,11 +658,11 @@ Example:
 ```json
 {
   "node_type": "manager",
-  "node_id": "suite-v1-local-manager",
+  "node_id": "suite-v1.5-local-manager",
   "privacy_default": "private",
   "storage": {
     "engine": "sqlite",
-    "path": "runtime/suite-v1.sqlite3"
+    "path": "runtime/suite-v1.5.sqlite3"
   },
   "generated_at": "2026-06-01T12:26:36+05:30",
   "summary": {
@@ -716,11 +719,11 @@ Example:
 ```json
 {
   "node_type": "manager",
-  "node_id": "suite-v1-local-manager",
+  "node_id": "suite-v1.5-local-manager",
   "privacy_default": "private",
   "storage": {
     "engine": "sqlite",
-    "path": "runtime/suite-v1.sqlite3"
+    "path": "runtime/suite-v1.5.sqlite3"
   },
   "generated_at": "2026-06-01T13:10:00+05:30",
   "activities": [
@@ -760,11 +763,11 @@ Example:
 ```json
 {
   "node_type": "manager",
-  "node_id": "suite-v1-local-manager",
+  "node_id": "suite-v1.5-local-manager",
   "privacy_default": "private",
   "storage": {
     "engine": "sqlite",
-    "path": "runtime/suite-v1.sqlite3"
+    "path": "runtime/suite-v1.5.sqlite3"
   },
   "generated_at": "2026-06-01T13:10:00+05:30",
   "year": 2026,
@@ -806,11 +809,11 @@ Example:
 ```json
 {
   "node_type": "manager",
-  "node_id": "suite-v1-local-manager",
+  "node_id": "suite-v1.5-local-manager",
   "privacy_default": "private",
   "storage": {
     "engine": "sqlite",
-    "path": "runtime/suite-v1.sqlite3"
+    "path": "runtime/suite-v1.5.sqlite3"
   },
   "generated_at": "2026-06-01T12:26:36+05:30",
   "tool": "meeting",

@@ -28,6 +28,7 @@ PY
 API_PORT="$(read_gate_value ports.read_api)"
 SWITCHBOARD_PORT="$(read_gate_value ports.switchboard_ui)"
 PALIMPSEST_PORT="$(read_gate_value ports.palimpsest_ui)"
+SUITE_VERSION="$(read_gate_value suite_version)"
 
 require_runtimes() {
   if ! command -v "$PYTHON" >/dev/null 2>&1; then
@@ -206,7 +207,7 @@ cmd_start() {
   start_service palimpsest-ui
   start_service portchecker
   wait_for_all
-  printf 'Suite v1 started under nohup/background.\n'
+  printf 'Suite v%s started under nohup/background.\n' "$SUITE_VERSION"
   cmd_status
 }
 
@@ -225,7 +226,7 @@ stop_service() {
   fi
   if ! pid_matches_service "$service" "$pid"; then
     rm -f "$file"
-    printf '%s: PID %s no longer matches Suite v1 service; PID file removed without killing it\n' "$service" "$pid"
+        printf '%s: PID %s no longer matches Suite v%s service; PID file removed without killing it\n' "$service" "$pid" "$SUITE_VERSION"
     return 0
   fi
   kill "$pid" 2>/dev/null || true
@@ -303,7 +304,7 @@ cmd_tail() {
 
 foreground() {
   require_runtimes
-  printf 'No command supplied. Starting Suite v1 in foreground; Ctrl-C stops all three services.\n'
+  printf 'No command supplied. Starting Suite v%s in foreground; Ctrl-C stops all three services.\n' "$SUITE_VERSION"
   printf 'For nohup/background control use: ./start.sh start|stop|reload|restart|status|logs|tail\n'
   pids=()
   cleanup() {
@@ -320,7 +321,7 @@ foreground() {
   pids+=("$!")
   "$PYTHON" "$SERVICE_DIR/suite_portchecker.py" --host 127.0.0.1 --interval 15 --timeout 30 --output "$ROOT/runtime/portchecker.jsonl" &
   pids+=("$!")
-  printf 'Suite v1 foreground services requested:\n'
+  printf 'Suite v%s foreground services requested:\n' "$SUITE_VERSION"
   printf '  read-api:       %s\n' "$(service_url read-api)"
   printf '  switchboard-ui: %s\n' "$(service_url switchboard-ui)"
   printf '  palimpsest-ui:  %s\n' "$(service_url palimpsest-ui)"

@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import importlib.util
+import sqlite3
 import unittest
+from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
 
@@ -11,6 +13,25 @@ SPEC = importlib.util.spec_from_file_location("suite_read_api", ROOT / "runtime"
 assert SPEC and SPEC.loader
 api = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(api)
+EXPECTED_STORAGE = {
+    "engine": "sqlite",
+    "path": "runtime/suite-v1.5.sqlite3",
+    "path_template": "runtime/suite-v{suite_version}.sqlite3",
+    "suite_version": "1.5",
+}
+
+EXPECTED_VISIBLE_TABLES = {
+    "palimpsest",
+    "x",
+    "meetings",
+    "switchboard",
+    "agentops",
+    "maps",
+    "charts",
+    "aichats",
+    "articles",
+    "youtube",
+}
 
 
 EXPECTED_LANES = {
@@ -25,13 +46,7 @@ EXPECTED_LANES = {
         "newspaper": ("Palimpsest Newspaper", "live"),
     },
     "switchboard": {
-        "pull_bundles": ("Switchboard Pull Bundles", "hold"),
-        "project_trees": ("Switchboard Project Trees", "live"),
-        "brickboard": ("Switchboard Brickboard", "live"),
-        "hooks_record": ("Switchboard Hooks Record", "hold"),
-        "hooks_ingest": ("Switchboard Hooks Ingest", "hold"),
-        "canonical_editor": ("Switchboard Canonical Editor", "live"),
-        "git_backbone": ("Switchboard Git backbone", "live"),
+        "task_ledger": ("Switchboard Task Ledger", "live"),
     },
     "agent_ops": {
         "agentops_md": ("Agent Ops agentops.md", "live"),
@@ -76,27 +91,66 @@ class SuiteReadApiTests(unittest.TestCase):
         self.assertEqual(payload["privacy_default"], "private")
         self.assertEqual(payload["ports"]["read_api"], 8790)
         self.assertEqual(payload["enabled_surfaces"], ["switchboard", "palimpsest", "agent_ops"])
-        self.assertEqual(payload["storage"], {"engine": "sqlite", "path": "runtime/suite-v1.sqlite3"})
+        self.assertEqual(payload["storage"], EXPECTED_STORAGE)
         self.assertEqual(payload["lane_summary"]["palimpsest"]["total"], 8)
-        self.assertEqual(payload["lane_summary"]["switchboard"]["total"], 7)
+        self.assertEqual(payload["lane_summary"]["switchboard"]["total"], 1)
         self.assertEqual(payload["lane_summary"]["agent_ops"]["total"], 9)
 
     def test_health_endpoint_exposes_sqlite_backend(self) -> None:
         payload = self.payload("/api/health")
         self.assertTrue(payload["ok"])
         self.assertEqual(payload["schema_version"], "suite-node-read-api-v1")
-        self.assertEqual(payload["node_id"], "suite-v1-local-manager")
-        self.assertEqual(payload["storage"], {"engine": "sqlite", "path": "runtime/suite-v1.sqlite3"})
+        self.assertEqual(payload["node_id"], "suite-v1.5-local-manager")
+        self.assertEqual(payload["storage"], EXPECTED_STORAGE)
         self.assertTrue(payload["install_layout"]["agent_ops_root_exists"])
         self.assertTrue(payload["install_layout"]["documentation_root_exists"])
         self.assertTrue(payload["install_layout"]["agent_ops_files_lazy"])
-        self.assertEqual(payload["freshness"]["database"]["path"], "runtime/suite-v1.sqlite3")
+        self.assertEqual(payload["freshness"]["database"]["path"], "runtime/suite-v1.5.sqlite3")
+
+    def test_visible_sqlite_schema_is_only_approved_data_tables_with_parent_joins(self) -> None:
+        api.ensure_database()
+        db_path = api.database_path()
+        with closing(sqlite3.connect(db_path)) as conn:
+            visible = {
+                row[0]
+                for row in conn.execute(
+                    """
+                    SELECT name
+                    FROM sqlite_master
+                    WHERE type IN ('table', 'view')
+                      AND name NOT LIKE 'sqlite_%'
+                    """
+                )
+            }
+            counts = {
+                table_name: int(conn.execute(f'SELECT COUNT(*) FROM "{table_name}"').fetchone()[0] or 0)
+                for table_name in EXPECTED_VISIBLE_TABLES
+            }
+            child_tables = EXPECTED_VISIBLE_TABLES - {"palimpsest"}
+            foreign_keys = {
+                table_name: [row for row in conn.execute(f'PRAGMA foreign_key_list("{table_name}")')]
+                for table_name in child_tables
+            }
+        self.assertEqual(visible, EXPECTED_VISIBLE_TABLES)
+        self.assertGreater(counts["palimpsest"], 0)
+        self.assertGreater(counts["x"], 0)
+        self.assertGreater(counts["meetings"], 0)
+        self.assertGreater(counts["switchboard"], 0)
+        self.assertGreater(counts["agentops"], 0)
+        self.assertGreater(counts["aichats"], 0)
+        self.assertGreater(counts["articles"], 0)
+        for table_name, keys in foreign_keys.items():
+            self.assertTrue(keys, table_name)
+            self.assertTrue(any(row[2] == "palimpsest" and row[3] == "palimpsest_id" and row[4] == "palimpsest_id" for row in keys), table_name)
 
     def test_status_explains_live_and_materialized_sources(self) -> None:
         payload = self.payload("/api/status")
         self.assertIn("source_modes", payload)
         self.assertIn("live PID files", payload["source_modes"]["services"])
-        self.assertIn("suite-data-gate.json", payload["source_modes"]["lanes"])
+        self.assertIn("tool/control rows", payload["source_modes"]["lanes"])
+        self.assertIn("palimpsest is the parent table", payload["source_modes"]["data_lines"])
+        self.assertEqual(payload["data_model"]["parent_table"], "palimpsest")
+        self.assertEqual(set(payload["data_model"]["approved_tables"]), EXPECTED_VISIBLE_TABLES)
 
     def test_process_elapsed_parser_supports_macos_ps_etime(self) -> None:
         self.assertEqual(api._parse_ps_elapsed("42"), 42)
@@ -129,12 +183,12 @@ class SuiteReadApiTests(unittest.TestCase):
                 if state in {"hold", "partial"}:
                     self.assertFalse(lane["running"])
                     self.assertNotIn("live", {action["state"] for action in lane["actions"]})
-        self.assertEqual(total, 24)
+        self.assertEqual(total, 18)
 
     def test_lane_root_and_detail_endpoints(self) -> None:
         root_payload = self.payload("/api/lanes/switchboard")
-        self.assertEqual(root_payload["summary"], {"live": 4, "partial": 0, "hold": 3, "total": 7})
-        detail = self.payload("/api/lanes/switchboard/project_trees")
+        self.assertEqual(root_payload["summary"], {"live": 1, "partial": 0, "hold": 0, "total": 1})
+        detail = self.payload("/api/lanes/switchboard/task_ledger")
         self.assertEqual(detail["lane"]["state"], "live")
         self.assertTrue(detail["lane"]["running"])
 
@@ -155,13 +209,15 @@ class SuiteReadApiTests(unittest.TestCase):
         self.assertEqual(status, 404)
         self.assertEqual(payload["error"], "unknown lane")
 
-    def test_switchboard_endpoints_serve_materialized_data(self) -> None:
-        companies = self.payload("/api/switchboard/companies")
-        brics = self.payload("/api/switchboard/bric-board")
-        self.assertGreaterEqual(len(companies["companies"]), 3)
-        self.assertGreaterEqual(brics["summary"]["brick_count"], 1)
-        self.assertIn("freshness", companies)
-        self.assertIn("freshness", brics)
+    def test_switchboard_exposes_only_task_ledger(self) -> None:
+        task_ledger = self.payload("/api/switchboard/task-ledger")
+        self.assertGreaterEqual(task_ledger["row_count"], 90)
+        status, payload = api.build_response("/api/switchboard/companies", {})
+        self.assertEqual(status, 410)
+        self.assertEqual(payload["replacement"], "/api/switchboard/task-ledger")
+        status, payload = api.build_response("/api/switchboard/bric-board", {})
+        self.assertEqual(status, 410)
+        self.assertEqual(payload["replacement"], "/api/switchboard/task-ledger")
 
     def test_palimpsest_endpoints_serve_streams_activities_and_calendar(self) -> None:
         streams = self.payload("/api/palimpsest/streams")
@@ -386,8 +442,7 @@ class SuiteReadApiTests(unittest.TestCase):
         self.assertNotIn("sysdocs", payload["products"])
         self.assertGreater(payload["products"]["switchboard"]["backend"], 0)
         self.assertGreater(payload["products"]["switchboard"]["frontend"], 0)
-        self.assertIn("project_trees", payload["lanes_by_product"]["switchboard"])
-        self.assertIn("ui", payload["lanes_by_product"]["switchboard"])
+        self.assertEqual(set(payload["lanes_by_product"]["switchboard"]), {"task_ledger"})
         self.assertEqual(payload["products"]["agent_ops"]["backend"], 0)
         self.assertEqual(payload["products"]["agent_ops"]["frontend"], 0)
         self.assertGreater(payload["global"]["backend"], 0)

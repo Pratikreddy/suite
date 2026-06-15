@@ -93,7 +93,7 @@ Definition of "up and running": each table row has a gate entry, a read API/stat
 
 ## SQLite Read API Contract
 
-Suite v1 uses one local SQLite backend for the read API: `runtime/suite-v1.sqlite3`. JSON files remain import/bootstrap sources only. `runtime/services/runtime/services/suite_read_api.py` creates or refreshes the SQLite database when it is missing or older than the gate/projection source files, then serves request payloads from `meta`, `lanes`, and `payloads`.
+Suite v1 uses one local SQLite backend for the read API: `runtime/suite-v1.5.sqlite3`. JSON files remain import/bootstrap sources only. `runtime/services/runtime/services/suite_read_api.py` creates or refreshes the SQLite database when it is missing or older than the gate/projection source files, then serves request payloads from `meta`, `lanes`, and `payloads`.
 
 Minimum SQLite schema:
 
@@ -167,9 +167,9 @@ Response 200:
   "ok": true,
   "schema_version": "suite-node-read-api-v1",
   "node_type": "manager",
-  "node_id": "suite-v1-local-manager",
+  "node_id": "suite-v1.5-local-manager",
   "privacy_default": "private",
-  "storage": {"engine": "sqlite", "path": "runtime/suite-v1.sqlite3"},
+  "storage": {"engine": "sqlite", "path": "runtime/suite-v1.5.sqlite3"},
   "freshness": {"status": "fresh"}
 }
 ```
@@ -184,12 +184,12 @@ Response 200 includes existing node fields plus SQLite storage and lane counts:
 {
   "schema_version": "suite-node-read-api-v1",
   "node_type": "manager",
-  "node_id": "suite-v1-local-manager",
+  "node_id": "suite-v1.5-local-manager",
   "mode": "read_api",
   "ports": {"read_api": 8790},
   "enabled_surfaces": ["switchboard", "palimpsest", "agent_ops"],
   "privacy_default": "private",
-  "storage": {"engine": "sqlite", "path": "runtime/suite-v1.sqlite3"},
+  "storage": {"engine": "sqlite", "path": "runtime/suite-v1.5.sqlite3"},
   "root_items": {},
   "generated_at": "2026-06-04T10:30:00+05:30",
   "freshness": {},
@@ -211,9 +211,9 @@ Response 200:
 {
   "schema_version": "suite-lane-status-v1",
   "node_type": "manager",
-  "node_id": "suite-v1-local-manager",
+  "node_id": "suite-v1.5-local-manager",
   "privacy_default": "private",
-  "storage": {"engine": "sqlite", "path": "runtime/suite-v1.sqlite3"},
+  "storage": {"engine": "sqlite", "path": "runtime/suite-v1.5.sqlite3"},
   "roots": [{"root_key": "switchboard", "label": "Switchboard", "lanes": []}],
   "lane_summary": {},
   "freshness": {}
@@ -232,7 +232,7 @@ Response 200:
   "root_key": "switchboard",
   "lanes": [],
   "summary": {"live": 2, "partial": 2, "hold": 3, "total": 7},
-  "storage": {"engine": "sqlite", "path": "runtime/suite-v1.sqlite3"}
+  "storage": {"engine": "sqlite", "path": "runtime/suite-v1.5.sqlite3"}
 }
 ```
 
@@ -248,7 +248,7 @@ Response 200:
 {
   "schema_version": "suite-lane-status-v1",
   "lane": {},
-  "storage": {"engine": "sqlite", "path": "runtime/suite-v1.sqlite3"}
+  "storage": {"engine": "sqlite", "path": "runtime/suite-v1.5.sqlite3"}
 }
 ```
 

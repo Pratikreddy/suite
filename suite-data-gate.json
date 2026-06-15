@@ -1,8 +1,9 @@
 {
   "schema_version": "suite-data-gate-v1",
+  "suite_version": "1.5",
   "generated_at": "2026-06-04T10:30:00+05:30",
   "node_type": "manager",
-  "node_id": "suite-v1-local-manager",
+  "node_id_template": "suite-v{suite_version}-local-manager",
   "privacy_default": "private",
   "allowed_privacy_modes": ["private", "internal", "public_safe"],
   "allowed_exposure_states": ["private", "hold", "public"],
@@ -11,7 +12,7 @@
   "root_item_order": ["switchboard", "palimpsest", "agent_ops"],
   "storage": {
     "engine": "sqlite",
-    "path": "runtime/suite-v1.sqlite3"
+    "path_template": "runtime/suite-v{suite_version}.sqlite3"
   },
   "install_layout": {
     "auto_create_dirs": ["agent-ops", "documentation", "documentation", "runtime/logs", "runtime"],
@@ -81,96 +82,20 @@
       "gate": "live",
       "exposure_state": "private",
       "materialized_files": [
-        "switchboard/switchboard/evidence/project-tree-projection.json",
-        "switchboard/switchboard/evidence/brick-registry.json",
-        "documentation/imports/2026-06-01-switchboard-project-trees-import.json",
-        "documentation/imports/2026-06-01-switchboard-hooks-brickboard-import.json",
-        "documentation/imports/2026-06-01-switchboard-pull-git-import.json"
+        "runtime/suite-v{suite_version}.sqlite3"
       ],
       "lanes": {
-        "pull_bundles": {
-          "label": "Switchboard Pull Bundles",
-          "original_row": "Switchboard Pull Bundles",
-          "state": "hold",
-          "gate": "hold",
-          "exposure_state": "hold",
-          "ui_visible": true,
-          "blocker": "0 real old bundles; dry-runs only; actions held.",
-          "make_running_action": "Materialize read-only pull bundle status before enabling any local action.",
-          "materialized_files": ["documentation/imports/2026-06-01-switchboard-pull-git-import.json"],
-          "actions": [{"action_id": "pull_bundle_run", "state": "hold"}]
-        },
-        "project_trees": {
-          "label": "Switchboard Project Trees",
-          "original_row": "Switchboard Project Trees",
+        "task_ledger": {
+          "label": "Switchboard Task Ledger",
+          "original_row": "Switchboard Task Ledger",
           "state": "live",
           "gate": "live",
           "exposure_state": "private",
           "ui_visible": true,
           "blocker": "",
-          "make_running_action": "Keep serving redacted project tree projection from SQLite.",
-          "materialized_files": ["switchboard/switchboard/evidence/project-tree-projection.json", "documentation/imports/2026-06-01-switchboard-project-trees-import.json"],
-          "actions": [{"action_id": "view_project_trees", "state": "live"}]
-        },
-        "brickboard": {
-          "label": "Switchboard Brickboard",
-          "original_row": "Switchboard Brickboard",
-          "state": "live",
-          "gate": "live",
-          "exposure_state": "private",
-          "ui_visible": true,
-          "blocker": "",
-          "make_running_action": "Keep serving generated bric registry from SQLite.",
-          "materialized_files": ["switchboard/switchboard/evidence/brick-registry.json", "documentation/imports/2026-06-01-switchboard-hooks-brickboard-import.json"],
-          "actions": [{"action_id": "view_brickboard", "state": "live"}]
-        },
-        "hooks_record": {
-          "label": "Switchboard Hooks Record",
-          "original_row": "Switchboard Hooks Record",
-          "state": "hold",
-          "gate": "hold",
-          "exposure_state": "hold",
-          "ui_visible": true,
-          "blocker": "Safe hook metadata exists in import docs, not a promoted live lane.",
-          "make_running_action": "Promote hook counts and refs only; keep raw prompts held.",
-          "materialized_files": ["documentation/imports/2026-06-01-switchboard-hooks-brickboard-import.json"],
-          "actions": [{"action_id": "record_hooks", "state": "hold"}]
-        },
-        "hooks_ingest": {
-          "label": "Switchboard Hooks Ingest",
-          "original_row": "Switchboard Hooks Ingest",
-          "state": "hold",
-          "gate": "hold",
-          "exposure_state": "hold",
-          "ui_visible": true,
-          "blocker": "Live ingest/prompt injection remains held.",
-          "make_running_action": "Add a read-only ingest status projection before enabling any ingest flow.",
-          "materialized_files": ["documentation/imports/2026-06-01-switchboard-hooks-brickboard-import.json"],
-          "actions": [{"action_id": "ingest_hooks", "state": "hold"}]
-        },
-        "canonical_editor": {
-          "label": "Switchboard Canonical Editor",
-          "original_row": "Switchboard Canonical Editor",
-          "state": "live",
-          "gate": "live",
-          "exposure_state": "private",
-          "ui_visible": true,
-          "blocker": "",
-          "make_running_action": "Keep serving canonical editor state as a live shared control surface.",
-          "materialized_files": ["documentation/imports/2026-06-01-switchboard-hooks-brickboard-import.json"],
-          "actions": [{"action_id": "canonical_editor_apply", "state": "live"}]
-        },
-        "git_backbone": {
-          "label": "Switchboard Git backbone",
-          "original_row": "Switchboard Git backbone",
-          "state": "live",
-          "gate": "live",
-          "exposure_state": "private",
-          "ui_visible": true,
-          "blocker": "Contracts/tests only; real transaction runner remains human-gated.",
-          "make_running_action": "Materialize local git preflight/status projection without mutation.",
-          "materialized_files": ["documentation/imports/2026-06-01-switchboard-pull-git-import.json"],
-          "actions": [{"action_id": "git_backbone_mutate", "state": "hold"}]
+          "make_running_action": "Keep serving read-only completed task lineage rows from the singular Palimpsest table.",
+          "materialized_files": ["runtime/suite-v{suite_version}.sqlite3"],
+          "actions": [{"action_id": "view_task_ledger", "state": "live"}]
         }
       }
     },
@@ -282,7 +207,7 @@
           "ui_visible": true,
           "blocker": "",
           "make_running_action": "Keep serving the private dynamic newspaper view from indexed and annotated Palimpsest/Agent Ops records.",
-          "materialized_files": ["runtime/suite-v1.sqlite3"],
+          "materialized_files": ["runtime/suite-v{suite_version}.sqlite3"],
           "actions": [{"action_id": "newspaper_render", "state": "live"}]
         }
       }

@@ -8,7 +8,7 @@ old ledger pulled in. Move-don't-delete. `.47`/GitHub-push stay gated.
 - [x] Clean root: only `start.sh runtime/services/suite_read_api.py suite-data-gate.json` plus docs under `documentation/` + folders
       `switchboard/ palimpsest/ sysdocs/ runtime/ logs/ archive/`.
 - [x] Debris archived (old `dashboard`, `suite-v1-build`, loose venv, `agent-ops`) under `archive/`.
-- [x] One venv at `runtime/venv`; sqlite at `runtime/suite-v1.sqlite3`; pids in `runtime/pids`.
+- [x] One venv at `runtime/venv`; sqlite at `runtime/suite-v1.5.sqlite3`; pids in `runtime/pids`.
 - [x] Single read API on **8790** serving the **Suite Status** page with per-service uptime
       (the old "JSON at 8790" + extra suite-ui port are gone).
 - [x] `start.sh start|stop|reload|status` runs 3 services: read-api(8790), switchboard-ui(8787),
@@ -29,7 +29,7 @@ old ledger pulled in. Move-don't-delete. `.47`/GitHub-push stay gated.
 - [ ] **Date the Palimpsest spine**: emit `{date, stream, short_title}` rows for X posts (7,574),
       AI chats, timeline rows (5), reservoir (1,239) → calendar/timeline fill in.
 - [ ] **Pull in the OLD task ledger + old data**: import old Switchboard task ledger (115
-      timestamps / 1,416 md rows) and Agent-Ops ledger into `runtime/suite-v1.sqlite3`,
+      timestamps / 1,416 md rows) and Agent-Ops ledger into `runtime/suite-v1.5.sqlite3`,
       expose via read API, show in Switchboard "task ledger" + Palimpsest timeline.
 - [ ] Old completed tasks (96 SB / 250 AO) + old brics: apply approval-backfill policy (§E) first.
 

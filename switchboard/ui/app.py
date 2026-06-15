@@ -1,18 +1,16 @@
 """Switchboard UI — single file.
 
-Companies/projects/servers read from the Suite v1 redacted projection generated
-from old Switchboard manifests. Bric Board reads only live Suite v1 brics.
-Sync/Pull remain held until approved local runner lanes are live.
+Switchboard is now exposed as the read-only Task Ledger surface. The live UI
+only renders task rows served by the Suite read API.
 
 Run: /Users/p/Desktop/suite/runtime/venv/bin/python -m streamlit run switchboard/ui/app.py --server.port 8787
 """
 
-import json
 from html import escape
-from collections import Counter
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from urllib.request import urlopen
+import json
 
 import streamlit as st
 
@@ -22,7 +20,6 @@ SUITE_ROOT = Path(__file__).resolve().parents[2]
 SWITCHBOARD_ROOT = Path(__file__).resolve().parents[1]
 DATA_GATE = SUITE_ROOT / "suite-data-gate.json"
 PROJECTION = SWITCHBOARD_ROOT / "switchboard" / "evidence" / "project-tree-projection.json"
-BRIC_REGISTRY = SWITCHBOARD_ROOT / "switchboard" / "evidence" / "brick-registry.json"
 GREEN, YELLOW = "#22c55e", "#eab308"
 CARD_H = 184
 API_TIMEOUT_SEC = 8
@@ -31,7 +28,7 @@ st.set_page_config(page_title="Switchboard", page_icon="🔀", layout="wide",
                    initial_sidebar_state="collapsed")
 
 
-# ============================ data: suite v1 projection ============================
+# ============================ data: suite projection ============================
 def _load(path, default):
     try:
         with open(path) as f:
@@ -119,11 +116,6 @@ def primary_remote(company, servers):
     return servers.get(company["server_ids"][0]) if company["server_ids"] else {}
 
 
-# ============================ data: live bric registry ============================
-def registry():
-    return api_get("/api/switchboard/bric-board", _load(BRIC_REGISTRY, {"summary": {}, "bricks": []}))
-
-
 def code_lines():
     return api_get("/api/code-lines", {"lanes_by_product": {"switchboard": {}}})
 
@@ -134,25 +126,8 @@ def task_ledger():
 
 def _lane_plain_english(lane_key):
     return {
-        "pull_bundles": "Tracks imported/pulled bundles; mutation stays gated.",
-        "project_trees": "Shows companies, projects, services, and safe server labels.",
-        "brickboard": "Shows implementation bricks, statuses, and next actions.",
-        "hooks_record": "Stores safe hook metadata and references.",
-        "hooks_ingest": "Future hook ingest path; raw prompts stay held.",
-        "canonical_editor": "Shared canonical edit/status surface.",
-        "git_backbone": "Git contracts and preflight status; real mutation is human-gated.",
-    }.get(lane_key, "Switchboard feature row.")
-
-
-def bric_daily_counts():
-    c = Counter()
-    for b in registry().get("bricks", []):
-        ts = b.get("source_task_timestamp") or b.get("date_created")
-        try:
-            c[datetime.fromisoformat(ts).date()] += 1
-        except (TypeError, ValueError):
-            pass
-    return dict(c)
+        "task_ledger": "Read-only completed task lineage served from Palimpsest.",
+    }.get(lane_key, "Switchboard Task Ledger row.")
 
 
 # ============================ render helpers ============================
@@ -296,7 +271,7 @@ def top_bar(crumb=None):
     left, right = st.columns([0.74, 0.26])
     with left:
         st.markdown(
-            '<div class="switchboard-title"><h2><a href="?view=explain">🔀 Switchboard</a> '
+            '<div class="switchboard-title"><h2><a href="?view=home">🔀 Switchboard Task Ledger</a> '
             + gate_pills("switchboard")
             + "</h2></div>",
             unsafe_allow_html=True,
@@ -305,8 +280,6 @@ def top_bar(crumb=None):
             st.caption(crumb)
     with right:
         st.write("")
-        if st.button("🧱 Bric Board", width="stretch"):
-            goto("bric")
 
 
 def _task_text(row):
@@ -412,11 +385,10 @@ def task_ledger_section(scope, scope_item=None, project_item=None):
     st.divider()
     ledger = task_ledger()
     rows = _ledger_rows_for(scope_item, project_item)
-    st.markdown(f"#### {scope} task ledger " + pill("lineage-only", YELLOW), unsafe_allow_html=True)
+    st.markdown(f"#### {scope} Task Ledger " + pill("lineage-only", YELLOW), unsafe_allow_html=True)
     st.caption(
-        f"{len(rows)} matching old task row(s) here. "
-        f"{ledger.get('row_count', 0)} total source row(s), {ledger.get('unique_count', 0)} unique. "
-        "This does not enter Bric Board truth."
+        f"{len(rows)} matching task row(s) here. "
+        f"{ledger.get('row_count', 0)} total source row(s), {ledger.get('unique_count', 0)} unique."
     )
     if rows:
         task_ledger_rows(rows)
@@ -424,175 +396,21 @@ def task_ledger_section(scope, scope_item=None, project_item=None):
         st.caption("No matching old task rows for this scope.")
 
 
-def bric_board_git_ledger(rows):
-    st.markdown("#### Bric Board git ledger " + pill("inside Bric Board", GREEN), unsafe_allow_html=True)
-    st.caption("This is Bric Board lineage only. It does not appear in company or project task ledgers.")
-    cards = []
-    for idx, row in enumerate(rows[:25]):
-        title = row.get("source_task_title") or row.get("brick_id") or "Bric lineage row"
-        meta = [
-            human_datetime(row.get("source_task_timestamp")),
-            row.get("source_kind"),
-            row.get("source_record"),
-            row.get("status"),
-            row.get("family"),
-        ]
-        body = [
-            f"<div class='ledger-label'>Brick</div><p>{escape(str(row.get('brick_id') or ''))}</p>",
-            f"<div class='ledger-label'>Next action</div><p>{escape(str(row.get('next_action') or ''))}</p>",
-        ]
-        for label, key in (
-            ("Depends on", "depends_on"),
-            ("Used by", "used_by"),
-            ("Member paths", "member_paths"),
-        ):
-            items = row.get(key) or []
-            if items:
-                body.append(
-                    f"<div class='ledger-label'>{label}</div>"
-                    f"<div class='ledger-paths'>{escape(chr(10).join(str(item) for item in items[:24]))}</div>"
-                )
-        open_attr = " open" if idx == 0 else ""
-        cards.append(
-            f"<details class='ledger-card'{open_attr}>"
-            "<summary><div class='ledger-main'>"
-            f"<div class='ledger-title'>{escape(str(title))}</div>"
-            f"<div class='ledger-meta'>{''.join(chip(escape(str(item))) for item in meta if item)}</div>"
-            "</div><div class='ledger-open'>›</div></summary>"
-            f"<div class='ledger-body'>{''.join(body)}</div>"
-            "</details>"
-        )
-    if cards:
-        st.markdown("<div class='ledger-list'>" + "".join(cards) + "</div>", unsafe_allow_html=True)
-    else:
-        st.caption("No Bric Board lineage rows.")
-
-
 # ============================ views ============================
 def home_view():
     top_bar()
-    st.divider()
-    st.markdown("### Companies")
-    comps = st.session_state.companies
-    cols = st.columns(3)
-    for i, c in enumerate(comps):
-        with cols[i % 3]:
-            with st.container(border=True, height=CARD_H):
-                accent = GREEN if c["tier"] == "primary" else YELLOW
-                st.markdown(f"#### {c['name']} {tier_pill(c['tier'])}", unsafe_allow_html=True)
-                st.markdown(chip(f"{len(c['services'])} projects", accent)
-                            + chip(f"{len(c['server_ids'])} servers"), unsafe_allow_html=True)
-                if st.button("Open →", key=f"oc_{c['id']}", width="stretch"):
-                    goto("company", company=c["id"])
-    with st.popover("＋ Add company"):
-        st.caption("Name only — IDs handled by backend. UI-only.")
-        name = st.text_input("Company name", key="ac_name")
-        if st.button("Add", key="ac_add", type="primary",
-                     disabled=not ui_mutations_enabled()) and name.strip():
-            st.session_state.companies.append({
-                "id": name.strip().lower().replace(" ", "-"), "name": name.strip(),
-                "tier": "none", "server_ids": ["local_mac"], "services": []})
-            goto("company", company=name.strip().lower().replace(" ", "-"))
-    task_ledger_section("Global")
+    task_ledger_section("Switchboard")
 
 
 def switchboard_explain_view():
-    top_bar(crumb="Home / Switchboard explanation")
-    if st.button("← Home", key="bexh"):
-        goto("home")
-
-    companies, _, projection = load_projection_data()
-    reg = registry()
-    code = code_lines()
+    top_bar(crumb="Task Ledger")
     ledger = task_ledger()
-    gate = data_gate()
-    switchboard_gate = gate.get("root_items", {}).get("switchboard", {})
-    lanes = switchboard_gate.get("lanes", {})
-    live_lanes = sum(1 for lane in lanes.values() if lane.get("state") == "live")
-    held_lanes = sum(1 for lane in lanes.values() if lane.get("state") == "hold")
-
-    st.markdown("# What Switchboard Is")
-    st.write(
-        "Switchboard is the Suite control surface for project trees, brics, pull/git lanes, "
-        "and agent-facing coordination. The UI is read-only by default: it shows the current "
-        "manager node state, but it does not mutate canonical files or remote systems from this page."
-    )
-
     m = st.columns(4)
-    m[0].metric("Companies", len(companies))
-    m[1].metric("Projects", sum(len(company.get("services", [])) for company in companies))
-    m[2].metric("Live lanes", live_lanes)
-    m[3].metric("Held lanes", held_lanes)
-
-    st.markdown("### Feature Table Files")
-    file_rows = []
-    lane_metrics = code.get("lanes_by_product", {}).get("switchboard", {})
-    for lane_key, lane in lanes.items():
-        metric = lane_metrics.get(lane_key, {})
-        file_rows.append({
-            "table item": lane.get("label") or lane_key,
-            "state": lane.get("state") or lane.get("gate"),
-            "files": metric.get("files", 0),
-            "code lines": metric.get("total", 0),
-            "what it does": _lane_plain_english(lane_key),
-        })
-    file_rows.append({
-        "table item": "Switchboard Task Ledger",
-        "state": "read-only lineage",
-        "files": ledger.get("source_count", 0),
-        "code lines": 0,
-        "what it does": f"Old completed-task history: {ledger.get('row_count', 0)} source rows, {ledger.get('unique_count', 0)} unique task rows.",
-    })
-    st.dataframe(file_rows, width="stretch", hide_index=True)
-
-    st.markdown("### How The Page Gets Its Data")
-    st.write(
-        "The Streamlit app first asks the local read API on port 8790. If that request fails, "
-        "it falls back to the local JSON projection files. The read API itself treats JSON files "
-        "as import sources, materializes them into the local SQLite store, then serves stable JSON "
-        "endpoints back to the UI."
-    )
-    st.markdown(
-        "- Read API port: `suite-data-gate.json:42-46`.\n"
-        "- Switchboard source files and lane contracts: `suite-data-gate.json:76-175`.\n"
-        "- UI API helper and fallback path: `switchboard/ui/app.py:50-58` and `switchboard/ui/app.py:86-123`.\n"
-        "- SQLite lane materialization: `suite_read_api.py:529-565`.\n"
-        "- Project tree and Bric Board payloads: `suite_read_api.py:1422-1433`.\n"
-        "- Route dispatch for `/api/switchboard/companies` and `/api/switchboard/bric-board`: `suite_read_api.py:3724-3755`."
-    )
-
-    st.markdown("### What The Main Table Means")
-    st.write(
-        "The Companies view is a redacted project-tree projection. Each company card groups project "
-        "or service references with server labels, but the UI intentionally shows display labels instead "
-        "of raw hosts. Opening a company drills into its projects. Opening a project shows held or live "
-        "actions for sync and pull without running remote work unless the matching lane is live."
-    )
-
-    st.markdown("### What Bric Board Means")
-    st.write(
-        "Bric Board is the implementation ledger view. It reads the generated bric registry and shows "
-        "brick IDs, families, status, and next action. Old Switchboard task history is shown only as "
-        "lineage context; it does not become Bric Board truth."
-    )
-    st.markdown(
-        f"- Current brics: `{reg.get('summary', {}).get('brick_count', 0)}`.\n"
-        f"- Current done brics: `{reg.get('summary', {}).get('done_count', 0)}`.\n"
-        f"- Project tree generated at: `{projection.get('generated_at', 'unknown')}`."
-    )
-
-    st.markdown("### What Task Ledger Means")
-    st.write(
-        "Task Ledger is separate from Project Trees and Bric Board. Project Trees answer "
-        "'what projects exist?' Bric Board answers 'what implementation bricks exist?' "
-        "Task Ledger answers 'what old completed task rows did the old Switchboard record?'"
-    )
-    st.markdown(
-        f"- Source files imported: `{ledger.get('source_count', 0)}`.\n"
-        f"- Source rows imported: `{ledger.get('row_count', 0)}`.\n"
-        f"- Unique task rows: `{ledger.get('unique_count', 0)}`.\n"
-        "- API: `/api/switchboard/task-ledger`."
-    )
+    m[0].metric("Task rows", ledger.get("row_count", 0))
+    m[1].metric("Unique", ledger.get("unique_count", 0))
+    m[2].metric("Sources", ledger.get("source_count", 0))
+    m[3].metric("Mode", ledger.get("mode", "read_only_lineage_projection"))
+    st.markdown("### Task Rows")
     st.dataframe(
         [
             {
@@ -605,13 +423,6 @@ def switchboard_explain_view():
         ],
         width="stretch",
         hide_index=True,
-    )
-
-    st.markdown("### Current Safety Boundary")
-    st.write(
-        "This page is explanatory. It reads the same API and fallback files as the rest of the UI. "
-        "It does not write canonical edits, regenerate projections, change lane gates, run pull bundles, "
-        "or touch GitHub account routing."
     )
 
 
@@ -696,9 +507,9 @@ def project_view(cid, pid):
             st.session_state.synced.add(pid)
             st.rerun()
     with c2:
-        if action_with_note("⤓ Pull", "Local pull/import is held until the Pull Bundles lane is live. Secret findings remain review metadata; GitHub push stays gated.",
-                            ["pull_bundles live"], f"pl_{pid}",
-                            disabled=not lane_is_live("switchboard", "pull_bundles")):
+        if action_with_note("⤓ Pull", "Local pull/import is not part of the live Task Ledger surface.",
+                            ["task_ledger live"], f"pl_{pid}",
+                            disabled=not lane_is_live("switchboard", "task_ledger")):
             st.toast("Pull recorded locally.")
 
     st.divider()
@@ -710,43 +521,9 @@ def project_view(cid, pid):
     task_ledger_section(s["name"], scope_item=c, project_item=s)
 
 
-def bric_board_view():
-    top_bar(crumb="Home / Bric Board")
-    if st.button("← Home", key="bhb"):
-        goto("home")
-    reg = registry()
-    summ = reg.get("summary", {})
-    st.markdown("# 🧱 Bric Board " + pill("Live", GREEN), unsafe_allow_html=True)
-    m = st.columns(4)
-    m[0].metric("Bricks", summ.get("brick_count", 0))
-    m[1].metric("Done", summ.get("done_count", 0))
-    m[2].metric("Code-backed", summ.get("code_backed_bric_count", 0))
-    m[3].metric("Stale", summ.get("stale_count", 0))
-    rows = reg.get("bricks", [])
-    fams = sorted({b.get("family", "?") for b in rows})
-    fam = st.selectbox("Family", ["all"] + fams, key="fam")
-    if fam != "all":
-        rows = [b for b in rows if b.get("family") == fam]
-    st.dataframe(
-        [{"#": b.get("serial_number"), "brick": b.get("brick_id"), "family": b.get("family"),
-          "status": b.get("status"), "next action": b.get("next_action")} for b in rows],
-        width="stretch", hide_index=True,
-    )
-    st.divider()
-    st.markdown("#### Task activity · kit map " + pill("Bric Board", GREEN), unsafe_allow_html=True)
-    heatmap(bric_daily_counts())
-    bric_board_git_ledger(rows)
-
-
 # ============================ dispatch ============================
 _v = st.query_params.get("view", "home")
-if _v == "company":
-    company_view(st.query_params.get("company"))
-elif _v == "project":
-    project_view(st.query_params.get("company"), st.query_params.get("project"))
-elif _v == "bric":
-    bric_board_view()
-elif _v == "explain":
+if _v == "explain":
     switchboard_explain_view()
 else:
     home_view()
