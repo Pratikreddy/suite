@@ -31417,3 +31417,120 @@ You are continuing Zapp Docgenerator work. First read Agent Ops section `2026-06
 - Local validation: python -m unittest -v test_docgen_regression.py ran 5 tests OK; py_compile passed for main.py, prompts.py, and test_docgen_regression.py.
 - Current line counts: main.py 1331, prompts.py 217, requirements.txt 33, test_docgen_regression.py 209, total 1790 lines across these four files.
 - Scope boundary: PDF/DOCX templates, renderer layout, config.py, docx_generator.py, logos/assets, and debug_ui_streamlit.py were not changed.
+
+## 2026-06-15T09:29:41+05:30 | Zapp Docgenerator no local output storage cleanup
+
+- Canonical row: zapp-docgenerator-no-local-output-storage-20260615 in agent-ops/canonical-edits/suite-edit-log.jsonl.
+- User clarified server should not store/bloat files except logging.
+- Updated /Users/p/Downloads/docgenjune2026/main.py so generated_docs is no longer created at startup, /download/{filename} returns 410 streaming-only, and temp_images is recreated on demand before request image writes.
+- Current /generate-cv behavior remains streamed PDF/DOCX from memory; request client/candidate images are cleaned after buffer creation.
+- Durable local writes intended after this patch: curl_requests_log.json, docgen_events.jsonl or DOCGEN_EVENT_LOG path, and process logs such as uvicorn.log/server logs. No generated PDFs/DOCXs should be retained by the app path.
+- Safe server cleanup after deploying updated main.py and restarting: remove generated_docs; clear temp_images contents or remove/recreate the folder. If old deployed code is still running, temp_images deletion requires restart because older code only created it at import time.
+- Validation: python -m unittest -v test_docgen_regression.py ran 5 tests OK; py_compile passed for main.py and test_docgen_regression.py.
+
+## 2026-06-15T09:49:18+05:30 | Zapp Docgenerator reporting-manager final normalizer
+
+- Canonical row: zapp-docgenerator-reporting-manager-normalizer-20260615 in agent-ops/canonical-edits/suite-edit-log.jsonl.
+- Added normalize_reporting_details(cv_data) in /Users/p/Downloads/docgenjune2026/main.py.
+- Behavior: after OpenAI extraction and before PDF/DOCX rendering, absence values such as 'Reported to -', 'Reported to not specified', 'N/A', 'none', blank, and similar are normalized to '-'. Real non-empty reporting/collaboration text is left intact.
+- Purpose: live retest on original candidates 7385 and 7387 showed model no longer invented a manager, but emitted 'Reported to -'; this deterministic guard cleans that final bad format.
+- Added regression test test_reporting_manager_absence_values_are_normalized in /Users/p/Downloads/docgenjune2026/test_docgen_regression.py.
+- Validation: python -m unittest -v test_docgen_regression.py ran 6 tests OK; py_compile passed for main.py, prompts.py, and test_docgen_regression.py.
+- Current line counts: main.py 1354, prompts.py 217, requirements.txt 33, test_docgen_regression.py 225.
+- Scope boundary: PDF/DOCX templates, renderer layout, config.py, docx_generator.py, logos/assets, and debug_ui_streamlit.py were not changed.
+
+## 2026-06-15T10:01:27+05:30 | Zapp Docgenerator .114 pre-prod manual curl pack passed
+
+- Canonical row: zapp-docgenerator-prod-precheck-pack-20260615 in agent-ops/canonical-edits/suite-edit-log.jsonl.
+- Evidence folder: /Users/p/Desktop/work/zapp/docgenerator/reports/2026-06-15-prod-precheck.
+- Changelog/manual test doc: /Users/p/Desktop/work/zapp/docgenerator/reports/2026-06-15-prod-precheck/CHANGELOG-PREPROD-2026-06-15.md.
+- Created clean curl scripts and payloads: 00-health.curl.sh, 01-base64-list.curl.sh, 02-7385.curl.sh, 03-7387.curl.sh.
+- Health returned 200 OK.
+- Base64-list photo test used candidate_photo_url as a list of two base64 strings only. It returned 200 application/pdf, 35734 bytes, 3 pages, 9 image objects. Debug log request #761 shows success/delivery stream, candidate_photo_list marker present, raw_log_too_large false. Rendered page image saved as 01-base64-list-page1.png.
+- Original problem resume 7385 retest returned 200 application/pdf, request #762, reporting lines all 'Reporting Details: -', and month-level durations such as January 2026 - May 2026 (4 months).
+- Original problem resume 7387 retest returned 200 application/pdf, request #763, reporting lines all 'Reporting Details: -', and year-only durations preserved such as 2022 - Present.
+- Streaming-only check: /download/SHOULD_NOT_EXIST.pdf returned 410 Gone with Generated files are streamed directly and not stored on disk.
+- Pre-prod readout: candidate photo base64 list PASS; base64 log redaction PASS; reporting manager cleanup PASS; year-only date preservation PASS; month-level duration output PASS; streaming-only output route PASS.
+- Remaining known limitation: duration validator currently flags/checks but does not rewrite PDF duration text; deterministic duration override would be a separate change if requested.
+
+## 2026-06-15T15:05:00+05:30 | Zapp Docgenerator request-scoped DB env switch
+
+- Canonical row: zapp-docgenerator-request-scoped-db-env-switch-20260615.
+- User asked to make Docgenerator support the same Zapp test/prod DB request switch pattern used by the Lambda scripts.
+- Updated /Users/p/Downloads/docgenjune2026/main.py only for runtime behavior: GenerateCVRequest now accepts optional env values test/prod; env selects Mongo host for that request only via resolve_requested_db_env; omitted env preserves existing MONGO_HOST behavior.
+- DB credentials, port, authSource, and database name still come from process environment variables. No credentials are logged or stored.
+- Added env to curl_requests_log metadata and db_env to openai_cv_extract event metadata for joinable debugging.
+- Updated /Users/p/Downloads/docgenjune2026/test_docgen_regression.py with request-scoped Mongo host coverage.
+- Validation: /tmp/docgen-request-env-venv/bin/python -m py_compile main.py prompts.py test_docgen_regression.py passed; /tmp/docgen-request-env-venv/bin/python -m unittest -v test_docgen_regression.py ran 7 tests OK.
+- Scope boundary: PDF/DOCX templates, renderer layout, prompts.py, config.py, docx_generator.py, logos/assets, and debug_ui_streamlit.py were not changed.
+
+## 2026-06-15T15:12:00+05:30 | Zapp Docgenerator duration Now alias and request DB env switch final scope
+
+- Canonical row: zapp-docgenerator-db-env-switch-and-now-duration-alias-20260615.
+- Added support for Veeranjenaya sir's clarified duration wording: resumes may say either Present or Now.
+- Updated /Users/p/Downloads/docgenjune2026/main.py so _parse_duration_endpoint treats Now the same as Present for deterministic validation. Month-level ranges such as January 2020 - Now validate against current month; year-only ranges such as 2020 - Now remain flagged if the model calculates duration.
+- Updated /Users/p/Downloads/docgenjune2026/prompts.py with compact guidance and one example for 2020 - Now. The model is told to preserve whichever word the source uses.
+- Also completed request-scoped DB env support in main.py: optional env test/prod chooses Mongo host per request; omitted env keeps existing MONGO_HOST behavior. Credentials and DB name still come from process env.
+- Updated /Users/p/Downloads/docgenjune2026/test_docgen_regression.py for request env routing and Present/Now duration validation.
+- Validation: /tmp/docgen-request-env-venv/bin/python -m py_compile main.py prompts.py test_docgen_regression.py passed; /tmp/docgen-request-env-venv/bin/python -m unittest -v test_docgen_regression.py ran 7 tests OK.
+- Current line counts: main.py 1374, prompts.py 224, requirements.txt 33, test_docgen_regression.py 260.
+- Scope boundary: PDF/DOCX templates, renderer layout, config.py, docx_generator.py, logos/assets, and debug_ui_streamlit.py were not changed.
+
+## 2026-06-15T15:20:00+05:30 | Zapp Docgenerator .114 request-env post-deploy proof
+
+- Canonical row: zapp-docgenerator-114-request-env-post-deploy-proof-20260615.
+- After user uploaded main.py and prompts.py to .114, tested http://148.66.152.114:8000 from outside only.
+- Health returned 200 OK.
+- First test used a known prod resume_id with env test and returned 404 Resume not found; this proved env was accepted but the sample was not present in the test DB.
+- Corrected test method: queried real resume_id samples separately from test Mongo and prod Mongo using read-only local helper credentials without printing secrets.
+- Real test DB request: candidate REAL_TEST_DB_20260615, env test, debug log request #780, result success, delivery stream, PDF 35308 bytes, 3 pages, 9 image objects.
+- Real prod DB request: candidate REAL_PROD_DB_20260615, env prod, debug log request #781, result success, delivery stream, PDF 35473 bytes, 3 pages, 9 image objects.
+- Backward compatibility request without env also returned 200 PDF for candidate NO_ENV_7385_20260615.
+- Evidence folder: /Users/p/Desktop/work/zapp/docgenerator/reports/2026-06-15-post-deploy-env-now-test.
+- Manager changelog updated: /Users/p/Desktop/work/zapp/docgenerator/reports/CHANGELOG-DOCGEN-2026-06-15.md.
+- Scope boundary: no SSH, no template/layout/config/docx_generator changes.
+
+## 2026-06-15T15:31:00+05:30 | Zapp Docgenerator candidate-photo no-face guard
+
+- User flagged that if Syed extracts all images from a resume, Docgenerator must not dump a random non-human image when no person face is found.
+- Updated /Users/p/Downloads/docgenjune2026/main.py: candidate_photo_url list selection now requires at least one detected face. If valid images exist but no face is detected, save_best_candidate_photo_base64 returns None and logs DOCGEN_CANDIDATE_PHOTO_FLAGS with reason no_detected_face_candidate_photo_skipped.
+- Existing behavior remains for detected faces: choose the best detected-face candidate; log ambiguity if multiple images/faces are detected.
+- Updated /Users/p/Downloads/docgenjune2026/test_docgen_regression.py with test_candidate_photo_list_skips_when_no_face_is_detected.
+- Validation: /tmp/docgen-request-env-venv/bin/python -m py_compile main.py prompts.py test_docgen_regression.py passed; /tmp/docgen-request-env-venv/bin/python -m unittest -v test_docgen_regression.py ran 8 tests OK.
+- Current line counts: main.py 1397, prompts.py 224, requirements.txt 33, test_docgen_regression.py 288.
+- Manager changelog updated: /Users/p/Desktop/work/zapp/docgenerator/reports/CHANGELOG-DOCGEN-2026-06-15.md.
+- Scope boundary: no PDF/DOCX template, renderer layout, config.py, docx_generator.py, logo/asset, or debug UI changes.
+
+## 2026-06-15T15:40:00+05:30 | Zapp Docgenerator no-face warning headers
+
+- User clarified that when no face is detected, Docgenerator should still be able to stream the PDF but return an error/warning signal for the UI.
+- Kept response body/status/content-disposition unchanged for successful PDF/DOCX generation. Added optional headers only, so existing clients that ignore unknown headers should not break.
+- Updated /Users/p/Downloads/docgenjune2026/main.py: no-face candidate-photo list case appends warning code candidate_photo_no_face_detected, logs it, stores it in curl request log warnings, and attaches X-DocGen-Warning-Code plus X-DocGen-Warnings headers to the streamed PDF/DOCX response.
+- Updated /Users/p/Downloads/docgenjune2026/test_docgen_regression.py with header regression test ensuring media_type remains application/pdf and warning headers are present.
+- Validation: /tmp/docgen-request-env-venv/bin/python -m py_compile main.py prompts.py test_docgen_regression.py passed; /tmp/docgen-request-env-venv/bin/python -m unittest -v test_docgen_regression.py ran 9 tests OK.
+- Current line counts: main.py 1428, prompts.py 224, requirements.txt 33, test_docgen_regression.py 302.
+- Scope boundary: no PDF/DOCX template, renderer layout, config.py, docx_generator.py, logo/asset, or debug UI changes.
+
+## 2026-06-15T16:05:00+05:30 | Zapp Docgenerator single warning header correction
+
+- Canonical row: zapp-docgenerator-single-warning-header-correction-20260615.
+- User objected that the no-face response shape should not become a multi-key response contract.
+- Updated /Users/p/Downloads/docgenjune2026/main.py so successful PDF/DOCX streams remain unchanged and no-face photo skip exposes only one optional response header: X-DocGen-Warning: candidate_photo_no_face_detected.
+- Removed the previous client-facing two-header design from local code expectations; detailed warning data remains internal in logs only.
+- Updated /Users/p/Downloads/docgenjune2026/test_docgen_regression.py to assert no X-DocGen-Warning-Code or X-DocGen-Warnings headers are emitted.
+- Updated /Users/p/Desktop/work/zapp/docgenerator/reports/CHANGELOG-DOCGEN-2026-06-15.md to show the single-header response contract.
+- Validation: /tmp/docgen-request-env-venv/bin/python -m py_compile main.py prompts.py test_docgen_regression.py passed; /tmp/docgen-request-env-venv/bin/python -m unittest -v test_docgen_regression.py ran 9 tests OK.
+- Scope boundary: no PDF/DOCX template, renderer layout, config.py, docx_generator.py, logo/asset, or debug UI changes.
+
+## 2026-06-15T16:20:00+05:30 | Zapp Docgenerator .114 post-restart live validation
+
+- Canonical row: zapp-docgenerator-114-post-restart-live-validation-20260615.
+- User clean-restarted the .114 test server from /home/zappadmin/python_service/docgenerator with venv active, requirements installed, and uvicorn --reload running on port 8000.
+- External health check to http://148.66.152.114:8000/health returned 200.
+- Ran fresh live requests from local evidence folder /Users/p/Desktop/work/zapp/docgenerator/reports/2026-06-15-post-restart-clean-test.
+- No-face base64-list case returned 200 PDF and exactly one warning header: X-DocGen-Warning: candidate_photo_no_face_detected. No X-DocGen-Warning-Code or X-DocGen-Warnings header was observed.
+- Syed source-image base64-list case returned 200 PDF with human candidate photo visible in rendered page 1 and no warning header.
+- Reported candidates 7385 and 7387 returned 200 PDFs.
+- Now duration fixture returned 200 PDF.
+- All checked outputs were valid 3-page PDFs; page-1 renders were saved under the evidence folder.
+- Manager changelog updated at /Users/p/Desktop/work/zapp/docgenerator/reports/CHANGELOG-DOCGEN-2026-06-15.md.

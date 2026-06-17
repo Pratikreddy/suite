@@ -11,6 +11,17 @@ from __future__ import annotations
 import sqlite3
 
 
+# ============================ WRITE-POLICY GATE ============================
+# The `palimpsest` spine table is MATERIALIZATION-ONLY. It is never written by
+# hand — not by a human, not by an agent. Data enters by:
+#   source files (the only thing humans/tools touch) -> read API materialization
+#   -> palimpsest spine (system write) -> child satellites synced from the spine.
+# Child satellites update on usage; palimpsest itself is never touched manually.
+# Mirrored in suite-data-gate.json: rules.palimpsest_manual_writes_allowed = false.
+PALIMPSEST_WRITE_POLICY = "materialization_only"
+PALIMPSEST_MANUAL_WRITES_ALLOWED = False
+
+
 PALIMPSEST_API_COLUMNS = """
             i.palimpsest_id AS item_id,
             i.kind AS item_type,
@@ -68,6 +79,18 @@ PALIMPSEST_KIND_CONFIG = {
         "subcategory": "meetings",
         "feature_key": "meeting_transcriber",
         "tool_key": "meeting_bric",
+    },
+    "media": {
+        "category": "personal_data",
+        "subcategory": "media",
+        "feature_key": "media_library",
+        "tool_key": "media_compressor",
+    },
+    "note": {
+        "category": "personal_data",
+        "subcategory": "notes",
+        "feature_key": "notes_scanner",
+        "tool_key": "notes_ocr",
     },
     "readiness_note": {
         "category": "system",
@@ -162,6 +185,10 @@ CHILD_TABLE_NAMES = (
     "aichats",
     "articles",
     "youtube",
+    "notes",
+    "media",
+    "timeline",
+    "readiness",
 )
 
 
@@ -175,12 +202,52 @@ CHILD_TABLE_ID_COLUMNS = {
     "aichats": "aichat_id",
     "articles": "article_id",
     "youtube": "youtube_id",
+    "notes": "note_id",
+    "media": "media_id",
+    "timeline": "timeline_id",
+    "readiness": "readiness_id",
 }
+
+
+# Per-satellite typed columns, on top of the shared skeleton. These are promoted
+# from the spine row's metadata_json by _sync_child_tables_from_palimpsest, so a
+# satellite can carry readable, domain-specific fields (not just the generic set).
+# `(column_def, metadata_json_key)` — the key is read from palimpsest.metadata_json.
+CHILD_TABLE_EXTRA_COLUMNS = {
+    "notes": [
+        ("image_path TEXT NOT NULL DEFAULT ''", "image_path"),
+        ("image_sha256 TEXT NOT NULL DEFAULT ''", "image_sha256"),
+        ("ocr_text TEXT NOT NULL DEFAULT ''", "ocr_text"),
+        ("ocr_engine TEXT NOT NULL DEFAULT ''", "ocr_engine"),
+        ("ocr_status TEXT NOT NULL DEFAULT 'pending'", "ocr_status"),
+        ("ocr_char_count INTEGER NOT NULL DEFAULT 0", "ocr_char_count"),
+        ("image_width INTEGER NOT NULL DEFAULT 0", "image_width"),
+        ("image_height INTEGER NOT NULL DEFAULT 0", "image_height"),
+        ("image_size_bytes INTEGER NOT NULL DEFAULT 0", "image_size_bytes"),
+    ],
+    "media": [
+        ("original_path TEXT NOT NULL DEFAULT ''", "original_path"),
+        ("stored_path TEXT NOT NULL DEFAULT ''", "stored_path"),
+        ("media_type TEXT NOT NULL DEFAULT ''", "media_type"),
+        ("mime_type TEXT NOT NULL DEFAULT ''", "mime_type"),
+        ("image_sha256 TEXT NOT NULL DEFAULT ''", "image_sha256"),
+        ("image_width INTEGER NOT NULL DEFAULT 0", "image_width"),
+        ("image_height INTEGER NOT NULL DEFAULT 0", "image_height"),
+        ("original_size_bytes INTEGER NOT NULL DEFAULT 0", "original_size_bytes"),
+        ("stored_size_bytes INTEGER NOT NULL DEFAULT 0", "stored_size_bytes"),
+        ("compressed INTEGER NOT NULL DEFAULT 0", "compressed"),
+    ],
+}
+
+
+def child_extra_columns(table_name: str) -> list[tuple[str, str]]:
+    """[(column_def, metadata_json_key)] of typed columns for a satellite."""
+    return CHILD_TABLE_EXTRA_COLUMNS.get(table_name, [])
 
 
 def child_table_columns(table_name: str) -> list[str]:
     id_column = CHILD_TABLE_ID_COLUMNS[table_name]
-    return [
+    columns = [
         f"{id_column} TEXT PRIMARY KEY",
         "palimpsest_id TEXT NOT NULL UNIQUE",
         "kind TEXT NOT NULL DEFAULT ''",
@@ -195,12 +262,16 @@ def child_table_columns(table_name: str) -> list[str]:
         "metadata_json TEXT NOT NULL DEFAULT '{}'",
         "created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP",
         "updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP",
+    ]
+    columns.extend(column_def for column_def, _ in child_extra_columns(table_name))
+    columns.extend([
         f"CHECK ({id_column} <> '')",
         "CHECK (palimpsest_id <> '')",
         "CHECK (title <> '')",
         "CHECK (json_valid(metadata_json))",
         "FOREIGN KEY(palimpsest_id) REFERENCES palimpsest(palimpsest_id) ON DELETE CASCADE",
-    ]
+    ])
+    return columns
 
 
 PALIMPSEST_INDEXES = [
@@ -347,9 +418,38 @@ PALIMPSEST_READABLE_VIEWS = {
         FROM palimpsest i
         JOIN palimpsest_exports e ON e.palimpsest_id = i.palimpsest_id
     """,
+    "v_notes_readable": """
+        CREATE VIEW IF NOT EXISTS v_notes_readable AS
+        SELECT n.note_id, n.title, n.happened_at AS noted_at, n.captured_at,
+               n.ocr_status, n.ocr_engine, n.ocr_char_count,
+               n.image_width, n.image_height, n.image_size_bytes,
+               n.image_path, substr(n.ocr_text, 1, 280) AS ocr_preview,
+               n.palimpsest_id
+        FROM notes n
+        ORDER BY n.captured_at DESC
+    """,
+    "v_media_readable": """
+        CREATE VIEW IF NOT EXISTS v_media_readable AS
+        SELECT m.media_id, m.title, m.media_type, m.mime_type,
+               m.happened_at AS captured_on, m.captured_at,
+               m.image_width, m.image_height,
+               m.original_size_bytes, m.stored_size_bytes,
+               CASE WHEN m.original_size_bytes > 0
+                    THEN round(100.0 * (m.original_size_bytes - m.stored_size_bytes) / m.original_size_bytes, 1)
+                    ELSE 0 END AS saved_pct,
+               m.compressed, m.stored_path, m.original_path, m.palimpsest_id
+        FROM media m
+        ORDER BY m.captured_at DESC
+    """,
 }
 
 
+# Persistent views DBeaver should show (only ones over real product tables, so they
+# survive the connection — unlike the compat views, which are connection-local TEMP).
+PALIMPSEST_DBEAVER_VIEWS = {
+    name: PALIMPSEST_READABLE_VIEWS[name]
+    for name in ("v_palimpsest_join_map", "v_notes_readable", "v_media_readable")
+}
 PALIMPSEST_VIEW_NAMES = tuple(PALIMPSEST_COMPAT_VIEWS) + tuple(PALIMPSEST_READABLE_VIEWS)
 OLD_CANONICAL_TABLE_NAMES = (
     "items",
@@ -425,6 +525,14 @@ def create_palimpsest_schema(conn: sqlite3.Connection, *, reset: bool = False) -
         conn.execute(sql)
     for sql in PALIMPSEST_COMPAT_VIEWS.values():
         conn.execute(sql.replace("CREATE VIEW", "CREATE TEMP VIEW", 1))
+    # Persistent readable views for DBeaver (survive the connection). Best-effort:
+    # if DBeaver holds a write lock right now, skip — they get recreated next rebuild
+    # and must never crash the materialization.
+    for sql in PALIMPSEST_DBEAVER_VIEWS.values():
+        try:
+            conn.execute(sql)
+        except sqlite3.OperationalError:
+            pass
 
 
 def _drop_view_if_present(conn: sqlite3.Connection, name: str) -> None:

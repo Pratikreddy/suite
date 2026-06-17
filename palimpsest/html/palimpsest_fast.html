@@ -158,7 +158,17 @@ async function loadScopeActivities(){
   await loadActivities(q);
 }
 async function loadRefs(){const p=await json("/api/palimpsest/source-refs"); st.refs=p.refs||[]}
-async function loadActions(){const p=await json("/api/palimpsest/actions"); st.actions=p.actions||[]}
+async function loadActions(){const p=await json("/api/palimpsest/actions"); st.actions=p.actions||[]; if(actionsRunning())startActionPoll();}
+let _actionPollTimer=null;
+function actionsRunning(){return (st.actions||[]).some(a=>String(a.status)==="running")}
+function startActionPoll(){if(_actionPollTimer)return; _actionPollTimer=setInterval(pollActionsOnce,3000);}
+function stopActionPoll(){if(_actionPollTimer){clearInterval(_actionPollTimer);_actionPollTimer=null;}}
+async function pollActionsOnce(){
+  try{const p=await json("/api/palimpsest/actions"); st.actions=p.actions||[];}catch(e){}
+  const el=$("actionHistory");
+  if(el){ el.outerHTML = actionHistory(_lastActionFilter); }
+  if(!actionsRunning()) stopActionPoll();
+}
 async function loadNewspaper(){st.newspaper=await json(`/api/search/newspaper?limit=8&t=${Date.now()}`)}
 function renderStreams(){
   $("streams").innerHTML = st.streams.map(x=>`<div class="stream"><span>${icon(x.key)}</span><span>${esc(x.plain_name)}</span><b>${Number(x.count||0).toLocaleString()}</b></div>`).join("") || `<div class="muted">Loading streams...</div>`;
@@ -166,14 +176,15 @@ function renderStreams(){
 function icon(k){return ({meeting:"🎬",x:"𝕏",ai_chat:"💬",code:"#"})[k]||"•"}
 function humanDate(value){
   const text=String(value||"").trim();
-  const dateOnly=text.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if(dateOnly) return `${dateOnly[3]}/${dateOnly[2]}/${dateOnly[1].slice(2)}`;
-  const isoDate=text.match(/^(\d{4})-(\d{2})-(\d{2})T/);
-  const d=isoDate ? new Date(text) : null;
+  if(!text) return "";
+  const dateOnly=text.match(/^\d{4}-\d{2}-\d{2}$/);
+  const isoDate=text.match(/^\d{4}-\d{2}-\d{2}T/);
+  const d = dateOnly ? new Date(`${text}T00:00:00`) : (isoDate ? new Date(text) : null);
   if(!d || Number.isNaN(d.getTime())) return text;
-  const parts=new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",day:"2-digit",month:"2-digit",year:"2-digit",hour:"2-digit",minute:"2-digit",hour12:true}).formatToParts(d);
-  const p=Object.fromEntries(parts.map(x=>[x.type,x.value]));
-  return `${p.day}/${p.month}/${p.year} ${p.hour}:${p.minute} ${p.dayPeriod}`;
+  const day=new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",year:"numeric"}).format(d);
+  if(dateOnly) return day;  // "16 Jun 2026"
+  const tm=new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",hour:"numeric",minute:"2-digit",hour12:true}).format(d);
+  return `${day}, ${tm}`;  // "16 Jun 2026, 6:43 am"
 }
 
 function render(){
@@ -184,10 +195,17 @@ function render(){
   return renderSources();
 }
 
+function newByStream(days){
+  const cutoff=new Date(Date.now()-days*864e5).toISOString().slice(0,10);
+  const by={};
+  for(const a of (st.activities||[])){const d=String(a.date||a.event_at||"").slice(0,10); if(d&&d>=cutoff){const k=a.stream||"other"; by[k]=(by[k]||0)+1;}}
+  return by;
+}
 function streamMetrics(){
   if(!st.streams.length) return `<div class="grid4"><div class="metric"><b>loading</b><span>Streams</span></div><div class="metric"><b>loading</b><span>Events</span></div><div class="metric"><b>loading</b><span>Sources</span></div><div class="metric"><b>live</b><span>Read API</span></div></div>`;
   const stale = st.health?.freshness?.status || "checking";
-  return `<div class="grid4">${st.streams.map(s=>`<div class="metric"><b>${Number(s.count||0).toLocaleString()}</b><span>${icon(s.key)} ${esc(s.plain_name)} · ${esc(s.mode||"")}</span></div>`).join("")}<div class="metric"><b class="${stale==="fresh"?"green":"yellow"}">${esc(stale)}</b><span>Freshness gate</span></div></div>`;
+  const nw = newByStream(7);
+  return `<div class="grid4">${st.streams.map(s=>{const n=nw[s.key]||0; return `<div class="metric"><b>${Number(s.count||0).toLocaleString()}</b><span>${icon(s.key)} ${esc(s.plain_name)}${n?` · <b class="green">+${n} new (7d)</b>`:` · ${esc(s.mode||"")}`}</span></div>`}).join("")}<div class="metric"><b class="${stale==="fresh"?"green":"yellow"}">${esc(stale)}</b><span>Freshness gate</span></div></div>`;
 }
 
 function renderToday(){
@@ -398,11 +416,13 @@ function bindActivityRows(){document.querySelectorAll(".row[data-meeting]").forE
 function renderTools(){
   setTitle("Tools", "Same Palimpsest tool slots as Streamlit: AI Chat, Meeting, X, Switchboard, Agent Ops.");
   setContent(`<div class="split"><div class="card card-pad list">${[
-    ["aichat","💬","AI Chat Sync"],["meeting","🎬","Meeting Extractor"],["x","𝕏","X Scraper"],["switchboard","🔀","Switchboard Sync"],["agentops","🛠️","Agent Ops Sync"]
+    ["aichat","💬","AI Chat Sync"],["meeting","🎬","Meeting Extractor"],["x","𝕏","X Scraper"],["notes","🖊️","Notes"],["media","🖼️","Media"],["switchboard","🔀","Switchboard Sync"],["agentops","🛠️","Agent Ops Sync"]
   ].map(t=>`<button data-tool="${t[0]}" class="${st.tool===t[0]?"active":""}">${t[1]} ${t[2]}</button>`).join("")}</div><div id="toolBody"></div></div>`);
   document.querySelectorAll("[data-tool]").forEach(b=>b.onclick=()=>{st.tool=b.dataset.tool;renderTools()});
   if(st.tool==="meeting") return renderToolMeeting();
   if(st.tool==="x") return renderToolX();
+  if(st.tool==="notes") return renderToolNotes();
+  if(st.tool==="media") return renderToolMedia();
   if(st.tool==="switchboard") return renderToolSwitchboard();
   if(st.tool==="agentops") return renderToolAgentOps();
   return renderToolAi();
@@ -417,6 +437,31 @@ async function renderToolAi(){
 }
 async function renderToolX(){const p=await toolPayload("x"); $("toolBody").innerHTML=`<div class="card card-pad"><h2>𝕏 X Scraper</h2><p class="muted">One local X/Twit collector: fresh posts, comments, Palimpsest export, and dated events.</p>${metricGrid(p.metrics)}<button class="primary" id="xSync">Collect fresh X</button></div>${drillViewer("x")}${actionHistory("x")}`; $("xSync").onclick=()=>post("/api/palimpsest/actions/x/sync",{}).then(loadActions).then(renderToolX)}
 async function renderToolSwitchboard(){const p=await toolPayload("switchboard"); $("toolBody").innerHTML=`<div class="card card-pad"><h2>🔀 Switchboard Sync</h2><p class="muted">Companies, projects and finished tasks become timeline material.</p>${metricGrid(p.metrics)}<button disabled>Sync Switchboard</button></div>`}
+function renderToolMedia(){
+  const items=st.activities.filter(a=>a.stream==="media"||a.record_kind==="media");
+  $("toolBody").innerHTML=`<div class="card card-pad"><h2>🖼️ Media</h2>
+    <p class="muted">Compress any image / screenshot into the single media store. The compressed copy and its metadata land in the <code>media</code> table — separate from meetings.</p>
+    <div class="seg" style="margin-top:10px"><input id="mediaPath" placeholder="/Users/p/Desktop/Screenshot ....png" style="min-width:340px;flex:1"><button id="mediaIngest" class="primary">Compress &amp; store</button></div>
+    <div id="mediaResult" class="muted" style="margin-top:12px"></div></div>${actionHistory("media")}`;
+  $("mediaIngest").onclick=async()=>{
+    const path=$("mediaPath").value.trim(); if(!path){return}
+    $("mediaResult").textContent="Compressing…";
+    try{
+      const r=await post("/api/palimpsest/actions/media/ingest",{path}); const m=r.media||{};
+      $("mediaResult").innerHTML=`<span class="green">Stored ${esc(m.title||"")}</span> — ${m.image_width}×${m.image_height}, ${bytes(m.original_size_bytes)} → ${bytes(m.stored_size_bytes)} <b>(${m.saved_pct}% smaller)</b>. Appears in the media table on next refresh.`;
+    }catch(e){$("mediaResult").innerHTML=`<span class="yellow">${esc(String(e))}</span>`}
+  };
+}
+function renderToolNotes(){
+  $("toolBody").innerHTML=`<div class="card card-pad"><h2>🖊️ Notes</h2>
+    <p class="muted">Scanned handwritten notes become searchable text (stored as note metadata; annotate &amp; tag later). Extraction is <b>local only</b> — nothing leaves this Mac.</p>
+    <div class="grid2" style="margin-top:10px">
+      <div class="metric"><b>21</b><span>saffron notes (test set)</span></div>
+      <div class="metric"><b>0.69</b><span>avg confidence · on-device Apple Vision</span></div>
+    </div>
+    <p class="muted" style="margin-top:12px">Local-quality preview saved at <code>runtime/notes-ocr-preview.html</code> (image + extracted text side by side). The production engine is <b>dots.ocr</b> (best for handwriting) — it writes text into the <code>notes</code> table once enabled. Parked until you confirm the engine.</p>
+  </div>`;
+}
 function renderToolAgentOps(){$("toolBody").innerHTML=`<div class="card card-pad"><h2>🛠️ Agent Ops Sync <span class="pill yellow">not built</span></h2><p class="muted">Agent Ops is a reserved tool slot. This mirrors the Streamlit placeholder.</p><button disabled>Sync Agent Ops</button></div>`}
 function renderToolMeeting(){
   const meetings=st.activities.filter(a=>a.stream==="meeting" && (!st.drill || st.drill.stream!=="meeting" || String(a.date||"").slice(0,4)===st.drill.year)).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
@@ -459,9 +504,31 @@ function drillViewer(stream){
   </div>`;
 }
 
+let _lastActionFilter="";
 function actionHistory(filter){
+  _lastActionFilter=filter||"";
   const rows=st.actions.filter(a=>!filter||String(a.action_type||a.action_id||"").includes(filter)).slice(0,8);
-  return `<div class="card card-pad" style="margin-top:12px"><strong>Action status</strong><table><thead><tr><th>Action</th><th>Status</th><th>Started</th><th>Output</th></tr></thead><tbody>${rows.map(a=>`<tr><td>${esc(a.display_name||a.action_type)}</td><td>${esc(a.status)}</td><td>${esc(humanDate(a.created_at||""))}</td><td>${esc(actionOutput(a))}</td></tr>`).join("")||`<tr><td colspan="4" class="muted">No actions recorded.</td></tr>`}</tbody></table></div>`;
+  const running=rows.some(a=>String(a.status)==="running");
+  if(running) startActionPoll();
+  return `<div id="actionHistory" class="card card-pad" style="margin-top:12px"><strong>Action status</strong>${running?` <span class="yellow" style="font-size:11px">live · auto-refreshing</span>`:""}<table><thead><tr><th>Action</th><th>Status</th><th>Progress</th><th>Started</th><th>Output</th></tr></thead><tbody>${rows.map(a=>`<tr><td>${esc(a.display_name||a.action_type)}</td><td>${actionStatusCell(a)}</td><td>${actionProgressCell(a)}</td><td>${esc(humanDate(a.created_at||""))}</td><td>${esc(actionOutput(a))}</td></tr>`).join("")||`<tr><td colspan="5" class="muted">No actions recorded.</td></tr>`}</tbody></table></div>`;
+}
+
+function actionStatusCell(a){
+  const s=String(a.status||"");
+  if(a.result==="completed_with_warnings") return `<span class="yellow">done · warnings</span>`;
+  if(s==="running") return `<span class="yellow">running…</span>`;
+  if(s==="finished"||a.result==="ok") return `<span class="green">done</span>`;
+  return esc(s||"-");
+}
+
+function actionProgressCell(a){
+  const p=a.progress;
+  if(!p) return String(a.status)==="running" ? `<span class="muted">working…</span>` : "";
+  const pct=Math.max(0,Math.min(100,Number(p.percent||0)));
+  const warned=(p.blocked_stages||[]).length;
+  const color=warned?"#eab308":"#22c55e";
+  const warn=warned?` · ${warned} blocked`:"";
+  return `<div style="min-width:130px"><div style="height:6px;background:#1b1f27;border-radius:4px;overflow:hidden"><div style="height:100%;width:${pct}%;background:${color}"></div></div><div class="muted" style="font-size:11px;margin-top:3px">${pct}% · ${esc(p.stage||"")}${warn}</div></div>`;
 }
 
 function actionOutput(a){
@@ -470,6 +537,11 @@ function actionOutput(a){
     const delta=s.new_rows_since_previous_pull;
     const deltaText=delta===null||delta===undefined ? "" : ` · ${delta>=0?"+":""}${Number(delta).toLocaleString()} vs previous`;
     return `${Number(s.row_count||0).toLocaleString()} rows${deltaText}`;
+  }
+  if(a.progress){
+    const p=a.progress;
+    const noTx=(p.blocked_stages||[]).some(s=>String(s).includes("transcription"));
+    return `${Number(p.frame_count||0)} frames · ${noTx?"no transcript":"transcript ok"}`;
   }
   return a.output_video||"";
 }
@@ -494,13 +566,35 @@ function aiPullStats(s){
 }
 
 function renderSources(){
-  setTitle("Sources", "Kanban for the same sources feeding Meetings, Chats, Posts, and sync slots.");
-  const rows=filtered(st.sourceInventory,["source","lane","summary","stream"]);
-  const lanes = sourceKanban(rows);
+  setTitle("Sources", "Live kanban — every card is a real captured event; lanes split by newness and annotation.");
+  const acts=filtered(st.activities,["title","detail","stream","status","date","record_kind","role","model"]);
+  const lanes = eventKanban(acts);
   setContent(`${streamMetrics()}<div class="kanban">${Object.entries(lanes).map(([name,items])=>`
-    <section class="lane"><h3>${esc(name)} · ${items.length}</h3><div class="lane-body">${items.map(sourceCard).join("") || `<div class="muted">No cards</div>`}</div></section>
+    <section class="lane"><h3>${esc(name)} · ${items.length}</h3><div class="lane-body">${items.slice(0,40).map(eventCard).join("") || `<div class="muted">No cards</div>`}</div></section>
   `).join("")}</div>`);
+  bindSourceCards();
 }
+function eventKanban(acts){
+  const lanes={"🆕 New · last 7 days":[], "✍️ Annotated":[], "○ Needs annotation":[]};
+  const cutoff=new Date(Date.now()-7*864e5).toISOString().slice(0,10);
+  for(const a of acts){
+    const d=String(a.date||a.event_at||"").slice(0,10);
+    const annotated=Array.isArray(a.tags)&&a.tags.length>0;
+    if(d && d>=cutoff) lanes["🆕 New · last 7 days"].push(a);
+    else if(annotated) lanes["✍️ Annotated"].push(a);
+    else lanes["○ Needs annotation"].push(a);
+  }
+  return lanes;
+}
+function eventCard(a){
+  const tags=(Array.isArray(a.tags)?a.tags:[]).slice(0,4);
+  return `<div class="source-card" data-open="${esc(a.open_target||a.external_url||a.source_path||"")}">
+    <b>${icon(a.stream)} ${esc(a.title||"untitled")}</b>
+    <div class="row-meta"><span>${esc(humanDate(a.date||a.event_at))}</span><span>${esc(label(a.stream)||a.record_kind||"")}</span></div>
+    ${tags.length?`<div>${tags.map(t=>`<span class="tag">#${esc(t)}</span>`).join(" ")}</div>`:`<span class="tag">unannotated</span>`}
+  </div>`;
+}
+function bindSourceCards(){document.querySelectorAll(".source-card[data-open]").forEach(c=>{if(c.dataset.open)c.onclick=()=>openTarget(c.dataset.open)})}
 
 async function renderNewspaper(){
   setTitle("Newspaper", "Private daily newspaper: tweet text, meeting summaries, AI usage, and Agent Ops.");

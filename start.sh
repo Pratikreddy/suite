@@ -173,7 +173,8 @@ start_service() {
 wait_for_service() {
   local service="$1" port pid i
   port="$(service_port "$service")"
-  for i in {1..60}; do
+  # read-api can need a cold rebuild on first boot; wait up to 120s before failing.
+  for i in {1..240}; do
     pid="$(tracked_pid "$service" || true)"
     if [[ "$service" == "portchecker" && -n "$pid" ]]; then
       return 0
@@ -188,7 +189,7 @@ wait_for_service() {
     fi
     sleep 0.5
   done
-  printf '%s did not listen on port %s within 30s. Log: %s\n' "$service" "$port" "$(log_file "$service")" >&2
+  printf '%s did not listen on port %s within 120s. Log: %s\n' "$service" "$port" "$(log_file "$service")" >&2
   tail -n 40 "$(log_file "$service")" >&2 || true
   return 1
 }

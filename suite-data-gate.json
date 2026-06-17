@@ -72,7 +72,10 @@
     "raw_payloads_allowed": false,
     "secret_values_allowed": false,
     "remote_runner_actions_allowed": false,
-    "ui_mutations_allowed": false
+    "ui_mutations_allowed": false,
+    "palimpsest_manual_writes_allowed": false,
+    "palimpsest_write_policy": "materialization_only",
+    "child_tables_synced_from_palimpsest": true
   },
   "root_items": {
     "switchboard": {

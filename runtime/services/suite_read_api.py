@@ -35,7 +35,9 @@ from suite_palimpsest_schema import (
     CHILD_TABLE_ID_COLUMNS,
     CHILD_TABLE_NAMES,
     PALIMPSEST_API_COLUMNS,
+    PALIMPSEST_DBEAVER_VIEWS,
     PALIMPSEST_KIND_CONFIG,
+    child_extra_columns,
     create_palimpsest_schema,
 )
 
@@ -61,6 +63,9 @@ MEETING_INDEX_PATH = MEETING_EXTRACTOR_ROOT / "state" / "meetings_index.json"
 SOURCE_REFS_PATH = ROOT / "documentation" / "2026-06-01-suite-v1-local-source-ref-index.json"
 SWITCHBOARD_TASKS_COMPLETED_MD = ROOT / "switchboard" / "switchboard" / "local" / "tasks-completed.md"
 ACTIONS_DIR = ROOT / "runtime" / "actions"
+MEDIA_ROOT = ROOT / "runtime" / "media"
+MEDIA_INDEX = MEDIA_ROOT / "media-index.jsonl"
+MEDIA_INGEST = ROOT / "palimpsest" / "tools" / "media_ingest.py"
 MEETING_BRIC = ROOT / "palimpsest" / "meeting-extractor" / "scripts" / "meeting_bric.py"
 RAG_RETRIEVAL_BUILD = ROOT / "palimpsest" / "tools" / "rag_retrieval_build.py"
 ASSISTANT_USAGE_BUILD = ROOT / "palimpsest" / "tools" / "assistant_usage_index.py"
@@ -211,11 +216,16 @@ def ensure_database() -> None:
             DB_FRESHNESS_CACHE["checked_at"] = time.monotonic()
             return
         db_path.parent.mkdir(parents=True, exist_ok=True)
+        structural_reset = _needs_structural_reset(db_path)
         with sqlite3.connect(db_path, timeout=30, factory=ClosingConnection) as conn:
             conn.row_factory = sqlite3.Row
             conn.execute("PRAGMA busy_timeout = 30000")
-            _create_schema(conn, reset_palimpsest=True)
-            _clear_rows(conn)
+            conn.execute("PRAGMA journal_mode=WAL")  # readers (DBeaver) + writer coexist; no lock fights
+            # Append/upsert-only: drop & rewrite the product tables ONLY when the
+            # schema shape is wrong. A normal refresh upserts each row by its
+            # deterministic id instead of wiping and re-pulling the whole spine.
+            _create_schema(conn, reset_palimpsest=structural_reset)
+            _clear_rows(conn, clear_product=structural_reset)
             _insert_meta(conn, cfg)
             _insert_lanes(conn, cfg)
             _insert_payloads(conn, cfg)
@@ -227,12 +237,16 @@ def ensure_database() -> None:
             _insert_canonical_items(conn)
             _insert_additional_palimpsest_items(conn)
             _flush_palimpsest_json_cache(conn)
-            _sync_child_tables_from_palimpsest(conn)
+            _sync_child_tables_from_palimpsest(conn, clear_first=structural_reset)
             _drop_legacy_projection_tables(conn)
         DB_FRESHNESS_CACHE["checked_at"] = time.monotonic()
 
 
-def _db_is_stale(db_path: Path, cfg: dict[str, Any]) -> bool:
+def _needs_structural_reset(db_path: Path) -> bool:
+    """True only when the schema shape itself is wrong (missing tables/columns or
+    forbidden visible objects). That is the only case that justifies dropping and
+    rebuilding the product tables; a routine source-change refresh keeps the data
+    and upserts in place."""
     if not db_path.exists():
         return True
     if _db_has_forbidden_visible_objects(db_path):
@@ -291,6 +305,14 @@ def _db_is_stale(db_path: Path, cfg: dict[str, Any]) -> bool:
             return True
     if _db_table_count(db_path, "palimpsest") == 0:
         return True
+    return False
+
+
+def _db_is_stale(db_path: Path, cfg: dict[str, Any]) -> bool:
+    if not db_path.exists():
+        return True
+    if _needs_structural_reset(db_path):
+        return True
     source_paths = {
         GATE_PATH,
         ROOT / "runtime/services/suite_read_api.py",
@@ -314,6 +336,7 @@ def _db_is_stale(db_path: Path, cfg: dict[str, Any]) -> bool:
         MEETING_RAW_ARCHIVE_LEDGER,
         MEETING_RAW_DELETION_LEDGER,
         SWITCHBOARD_TASKS_COMPLETED_MD,
+        MEDIA_INDEX,
     ):
         if external.exists():
             source_paths.add(external)
@@ -340,7 +363,11 @@ def _db_missing_table(db_path: Path, table: str) -> bool:
 
 
 def _db_has_forbidden_visible_objects(db_path: Path) -> bool:
-    allowed = {"palimpsest", *CHILD_TABLE_NAMES}
+    # palimpsest spine + satellites + the persistent DBeaver readable views are all
+    # expected/allowed. Anything else is a legacy stray object. NOTE: the DBeaver
+    # views MUST be whitelisted here — otherwise they are treated as "forbidden",
+    # which forces a structural reset that DELETEs the spine on every startup.
+    allowed = {"palimpsest", *CHILD_TABLE_NAMES, *PALIMPSEST_DBEAVER_VIEWS}
     try:
         with sqlite3.connect(db_path, factory=ClosingConnection) as conn:
             rows = conn.execute(
@@ -636,7 +663,7 @@ def _ensure_columns(conn: sqlite3.Connection, table: str, columns: dict[str, str
             conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} {declaration}")
 
 
-def _clear_rows(conn: sqlite3.Connection) -> None:
+def _clear_rows(conn: sqlite3.Connection, *, clear_product: bool = False) -> None:
     _start_palimpsest_json_cache()
     conn.execute("DELETE FROM meta")
     conn.execute("DELETE FROM lanes")
@@ -646,9 +673,13 @@ def _clear_rows(conn: sqlite3.Connection) -> None:
     conn.execute("DELETE FROM timeline_activities")
     conn.execute("DELETE FROM search_documents")
     conn.execute("DELETE FROM searchability_audit")
-    for table in CHILD_TABLE_NAMES:
-        conn.execute(f"DELETE FROM {_quote_identifier(table)}")
-    conn.execute("DELETE FROM palimpsest")
+    # Product tables (the palimpsest spine + its satellites) are append/upsert-only.
+    # Every row carries a deterministic id, so re-materializing upserts in place.
+    # Only wipe them on a structural reset, never on a routine source refresh.
+    if clear_product:
+        for table in CHILD_TABLE_NAMES:
+            conn.execute(f"DELETE FROM {_quote_identifier(table)}")
+        conn.execute("DELETE FROM palimpsest")
 
 
 def _drop_legacy_projection_tables(conn: sqlite3.Connection) -> None:
@@ -684,7 +715,6 @@ def _drop_legacy_projection_tables(conn: sqlite3.Connection) -> None:
         "palimpsest_events",
         "palimpsest_exports",
         "palimpsest_checks",
-        "v_palimpsest_join_map",
         "v_palimpsest_connections_readable",
         "v_newspaper_ready_palimpsest",
         "v_palimpsest_export_gate",
@@ -926,6 +956,51 @@ def _insert_additional_palimpsest_items(conn: sqlite3.Connection) -> None:
     _insert_public_tweet_annotation_facts(conn)
     _insert_meeting_raw_ledger_items(conn)
     _insert_switchboard_markdown_task_sections(conn)
+    _insert_media_items(conn)
+
+
+def _insert_media_items(conn: sqlite3.Connection) -> None:
+    """Materialize the compressed-media store (runtime/media/media-index.jsonl).
+
+    Source-only ingest: media_ingest.py compresses an image + appends an index
+    line; this turns each line into a palimpsest `media` row (the satellite's typed
+    columns are then promoted from metadata_json). Distinct from meetings.
+    """
+    if not MEDIA_INDEX.exists():
+        return
+    for line in MEDIA_INDEX.read_text(encoding="utf-8").splitlines():
+        try:
+            entry = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(entry, dict) or not entry.get("id"):
+            continue
+        width, height = int(entry.get("image_width") or 0), int(entry.get("image_height") or 0)
+        orig, stored = int(entry.get("original_size_bytes") or 0), int(entry.get("stored_size_bytes") or 0)
+        saved = f", {round(100 * (orig - stored) / orig)}% smaller" if orig else ""
+        _insert_external_item(
+            conn,
+            item_type="media",
+            source_name="media_library",
+            source_table="media-index.jsonl",
+            source_id=str(entry["id"]),
+            source_path=MEDIA_INDEX,
+            title=str(entry.get("title") or f"media {entry['id']}"),
+            summary=f"{entry.get('media_type', 'image')} {width}x{height}{saved}",
+            body="",
+            happened_at=str(entry.get("happened_at") or ""),
+            captured_at=str(entry.get("captured_at") or ""),
+            privacy_level="private",
+            tags=["media", str(entry.get("media_type") or "image")],
+            links=[
+                ("stored", "Compressed", str(entry.get("stored_path") or ""), 1, 1),
+                ("source", "Original", str(entry.get("original_path") or ""), 1, 1),
+            ],
+            metadata=entry,
+            export_state="blocked",
+            export_reason="Private media; not a public export by default",
+            checks=[("searchability", "pass", "Media metadata indexed")],
+        )
 
 
 def _insert_external_item(
@@ -1541,8 +1616,19 @@ def _insert_canonical_checks_from_audit(conn: sqlite3.Connection, row: dict[str,
 
 def _insert_item_core(conn: sqlite3.Connection, row: dict[str, Any]) -> None:
     taxonomy = PALIMPSEST_KIND_CONFIG.get(str(row.get("item_type") or ""), {})
+    source_name = str(row.get("source_name") or "")
+    # source_system MUST be a stable domain key, never an absolute/archive file path
+    # (the full path is preserved separately in source_path). Canonicalize path-like
+    # values so the spine is not polluted with archive/.../desktop-relics/... systems.
+    if "/" in source_name or source_name.startswith(("archive", "/Users", "/home")):
+        source_name = (str(row.get("tool_key") or taxonomy.get("tool_key") or "")
+                       or str(row.get("root_key") or "") or "internal")
     row = {
         **row,
+        # global datetime standardization: canonical UTC ISO-8601, garbage years dropped
+        "source_name": source_name,
+        "happened_at": _canonical_dt(row.get("happened_at")),
+        "captured_at": _canonical_dt(row.get("captured_at")),
         "category": row.get("category") or taxonomy.get("category", ""),
         "subcategory": row.get("subcategory") or taxonomy.get("subcategory", ""),
         "feature_key": row.get("feature_key") or taxonomy.get("feature_key", ""),
@@ -1807,14 +1893,22 @@ CHILD_TABLE_KIND_MAP = {
     "maps": {"map"},
     "charts": {"chart"},
     "aichats": {"agent_session"},
-    "articles": {"article", "timeline_day", "readiness_note"},
+    "articles": {"article"},
+    "timeline": {"timeline_day"},
+    "readiness": {"readiness_note"},
     "youtube": {"youtube"},
+    "notes": {"note"},
+    "media": {"media"},
 }
 
 
-def _sync_child_tables_from_palimpsest(conn: sqlite3.Connection) -> None:
-    for table in CHILD_TABLE_NAMES:
-        conn.execute(f"DELETE FROM {_quote_identifier(table)}")
+def _sync_child_tables_from_palimpsest(conn: sqlite3.Connection, *, clear_first: bool = False) -> None:
+    # Satellites mirror the active spine rows via deterministic child ids, so the
+    # upsert below keeps them in sync without a wipe. Only clear on a structural
+    # reset, matching the append/upsert-only spine.
+    if clear_first:
+        for table in CHILD_TABLE_NAMES:
+            conn.execute(f"DELETE FROM {_quote_identifier(table)}")
     rows = conn.execute(
         """
         SELECT palimpsest_id, kind, title, summary, source_system, source_record_id,
@@ -1870,6 +1964,38 @@ def _sync_child_tables_from_palimpsest(conn: sqlite3.Connection) -> None:
                 "metadata_json": row["metadata_json"] or "{}",
             },
         )
+    _promote_child_typed_columns(conn)
+
+
+def _promote_child_typed_columns(conn: sqlite3.Connection) -> None:
+    """Fill each satellite's typed columns from its spine row's metadata_json.
+
+    Satellites with `child_extra_columns` (notes, media) carry readable,
+    domain-specific columns. The generic sync only copies the shared skeleton, so
+    here we promote the typed values out of palimpsest.metadata_json via
+    json_extract. Idempotent and keeps the spine the single source of truth.
+    """
+    for table in CHILD_TABLE_NAMES:
+        extras = child_extra_columns(table)
+        if not extras:
+            continue
+        table_sql = _quote_identifier(table)
+        for column_def, meta_key in extras:
+            column = column_def.split()[0]
+            is_int = " INTEGER" in column_def.upper()
+            default = "0" if is_int else "''"
+            cast_open, cast_close = ("CAST(", " AS INTEGER)") if is_int else ("", "")
+            conn.execute(
+                f"""
+                UPDATE {table_sql}
+                SET {_quote_identifier(column)} = COALESCE(
+                    {cast_open}(
+                        SELECT json_extract(p.metadata_json, '$.{meta_key}')
+                        FROM palimpsest p
+                        WHERE p.palimpsest_id = {table_sql}.palimpsest_id
+                    ){cast_close}, {default})
+                """
+            )
 
 
 def _child_table_for_palimpsest_row(row: sqlite3.Row) -> str:
@@ -2272,6 +2398,12 @@ def _agent_ops_timestamp_search_documents() -> list[dict[str, Any]]:
     docs = []
     for index, row in enumerate(_iter_jsonl(path)):
         source_ref = str(row.get("source_ref") or "")
+        # Skip stale entries whose source file no longer exists (e.g. deleted
+        # archive/.../desktop-relics docs) so we stop re-emitting dead-path rows.
+        if source_ref:
+            ref_path = Path(source_ref) if source_ref.startswith("/") else (ROOT / source_ref)
+            if not ref_path.exists():
+                continue
         docs.append(
             _search_doc(
                 root_key="agent_ops",
@@ -2711,6 +2843,7 @@ def db_connect() -> sqlite3.Connection:
     ensure_database()
     conn = sqlite3.connect(database_path(), timeout=30, factory=ClosingConnection)
     conn.execute("PRAGMA busy_timeout = 30000")
+    conn.execute("PRAGMA journal_mode=WAL")  # readers (DBeaver) + writer coexist; no lock fights
     conn.row_factory = sqlite3.Row
     _prepare_runtime_tables(conn)
     return conn
@@ -3337,6 +3470,11 @@ def fast_action_summary(action: dict[str, Any]) -> dict[str, Any]:
         "output_video",
         "output_video_exists",
         "pull_stats",
+        "progress",
+        "result",
+        "result_detail",
+        "live_updated_at",
+        "live_updated_seconds_ago",
     )
     return {key: action.get(key) for key in keys if key in action}
 
@@ -3818,6 +3956,20 @@ def action_post_payload(path: str, body: dict[str, Any]) -> tuple[int, dict[str,
         return _start_ai_chat_action(root)
     if path == "/api/palimpsest/actions/aichat/dot47-pull":
         return 403, {"status": "blocked", "reason": ".47 pull is human-gated; local pull is open."}
+    if path == "/api/palimpsest/actions/media/ingest":
+        raw = Path(str(body.get("path") or "")).expanduser()
+        if not str(raw) or not raw.exists():
+            return 400, {"error": "path does not exist", "path": str(raw)}
+        proc = subprocess.run(
+            [sys.executable, str(MEDIA_INGEST), "--path", str(raw)],
+            capture_output=True, text=True,
+        )
+        try:
+            result = json.loads(proc.stdout)
+        except (ValueError, json.JSONDecodeError):
+            return 500, {"error": "media ingest failed", "stderr": (proc.stderr or "")[-500:]}
+        DB_FRESHNESS_CACHE["checked_at"] = 0.0  # force the spine to re-materialize the new media row
+        return 200, {"status": "ingested", "media": result}
     return 404, {"error": "not found", "path": path}
 
 
@@ -5740,7 +5892,7 @@ def status_page_html() -> str:
     data_model = data_model_payload()
     global_code = code.get("global", {})
     global_data = data.get("totals", {})
-    refreshed_at = datetime.now(UTC).astimezone().strftime("%d/%m/%y %I:%M %p %Z")
+    refreshed_at = datetime.now(UTC).astimezone().strftime("%d %b %Y, %I:%M %p %Z")
     root_order = [str(root.get("root_key") or "") for root in payload.get("roots", [])]
     root_labels: dict[str, str] = {}
     grouped: dict[str, list[dict[str, Any]]] = {}
@@ -5768,15 +5920,24 @@ def status_page_html() -> str:
             "</tr>"
         )
 
+    _tables = list(data_model.get("tables", []))
+    # spine first, then satellites by row count desc — clean, not the raw dump order
+    _tables.sort(key=lambda t: (str(t.get("name")) != "palimpsest", -int(t.get("row_count") or 0)))
+    _max_rows = max((int(t.get("row_count") or 0) for t in _tables), default=0) or 1
     data_table_rows = []
-    for table in data_model.get("tables", []):
+    for table in _tables:
         join_text = str(table.get("joins_to") or "parent")
+        rows_n = int(table.get("row_count") or 0)
+        is_spine = str(table.get("name")) == "palimpsest"
+        bar_w = max(2, int(rows_n / _max_rows * 100))
+        bar_color = "#60a5fa" if is_spine else "#22c55e"
         data_table_rows.append(
             "<tr>"
-            f"<td>{html.escape(str(table.get('name') or ''))}</td>"
-            f"<td>{html.escape(str(table.get('role') or ''))}</td>"
-            f"<td>{int(table.get('row_count') or 0):,}</td>"
-            f"<td>{html.escape(join_text)}</td>"
+            f"<td><b>{html.escape(str(table.get('name') or ''))}</b></td>"
+            f"<td class='muted'>{html.escape(str(table.get('role') or ''))}</td>"
+            f"<td style='text-align:right'>{rows_n:,}</td>"
+            f"<td style='width:38%'><div class='bar'><span style='width:{bar_w}%;background:{bar_color}'></span></div></td>"
+            f"<td class='muted'>{html.escape(join_text)}</td>"
             "</tr>"
         )
     tool_rows = []
@@ -5795,36 +5956,6 @@ def status_page_html() -> str:
         if root_label and label.startswith(f"{root_label} "):
             return label[len(root_label) + 1 :]
         return label
-
-    dependency_map = {
-        ("palimpsest", "lineage_privacy_health"): {"feeds": ["Timeline", "Project Tree", "X Scraper", "Meeting Transcriber", "RAG", "AI Chat Ingest"]},
-        ("palimpsest", "dated_timeline"): {"depends": ["Lineage / Privacy / Data Health", "Meeting Transcriber", "X Scraper", "AI Chat Ingest"]},
-        ("palimpsest", "project_tree"): {"depends": ["Lineage / Privacy / Data Health"]},
-        ("palimpsest", "x_scraper"): {"depends": ["Lineage / Privacy / Data Health"]},
-        ("palimpsest", "meeting_transcriber"): {"depends": ["Lineage / Privacy / Data Health"]},
-        ("palimpsest", "rag_sources"): {"depends": ["Lineage / Privacy / Data Health", "AI Chat Ingest"]},
-        ("palimpsest", "ai_chat_ingest"): {"depends": ["Lineage / Privacy / Data Health"]},
-        ("agent_ops", "canonical_editor"): {"feeds": ["agentops.md", "research.md", "mistakes.md", "insultbench.md", "Talk to Agent", "Talk to Chrome", "Agent names + timestamps", "start.md"]},
-        ("agent_ops", "agentops_md"): {"depends": ["Canonical Editor"]},
-        ("agent_ops", "research_md"): {"depends": ["Canonical Editor"]},
-        ("agent_ops", "mistakes_md"): {"depends": ["Canonical Editor"]},
-        ("agent_ops", "insultbench_md"): {"depends": ["Canonical Editor"]},
-        ("agent_ops", "talk_to_agent"): {"depends": ["Canonical Editor"]},
-        ("agent_ops", "talk_to_chrome"): {"depends": ["Canonical Editor"]},
-        ("agent_ops", "agent_timestamps"): {"depends": ["Canonical Editor"]},
-        ("agent_ops", "start_md"): {"depends": ["Canonical Editor"]},
-    }
-
-    def dependency_html(root_key: str, lane_key: str) -> str:
-        relation = dependency_map.get((root_key, lane_key), {})
-        pieces = []
-        depends = relation.get("depends", [])
-        feeds = relation.get("feeds", [])
-        if depends:
-            pieces.append(" ".join(f"<span class='dep in'>&larr; {html.escape(item)}</span>" for item in depends))
-        if feeds:
-            pieces.append(" ".join(f"<span class='dep out'>{html.escape(item)} &rarr;</span>" for item in feeds))
-        return "<br>".join(pieces) or "-"
 
     def table_for_root(root_key: str) -> str:
         rows = []
@@ -5848,7 +5979,6 @@ def status_page_html() -> str:
                 f"<td>{int(metric.get('frontend') or 0):,}</td>"
                 f"<td>{int(data_metric.get('data_lines') or 0):,}</td>"
                 f"<td>{html.escape(str(item.get('exposure_state') or ''))}</td>"
-                f"<td class='deps'>{dependency_html(root_key, lane_key)}</td>"
                 f"<td>{html.escape(str(next_step))}</td>"
                 f"<td class='sources'>{source_html}</td>"
                 "</tr>"
@@ -5867,13 +5997,14 @@ def status_page_html() -> str:
             "<details open>"
             f"<summary><span>{summary_label}</span><span class='muted'>{html.escape(summary)}</span></summary>"
             "<table>"
-            "<thead><tr><th>Tool / Feature</th><th>State</th><th>Running</th><th>Code Lines</th><th>UI Lines</th><th>Data Lines Fed</th><th>Exposure</th><th>Dependencies</th><th>Gate / Rating / Maintenance Action</th><th>Data Sources</th></tr></thead>"
+            "<thead><tr><th>Tool / Feature</th><th>State</th><th>Running</th><th>Code Lines</th><th>UI Lines</th><th>Data Lines Fed</th><th>Exposure</th><th>Gate / Rating / Maintenance Action</th><th>Data Sources</th></tr></thead>"
             f"<tbody>{''.join(rows)}</tbody>"
             "</table>"
             "</details>"
         )
 
     root_tables = "".join(table_for_root(root_key) for root_key in root_order if grouped.get(root_key))
+    services_up = sum(1 for row in service_rows if "pill up" in row)
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -5916,39 +6047,47 @@ def status_page_html() -> str:
 </head>
 <body>
 <main>
-  <h1>Suite Status</h1>
-  <p class="muted">Approved data tables are the source of truth. Everything else on this page is a tool to collect, gatekeep, rate, maintain, import, or display that data.</p>
+  <h1>📊 Suite Data</h1>
+  <p class="muted">One local Palimpsest spine plus its satellites. Data flows in as tools run; the spine is materialization-only — never hand-edited by human or agent.</p>
   <div class="toolbar">
-    <button type="button" onclick="window.location.reload()">Refresh data</button>
+    <button type="button" onclick="window.location.reload()">Refresh</button>
     <span class="muted">Loaded {html.escape(refreshed_at)}</span>
   </div>
   <div class="metrics">
+    <div class="metric"><b>{int(global_data.get('data_lines') or 0):,}</b><span>Palimpsest rows (spine)</span></div>
+    <div class="metric"><b>{len(data_table_rows)}</b><span>data tables</span></div>
+    <div class="metric"><b>{services_up}/{len(service_rows)}</b><span>services up</span></div>
     <div class="metric"><b>{int(global_code.get('code_lines') or global_code.get('total') or 0):,}</b><span>active code lines</span></div>
-    <div class="metric"><b>{int(global_code.get('backend_lines') or 0):,}</b><span>backend lines</span></div>
-    <div class="metric"><b>{int(global_code.get('ui_lines') or 0):,}</b><span>UI lines</span></div>
-    <div class="metric"><b>{int(global_code.get('test_lines') or 0):,}</b><span>test lines</span></div>
-    <div class="metric"><b>{int(global_data.get('data_lines') or 0):,}</b><span>parent Palimpsest rows</span></div>
   </div>
-  <h2>Approved Data Tables</h2>
-  <p class="muted">`palimpsest` is the parent timeline table. Every other approved data table has `palimpsest_id` joined back to `palimpsest.palimpsest_id` so DBeaver can draw the lines.</p>
+  <h2>Your data</h2>
+  <p class="muted">The spine (<code>palimpsest</code>) and every satellite joined to it by <code>palimpsest_id</code>, sorted by size.</p>
   <table>
-    <thead><tr><th>Table</th><th>Role</th><th>Rows</th><th>Join</th></tr></thead>
+    <thead><tr><th>Table</th><th>Holds</th><th style="text-align:right">Rows</th><th>Share</th><th>Joins to</th></tr></thead>
     <tbody>{''.join(data_table_rows)}</tbody>
   </table>
-  <h2>Tools / Gates / Maintenance</h2>
-  <p class="muted">These are not extra data tables. They are tool outputs and control paths feeding or protecting the approved tables.</p>
+  <h2>Services</h2>
   <table>
-    <thead><tr><th>Tool</th><th>Parent Rows Fed</th><th>Fact Lines</th><th>Feature Keys</th></tr></thead>
-    <tbody>{''.join(tool_rows)}</tbody>
-  </table>
-  <h2>Uptime</h2>
-  <table>
-    <thead><tr><th>Service</th><th>Port</th><th>PID</th><th>Status</th><th>24h uptime bar</th><th>Uptime</th><th>7d logged</th></tr></thead>
+    <thead><tr><th>Service</th><th>Port</th><th>PID</th><th>Status</th><th>24h</th><th>Uptime</th><th>7d</th></tr></thead>
     <tbody>{''.join(service_rows)}</tbody>
   </table>
-  <h2>Tool Control Rows</h2>
-  {root_tables}
-  <p class="muted">API: <a href="/api/health">health</a> · <a href="/api/status">status JSON</a> · <a href="/api/lanes">lanes</a> · <a href="/api/switchboard/task-ledger">Task Ledger</a></p>
+  <details>
+    <summary><span>Engineering &amp; maintenance</span><span class="muted">code lines · tool gates · control rows</span></summary>
+    <div style="padding:4px 16px 16px">
+      <div class="metrics">
+        <div class="metric"><b>{int(global_code.get('backend_lines') or 0):,}</b><span>backend lines</span></div>
+        <div class="metric"><b>{int(global_code.get('ui_lines') or 0):,}</b><span>UI lines</span></div>
+        <div class="metric"><b>{int(global_code.get('test_lines') or 0):,}</b><span>test lines</span></div>
+      </div>
+      <h3>Tools / gates / maintenance</h3>
+      <table>
+        <thead><tr><th>Tool</th><th>Parent rows fed</th><th>Fact lines</th><th>Feature keys</th></tr></thead>
+        <tbody>{''.join(tool_rows)}</tbody>
+      </table>
+      <h3>Tool control rows</h3>
+      {root_tables}
+    </div>
+  </details>
+  <p class="muted">API: <a href="/api/health">health</a> · <a href="/api/status">status JSON</a> · <a href="/api/lanes">lanes</a> · <a href="/api/switchboard/task-ledger">Task Ledger</a> · <a href="/data">Data browser</a></p>
 </main>
 </body>
 </html>"""
@@ -6157,17 +6296,61 @@ def _switchboard_inventory_section(group: str, files: list[dict[str, Any]]) -> s
     )
 
 
+def _canonical_dt(value: Any) -> str:
+    """STRICT canonical timestamp for the palimpsest spine.
+
+    Every non-empty temporal value becomes UTC ISO-8601 with an explicit offset
+    (e.g. 2026-06-16T01:39:32+00:00). Date-only is promoted to midnight UTC so no
+    row keeps a bare date. Implausible years (parse garbage like 2074) and
+    unparseable values become '' — the field is never left in a non-canonical form.
+    """
+    text = str(value or "").strip()
+    if not text:
+        return ""
+    max_year = datetime.now(UTC).year + 1
+    # date-only -> promote to strict midnight-UTC datetime
+    if len(text) == 10 and text[4] == "-" and text[7] == "-":
+        try:
+            d = datetime.strptime(text, "%Y-%m-%d").replace(tzinfo=UTC)
+        except ValueError:
+            return ""
+        return d.isoformat() if 2000 <= d.year <= max_year else ""
+    try:
+        parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return ""
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=UTC)
+    parsed = parsed.astimezone(UTC)
+    return parsed.isoformat() if 2000 <= parsed.year <= max_year else ""
+
+
+def _detect_action_failure(stderr_tail: str, stdout_tail: str) -> str:
+    """Best-effort failure reason for any finished action (terminal state)."""
+    blob = f"{stderr_tail}\n{stdout_tail}".lower()
+    markers = ("traceback (most recent call", "error:", "exception", "failed",
+               "fatal", "exit code 1", "no such file", "not found", "refused")
+    if any(m in blob for m in markers):
+        line = next((ln for ln in stderr_tail.splitlines() if ln.strip()), "")
+        if not line:
+            line = next((ln for ln in stdout_tail.splitlines()[::-1] if ln.strip()), "")
+        return (line.strip() or "non-zero/error in logs")[:200]
+    return ""
+
+
 def _human_datetime(value: Any) -> str:
     text = str(value or "").strip()
     if not text:
         return ""
     try:
         if len(text) == 10 and text[4] == "-" and text[7] == "-":
-            return datetime.fromisoformat(text).strftime("%d/%m/%y")
+            d = datetime.fromisoformat(text)
+            return f"{d.day} {d.strftime('%b %Y')}"
         parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
     except ValueError:
         return text
-    return parsed.astimezone().strftime("%d/%m/%y %I:%M %p")
+    parsed = parsed.astimezone() if parsed.tzinfo else parsed
+    return f"{parsed.day} {parsed.strftime('%b %Y')}, {parsed.hour % 12 or 12}:{parsed.strftime('%M %p')}"
 
 
 def _switchboard_task_card(row: dict[str, Any], index: int) -> str:
@@ -6487,7 +6670,7 @@ def count_code_lines(path: Path) -> tuple[int, int]:
 
 
 def data_browser_page_html() -> str:
-    refreshed_at = datetime.now(UTC).astimezone().strftime("%d/%m/%y %I:%M %p %Z")
+    refreshed_at = datetime.now(UTC).astimezone().strftime("%d %b %Y, %I:%M %p %Z")
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -6883,7 +7066,9 @@ def build_response(path: str, params: dict[str, list[str]] | None = None) -> tup
     if path == "/api/suite-data-gate":
         return 200, node_payload()
     if path == "/api/switchboard/companies":
-        return 410, {"error": "removed", "replacement": "/api/switchboard/task-ledger"}
+        # Stable contract: serve the on-disk project-tree projection (company/project
+        # structure) so the Switchboard UI has a real backend, not a 410 + UI fallback.
+        return 200, load_json(PROJECT_TREE_PATH, {"companies": [], "task_activity": {"global": {"total": 0}}})
     if path == "/api/switchboard/bric-board":
         return 410, {"error": "removed", "replacement": "/api/switchboard/task-ledger"}
     if path == "/api/switchboard/task-ledger":
@@ -7363,24 +7548,90 @@ def _action_status(path: Path) -> dict[str, Any]:
     payload["age_seconds"] = int((datetime.now(UTC) - created).total_seconds()) if created else None
     payload["updated_seconds_ago"] = int((datetime.now(UTC) - updated).total_seconds()) if updated else None
     payload["display_name"] = _action_display_name(str(payload.get("action_type") or payload.get("action_id") or "action"))
+    action_type = str(payload.get("action_type") or "")
+    is_meeting = action_type.startswith("meeting")
     for key in ("stdout", "stderr"):
         log_path = Path(str(payload.get(key) or ""))
         if log_path.exists():
             try:
                 log_text = log_path.read_text(encoding="utf-8", errors="replace")
                 payload[f"{key}_tail"] = log_text[-2000:]
-                if key == "stdout" and str(payload.get("action_type") or "") == "meeting-extract":
+                if key == "stdout" and is_meeting:
                     payload["_stdout_full_for_enrichment"] = log_text
             except OSError:
                 payload[f"{key}_tail"] = ""
-    if str(payload.get("action_type") or "") == "meeting-extract":
+    if is_meeting:
         payload.update(_meeting_action_outputs(payload))
         payload.pop("_stdout_full_for_enrichment", None)
-    if str(payload.get("action_type") or "") == "aichat-local-pull":
+        progress = _meeting_progress(str(payload.get("meeting_id") or ""))
+        if progress:
+            payload["progress"] = progress
+            # The action JSON only flips running->finished when the pid dies, so a
+            # run whose transcription/extraction was blocked would be mislabelled
+            # "finished". Surface the real pipeline outcome from the manifest.
+            if payload.get("status") in ("finished", "running") and progress.get("blocked_stages"):
+                payload["result"] = "completed_with_warnings"
+                payload["result_detail"] = progress.get("manifest_status") or "some stages blocked"
+            elif payload.get("status") == "finished":
+                payload["result"] = "ok"
+    if action_type == "aichat-local-pull":
         stats = _parse_ai_chat_pull_output(payload.get("stdout_tail") or "")
         if stats:
             payload["pull_stats"] = stats
+    # --- generic enrichment for EVERY action type (not just meeting) ---
+    # Non-stagnant activity timestamp: logs keep moving while the JSON updated_at is
+    # frozen, so surface the freshest of {updated_at, stdout/stderr mtime}.
+    log_times = []
+    for key in ("stdout", "stderr"):
+        lp = Path(str(payload.get(key) or ""))
+        if lp.exists():
+            try:
+                log_times.append(datetime.fromtimestamp(lp.stat().st_mtime, UTC))
+            except OSError:
+                pass
+    live = max([t for t in (updated, *log_times) if t], default=updated)
+    if live:
+        payload["live_updated_at"] = live.isoformat()
+        payload["live_updated_seconds_ago"] = int((datetime.now(UTC) - live).total_seconds())
+    # Terminal state + failure reason always visible once a run ends.
+    if payload.get("status") == "finished" and "result" not in payload:
+        reason = _detect_action_failure(str(payload.get("stderr_tail") or ""), str(payload.get("stdout_tail") or ""))
+        payload["result"] = "failed" if reason else "ok"
+        if reason:
+            payload["result_detail"] = reason
+    # Generic live progress for any still-running action.
+    if payload.get("status") == "running" and "progress" not in payload:
+        last_line = next((ln for ln in str(payload.get("stdout_tail") or "").splitlines()[::-1] if ln.strip()), "")
+        payload["progress"] = {"stage": "running", "percent": None, "last_log_line": last_line[:160]}
+    # Durability: persist terminal result/progress back into the action file so the
+    # history is correct even without read-time enrichment (one-time, only on change).
+    if payload.get("status") == "finished":
+        _persist_action_durable(str(payload.get("action_id") or path.stem), {
+            key: payload[key]
+            for key in ("result", "result_detail", "progress", "meeting_id", "output_video", "pull_stats")
+            if key in payload
+        })
     return payload
+
+
+def _persist_action_durable(action_id: str, fields: dict[str, Any]) -> None:
+    if not action_id or not fields:
+        return
+    file_path = ACTIONS_DIR / f"{action_id}.json"
+    try:
+        stored = json.loads(file_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return
+    changed = False
+    for key, value in fields.items():
+        if stored.get(key) != value:
+            stored[key] = value
+            changed = True
+    if changed:
+        try:
+            file_path.write_text(json.dumps(stored, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        except OSError:
+            pass
 
 
 def _meeting_action_outputs(payload: dict[str, Any]) -> dict[str, Any]:
@@ -7409,6 +7660,64 @@ def _meeting_action_outputs(payload: dict[str, Any]) -> dict[str, Any]:
         "output_video_exists": bool(compressed and compressed.get("exists")),
         "output_targets": outputs,
         "artifact_summary": detail.get("artifact_summary", {}),
+    }
+
+
+def _meeting_progress(meeting_id: str) -> dict[str, Any]:
+    """Live per-stage progress read straight from the meeting manifest.
+
+    The meeting pipeline writes a rich manifest.json with per-stage status, but the
+    action runner never updates the action JSON past "running". This exposes the
+    real stage / percent / outcome so the UI poll can show progress instead of a
+    frozen "running".
+    """
+    if not meeting_id:
+        return {}
+    manifest_path = MEETING_EXTRACTOR_ROOT / "library" / meeting_id / "manifest.json"
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    stages = manifest.get("stages", {}) or {}
+    stage_order = [
+        ("ffprobe_source", "Probe source"),
+        ("smoke_compression", "Smoke compress"),
+        ("full_compression", "Compress video"),
+        ("ffprobe_proxy", "Probe proxy"),
+        ("audio_extract", "Extract audio"),
+        ("frame_extract_10s", "Extract frames"),
+        ("mlx_transcription", "Transcribe (MLX)"),
+        ("whisper_transcription", "Transcribe (Whisper)"),
+        ("artifact_validation", "Validate artifacts"),
+        ("raw_source_delete", "Delete raw source"),
+    ]
+    steps: list[dict[str, str]] = []
+    done = 0
+    current = ""
+    blocked: list[str] = []
+    for key, label in stage_order:
+        if key not in stages:
+            continue
+        stage_status = str(stages[key].get("status") or "")
+        steps.append({"stage": key, "label": label, "status": stage_status})
+        if stage_status == "ok":
+            done += 1
+        elif stage_status in ("blocked", "error", "failed"):
+            blocked.append(key)
+        elif stage_status in ("running", "pending", "started") and not current:
+            current = label
+    total = len(steps) or 1
+    frame_count = stages.get("frame_extract_10s", {}).get("frame_count")
+    return {
+        "manifest_status": str(manifest.get("status") or ""),
+        "stage": current or (steps[-1]["label"] if steps else ""),
+        "percent": int(round(100 * done / total)),
+        "done": done,
+        "total": total,
+        "steps": steps,
+        "blocked_stages": blocked,
+        "frame_count": frame_count,
+        "updated_at": manifest.get("updated_at_utc") or "",
     }
 
 

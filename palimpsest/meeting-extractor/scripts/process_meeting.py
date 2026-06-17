@@ -50,6 +50,7 @@ OLD_MLX_PYTHON = Path(
     "/Users/p/Desktop/work/zappextraction/meeting_analysis_2026-05-05/"
     "mlx_python3_venv/bin/python"
 )
+MLX_WHISPER_MODEL = os.environ.get("MLX_WHISPER_MODEL", "mlx-community/whisper-base-mlx")
 WHISPER_CLI_CANDIDATES = [
     "whisper",
     "/Library/Frameworks/Python.framework/Versions/3.11/bin/whisper",
@@ -516,32 +517,63 @@ def extract_frames_cmd(proxy: Path, output_pattern: Path) -> list[str]:
     ]
 
 
+def candidate_mlx_pythons() -> list[Path]:
+    candidates = [
+        os.environ.get("MLX_WHISPER_PYTHON", ""),
+        str(OLD_MLX_PYTHON),
+        sys.executable,
+        shutil.which("python3") or "",
+        "/opt/homebrew/bin/python3",
+        "/usr/bin/python3",
+    ]
+    seen: set[str] = set()
+    paths: list[Path] = []
+    for candidate in candidates:
+        if not candidate:
+            continue
+        path = Path(candidate).expanduser()
+        key = str(path)
+        if key in seen:
+            continue
+        seen.add(key)
+        if path.exists() and os.access(path, os.X_OK):
+            paths.append(path)
+    return paths
+
+
 def check_mlx(log_path: Path) -> dict[str, Any]:
-    if not OLD_MLX_PYTHON.exists():
+    checked: list[dict[str, Any]] = []
+    for python in candidate_mlx_pythons():
+        result = run_capture(
+            [
+                str(python),
+                "-c",
+                "import mlx_whisper; print('mlx_whisper import ok')",
+            ],
+            log_path,
+        )
+        if result.returncode == 0:
+            return {
+                "available": True,
+                "python": str(python),
+                "model": MLX_WHISPER_MODEL,
+                "message": result.stdout.strip(),
+            }
+        checked.append(
+            {
+                "python": str(python),
+                "stderr_tail": result.stderr.strip()[-500:],
+            }
+        )
+    if not checked:
         return {
             "available": False,
-            "python": str(OLD_MLX_PYTHON),
-            "reason": "existing MLX python was not found; no install attempted",
-        }
-    result = run_capture(
-        [
-            str(OLD_MLX_PYTHON),
-            "-c",
-            "import mlx_whisper; print('mlx_whisper import ok')",
-        ],
-        log_path,
-    )
-    if result.returncode == 0:
-        return {
-            "available": True,
-            "python": str(OLD_MLX_PYTHON),
-            "message": result.stdout.strip(),
+            "reason": "no executable Python candidates found for mlx_whisper; no install attempted",
         }
     return {
         "available": False,
-        "python": str(OLD_MLX_PYTHON),
-        "reason": "existing MLX runtime failed health check; no install attempted",
-        "stderr_tail": result.stderr.strip()[-1200:],
+        "reason": "mlx_whisper import failed in all checked Python runtimes; no install attempted",
+        "checked": checked,
     }
 
 
@@ -580,6 +612,7 @@ def check_whisper_cli(log_path: Path) -> dict[str, Any]:
         "model": WHISPER_MODEL,
         "model_dir": str(WHISPER_MODEL_DIR),
         "model_cached": model_path.exists(),
+        "model_size_bytes": model_path.stat().st_size if model_path.exists() else 0,
     }
 
 
@@ -755,6 +788,12 @@ def run_whisper_transcription(
         "False",
     ]
     code = run_logged(cmd, log_path)
+    retried_after_cache_repair = False
+    if code != 0 and whisper_cache_checksum_failed(log_path):
+        repaired = quarantine_whisper_model_cache(log_path)
+        if repaired.get("quarantined"):
+            retried_after_cache_repair = True
+            code = run_logged(cmd, log_path)
     if code != 0:
         return {
             **status,
@@ -762,6 +801,8 @@ def run_whisper_transcription(
             "ran": True,
             "reason": "Whisper transcription command failed; no install attempted",
             "exit_code": code,
+            "retried_after_cache_repair": retried_after_cache_repair,
+            "stderr_tail": log_tail(log_path),
         }
     if not txt_path.exists() or not json_path.exists():
         return {
@@ -781,7 +822,110 @@ def run_whisper_transcription(
         "transcript_srt": str(transcripts_dir / f"{audio_path.stem}.srt"),
         "transcript_vtt": str(transcripts_dir / f"{audio_path.stem}.vtt"),
         "transcript_tsv": str(transcripts_dir / f"{audio_path.stem}.tsv"),
+        "retried_after_cache_repair": retried_after_cache_repair,
     }
+
+
+def run_mlx_transcription(
+    audio_path: Path,
+    transcripts_dir: Path,
+    meeting_id: str,
+    log_path: Path,
+    force: bool = False,
+) -> dict[str, Any]:
+    status = check_mlx(log_path)
+    if not status.get("available"):
+        return status
+    transcripts_dir.mkdir(parents=True, exist_ok=True)
+    txt_path = transcripts_dir / f"{audio_path.stem}.txt"
+    json_path = transcripts_dir / f"{audio_path.stem}.json"
+    if txt_path.exists() and json_path.exists() and not force:
+        return {
+            **status,
+            "ran": False,
+            "reason": "existing MLX transcript artifacts reused",
+            "transcript_text": str(txt_path),
+            "transcript_json": str(json_path),
+        }
+
+    script = """
+import json
+import sys
+from pathlib import Path
+import mlx_whisper
+
+audio_path, txt_path, json_path, model = sys.argv[1:5]
+result = mlx_whisper.transcribe(audio_path, path_or_hf_repo=model, language="en")
+text = str(result.get("text") or "").strip()
+Path(txt_path).write_text(text + "\\n", encoding="utf-8")
+Path(json_path).write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\\n", encoding="utf-8")
+"""
+    cmd = [
+        str(status["python"]),
+        "-c",
+        script,
+        str(audio_path),
+        str(txt_path),
+        str(json_path),
+        str(status.get("model") or MLX_WHISPER_MODEL),
+    ]
+    code = run_logged(cmd, log_path)
+    if code != 0:
+        return {
+            **status,
+            "available": False,
+            "ran": True,
+            "reason": "MLX Whisper transcription command failed; no install attempted",
+            "exit_code": code,
+            "stderr_tail": log_tail(log_path),
+        }
+    if not txt_path.exists() or not json_path.exists():
+        return {
+            **status,
+            "available": False,
+            "ran": True,
+            "reason": "MLX Whisper finished but expected transcript artifacts were missing",
+            "transcript_text": str(txt_path),
+            "transcript_json": str(json_path),
+        }
+    return {
+        **status,
+        "ran": True,
+        "meeting_id": meeting_id,
+        "transcript_engine": "mlx_whisper",
+        "transcript_text": str(txt_path),
+        "transcript_json": str(json_path),
+    }
+
+
+def log_tail(path: Path, max_bytes: int = 4000) -> str:
+    try:
+        with path.open("rb") as handle:
+            handle.seek(0, os.SEEK_END)
+            size = handle.tell()
+            handle.seek(max(0, size - max_bytes))
+            return handle.read().decode("utf-8", errors="replace")
+    except OSError:
+        return ""
+
+
+def whisper_cache_checksum_failed(log_path: Path) -> bool:
+    tail = log_tail(log_path, 8000)
+    return "SHA256 checksum" in tail and "Please retry loading the model" in tail
+
+
+def quarantine_whisper_model_cache(log_path: Path) -> dict[str, Any]:
+    model_path = WHISPER_MODEL_DIR / f"{WHISPER_MODEL}.pt"
+    if not model_path.exists():
+        return {"quarantined": False, "reason": "model cache file was already absent", "path": str(model_path)}
+    target = model_path.with_name(f"{model_path.name}.corrupt-{now_utc().replace(':', '').replace('-', '')}")
+    try:
+        model_path.rename(target)
+    except OSError as exc:
+        append_log(log_path, f"failed to quarantine corrupt Whisper model cache {model_path}: {exc}")
+        return {"quarantined": False, "reason": str(exc), "path": str(model_path)}
+    append_log(log_path, f"quarantined corrupt Whisper model cache {model_path} -> {target}")
+    return {"quarantined": True, "path": str(model_path), "quarantine_path": str(target)}
 
 
 def segment_text_for_window(segments: list[dict[str, Any]], start: float, end: float) -> str:
@@ -996,7 +1140,12 @@ def build_breakdown_artifacts(
     }
 
 
-def transcribe_existing_meeting(root: Path, meeting_id: str, force: bool = False) -> dict[str, Any]:
+def transcribe_existing_meeting(
+    root: Path,
+    meeting_id: str,
+    force: bool = False,
+    prefer_mlx: bool = True,
+) -> dict[str, Any]:
     meeting_dir = root / "library" / meeting_id
     manifest_path = meeting_dir / "manifest.json"
     if not manifest_path.exists():
@@ -1008,18 +1157,31 @@ def transcribe_existing_meeting(root: Path, meeting_id: str, force: bool = False
     log_path = logs_dir / "processing.log"
     audio_path = Path(artifacts.get("audio_wav", audio_path_for(meeting_dir)))
     frames_dir = Path(artifacts.get("frames_10s", meeting_dir / "frames_10s"))
-    transcripts_dir = meeting_dir / "transcripts_whisper"
+    mlx_transcripts_dir = meeting_dir / "transcripts_mlx"
+    whisper_transcripts_dir = meeting_dir / "transcripts_whisper"
     screenshots_dir = meeting_dir / "screenshots_mlx"
     if not audio_path.exists():
         raise RuntimeError(f"audio artifact not found: {audio_path}")
     if not frames_dir.exists():
         raise RuntimeError(f"frames artifact directory not found: {frames_dir}")
 
-    result = run_whisper_transcription(audio_path, transcripts_dir, meeting_id, log_path, force=force)
-    artifacts["transcripts_whisper"] = str(transcripts_dir)
+    result: dict[str, Any] | None = None
+    transcript_stage = "whisper_transcription"
+    if prefer_mlx:
+        mlx_result = run_mlx_transcription(audio_path, mlx_transcripts_dir, meeting_id, log_path, force=force)
+        artifacts["transcripts_mlx"] = str(mlx_transcripts_dir)
+        if mlx_result.get("available"):
+            result = mlx_result
+            transcript_stage = "mlx_transcription"
+        else:
+            mark_stage(manifest, "mlx_transcription", "blocked", mlx_result, manifest_path)
+
+    if result is None:
+        result = run_whisper_transcription(audio_path, whisper_transcripts_dir, meeting_id, log_path, force=force)
+        artifacts["transcripts_whisper"] = str(whisper_transcripts_dir)
     if not result.get("available"):
         manifest["status"] = "ffmpeg_complete_transcription_blocked"
-        mark_stage(manifest, "whisper_transcription", "blocked", result, manifest_path)
+        mark_stage(manifest, transcript_stage, "blocked", result, manifest_path)
         write_status_markdown(meeting_dir, manifest)
         update_index(root)
         return {"meeting_id": meeting_id, "status": manifest["status"], **result}
@@ -1034,7 +1196,7 @@ def transcribe_existing_meeting(root: Path, meeting_id: str, force: bool = False
         artifacts["transcript_vtt"] = result["transcript_vtt"]
     if result.get("transcript_tsv"):
         artifacts["transcript_tsv"] = result["transcript_tsv"]
-    mark_stage(manifest, "whisper_transcription", "ok", result, manifest_path)
+    mark_stage(manifest, transcript_stage, "ok", result, manifest_path)
 
     breakdown = build_breakdown_artifacts(
         meeting_dir=meeting_dir,
@@ -1743,7 +1905,7 @@ def process_meeting(args: argparse.Namespace) -> int:
         mark_stage(manifest, "mlx_transcription", "blocked", mlx_status, manifest_path)
 
     if not args.no_transcribe:
-        transcribe_existing_meeting(root, meeting_id, force=args.force)
+        transcribe_existing_meeting(root, meeting_id, force=args.force, prefer_mlx=not args.no_mlx)
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
 
     validation = validate_artifact_bundle(meeting_dir, manifest)
@@ -1877,7 +2039,7 @@ def scan(args: argparse.Namespace) -> int:
 def transcribe_command(args: argparse.Namespace) -> int:
     root = Path(args.root).expanduser().resolve()
     ensure_layout(root)
-    result = transcribe_existing_meeting(root, args.meeting_id, force=args.force)
+    result = transcribe_existing_meeting(root, args.meeting_id, force=args.force, prefer_mlx=not args.no_mlx)
     print(json.dumps(result, indent=2, ensure_ascii=False))
     return 0
 
@@ -1975,6 +2137,7 @@ def main(argv: list[str] | None = None) -> int:
     transcribe_parser = sub.add_parser("transcribe", help="transcribe an existing processed meeting")
     transcribe_parser.add_argument("--meeting-id", required=True, help="meeting id under library/")
     transcribe_parser.add_argument("--force", action="store_true", help="rerun transcription and rebuild derived artifacts")
+    transcribe_parser.add_argument("--no-mlx", action="store_true", help="skip local MLX Whisper and use CLI Whisper fallback")
     transcribe_parser.set_defaults(func=transcribe_command)
 
     pipeline_parser = sub.add_parser(

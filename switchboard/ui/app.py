@@ -64,28 +64,18 @@ def gate_item(item_id):
     return data_gate().get("root_items", {}).get(item_id, {})
 
 
-def gate_lane(item_id, lane_id):
-    return gate_item(item_id).get("lanes", {}).get(lane_id, {})
-
-
-def lane_is_live(item_id, lane_id):
-    return gate_lane(item_id, lane_id).get("gate") == "live"
-
-
-def ui_mutations_enabled():
-    return bool(data_gate().get("rules", {}).get("ui_mutations_allowed"))
-
-
 def server_dot(srv):
     """(.NN label, vpn?) for a server, never exposing the host."""
     return srv.get("display_label", "?"), bool(srv.get("vpn_required"))
 
 
 def load_projection_data():
-    payload = api_get(
-        "/api/switchboard/companies",
-        _load(PROJECTION, {"companies": [], "task_activity": {"global": {"total": 0}}}),
-    )
+    fallback = _load(PROJECTION, {"companies": [], "task_activity": {"global": {"total": 0}}})
+    payload = api_get("/api/switchboard/companies", fallback)
+    if not payload.get("companies"):
+        # The read API retired the project-tree projection (returns empty); fall back
+        # to the on-disk projection so the company/project structure still renders.
+        payload = fallback
     companies = []
     servers = {}
     for w in payload.get("companies", []):
@@ -197,13 +187,14 @@ def human_datetime(value):
         return ""
     try:
         if len(text) == 10 and text[4] == "-" and text[7] == "-":
-            return datetime.fromisoformat(text).strftime("%d/%m/%y")
+            d = datetime.fromisoformat(text)
+            return f"{d.day} {d.strftime('%b %Y')}"
         parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
     except ValueError:
         return text
     if parsed.tzinfo:
         parsed = parsed.astimezone()
-    return parsed.strftime("%d/%m/%y %I:%M %p")
+    return f"{parsed.day} {parsed.strftime('%b %Y')}, {parsed.hour % 12 or 12}:{parsed.strftime('%M %p')}"
 
 
 def ledger_badge(text, kind):
@@ -242,7 +233,6 @@ if "companies" not in st.session_state:
     st.session_state.companies = comps
     st.session_state.servers = servers
     st.session_state.projection = projection
-st.session_state.setdefault("synced", set())
 css()
 
 
@@ -364,7 +354,7 @@ def task_ledger_rows(rows):
                 "<div class='ledger-label'>Source</div>"
                 f"<div class='ledger-paths'>{escape(source)}#{escape(str(row.get('source_index', idx)))}</div>"
             )
-        open_attr = " open" if idx == 0 else ""
+        open_attr = ""
         cards.append(
             f"<details class='ledger-card'{open_attr}>"
             "<summary>"
@@ -397,8 +387,30 @@ def task_ledger_section(scope, scope_item=None, project_item=None):
 
 
 # ============================ views ============================
+def company_grid(companies):
+    """Neat company cards → drill into a company."""
+    if not companies:
+        st.caption("No companies in the projection.")
+        return
+    cols = st.columns(3)
+    for i, c in enumerate(companies):
+        with cols[i % 3]:
+            with st.container(border=True, height=CARD_H):
+                st.markdown(f"#### {c['name']} {tier_pill(c['tier'])}", unsafe_allow_html=True)
+                chips = ""
+                for sid in c["server_ids"]:
+                    dot, vpn = server_dot(st.session_state.servers.get(sid, {}))
+                    chips += chip(dot, mono=True) + (chip("VPN", YELLOW) if vpn else "")
+                st.markdown((chips or chip("local", mono=True))
+                            + f" &nbsp; {len(c['services'])} project(s)", unsafe_allow_html=True)
+                if st.button("Open →", key=f"oc_{c['id']}", width="stretch"):
+                    goto("company", company=c["id"])
+
+
 def home_view():
     top_bar()
+    st.markdown("### Companies")
+    company_grid(st.session_state.companies)
     task_ledger_section("Switchboard")
 
 
@@ -460,29 +472,7 @@ def company_view(cid):
                         goto("project", company=cid, project=s["id"])
     else:
         st.caption("No projects yet.")
-    with st.popover("＋ Add project"):
-        st.caption("Pick a node-registered project or type your own. Server gated by company. UI-only.")
-        name = st.text_input("Project name", key=f"ap_{cid}")
-        st.selectbox("Server", c["server_ids"] or ["local_mac"], key=f"as_{cid}")
-        if st.button("Add", key=f"apb_{cid}", type="primary",
-                     disabled=not ui_mutations_enabled()) and name.strip():
-            c["services"].append({"id": name.strip().lower().replace(" ", "-"),
-                                  "name": name.strip(), "tier": "none"})
-            goto("company", company=cid)
     task_ledger_section(c["name"], scope_item=c)
-
-
-def action_with_note(label, source, holds, key, disabled=False):
-    a, n = st.columns([0.72, 0.28])
-    clicked = a.button(label, key=key, width="stretch", disabled=disabled)
-    with n:
-        with st.popover("📝 note", width="stretch"):
-            status = "held" if disabled else "local"
-            st.markdown(f"**{label}** {pill(status, YELLOW)}", unsafe_allow_html=True)
-            st.caption(source)
-            if holds:
-                st.write("Holds: " + ", ".join(holds))
-    return clicked
 
 
 def project_view(cid, pid):
@@ -497,27 +487,6 @@ def project_view(cid, pid):
         goto("company", company=cid)
     st.markdown(f"# {s['name']} &nbsp; " + chip(dot, mono=True)
                 + (chip("VPN", YELLOW) if vpn else ""), unsafe_allow_html=True)
-    st.divider()
-
-    c1, c2, _ = st.columns([0.3, 0.3, 0.4])
-    with c1:
-        if action_with_note("⟳ Sync project", "Syncs the project tree when the Git backbone lane is live.",
-                            ["git_backbone live", ".47"], f"sy_{pid}",
-                            disabled=not lane_is_live("switchboard", "git_backbone")):
-            st.session_state.synced.add(pid)
-            st.rerun()
-    with c2:
-        if action_with_note("⤓ Pull", "Local pull/import is not part of the live Task Ledger surface.",
-                            ["task_ledger live"], f"pl_{pid}",
-                            disabled=not lane_is_live("switchboard", "task_ledger")):
-            st.toast("Pull recorded locally.")
-
-    st.divider()
-    st.markdown("#### Project tree")
-    if pid in st.session_state.synced:
-        st.success("Sync recorded locally.")
-    else:
-        st.caption("Sync is held until the Git backbone lane is live.")
     task_ledger_section(s["name"], scope_item=c, project_item=s)
 
 
@@ -525,5 +494,9 @@ def project_view(cid, pid):
 _v = st.query_params.get("view", "home")
 if _v == "explain":
     switchboard_explain_view()
+elif _v == "company" and st.query_params.get("company"):
+    company_view(st.query_params.get("company"))
+elif _v == "project" and st.query_params.get("company") and st.query_params.get("project"):
+    project_view(st.query_params.get("company"), st.query_params.get("project"))
 else:
     home_view()
