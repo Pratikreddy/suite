@@ -73,6 +73,9 @@ SWITCHBOARD_TASK_LEDGER_ROOTS = (DESKTOP_ROOT / "main", DESKTOP_ROOT / "work")
 MEETINGS_PATH = ROOT / "documentation" / "2026-06-01-suite-v1-meeting-library-full-sweep.json"
 MEETING_EXTRACTOR_ROOT = ROOT / "palimpsest" / "meeting-extractor"
 MEETING_EXTRACTOR_ROOT = _existing_or_live(MEETING_EXTRACTOR_ROOT)
+LIVE_MEETING_EXTRACTOR_ROOT = LIVE_DATA_ROOT / "palimpsest" / "meeting-extractor"
+if (LIVE_MEETING_EXTRACTOR_ROOT / "library").exists():
+    MEETING_EXTRACTOR_ROOT = LIVE_MEETING_EXTRACTOR_ROOT
 MEETING_RAW_ARCHIVE_LEDGER = MEETING_EXTRACTOR_ROOT / "state" / "raw_archive_ledger.jsonl"
 MEETING_RAW_DELETION_LEDGER = MEETING_EXTRACTOR_ROOT / "state" / "raw_deletion_ledger.jsonl"
 PALIMPSEST_FAST_HTML = ROOT / "palimpsest" / "html" / "palimpsest_fast.html"
@@ -2259,15 +2262,17 @@ def _fill_palimpsest_full_text(conn: sqlite3.Connection) -> None:
 
 def _meeting_full_text(row: dict[str, Any]) -> tuple[str, str]:
     meeting_id = str(row.get("source_record_id") or "")
-    manifest_path = Path(str(row.get("source_path") or ""))
-    if not manifest_path.exists() and meeting_id:
+    manifest_source = str(row.get("source_path") or "")
+    manifest_path = Path(manifest_source) if manifest_source else Path("")
+    if (not manifest_source or not manifest_path.is_file()) and meeting_id:
         manifest_path = MEETING_EXTRACTOR_ROOT / "library" / meeting_id / "manifest.json"
     manifest = load_json(manifest_path, {}) if manifest_path.exists() else {}
     artifacts = manifest.get("artifacts", {}) if isinstance(manifest, dict) else {}
-    transcript_path = Path(str(artifacts.get("speaker_transcript_text") or artifacts.get("transcript_text") or ""))
-    if not transcript_path.exists() and meeting_id:
+    transcript_source = str(artifacts.get("speaker_transcript_text") or artifacts.get("transcript_text") or "")
+    transcript_path = Path(transcript_source) if transcript_source else Path("")
+    if (not transcript_source or not transcript_path.is_file()) and meeting_id:
         transcript_path = MEETING_EXTRACTOR_ROOT / "library" / meeting_id / "transcripts_whisper" / f"{meeting_id}.audio.txt"
-    if not transcript_path.exists():
+    if not transcript_path.is_file():
         return "", ""
     try:
         return transcript_path.read_text(encoding="utf-8", errors="ignore").strip(), str(transcript_path)
@@ -6818,6 +6823,172 @@ def data_model_payload() -> dict[str, Any]:
     }
 
 
+def observability_payload(params: dict[str, list[str]] | None = None) -> dict[str, Any]:
+    params = params or {}
+    limit = max(50, min(_int_param(params, "limit", 1000), 5000))
+    with db_connect() as conn:
+        return {
+            "schema_version": "suite-observability-v1",
+            "generated_at": datetime.now(UTC).isoformat(),
+            "storage": active_storage_info(),
+            "request_latency": _request_latency_summary(limit),
+            "table_storage": _table_storage_summary(conn),
+            "text_coverage": _palimpsest_text_coverage(conn),
+            "pg_statements": _pg_stat_statement_summary(conn),
+            "notes": [
+                "read_only: this endpoint reads request logs, Postgres sizes, pg_stat_statements, and palimpsest text coverage",
+                "no product rows are written here",
+            ],
+        }
+
+
+def _request_latency_summary(limit: int) -> dict[str, Any]:
+    lines = _tail_text_lines(READ_API_LOG, limit)
+    pattern = re.compile(r"^(?P<ts>\S+)\s+(?P<method>\S+)\s+(?P<path>\S+)\s+(?P<ms>\d+)ms\s+engine=(?P<engine>\S+)$")
+    buckets: dict[str, dict[str, Any]] = {}
+    latest_at = ""
+    for line in lines:
+        match = pattern.match(line.strip())
+        if not match:
+            continue
+        endpoint = urlparse(match.group("path")).path or match.group("path")
+        ms = int(match.group("ms"))
+        latest_at = max(latest_at, match.group("ts"))
+        bucket = buckets.setdefault(
+            endpoint,
+            {"endpoint": endpoint, "count": 0, "total_ms": 0, "max_ms": 0, "last_ms": 0, "last_at": "", "engine": match.group("engine"), "samples": []},
+        )
+        bucket["count"] += 1
+        bucket["total_ms"] += ms
+        bucket["max_ms"] = max(int(bucket["max_ms"]), ms)
+        bucket["last_ms"] = ms
+        bucket["last_at"] = match.group("ts")
+        bucket["engine"] = match.group("engine")
+        bucket["samples"].append(ms)
+    endpoints = []
+    for bucket in buckets.values():
+        samples = [int(value) for value in bucket.pop("samples")]
+        endpoints.append(
+            {
+                **bucket,
+                "avg_ms": round(int(bucket["total_ms"]) / max(int(bucket["count"]), 1), 1),
+                "p50_ms": _percentile(samples, 50),
+                "p95_ms": _percentile(samples, 95),
+            }
+        )
+    endpoints.sort(key=lambda item: (int(item["p95_ms"]), int(item["count"])), reverse=True)
+    return {
+        "log_path": _relative(READ_API_LOG),
+        "sample_lines": len(lines),
+        "latest_at": latest_at,
+        "endpoints": endpoints,
+    }
+
+
+def _tail_text_lines(path: Path, limit: int) -> list[str]:
+    if not path.exists():
+        return []
+    try:
+        with path.open("rb") as handle:
+            handle.seek(0, os.SEEK_END)
+            size = handle.tell()
+            handle.seek(max(size - 512_000, 0))
+            data = handle.read().decode("utf-8", errors="ignore")
+    except OSError:
+        return []
+    return [line for line in data.splitlines() if line.strip()][-limit:]
+
+
+def _percentile(values: list[int], percentile: int) -> int:
+    if not values:
+        return 0
+    ordered = sorted(values)
+    index = round((len(ordered) - 1) * percentile / 100)
+    return int(ordered[index])
+
+
+def _table_storage_summary(conn: sqlite3.Connection) -> dict[str, Any]:
+    approved_tables = ["palimpsest", *CHILD_TABLE_NAMES]
+    size_by_table: dict[str, int] = {}
+    try:
+        if suite_db.is_postgres():
+            for row in conn.execute(
+                "SELECT tablename AS name, pg_total_relation_size(quote_ident(tablename)) AS bytes "
+                "FROM pg_tables WHERE schemaname='public'"
+            ):
+                size_by_table[str(row["name"])] = int(row["bytes"] or 0)
+        else:
+            for row in conn.execute("SELECT name, SUM(pgsize) AS bytes FROM dbstat GROUP BY name"):
+                size_by_table[str(row["name"])] = int(row["bytes"] or 0)
+    except suite_db.db_errors():
+        size_by_table = {}
+    tables = []
+    for table in approved_tables:
+        try:
+            rows = int(conn.execute(f"SELECT COUNT(*) FROM {_quote_identifier(table)}").fetchone()[0] or 0)
+        except suite_db.db_errors():
+            rows = 0
+        tables.append({"table": table, "rows": rows, "bytes": size_by_table.get(table, 0)})
+    tables.sort(key=lambda item: int(item["bytes"]), reverse=True)
+    return {"total_bytes": sum(int(item["bytes"]) for item in tables), "tables": tables}
+
+
+def _palimpsest_text_coverage(conn: sqlite3.Connection) -> list[dict[str, Any]]:
+    try:
+        rows = conn.execute(
+            """
+            SELECT kind,
+                   COUNT(*) AS rows,
+                   SUM(CASE WHEN COALESCE(full_text, '') <> '' THEN 1 ELSE 0 END) AS full_text_rows,
+                   SUM(CASE WHEN COALESCE(thread_text, '') <> '' THEN 1 ELSE 0 END) AS thread_text_rows,
+                   SUM(COALESCE(full_text_chars, 0)) AS text_chars
+            FROM palimpsest
+            WHERE status = 'active'
+            GROUP BY kind
+            ORDER BY rows DESC
+            """
+        ).fetchall()
+    except suite_db.db_errors():
+        return []
+    return [
+        {
+            "kind": row["kind"],
+            "rows": int(row["rows"] or 0),
+            "full_text_rows": int(row["full_text_rows"] or 0),
+            "thread_text_rows": int(row["thread_text_rows"] or 0),
+            "text_chars": int(row["text_chars"] or 0),
+        }
+        for row in rows
+    ]
+
+
+def _pg_stat_statement_summary(conn: sqlite3.Connection) -> list[dict[str, Any]]:
+    if not suite_db.is_postgres():
+        return []
+    try:
+        rows = conn.execute(
+            """
+            SELECT calls, total_exec_time, mean_exec_time, rows,
+                   left(regexp_replace(query, '\\s+', ' ', 'g'), 280) AS query
+            FROM pg_stat_statements
+            ORDER BY total_exec_time DESC
+            LIMIT 15
+            """
+        ).fetchall()
+    except suite_db.db_errors():
+        return []
+    return [
+        {
+            "calls": int(row["calls"] or 0),
+            "total_ms": round(float(row["total_exec_time"] or 0), 1),
+            "mean_ms": round(float(row["mean_exec_time"] or 0), 1),
+            "rows": int(row["rows"] or 0),
+            "query": str(row["query"] or ""),
+        }
+        for row in rows
+    ]
+
+
 def service_uptime_rows() -> list[dict[str, Any]]:
     window = uptime_window_payload()
     ports = gate_source().get("ports", {}) or {}
@@ -7990,7 +8161,6 @@ def _data_tables(conn, pg: bool = False) -> list[dict[str, Any]]:
     if pg:
         rows = conn.execute(
             "SELECT tablename AS name, 'table' AS type FROM pg_tables WHERE schemaname='public' "
-            "UNION ALL SELECT viewname AS name, 'view' AS type FROM pg_views WHERE schemaname='public' "
             "ORDER BY name"
         ).fetchall()
     else:
@@ -8219,6 +8389,8 @@ def build_response(path: str, params: dict[str, list[str]] | None = None) -> tup
         return 200, token_stats_payload()
     if path == "/api/palimpsest/ai-usage":
         return 200, ai_period_usage_payload(params)
+    if path == "/api/palimpsest/observability":
+        return 200, observability_payload(params)
     if path.startswith("/api/palimpsest/tool/"):
         return 200, tool_payload(path.rsplit("/", 1)[-1])
     if path.startswith("/api/palimpsest/meeting/"):
