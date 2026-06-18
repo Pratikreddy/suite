@@ -2269,6 +2269,7 @@ def _meeting_full_text(row: dict[str, Any]) -> tuple[str, str]:
         manifest_path = MEETING_EXTRACTOR_ROOT / "library" / meeting_id / "manifest.json"
     manifest = load_json(manifest_path, {}) if manifest_path.exists() else {}
     artifacts = manifest.get("artifacts", {}) if isinstance(manifest, dict) else {}
+    artifacts = _meeting_speaker_artifacts(meeting_id, artifacts)
     transcript_source = str(artifacts.get("speaker_transcript_text") or artifacts.get("transcript_text") or "")
     transcript_path = Path(transcript_source) if transcript_source else Path("")
     if (not transcript_source or not transcript_path.is_file()) and meeting_id:
@@ -2279,6 +2280,56 @@ def _meeting_full_text(row: dict[str, Any]) -> tuple[str, str]:
         return transcript_path.read_text(encoding="utf-8", errors="ignore").strip(), str(transcript_path)
     except OSError:
         return "", str(transcript_path)
+
+
+def _meeting_speaker_artifacts(meeting_id: str, artifacts: dict[str, Any]) -> dict[str, Any]:
+    out = dict(artifacts or {})
+    if not meeting_id:
+        return out
+    speaker_dir = MEETING_EXTRACTOR_ROOT / "library" / meeting_id / "speaker_diarization"
+    names = {
+        "speaker_source_json": f"{meeting_id}.speaker_source.json",
+        "speaker_turns_jsonl": f"{meeting_id}.speaker_turns.jsonl",
+        "speaker_transcript_text": f"{meeting_id}.speaker_transcript.txt",
+        "speaker_summary_json": f"{meeting_id}.speaker_summary.json",
+        "speaker_identity_notes_json": f"{meeting_id}.speaker_identity_notes.json",
+    }
+    for key, filename in names.items():
+        if str(out.get(key) or ""):
+            continue
+        path = speaker_dir / filename
+        if path.is_file():
+            out[key] = str(path)
+    if any(str(out.get(key) or "") for key in names):
+        out.setdefault("speaker_diarization_dir", str(speaker_dir))
+    return out
+
+
+def _meeting_speaker_summary(meeting_id: str, artifacts: dict[str, Any]) -> dict[str, Any]:
+    artifacts = _meeting_speaker_artifacts(meeting_id, artifacts)
+    summary_path = Path(str(artifacts.get("speaker_summary_json") or ""))
+    summary = load_json(summary_path, {}) if summary_path.is_file() else {}
+    if not isinstance(summary, dict):
+        summary = {}
+    turns_path = Path(str(artifacts.get("speaker_turns_jsonl") or ""))
+    turn_count = 0
+    if turns_path.is_file():
+        try:
+            turn_count = sum(1 for line in turns_path.read_text(encoding="utf-8", errors="ignore").splitlines() if line.strip())
+        except OSError:
+            turn_count = 0
+    labels = summary.get("speaker_labels") if isinstance(summary.get("speaker_labels"), list) else []
+    return {
+        "engine": str(summary.get("engine") or "whisper.cpp tinydiarize"),
+        "status": str(summary.get("status") or ("ok" if turns_path.is_file() else "missing")),
+        "speaker_labels": labels,
+        "speaker_count": len(labels),
+        "turn_count": int(summary.get("turn_count") or turn_count or 0),
+        "speaker_transcript_text": str(artifacts.get("speaker_transcript_text") or ""),
+        "speaker_turns_jsonl": str(artifacts.get("speaker_turns_jsonl") or ""),
+        "speaker_identity_notes_json": str(artifacts.get("speaker_identity_notes_json") or ""),
+        "speaker_label_policy": str(summary.get("speaker_label_policy") or "provisional labels; human/AI naming can be added later"),
+    }
 
 
 def _communication_full_text(row: dict[str, Any]) -> tuple[str, str]:
@@ -4703,7 +4754,10 @@ def token_summary(activities: list[dict[str, Any]]) -> dict[str, int]:
 
 
 def _whisperx_tool_metrics() -> list[dict[str, str]]:
-    module_ready = importlib.util.find_spec("whisperx") is not None
+    try:
+        module_ready = importlib.util.find_spec("whisperx") is not None
+    except ModuleNotFoundError:
+        module_ready = False
     cli_path = shutil.which("whisperx") or ""
     installed = module_ready or bool(cli_path)
     return [
@@ -4859,6 +4913,8 @@ def meeting_detail_payload(meeting_id: str) -> tuple[int, dict[str, Any]]:
     artifacts = manifest.get("artifacts", {}) if isinstance(manifest, dict) else {}
     if not artifacts and isinstance(db_metadata, dict):
         artifacts = db_metadata.get("artifacts", {}) if isinstance(db_metadata.get("artifacts"), dict) else {}
+    artifacts = _meeting_speaker_artifacts(safe_id, artifacts)
+    speaker_summary = _meeting_speaker_summary(safe_id, artifacts)
     transcript_path = Path(
         str(
             artifacts.get("speaker_transcript_text")
@@ -4875,6 +4931,14 @@ def meeting_detail_payload(meeting_id: str) -> tuple[int, dict[str, Any]]:
     archive = source.get("archive") or {} if isinstance(source, dict) else {}
     artifact_status = meeting_artifact_status(artifacts)
     artifact_summary = meeting_artifact_summary(manifest, artifact_status)
+    artifact_summary.update(
+        {
+            "speaker_turn_count": speaker_summary["turn_count"],
+            "speaker_count": speaker_summary["speaker_count"],
+            "speaker_labels": speaker_summary["speaker_labels"],
+            "speaker_engine": speaker_summary["engine"],
+        }
+    )
     if spine_row:
         artifact_summary["transcript_chars"] = int(spine_row.get("full_text_chars") or len(str(spine_row.get("full_text") or transcript or "")))
     return 200, {
@@ -4891,6 +4955,7 @@ def meeting_detail_payload(meeting_id: str) -> tuple[int, dict[str, Any]]:
             "duration_sec": (source.get("metadata") or {}).get("duration_sec") if isinstance(source, dict) else None,
         },
         "artifacts": artifacts,
+        "speaker": speaker_summary,
         "artifact_status": artifact_status,
         "output_targets": meeting_output_targets(artifacts),
         "artifact_summary": artifact_summary,
@@ -4907,6 +4972,10 @@ def meeting_output_targets(artifacts: dict[str, Any]) -> list[dict[str, Any]]:
         "smoke_proxy": "Smoke video",
         "audio_wav": "Audio",
         "transcript_text": "Transcript text",
+        "speaker_transcript_text": "Speaker transcript",
+        "speaker_turns_jsonl": "Speaker turns",
+        "speaker_summary_json": "Speaker summary",
+        "speaker_identity_notes_json": "Speaker identity notes",
         "meeting_breakdown_md": "Timeline breakdown",
         "screenshots_index": "Screenshot index",
     }
@@ -4954,7 +5023,7 @@ def meeting_artifact_summary(manifest: dict[str, Any], artifact_status: dict[str
         "audio_size_bytes": _path_size(artifacts.get("audio_wav")),
         "frame_count": int(artifacts.get("bucket_count") or 0),
         "selected_screenshots": int(artifacts.get("selected_screenshots") or 0),
-        "transcript_chars": len(_read_text_limited(Path(str(artifacts.get("transcript_text") or "")), 10_000_000)),
+        "transcript_chars": len(_read_text_limited(Path(str(artifacts.get("speaker_transcript_text") or artifacts.get("transcript_text") or "")), 10_000_000)),
         "ok": bool(artifact_status.get("ok")),
         "missing_required": artifact_status.get("missing_required", []),
     }
@@ -8691,6 +8760,7 @@ def _meeting_metrics(conn: sqlite3.Connection | None = None) -> list[dict[str, A
             """
             SELECT
                 SUM(CASE WHEN COALESCE(full_text, '') <> '' THEN 1 ELSE 0 END) AS transcript_rows,
+                SUM(CASE WHEN full_text_source LIKE '%/speaker_diarization/%' THEN 1 ELSE 0 END) AS speaker_rows,
                 SUM(LENGTH(COALESCE(full_text, ''))) AS transcript_chars,
                 MAX(happened_at) AS latest_meeting
             FROM palimpsest
@@ -8701,6 +8771,7 @@ def _meeting_metrics(conn: sqlite3.Connection | None = None) -> list[dict[str, A
             return []
         return [
             {"label": "Transcript rows", "value": int(row["transcript_rows"] or 0)},
+            {"label": "Speaker rows", "value": int(row["speaker_rows"] or 0)},
             {"label": "Transcript chars", "value": int(row["transcript_chars"] or 0)},
             {"label": "Latest", "value": _human_datetime(str(row["latest_meeting"] or "")) or "none"},
         ]
