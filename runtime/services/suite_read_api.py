@@ -4653,8 +4653,10 @@ def _whisperx_tool_payload() -> dict[str, Any]:
 
 
 def tool_payload(tool: str) -> dict[str, Any]:
+    requested_tool = tool
+    tool = {"meetings": "meeting"}.get(tool, tool)
     if suite_db.is_postgres():
-        return _tool_payload_postgres(tool)
+        return _tool_payload_postgres(tool, requested_tool)
     with db_connect() as conn:
         refs = source_refs_from_db(conn)
         activities = meeting_activities_from_db(conn)
@@ -4663,6 +4665,7 @@ def tool_payload(tool: str) -> dict[str, Any]:
                 "plain_what": "Screen-recorded meetings converted into redacted metadata, transcript refs, and artifact counts.",
                 "metrics": [
                     {"label": "Recordings", "value": len(activities)},
+                    *_meeting_metrics(conn),
                     {"label": "Each", "value": "audio / transcript / shots"},
                     *_whisperx_tool_metrics(),
                 ],
@@ -4697,12 +4700,13 @@ def tool_payload(tool: str) -> dict[str, Any]:
             },
         }
         if tool not in tools:
-            return {"error": "unknown tool", "tool": tool}
+            return {"error": "unknown tool", "tool": requested_tool}
         row = payload_row(conn, "source_refs")
-        return {**_node_meta(conn, row), "tool": tool, **tools[tool], "freshness": row["freshness"]}
+        return {**_node_meta(conn, row), "tool": requested_tool, **tools[tool], "freshness": row["freshness"]}
 
 
-def _tool_payload_postgres(tool: str) -> dict[str, Any]:
+def _tool_payload_postgres(tool: str, requested_tool: str | None = None) -> dict[str, Any]:
+    requested_tool = requested_tool or tool
     source_payload = load_json(SOURCE_REFS_PATH, {"refs": []})
     refs = source_payload.get("refs", []) or []
     with suite_db.connect_postgres() as conn:
@@ -4712,6 +4716,7 @@ def _tool_payload_postgres(tool: str) -> dict[str, Any]:
                 "plain_what": "Screen-recorded meetings converted into redacted metadata, transcript refs, and artifact counts.",
                 "metrics": [
                     {"label": "Recordings", "value": meeting_count},
+                    *_meeting_metrics(conn),
                     {"label": "Each", "value": "audio / transcript / shots"},
                     *_whisperx_tool_metrics(),
                 ],
@@ -4746,8 +4751,8 @@ def _tool_payload_postgres(tool: str) -> dict[str, Any]:
             },
         }
     if tool not in tools:
-        return {"error": "unknown tool", "tool": tool}
-    return {**postgres_node_meta(str(source_payload.get("generated_at") or "")), "tool": tool, **tools[tool], "freshness": freshness_for_path(SOURCE_REFS_PATH)}
+        return {"error": "unknown tool", "tool": requested_tool}
+    return {**postgres_node_meta(str(source_payload.get("generated_at") or "")), "tool": requested_tool, **tools[tool], "freshness": freshness_for_path(SOURCE_REFS_PATH)}
 
 
 def meeting_detail_payload(meeting_id: str) -> tuple[int, dict[str, Any]]:
@@ -8606,6 +8611,31 @@ def _held_actions(action_ids: list[str]) -> list[dict[str, str]]:
 
 def _actions(action_ids: list[str]) -> list[dict[str, str]]:
     return [{"action_id": action_id, "state": "live"} for action_id in action_ids]
+
+
+def _meeting_metrics(conn: sqlite3.Connection | None = None) -> list[dict[str, Any]]:
+    if conn is None:
+        return []
+    try:
+        row = conn.execute(
+            """
+            SELECT
+                SUM(CASE WHEN COALESCE(full_text, '') <> '' THEN 1 ELSE 0 END) AS transcript_rows,
+                SUM(LENGTH(COALESCE(full_text, ''))) AS transcript_chars,
+                MAX(happened_at) AS latest_meeting
+            FROM palimpsest
+            WHERE kind = 'meeting' AND status = 'active'
+            """
+        ).fetchone()
+        if not row:
+            return []
+        return [
+            {"label": "Transcript rows", "value": int(row["transcript_rows"] or 0)},
+            {"label": "Transcript chars", "value": int(row["transcript_chars"] or 0)},
+            {"label": "Latest", "value": _human_datetime(str(row["latest_meeting"] or "")) or "none"},
+        ]
+    except suite_db.db_errors():
+        return []
 
 
 def _twit_metrics(conn: sqlite3.Connection | None = None) -> list[dict[str, Any]]:
