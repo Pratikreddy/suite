@@ -8869,7 +8869,7 @@ def _ai_chat_metrics(conn: sqlite3.Connection | None = None) -> list[dict[str, A
             {"label": "Messages", "value": db_stats["messages"]},
             {"label": "Token receipts", "value": db_stats["token_receipts"]},
             {"label": "Provider tokens", "value": db_stats["provider_tokens"]},
-            {"label": "Sources", "value": db_stats["source_types"]},
+            {"label": "Source families", "value": db_stats["source_families"]},
         ]
     if ASSISTANT_USAGE_LATEST.exists():
         try:
@@ -8880,7 +8880,7 @@ def _ai_chat_metrics(conn: sqlite3.Connection | None = None) -> list[dict[str, A
                 {"label": "Last pull rows", "value": int(payload.get("row_count") or 0)},
                 {"label": "Token receipts", "value": db_stats["token_receipts"]},
                 {"label": "Provider tokens", "value": db_stats["provider_tokens"]},
-                {"label": "Sources", "value": len([value for value in sources.values() if int(value or 0)])},
+                {"label": "Source families", "value": len([value for value in sources.values() if int(value or 0)])},
             ]
         except (OSError, ValueError, TypeError):
             pass
@@ -8912,6 +8912,7 @@ def _ai_chat_db_stats(conn: sqlite3.Connection | None = None) -> dict[str, int]:
         messages = 0
         text_rows = 0
         source_types = set()
+        source_families = set()
         source_sessions = set()
         for row in rows:
             if str(row["full_text"] or "").strip():
@@ -8928,7 +8929,9 @@ def _ai_chat_db_stats(conn: sqlite3.Connection | None = None) -> dict[str, int]:
                 token_receipts += 1
             messages += _int_string(tag_values.get("message_count"))
             if tag_values.get("source_type"):
-                source_types.add(tag_values["source_type"])
+                source_type = tag_values["source_type"]
+                source_types.add(source_type)
+                source_families.add(_ai_chat_source_family(source_type))
             if tag_values.get("thread_key"):
                 source_sessions.add(tag_values["thread_key"])
         return {
@@ -8938,11 +8941,24 @@ def _ai_chat_db_stats(conn: sqlite3.Connection | None = None) -> dict[str, int]:
             "token_receipts": token_receipts,
             "provider_tokens": provider_tokens,
             "source_types": len(source_types),
+            "source_families": len({item for item in source_families if item}),
             "source_sessions": len(source_sessions),
         }
     finally:
         if close_conn:
             conn.close()
+
+
+def _ai_chat_source_family(source_type: str) -> str:
+    if source_type == "chatgpt_web_export":
+        return "ChatGPT web export"
+    if source_type == "claude_web_export":
+        return "Claude web export"
+    if source_type == "claude_code_jsonl":
+        return "Claude local"
+    if source_type in {"codex_session_jsonl", "codex_session", "codex_usage_event"}:
+        return "Codex local"
+    return source_type
 
 
 def _ai_chat_pull_stats(conn: sqlite3.Connection | None = None) -> dict[str, Any]:
