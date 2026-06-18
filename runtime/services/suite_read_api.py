@@ -12,9 +12,11 @@ import argparse
 import calendar as cal
 import hashlib
 import html
+import importlib.util
 import json
 import os
 import re
+import shutil
 import signal
 import socket
 import sqlite3
@@ -258,8 +260,6 @@ def _pg_is_stale(cfg: dict[str, Any]) -> bool:
     marker_mtime = PG_BUILD_MARKER.stat().st_mtime
     candidates = {
         GATE_PATH,
-        ROOT / "runtime/services/suite_read_api.py",
-        ROOT / "runtime/services/suite_palimpsest_schema.py",
         TWIT_DB,
         ASSISTANT_TIMELINE_RECORDS,
         ASSISTANT_USAGE_LATEST,
@@ -1145,6 +1145,16 @@ def _insert_communication_items(conn: sqlite3.Connection) -> None:
         media_count = int(entry.get("media_count") or len(media_ids) or 0)
         is_voice = message_type in {"m.audio", "audio", "voice", "voice_note"}
         is_transcribable = is_voice or message_type in {"m.video", "video"}
+        source_modalities = {"text"}
+        if is_voice:
+            source_modalities.add("audio")
+        if message_type in {"m.video", "video"}:
+            source_modalities.add("video")
+        if message_type in {"m.image", "image"}:
+            source_modalities.add("image")
+        for item in media_items:
+            if isinstance(item, dict) and item.get("media_type"):
+                source_modalities.add(str(item["media_type"]))
         metadata = {
             **entry,
             "source_ref_id": "source_palimpsest_matrix_element_001",
@@ -1158,6 +1168,9 @@ def _insert_communication_items(conn: sqlite3.Connection) -> None:
             "media_count": media_count,
             "has_media": 1 if media_count else 0,
             "media_ids": media_ids,
+            "media_items": media_items,
+            "source_modalities": sorted(source_modalities),
+            "source_text_column": "metadata_json.transcript_text" if entry.get("transcript_text") else "metadata_json.body",
             "transcription_status": str(entry.get("transcription_status") or ("pending" if is_transcribable else "not_applicable")),
             "voice_note_status": str(entry.get("voice_note_status") or ("pending" if is_voice else "not_applicable")),
         }
@@ -2378,7 +2391,7 @@ def _assistant_full_text(row: dict[str, Any], cache: dict[str, tuple[str, str, s
     if not record_id:
         return "", "", ""
     text, raw, source = cache.get(record_id, ("", "", ""))
-    return text, raw, source if text or raw else ""
+    return text, "", source if text else ""
 
 
 def _assistant_web_text(convo: dict[str, Any]) -> str:
@@ -2456,7 +2469,9 @@ def _message_content_text(value: Any) -> str:
                 parts.append(str(item.get("text") or item.get("content") or ""))
         return "\n".join(part.strip() for part in parts if part and part.strip())
     if isinstance(value, dict):
-        return str(value.get("text") or value.get("content") or "").strip()
+        if isinstance(value.get("parts"), list):
+            return _message_content_text(value["parts"])
+        return str(value.get("text") or value.get("content") or value.get("result") or "").strip()
     return ""
 
 
@@ -2498,6 +2513,55 @@ def _x_full_text(row: dict[str, Any]) -> tuple[str, str, str]:
         if str(comment["text"] or "").strip()
     )
     return full_text, thread_text, str(TWIT_DB)
+
+
+def _x_screenshot_refs(status_id: str) -> list[dict[str, Any]]:
+    if not TWIT_DB.exists() or not status_id:
+        return []
+    try:
+        with sqlite3.connect(TWIT_DB, factory=ClosingConnection) as x_conn:
+            x_conn.row_factory = sqlite3.Row
+            rows = x_conn.execute(
+                """
+                SELECT s.image_path, s.image_width, s.image_height, s.image_bytes, s.image_sha256, s.captured_at
+                FROM post_screenshots s
+                JOIN posts p ON p.id = s.post_id
+                WHERE p.status_id = ?
+                ORDER BY s.captured_at DESC
+                """,
+                (status_id,),
+            ).fetchall()
+    except sqlite3.Error:
+        return []
+    refs = []
+    for row in rows:
+        path = Path(str(row["image_path"] or ""))
+        refs.append(
+            {
+                "kind": "image",
+                "path": str(path),
+                "exists": path.exists(),
+                "width": int(row["image_width"] or 0),
+                "height": int(row["image_height"] or 0),
+                "size_bytes": int(row["image_bytes"] or 0),
+                "sha256": str(row["image_sha256"] or ""),
+                "captured_at": str(row["captured_at"] or ""),
+            }
+        )
+    return refs
+
+
+def _x_text_quality(text: str) -> str:
+    compact = re.sub(r"\s+", " ", str(text or "")).strip()
+    if len(compact) < 20:
+        return "short_or_ui_only"
+    if re.fullmatch(
+        r"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]* \d{1,2}(?:, \d{4})?",
+        compact,
+        flags=re.IGNORECASE,
+    ):
+        return "short_or_ui_only"
+    return "readable"
 
 
 def _visual_full_text(row: dict[str, Any]) -> tuple[str, str]:
@@ -2728,11 +2792,21 @@ def _palimpsest_activity_search_documents(conn: sqlite3.Connection) -> list[dict
                     )
                 except (OSError, ValueError):
                     pass
+        elif stream == "x":
+            media_refs.extend(_x_screenshot_refs(str(row.get("source_record_id") or "")))
+        if stream == "meeting":
+            source_modalities = ["audio", "video", "text", "image"]
+        elif stream == "x" and media_refs:
+            source_modalities = ["text", "image"]
+        else:
+            source_modalities = ["text"]
         metadata = {
             "token_count": int(row.get("token_count") or 0),
             "message_count": int(row.get("message_count") or 0),
             "model": row.get("model", ""),
             "source_type": row.get("source_type", ""),
+            "text_quality": _x_text_quality(str(row.get("detail") or "")) if stream == "x" else "",
+            "source_modalities": source_modalities,
             "record_kind": row.get("record_kind", ""),
             "collected_at": row.get("collected_at", ""),
             "thread_key": row.get("thread_key", ""),
@@ -3515,15 +3589,40 @@ def root_summary(root_lanes: list[dict[str, Any]]) -> dict[str, int]:
 
 def aggregate_freshness(conn: sqlite3.Connection) -> dict[str, Any]:
     gate_payload = payload_row(conn, "suite_data_gate")
-    db_path = database_path()
-    return {
-        "status": gate_payload["freshness"].get("status", "missing"),
-        "data_gate": gate_payload["freshness"],
-        "database": {
+    if suite_db.is_postgres():
+        database = {"status": "fresh", "path": "postgres://suite", "exists": True}
+    else:
+        db_path = database_path()
+        database = {
             "status": "fresh" if db_path.exists() else "missing",
             "path": _relative(db_path),
             "exists": db_path.exists(),
-        },
+        }
+    return {
+        "status": gate_payload["freshness"].get("status", "missing"),
+        "data_gate": gate_payload["freshness"],
+        "database": database,
+    }
+
+
+def active_storage_info() -> dict[str, str]:
+    if suite_db.is_postgres():
+        return {
+            "engine": "postgres",
+            "path": "postgres://suite",
+            "path_template": "postgres://suite",
+            "suite_version": DEFAULT_SUITE_VERSION,
+        }
+    return storage_info()
+
+
+def postgres_node_meta(generated_at: str = "") -> dict[str, Any]:
+    return {
+        "node_type": NODE_TYPE,
+        "node_id": node_id_value(),
+        "privacy_default": PRIVACY_DEFAULT,
+        "storage": active_storage_info(),
+        "generated_at": generated_at,
     }
 
 
@@ -3540,7 +3639,7 @@ def node_payload() -> dict[str, Any]:
             "ports": m.get("ports", {}),
             "enabled_surfaces": m.get("enabled_surfaces", []),
             "privacy_default": m.get("privacy_default", PRIVACY_DEFAULT),
-            "storage": m.get("storage", DEFAULT_STORAGE),
+            "storage": active_storage_info(),
             "install_layout": agent_ops_file_status(ROOT),
             "root_items": gate_payload.get("root_items", {}),
             "generated_at": m.get("generated_at"),
@@ -3558,7 +3657,7 @@ def health_payload() -> dict[str, Any]:
             "node_type": m.get("node_type", NODE_TYPE),
             "node_id": m.get("node_id", node_id_value()),
             "privacy_default": m.get("privacy_default", PRIVACY_DEFAULT),
-            "storage": m.get("storage", DEFAULT_STORAGE),
+            "storage": active_storage_info(),
             "install_layout": {
                 "agent_ops_root_exists": (ROOT / "agent-ops").is_dir(),
                 "documentation_root_exists": (ROOT / "documentation").is_dir(),
@@ -3582,7 +3681,7 @@ def lanes_payload() -> dict[str, Any]:
             "node_type": m.get("node_type", NODE_TYPE),
             "node_id": m.get("node_id", node_id_value()),
             "privacy_default": m.get("privacy_default", PRIVACY_DEFAULT),
-            "storage": m.get("storage", DEFAULT_STORAGE),
+            "storage": active_storage_info(),
             "roots": roots,
             "lane_summary": lane_summary(all_lanes),
             "freshness": aggregate_freshness(conn),
@@ -3613,7 +3712,7 @@ def lanes_for_root_payload(root_key: str) -> tuple[int, dict[str, Any]]:
             "root_key": root_key,
             "lanes": root_lanes,
             "summary": root_summary(root_lanes),
-            "storage": m.get("storage", DEFAULT_STORAGE),
+            "storage": active_storage_info(),
         }
 
 
@@ -3623,7 +3722,7 @@ def lane_payload(root_key: str, lane_key: str) -> tuple[int, dict[str, Any]]:
         item = lane(conn, root_key, lane_key)
         if not item:
             return 404, {"error": "unknown lane", "root_key": root_key, "lane_key": lane_key}
-        return 200, {"schema_version": LANE_SCHEMA_VERSION, "lane": item, "storage": m.get("storage", DEFAULT_STORAGE)}
+        return 200, {"schema_version": LANE_SCHEMA_VERSION, "lane": item, "storage": active_storage_info()}
 
 
 def switchboard_companies_payload() -> dict[str, Any]:
@@ -3737,6 +3836,8 @@ def streams_payload() -> dict[str, Any]:
 
 
 def palimpsest_fast_home_payload(params: dict[str, list[str]]) -> dict[str, Any]:
+    if suite_db.is_postgres():
+        return _palimpsest_fast_home_postgres_payload(params)
     limit = _int_param(params, "limit", 500)
     actions = action_status_payload().get("actions", [])
     with db_connect() as conn:
@@ -3754,13 +3855,56 @@ def palimpsest_fast_home_payload(params: dict[str, list[str]]) -> dict[str, Any]
             "node_type": m.get("node_type", NODE_TYPE),
             "node_id": m.get("node_id", node_id_value()),
             "privacy_default": m.get("privacy_default", PRIVACY_DEFAULT),
-            "storage": m.get("storage", DEFAULT_STORAGE),
+            "storage": active_storage_info(),
             "install_layout": {
                 "agent_ops_root_exists": (ROOT / "agent-ops").is_dir(),
                 "documentation_root_exists": (ROOT / "documentation").is_dir(),
                 "agent_ops_files_lazy": True,
             },
             "freshness": aggregate_freshness(conn),
+        }
+        activities = fast_home_activities(limit, conn)
+        source_inventory = source_inventory_payload(conn)
+    return {
+        "schema_version": "suite-palimpsest-fast-home-v1",
+        "health": health,
+        "streams": streams,
+        "activities": activities,
+        "source_refs": [],
+        "source_inventory": source_inventory,
+        "actions": [fast_action_summary(action) for action in actions],
+    }
+
+
+def _palimpsest_fast_home_postgres_payload(params: dict[str, list[str]]) -> dict[str, Any]:
+    limit = _int_param(params, "limit", 500)
+    actions = action_status_payload().get("actions", [])
+    with suite_db.connect_postgres() as conn:
+        stream_counts = canonical_stream_counts(conn)
+        streams = [
+            {"key": "meeting", "plain_name": "Meetings", "count": stream_counts.get("meeting", 0), "mode": "dated"},
+            {"key": "x", "plain_name": "X posts", "count": stream_counts.get("x", 0), "mode": "dated"},
+            {"key": "ai_chat", "plain_name": "AI chats", "count": stream_counts.get("ai_chat", 0), "mode": "dated"},
+            {"key": "code", "plain_name": "Palimpsest LOC", "count": 0, "mode": "metric"},
+        ]
+        gate_freshness = freshness_for_path(GATE_PATH)
+        health = {
+            "ok": True,
+            "schema_version": SCHEMA_VERSION,
+            "node_type": NODE_TYPE,
+            "node_id": node_id_value(),
+            "privacy_default": PRIVACY_DEFAULT,
+            "storage": active_storage_info(),
+            "install_layout": {
+                "agent_ops_root_exists": (ROOT / "agent-ops").is_dir(),
+                "documentation_root_exists": (ROOT / "documentation").is_dir(),
+                "agent_ops_files_lazy": True,
+            },
+            "freshness": {
+                "status": gate_freshness.get("status", "missing"),
+                "data_gate": gate_freshness,
+                "database": {"status": "fresh", "path": "postgres://suite", "exists": True},
+            },
         }
         activities = fast_home_activities(limit, conn)
         source_inventory = source_inventory_payload(conn)
@@ -3826,23 +3970,28 @@ def source_inventory_payload(conn: sqlite3.Connection | None = None) -> list[dic
 
 def assistant_source_inventory_from_db(conn: sqlite3.Connection) -> list[dict[str, Any]]:
     rows = []
-    for item in conn.execute("SELECT palimpsest_id AS item_id FROM palimpsest WHERE kind = 'agent_session'"):
-        item_id = str(item["item_id"])
+    for item in conn.execute("SELECT tags_json FROM palimpsest WHERE kind = 'agent_session'"):
+        tag_values: dict[str, str] = {}
+        tags = _json_payload(item["tags_json"], [])
+        if isinstance(tags, list):
+            for tag in tags:
+                if isinstance(tag, dict):
+                    tag_values[str(tag.get("tag_key") or "")] = str(tag.get("tag_value") or "")
         rows.append(
             {
-                "source_type": _str_item_tag(conn, item_id, "source_type"),
-                "record_kind": _str_item_tag(conn, item_id, "record_kind") or "agent_session",
-                "thread_key": _str_item_tag(conn, item_id, "thread_key"),
-                "message_count": _int_item_tag(conn, item_id, "message_count"),
+                "source_type": tag_values.get("source_type", ""),
+                "record_kind": tag_values.get("record_kind", "") or "agent_session",
+                "thread_key": tag_values.get("thread_key", ""),
+                "message_count": _int_string(tag_values.get("message_count")),
                 "input_messages": 0,
                 "output_messages": 0,
-                "token_count": _int_item_tag(conn, item_id, "token_count"),
+                "token_count": _int_string(tag_values.get("token_count")),
                 "input_token_count": 0,
                 "output_token_count": 0,
                 "tool_token_count": 0,
                 "thinking_token_count": 0,
                 "other_token_count": 0,
-                "model": _str_item_tag(conn, item_id, "model"),
+                "model": tag_values.get("model", ""),
             }
         )
     source_map = {
@@ -4073,33 +4222,111 @@ def fast_action_summary(action: dict[str, Any]) -> dict[str, Any]:
 
 
 def fast_home_activities(limit: int, conn: sqlite3.Connection | None = None) -> list[dict[str, Any]]:
-    limit = max(50, min(limit, 1000))
+    limit = max(1, min(limit, 1000))
     if conn is None:
         with db_connect() as owned_conn:
-            rows = all_palimpsest_activities(owned_conn)
-    else:
-        rows = all_palimpsest_activities(conn)
-    today_md = date.today().isoformat()[5:10]
-    on_this_day = [row for row in rows if str(row.get("date") or "")[5:10] == today_md]
-    visible = [row for row in rows if row.get("stream") != "ai_chat"]
-    ai_rows = [row for row in rows if row.get("stream") == "ai_chat"]
-    on_this_day.sort(key=lambda row: str(row.get("event_at") or row.get("date") or ""), reverse=True)
-    visible.sort(key=lambda row: str(row.get("date") or ""), reverse=True)
-    ai_rows.sort(key=lambda row: str(row.get("date") or ""), reverse=True)
-    visible_limit = min(len(visible), max(100, limit // 2))
-    ai_limit = max(0, limit - visible_limit)
-    selected = []
-    seen = set()
-    for row in on_this_day + visible[:visible_limit] + ai_rows[:ai_limit]:
-        key = (row.get("stream"), row.get("source_record_id"), row.get("event_at"), row.get("date"))
-        if key in seen:
-            continue
-        seen.add(key)
-        selected.append(row)
-    return selected
+            return fast_home_activities(limit, owned_conn)
+    rows = conn.execute(
+        """
+        SELECT
+            palimpsest_id AS item_id,
+            kind AS item_type,
+            title AS item_title,
+            summary AS item_summary,
+            status AS item_status,
+            source_system AS source_name,
+            source_path,
+            source_record_id AS source_id,
+            happened_at,
+            captured_at,
+            body_preview,
+            word_count,
+            tags_json,
+            links_json
+        FROM palimpsest
+        WHERE kind IN ('tweet','meeting','agent_session','timeline_day')
+          AND status = 'active'
+        ORDER BY CASE WHEN happened_at = '' THEN 1 ELSE 0 END, happened_at DESC, palimpsest_id
+        LIMIT ?
+        """,
+        (limit,),
+    ).fetchall()
+    return [_fast_activity_from_row(row) for row in rows]
+
+
+def _fast_activity_from_row(row: sqlite3.Row) -> dict[str, Any]:
+    item = dict(row)
+    _root_key, _lane_key, stream, kind = _item_projection_keys(str(item["item_type"]))
+    tag_values: dict[str, str] = {}
+    tags: list[str] = []
+    tag_payload = _json_payload(item.get("tags_json"), [])
+    if isinstance(tag_payload, list):
+        for tag in tag_payload:
+            if not isinstance(tag, dict):
+                continue
+            key = str(tag.get("tag_key") or "")
+            value = str(tag.get("tag_value") or "")
+            if key:
+                tag_values[key] = value
+            if value:
+                tags.append(value)
+    links: dict[str, str] = {}
+    link_payload = _json_payload(item.get("links_json"), [])
+    if isinstance(link_payload, list):
+        for link in link_payload:
+            if isinstance(link, dict):
+                links[str(link.get("link_kind") or "")] = str(link.get("target") or "")
+    happened = str(item.get("happened_at") or "")
+    activity = {
+        "date": happened[:10] if happened else "",
+        "stream": stream,
+        "title": item["item_title"],
+        "detail": item["item_summary"] or item.get("body_preview") or "",
+        "status": item["item_status"],
+        "source_ref": item["source_name"],
+        "event_at": happened,
+        "source_path": item["source_path"],
+        "source_record_id": item["source_id"],
+        "open_target": links.get("open_target") or links.get("source") or "",
+        "external_url": links.get("external_url") or "",
+        "collected_at": item.get("captured_at") or "",
+        "tags": tags,
+        "token_count": _int_string(tag_values.get("token_count")),
+        "input_token_count": 0,
+        "output_token_count": 0,
+        "tool_token_count": 0,
+        "thinking_token_count": 0,
+        "other_token_count": 0,
+        "word_count": int(item.get("word_count") or 0),
+        "model": tag_values.get("model", ""),
+        "message_count": _int_string(tag_values.get("message_count")),
+        "is_archived": False,
+        "token_source": "",
+        "source_type": item["item_type"],
+        "record_kind": kind,
+        "role": "",
+        "model_source": "",
+        "thread_key": tag_values.get("thread_key", ""),
+        "agent_kind": tag_values.get("agent_kind", "main") or "main",
+        "agent_nickname": tag_values.get("agent_nickname", ""),
+        "parent_thread_id": tag_values.get("parent_thread_id", ""),
+        "input_messages": 0,
+        "output_messages": 0,
+    }
+    activity.update(token_sanity_fields(activity))
+    return activity
+
+
+def _int_string(value: Any) -> int:
+    try:
+        return int(value or 0)
+    except (TypeError, ValueError):
+        return 0
 
 
 def activities_payload(params: dict[str, list[str]]) -> dict[str, Any]:
+    if suite_db.is_postgres():
+        return _activities_payload_postgres(params)
     with db_connect() as conn:
         activities = all_palimpsest_activities(conn)
         start = _date_param(params, "from")
@@ -4135,6 +4362,77 @@ def activities_payload(params: dict[str, list[str]]) -> dict[str, Any]:
             "token_summary": token_summary(activities),
             "freshness": row["freshness"],
         }
+
+
+def _activities_payload_postgres(params: dict[str, list[str]]) -> dict[str, Any]:
+    start = _date_param(params, "from")
+    end = _date_param(params, "to")
+    exact = _date_param(params, "date")
+    month_day = (params.get("month_day") or [""])[0]
+    year = _int_param(params, "year", 0) if "year" in params else 0
+    month = _int_param(params, "month", 0) if "month" in params else 0
+    limit = max(1, min(_int_param(params, "limit", 500) if "limit" in params else 1000, 1000))
+    stream = (params.get("stream") or [""])[0]
+    stream_kinds = {"x": "tweet", "meeting": "meeting", "ai_chat": "agent_session", "timeline": "timeline_day"}
+    filters = ["kind IN ('tweet','meeting','agent_session','timeline_day')", "status = 'active'"]
+    values: list[Any] = []
+    if stream in stream_kinds:
+        filters.append("kind = ?")
+        values.append(stream_kinds[stream])
+    if exact:
+        filters.append("substr(happened_at, 1, 10) = ?")
+        values.append(exact.isoformat())
+    if month_day:
+        filters.append("substr(happened_at, 6, 5) = ?")
+        values.append(month_day)
+    if year:
+        filters.append("substr(happened_at, 1, 4) = ?")
+        values.append(f"{year:04d}")
+    if month:
+        filters.append("substr(happened_at, 6, 2) = ?")
+        values.append(f"{month:02d}")
+    if start:
+        filters.append("substr(happened_at, 1, 10) >= ?")
+        values.append(start.isoformat())
+    if end:
+        filters.append("substr(happened_at, 1, 10) <= ?")
+        values.append(end.isoformat())
+    values.append(limit)
+    with suite_db.connect_postgres() as conn:
+        rows = conn.execute(
+            f"""
+            SELECT
+                palimpsest_id AS item_id,
+                kind AS item_type,
+                title AS item_title,
+                summary AS item_summary,
+                status AS item_status,
+                source_system AS source_name,
+                source_path,
+                source_record_id AS source_id,
+                happened_at,
+                captured_at,
+                body_preview,
+                word_count,
+                tags_json,
+                links_json
+            FROM palimpsest
+            WHERE {' AND '.join(filters)}
+            ORDER BY CASE WHEN happened_at = '' THEN 1 ELSE 0 END, happened_at DESC, palimpsest_id
+            LIMIT ?
+            """,
+            values,
+        ).fetchall()
+    activities = [_fast_activity_from_row(row) for row in rows]
+    freshness = freshness_for_path(GATE_PATH)
+    return {
+        **postgres_node_meta(),
+        "activities": activities,
+        "source_counts": Counter(item["stream"] for item in activities),
+        "stream_summary": stream_summary(activities),
+        "token_summary": token_summary(activities),
+        "freshness": freshness,
+    }
 
 
 def _activity_row_date(item: dict[str, Any]) -> date | None:
@@ -4308,7 +4606,29 @@ def token_summary(activities: list[dict[str, Any]]) -> dict[str, int]:
     }
 
 
+def _whisperx_tool_metrics() -> list[dict[str, str]]:
+    module_ready = importlib.util.find_spec("whisperx") is not None
+    cli_path = shutil.which("whisperx") or ""
+    installed = module_ready or bool(cli_path)
+    return [
+        {"label": "WhisperX", "value": "installed" if installed else "registered, not installed"},
+        {"label": "Service", "value": "not started"},
+        {"label": "Storage", "value": "existing meeting row metadata"},
+        {"label": "Speakers", "value": "enroll/match later, no speaker table"},
+    ]
+
+
+def _whisperx_tool_payload() -> dict[str, Any]:
+    return {
+        "plain_what": "WhisperX speaker-aware transcription is registered as a meeting tool. It is not running as a separate service yet.",
+        "metrics": _whisperx_tool_metrics(),
+        "actions": [],
+    }
+
+
 def tool_payload(tool: str) -> dict[str, Any]:
+    if suite_db.is_postgres():
+        return _tool_payload_postgres(tool)
     with db_connect() as conn:
         refs = source_refs_from_db(conn)
         activities = meeting_activities_from_db(conn)
@@ -4318,9 +4638,11 @@ def tool_payload(tool: str) -> dict[str, Any]:
                 "metrics": [
                     {"label": "Recordings", "value": len(activities)},
                     {"label": "Each", "value": "audio / transcript / shots"},
+                    *_whisperx_tool_metrics(),
                 ],
                 "actions": _actions(["scan_desktop", "start_extraction", "add_path"]),
             },
+            "whisperx": _whisperx_tool_payload(),
             "x": {
                 "plain_what": "One X/Twit collector: fresh posts, comments, Palimpsest export, and timeline rows.",
                 "metrics": _twit_metrics(),
@@ -4354,16 +4676,82 @@ def tool_payload(tool: str) -> dict[str, Any]:
         return {**_node_meta(conn, row), "tool": tool, **tools[tool], "freshness": row["freshness"]}
 
 
+def _tool_payload_postgres(tool: str) -> dict[str, Any]:
+    source_payload = load_json(SOURCE_REFS_PATH, {"refs": []})
+    refs = source_payload.get("refs", []) or []
+    with suite_db.connect_postgres() as conn:
+        meeting_count = int(conn.execute("SELECT COUNT(*) FROM palimpsest WHERE kind = 'meeting' AND status = 'active'").fetchone()[0] or 0)
+        tools = {
+            "meeting": {
+                "plain_what": "Screen-recorded meetings converted into redacted metadata, transcript refs, and artifact counts.",
+                "metrics": [
+                    {"label": "Recordings", "value": meeting_count},
+                    {"label": "Each", "value": "audio / transcript / shots"},
+                    *_whisperx_tool_metrics(),
+                ],
+                "actions": _actions(["scan_desktop", "start_extraction", "add_path"]),
+            },
+            "whisperx": _whisperx_tool_payload(),
+            "x": {
+                "plain_what": "One local X/Twit collector: fresh posts, comments, Palimpsest export, and dated events.",
+                "metrics": _twit_metrics(),
+                "actions": _actions(["x_collect_fresh"]),
+            },
+            "switchboard": {
+                "plain_what": "Switchboard work projected into Palimpsest as timeline material.",
+                "metrics": [
+                    {"label": "Workspaces", "value": ref_num(refs, "workspaces-manifest")},
+                    {"label": "Projects", "value": ref_num(refs, "projects-manifest")},
+                    {"label": "Services", "value": ref_num(refs, "services-manifest")},
+                    {"label": "Done tasks", "value": ref_num(refs, "old-switchboard-completed-tasks")},
+                ],
+                "actions": _held_actions(["sync_switchboard"]),
+            },
+            "agentops": {
+                "plain_what": "Agent Ops manager record metadata. Product UI/runtime remains held.",
+                "metrics": [{"label": "Gate", "value": "hold"}],
+                "actions": _held_actions(["sync_agent_ops"]),
+            },
+            "aichat": {
+                "plain_what": "ChatGPT and Claude conversation lanes. Raw messages stay private.",
+                "metrics": _ai_chat_metrics(conn),
+                "pull_stats": _ai_chat_pull_stats(conn),
+                "actions": _actions(["local_pull", "add_export_root"]) + _held_actions(["dot47_pull"]),
+            },
+        }
+    if tool not in tools:
+        return {"error": "unknown tool", "tool": tool}
+    return {**postgres_node_meta(str(source_payload.get("generated_at") or "")), "tool": tool, **tools[tool], "freshness": freshness_for_path(SOURCE_REFS_PATH)}
+
+
 def meeting_detail_payload(meeting_id: str) -> tuple[int, dict[str, Any]]:
     safe_id = re.sub(r"[^A-Za-z0-9_.-]+", "-", meeting_id).strip("-")
     if not safe_id:
         return 400, {"error": "meeting id is required"}
+    db_row: dict[str, Any] = {}
+    try:
+        with db_connect() as conn:
+            row = conn.execute(
+                """
+                SELECT *
+                FROM meetings
+                WHERE source_record_id = ? OR meeting_id = ?
+                LIMIT 1
+                """,
+                (safe_id, safe_id),
+            ).fetchone()
+            db_row = dict(row) if row else {}
+    except Exception:
+        db_row = {}
     meeting_dir = MEETING_EXTRACTOR_ROOT / "library" / safe_id
     manifest_path = meeting_dir / "manifest.json"
-    if not manifest_path.exists():
+    if not manifest_path.exists() and not db_row:
         return 404, {"error": "meeting not found", "meeting_id": safe_id}
     manifest = load_json(manifest_path, {})
+    db_metadata = _json_payload(db_row.get("metadata_json"), {}) if db_row else {}
     artifacts = manifest.get("artifacts", {}) if isinstance(manifest, dict) else {}
+    if not artifacts and isinstance(db_metadata, dict):
+        artifacts = db_metadata.get("artifacts", {}) if isinstance(db_metadata.get("artifacts"), dict) else {}
     transcript_path = Path(
         str(
             artifacts.get("speaker_transcript_text")
@@ -4373,27 +4761,32 @@ def meeting_detail_payload(meeting_id: str) -> tuple[int, dict[str, Any]]:
     )
     breakdown_path = Path(str(artifacts.get("meeting_breakdown_md") or meeting_dir / "meeting_breakdown_mlx.md"))
     transcript = _read_text_limited(transcript_path, 24000)
+    if not transcript and db_row:
+        transcript = str(db_row.get("transcript_text") or "")[:24000]
     breakdown = _read_text_limited(breakdown_path, 24000)
     source = manifest.get("source") or {} if isinstance(manifest, dict) else {}
     archive = source.get("archive") or {} if isinstance(source, dict) else {}
     artifact_status = meeting_artifact_status(artifacts)
+    artifact_summary = meeting_artifact_summary(manifest, artifact_status)
+    if db_row:
+        artifact_summary["transcript_chars"] = len(str(db_row.get("transcript_text") or transcript or ""))
     return 200, {
         "schema_version": "suite-palimpsest-meeting-detail-v1",
         "meeting_id": safe_id,
         "manifest": str(manifest_path),
-        "source": source.get("path", "") if isinstance(source, dict) else "",
+        "source": (source.get("path", "") if isinstance(source, dict) else "") or str(db_row.get("source_path") or ""),
         "metadata": {
-            "source_path": source.get("path", "") if isinstance(source, dict) else "",
+            "source_path": (source.get("path", "") if isinstance(source, dict) else "") or str(db_row.get("source_path") or ""),
             "archive_path": archive.get("archive_path", "") if isinstance(archive, dict) else "",
             "original_path": archive.get("original_path", "") if isinstance(archive, dict) else "",
             "raw_archived": bool(source.get("raw_archived")) if isinstance(source, dict) else False,
-            "updated_at": manifest.get("updated_at_local") or manifest.get("updated_at_utc") or "",
+            "updated_at": manifest.get("updated_at_local") or manifest.get("updated_at_utc") or str(db_row.get("updated_at") or ""),
             "duration_sec": (source.get("metadata") or {}).get("duration_sec") if isinstance(source, dict) else None,
         },
         "artifacts": artifacts,
         "artifact_status": artifact_status,
         "output_targets": meeting_output_targets(artifacts),
-        "artifact_summary": meeting_artifact_summary(manifest, artifact_status),
+        "artifact_summary": artifact_summary,
         "status": manifest.get("status", "") if isinstance(manifest, dict) else "",
         "parallel_context": manifest.get("parallel_context", []) if isinstance(manifest, dict) else [],
         "transcript": transcript,
@@ -4575,49 +4968,61 @@ def action_post_payload(path: str, body: dict[str, Any]) -> tuple[int, dict[str,
 
 
 def source_refs_payload() -> dict[str, Any]:
+    if suite_db.is_postgres():
+        payload = load_json(SOURCE_REFS_PATH, {"summary": {}, "refs": []})
+        return {
+            **postgres_node_meta(str(payload.get("generated_at") or "")),
+            "summary": payload.get("summary", {}),
+            "refs": _safe_source_refs(payload.get("refs", []) or []),
+            "freshness": freshness_for_path(SOURCE_REFS_PATH),
+        }
     with db_connect() as conn:
         row = payload_row(conn, "source_refs")
         refs = source_refs_from_db(conn)
-        safe_refs = []
-        for ref in refs:
-            shape = ref.get("shape", {}) or {}
-            safe_refs.append(
-                {
-                    "category": ref.get("category", ""),
-                    "system": ref.get("system", ""),
-                    "exists": bool(ref.get("exists")),
-                    "privacy": ref.get("privacy", ""),
-                    "transfer_status": ref.get("transfer_status", ""),
-                    "prompt_use_policy": ref.get("prompt_use_policy", ""),
-                    "raw_content_committed": bool(ref.get("raw_content_committed", False)),
-                    "notes": ref.get("notes", ""),
-                    "next_bric": ref.get("next_bric", ""),
-                    "line_count": ref.get("line_count"),
-                    "size_bytes": ref.get("size_bytes"),
-                    "sha256": ref.get("sha256", ""),
-                    "shape": {
-                        key: value
-                        for key, value in shape.items()
-                        if key
-                        in {
-                            "json_parse",
-                            "jsonl_rows",
-                            "sources_count",
-                            "item_count",
-                            "tasks_count",
-                            "top_level_type",
-                            "top_level_keys",
-                        }
-                    },
-                    "local_ref_name": Path(str(ref.get("local_ref", ""))).name,
-                }
-            )
         return {
             **_node_meta(conn, row),
             "summary": (row["payload"] or {}).get("summary", {}),
-            "refs": safe_refs,
+            "refs": _safe_source_refs(refs),
             "freshness": row["freshness"],
         }
+
+
+def _safe_source_refs(refs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    safe_refs = []
+    for ref in refs:
+        shape = ref.get("shape", {}) or {}
+        safe_refs.append(
+            {
+                "category": ref.get("category", ""),
+                "system": ref.get("system", ""),
+                "exists": bool(ref.get("exists")),
+                "privacy": ref.get("privacy", ""),
+                "transfer_status": ref.get("transfer_status", ""),
+                "prompt_use_policy": ref.get("prompt_use_policy", ""),
+                "raw_content_committed": bool(ref.get("raw_content_committed", False)),
+                "notes": ref.get("notes", ""),
+                "next_bric": ref.get("next_bric", ""),
+                "line_count": ref.get("line_count"),
+                "size_bytes": ref.get("size_bytes"),
+                "sha256": ref.get("sha256", ""),
+                "shape": {
+                    key: value
+                    for key, value in shape.items()
+                    if key
+                    in {
+                        "json_parse",
+                        "jsonl_rows",
+                        "sources_count",
+                        "item_count",
+                        "tasks_count",
+                        "top_level_type",
+                        "top_level_keys",
+                    }
+                },
+                "local_ref_name": Path(str(ref.get("local_ref", ""))).name,
+            }
+        )
+    return safe_refs
 
 
 def code_lines_payload() -> dict[str, Any]:
@@ -7976,7 +8381,7 @@ def _node_meta(conn: sqlite3.Connection, row: dict[str, Any]) -> dict[str, Any]:
         "node_type": m.get("node_type", NODE_TYPE),
         "node_id": m.get("node_id", node_id_value()),
         "privacy_default": m.get("privacy_default", PRIVACY_DEFAULT),
-        "storage": m.get("storage", DEFAULT_STORAGE),
+        "storage": active_storage_info(),
         "generated_at": row.get("generated_at") or m.get("generated_at"),
     }
 
@@ -8085,14 +8490,30 @@ def _ai_chat_db_stats(conn: sqlite3.Connection | None = None) -> dict[str, int]:
         conn = db_connect()
         close_conn = True
     try:
-        item_ids = [str(row["item_id"]) for row in conn.execute("SELECT palimpsest_id AS item_id FROM palimpsest WHERE kind = 'agent_session'")]
-        provider_tokens = sum(_int_item_tag(conn, item_id, "token_count") for item_id in item_ids)
-        source_types = {value for item_id in item_ids if (value := _str_item_tag(conn, item_id, "source_type"))}
-        source_sessions = {value for item_id in item_ids if (value := _str_item_tag(conn, item_id, "thread_key"))}
+        rows = conn.execute("SELECT tags_json FROM palimpsest WHERE kind = 'agent_session'").fetchall()
+        provider_tokens = 0
+        token_receipts = 0
+        source_types = set()
+        source_sessions = set()
+        for row in rows:
+            tag_values: dict[str, str] = {}
+            tags = _json_payload(row["tags_json"], [])
+            if isinstance(tags, list):
+                for tag in tags:
+                    if isinstance(tag, dict):
+                        tag_values[str(tag.get("tag_key") or "")] = str(tag.get("tag_value") or "")
+            token_count = _int_string(tag_values.get("token_count"))
+            provider_tokens += token_count
+            if token_count:
+                token_receipts += 1
+            if tag_values.get("source_type"):
+                source_types.add(tag_values["source_type"])
+            if tag_values.get("thread_key"):
+                source_sessions.add(tag_values["thread_key"])
         return {
-            "rows": len(item_ids),
+            "rows": len(rows),
             "messages": 0,
-            "token_receipts": sum(1 for item_id in item_ids if _int_item_tag(conn, item_id, "token_count")),
+            "token_receipts": token_receipts,
             "provider_tokens": provider_tokens,
             "source_types": len(source_types),
             "source_sessions": len(source_sessions),

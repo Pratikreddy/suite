@@ -36,6 +36,7 @@ _SCHEMA_PREFIX_RE = re.compile(r"\b(?:main|temp)\.", re.IGNORECASE)
 _TABLE_INFO_RE = re.compile(r"^\s*PRAGMA\s+table_info\(\s*['\"]?(\w+)['\"]?\s*\)\s*;?\s*$", re.IGNORECASE)
 _LIKE_RE = re.compile(r"(?<!I)\bLIKE\b", re.IGNORECASE)
 _CREATE_VIEW_RE = re.compile(r"CREATE\s+(TEMP\s+)?VIEW\s+IF\s+NOT\s+EXISTS", re.IGNORECASE)
+_CHAR_FN_RE = re.compile(r"\bchar\(\s*(\d+)\s*\)", re.IGNORECASE)
 
 
 def _dialect(sql: str) -> str:
@@ -59,6 +60,8 @@ def _dialect(sql: str) -> str:
         sql = _JSON_EXTRACT_RE.sub(r"(NULLIF((\1)::text,'')::jsonb ->> '\2')", sql)
     if "json_array_length" in sql:
         sql = _JSON_LEN_RE.sub(r"COALESCE(jsonb_array_length(NULLIF((\1)::text,'')::jsonb),0)", sql)
+    if "char(" in sql.lower():
+        sql = _CHAR_FN_RE.sub(r"chr(\1)", sql)
     if "PRIMARY KEY" in sql.upper() and "INTEGER" in sql.upper():
         sql = _SERIAL_RE.sub("BIGSERIAL PRIMARY KEY", sql)
     if "AUTOINCREMENT" in sql.upper():
