@@ -46,6 +46,19 @@ from suite_palimpsest_schema import (
 
 
 ROOT = Path(__file__).resolve().parents[2]
+LIVE_DATA_ROOT = Path(os.environ.get("SUITE_LIVE_DATA_ROOT", "/Users/p/Desktop/suite"))
+
+
+def _existing_or_live(path: Path) -> Path:
+    if path.exists() or LIVE_DATA_ROOT == ROOT:
+        return path
+    try:
+        live_path = LIVE_DATA_ROOT / path.relative_to(ROOT)
+    except ValueError:
+        return path
+    return live_path if live_path.exists() else path
+
+
 for package_root in (ROOT / "palimpsest", ROOT / "switchboard"):
     if str(package_root) not in sys.path:
         sys.path.insert(0, str(package_root))
@@ -59,6 +72,7 @@ DESKTOP_ROOT = Path("/Users/p/Desktop")
 SWITCHBOARD_TASK_LEDGER_ROOTS = (DESKTOP_ROOT / "main", DESKTOP_ROOT / "work")
 MEETINGS_PATH = ROOT / "documentation" / "2026-06-01-suite-v1-meeting-library-full-sweep.json"
 MEETING_EXTRACTOR_ROOT = ROOT / "palimpsest" / "meeting-extractor"
+MEETING_EXTRACTOR_ROOT = _existing_or_live(MEETING_EXTRACTOR_ROOT)
 MEETING_RAW_ARCHIVE_LEDGER = MEETING_EXTRACTOR_ROOT / "state" / "raw_archive_ledger.jsonl"
 MEETING_RAW_DELETION_LEDGER = MEETING_EXTRACTOR_ROOT / "state" / "raw_deletion_ledger.jsonl"
 PALIMPSEST_FAST_HTML = ROOT / "palimpsest" / "html" / "palimpsest_fast.html"
@@ -66,23 +80,29 @@ MEETING_INDEX_PATH = MEETING_EXTRACTOR_ROOT / "state" / "meetings_index.json"
 SOURCE_REFS_PATH = ROOT / "documentation" / "2026-06-01-suite-v1-local-source-ref-index.json"
 SWITCHBOARD_TASKS_COMPLETED_MD = ROOT / "switchboard" / "switchboard" / "local" / "tasks-completed.md"
 ACTIONS_DIR = ROOT / "runtime" / "actions"
+ACTIONS_DIR = _existing_or_live(ACTIONS_DIR)
 MEDIA_ROOT = ROOT / "runtime" / "media"
+MEDIA_ROOT = _existing_or_live(MEDIA_ROOT)
 MEDIA_INDEX = MEDIA_ROOT / "media-index.jsonl"
 COMMUNICATIONS_ROOT = ROOT / "runtime" / "communications"
+COMMUNICATIONS_ROOT = _existing_or_live(COMMUNICATIONS_ROOT)
 MATRIX_EVENTS_INDEX = COMMUNICATIONS_ROOT / "matrix-events.jsonl"
 MEDIA_INGEST = ROOT / "palimpsest" / "tools" / "media_ingest.py"
 MEETING_BRIC = ROOT / "palimpsest" / "meeting-extractor" / "scripts" / "meeting_bric.py"
 RAG_RETRIEVAL_BUILD = ROOT / "palimpsest" / "tools" / "rag_retrieval_build.py"
 ASSISTANT_USAGE_BUILD = ROOT / "palimpsest" / "tools" / "assistant_usage_index.py"
 PALIMPSEST_PRIVATE_ROOT = ROOT / "palimpsest" / "private" / "palimpsest-rag"
+PALIMPSEST_PRIVATE_ROOT = _existing_or_live(PALIMPSEST_PRIVATE_ROOT)
 ASSISTANT_TIMELINE_RECORDS = PALIMPSEST_PRIVATE_ROOT / "timeline" / "assistant_ingestion_records.jsonl"
 ASSISTANT_USAGE_INDEX_ROOT = PALIMPSEST_PRIVATE_ROOT / "index" / "assistant-usage" / "v2"
 ASSISTANT_USAGE_LATEST = ASSISTANT_USAGE_INDEX_ROOT / "latest.json"
 ASSISTANT_LATEST_MANIFEST = PALIMPSEST_PRIVATE_ROOT / "manifests" / "latest.json"
 SUITE_PYTHON = ROOT / "runtime" / "venv" / "bin" / "python"
+SUITE_PYTHON = _existing_or_live(SUITE_PYTHON)
 TWIT_ROOT = ROOT / "palimpsest" / "tools" / "twitter"
 TWIT_PYTHON = Path("/Users/p/Desktop/main/twit/.venv/bin/python")
 TWIT_RUNTIME_DIR = ROOT / "runtime" / "twitter"
+TWIT_RUNTIME_DIR = _existing_or_live(TWIT_RUNTIME_DIR)
 TWIT_EXPORT_DIR = ROOT / "runtime" / "exports" / "palimpsest" / "twitter"
 TWIT_DB = TWIT_RUNTIME_DIR / "db" / "twit.db"
 XSCRAPIN_ROOT = Path("/Users/p/Desktop/main/xscrapin")
@@ -2234,6 +2254,7 @@ def _fill_palimpsest_full_text(conn: sqlite3.Connection) -> None:
                 item["palimpsest_id"],
             ),
         )
+    _promote_child_typed_columns(conn)
 
 
 def _meeting_full_text(row: dict[str, Any]) -> tuple[str, str]:
@@ -3885,7 +3906,7 @@ def _palimpsest_fast_home_postgres_payload(params: dict[str, list[str]]) -> dict
             {"key": "meeting", "plain_name": "Meetings", "count": stream_counts.get("meeting", 0), "mode": "dated"},
             {"key": "x", "plain_name": "X posts", "count": stream_counts.get("x", 0), "mode": "dated"},
             {"key": "ai_chat", "plain_name": "AI chats", "count": stream_counts.get("ai_chat", 0), "mode": "dated"},
-            {"key": "code", "plain_name": "Palimpsest LOC", "count": 0, "mode": "metric"},
+            {"key": "code", "plain_name": "Palimpsest LOC", "count": palimpsest_code_lines(conn), "mode": "metric"},
         ]
         gate_freshness = freshness_for_path(GATE_PATH)
         health = {
@@ -4645,7 +4666,7 @@ def tool_payload(tool: str) -> dict[str, Any]:
             "whisperx": _whisperx_tool_payload(),
             "x": {
                 "plain_what": "One X/Twit collector: fresh posts, comments, Palimpsest export, and timeline rows.",
-                "metrics": _twit_metrics(),
+                "metrics": _twit_metrics(conn),
                 "actions": _actions(["x_collect_fresh"]),
             },
             "switchboard": {
@@ -4694,7 +4715,7 @@ def _tool_payload_postgres(tool: str) -> dict[str, Any]:
             "whisperx": _whisperx_tool_payload(),
             "x": {
                 "plain_what": "One local X/Twit collector: fresh posts, comments, Palimpsest export, and dated events.",
-                "metrics": _twit_metrics(),
+                "metrics": _twit_metrics(conn),
                 "actions": _actions(["x_collect_fresh"]),
             },
             "switchboard": {
@@ -4728,27 +4749,33 @@ def meeting_detail_payload(meeting_id: str) -> tuple[int, dict[str, Any]]:
     safe_id = re.sub(r"[^A-Za-z0-9_.-]+", "-", meeting_id).strip("-")
     if not safe_id:
         return 400, {"error": "meeting id is required"}
-    db_row: dict[str, Any] = {}
+    spine_row: dict[str, Any] = {}
     try:
         with db_connect() as conn:
             row = conn.execute(
                 """
                 SELECT *
-                FROM meetings
-                WHERE source_record_id = ? OR meeting_id = ?
+                FROM palimpsest
+                WHERE kind = 'meeting'
+                  AND status = 'active'
+                  AND (source_record_id = ? OR palimpsest_id = ?)
                 LIMIT 1
                 """,
                 (safe_id, safe_id),
             ).fetchone()
-            db_row = dict(row) if row else {}
+            spine_row = dict(row) if row else {}
     except Exception:
-        db_row = {}
+        spine_row = {}
     meeting_dir = MEETING_EXTRACTOR_ROOT / "library" / safe_id
     manifest_path = meeting_dir / "manifest.json"
-    if not manifest_path.exists() and not db_row:
+    if spine_row:
+        spine_manifest = Path(str(spine_row.get("source_path") or ""))
+        if spine_manifest.exists():
+            manifest_path = spine_manifest
+    if not manifest_path.exists() and not spine_row:
         return 404, {"error": "meeting not found", "meeting_id": safe_id}
     manifest = load_json(manifest_path, {})
-    db_metadata = _json_payload(db_row.get("metadata_json"), {}) if db_row else {}
+    db_metadata = _json_payload(spine_row.get("metadata_json"), {}) if spine_row else {}
     artifacts = manifest.get("artifacts", {}) if isinstance(manifest, dict) else {}
     if not artifacts and isinstance(db_metadata, dict):
         artifacts = db_metadata.get("artifacts", {}) if isinstance(db_metadata.get("artifacts"), dict) else {}
@@ -4761,26 +4788,26 @@ def meeting_detail_payload(meeting_id: str) -> tuple[int, dict[str, Any]]:
     )
     breakdown_path = Path(str(artifacts.get("meeting_breakdown_md") or meeting_dir / "meeting_breakdown_mlx.md"))
     transcript = _read_text_limited(transcript_path, 24000)
-    if not transcript and db_row:
-        transcript = str(db_row.get("transcript_text") or "")[:24000]
+    if spine_row:
+        transcript = str(spine_row.get("full_text") or "")[:24000] or transcript
     breakdown = _read_text_limited(breakdown_path, 24000)
     source = manifest.get("source") or {} if isinstance(manifest, dict) else {}
     archive = source.get("archive") or {} if isinstance(source, dict) else {}
     artifact_status = meeting_artifact_status(artifacts)
     artifact_summary = meeting_artifact_summary(manifest, artifact_status)
-    if db_row:
-        artifact_summary["transcript_chars"] = len(str(db_row.get("transcript_text") or transcript or ""))
+    if spine_row:
+        artifact_summary["transcript_chars"] = int(spine_row.get("full_text_chars") or len(str(spine_row.get("full_text") or transcript or "")))
     return 200, {
         "schema_version": "suite-palimpsest-meeting-detail-v1",
         "meeting_id": safe_id,
         "manifest": str(manifest_path),
-        "source": (source.get("path", "") if isinstance(source, dict) else "") or str(db_row.get("source_path") or ""),
+        "source": (source.get("path", "") if isinstance(source, dict) else "") or str(spine_row.get("source_path") or ""),
         "metadata": {
-            "source_path": (source.get("path", "") if isinstance(source, dict) else "") or str(db_row.get("source_path") or ""),
+            "source_path": (source.get("path", "") if isinstance(source, dict) else "") or str(spine_row.get("source_path") or ""),
             "archive_path": archive.get("archive_path", "") if isinstance(archive, dict) else "",
             "original_path": archive.get("original_path", "") if isinstance(archive, dict) else "",
             "raw_archived": bool(source.get("raw_archived")) if isinstance(source, dict) else False,
-            "updated_at": manifest.get("updated_at_local") or manifest.get("updated_at_utc") or str(db_row.get("updated_at") or ""),
+            "updated_at": manifest.get("updated_at_local") or manifest.get("updated_at_utc") or str(spine_row.get("updated_at") or ""),
             "duration_sec": (source.get("metadata") or {}).get("duration_sec") if isinstance(source, dict) else None,
         },
         "artifacts": artifacts,
@@ -6065,8 +6092,13 @@ def _ai_usage_newspaper_cards(conn: sqlite3.Connection, limit: int) -> list[dict
 
 
 def palimpsest_code_lines(conn: sqlite3.Connection) -> int:
-    row = conn.execute("SELECT COALESCE(SUM(code_lines), 0) FROM code_metrics WHERE product = 'palimpsest'").fetchone()
-    return int(row[0] or 0) if row else 0
+    count = 0
+    if not suite_db.is_postgres():
+        row = conn.execute("SELECT COALESCE(SUM(code_lines), 0) FROM code_metrics WHERE product = 'palimpsest'").fetchone()
+        count = int(row[0] or 0) if row else 0
+    if count:
+        return count
+    return sum(int(item["code_lines"] or 0) for item in iter_code_metric_rows() if item.get("product") == "palimpsest")
 
 
 def meeting_activities_from_db(conn: sqlite3.Connection) -> list[dict[str, Any]]:
@@ -8404,25 +8436,46 @@ def _actions(action_ids: list[str]) -> list[dict[str, str]]:
     return [{"action_id": action_id, "state": "live"} for action_id in action_ids]
 
 
-def _twit_metrics() -> list[dict[str, Any]]:
-    stats = _twit_counts()
+def _twit_metrics(conn: sqlite3.Connection | None = None) -> list[dict[str, Any]]:
+    stats = _twit_counts(conn)
     return [
         {"label": "Posts", "value": stats["posts"]},
-        {"label": "Comments", "value": stats["comments"]},
-        {"label": "Thread chunks", "value": stats["thread_chunks"]},
+        {"label": "Post text rows", "value": stats["post_text_rows"]},
+        {"label": "Comment text rows", "value": stats["comment_text_rows"]},
         {"label": "Latest", "value": _human_datetime(stats["latest_post_timestamp"]) or "none"},
     ]
 
 
-def _twit_counts() -> dict[str, Any]:
+def _twit_counts(conn: sqlite3.Connection | None = None) -> dict[str, Any]:
+    stats = {"posts": 0, "post_text_rows": 0, "comment_text_rows": 0, "latest_post_timestamp": ""}
+    if conn is not None:
+        try:
+            row = conn.execute(
+                """
+                SELECT COUNT(*) AS posts,
+                       SUM(CASE WHEN COALESCE(full_text, '') <> '' THEN 1 ELSE 0 END) AS post_text_rows,
+                       SUM(CASE WHEN COALESCE(thread_text, '') <> '' THEN 1 ELSE 0 END) AS comment_text_rows,
+                       MAX(happened_at) AS latest_post_timestamp
+                FROM palimpsest
+                WHERE kind = 'tweet' AND status = 'active'
+                """
+            ).fetchone()
+            if row:
+                return {
+                    "posts": int(row["posts"] or 0),
+                    "post_text_rows": int(row["post_text_rows"] or 0),
+                    "comment_text_rows": int(row["comment_text_rows"] or 0),
+                    "latest_post_timestamp": str(row["latest_post_timestamp"] or ""),
+                }
+        except suite_db.db_errors():
+            pass
     db_path = TWIT_DB
-    stats = {"posts": 0, "comments": 0, "thread_chunks": 0, "latest_post_timestamp": ""}
     if db_path.exists():
         try:
             with sqlite3.connect(db_path, factory=ClosingConnection) as conn:
                 stats["posts"] = conn.execute("SELECT COUNT(*) FROM posts").fetchone()[0]
-                stats["comments"] = conn.execute("SELECT COUNT(*) FROM comments").fetchone()[0]
-                stats["thread_chunks"] = conn.execute("SELECT COUNT(*) FROM thread_chunks").fetchone()[0]
+                stats["post_text_rows"] = stats["posts"]
+                stats["comment_text_rows"] = conn.execute("SELECT COUNT(DISTINCT parent_post_id) FROM comments").fetchone()[0]
                 latest = conn.execute(
                     "SELECT latest_post_timestamp FROM posts WHERE latest_post_timestamp IS NOT NULL ORDER BY latest_post_timestamp DESC LIMIT 1"
                 ).fetchone()
@@ -8455,6 +8508,16 @@ def _ai_chat_count_summary() -> dict[str, int]:
 
 
 def _ai_chat_metrics(conn: sqlite3.Connection | None = None) -> list[dict[str, Any]]:
+    if conn is not None:
+        db_stats = _ai_chat_db_stats(conn)
+        return [
+            {"label": "Rows", "value": db_stats["rows"]},
+            {"label": "Text rows", "value": db_stats["text_rows"]},
+            {"label": "Messages", "value": db_stats["messages"]},
+            {"label": "Token receipts", "value": db_stats["token_receipts"]},
+            {"label": "Provider tokens", "value": db_stats["provider_tokens"]},
+            {"label": "Sources", "value": db_stats["source_types"]},
+        ]
     if ASSISTANT_USAGE_LATEST.exists():
         try:
             payload = json.loads(ASSISTANT_USAGE_LATEST.read_text(encoding="utf-8"))
@@ -8490,12 +8553,16 @@ def _ai_chat_db_stats(conn: sqlite3.Connection | None = None) -> dict[str, int]:
         conn = db_connect()
         close_conn = True
     try:
-        rows = conn.execute("SELECT tags_json FROM palimpsest WHERE kind = 'agent_session'").fetchall()
+        rows = conn.execute("SELECT tags_json, full_text FROM palimpsest WHERE kind = 'agent_session'").fetchall()
         provider_tokens = 0
         token_receipts = 0
+        messages = 0
+        text_rows = 0
         source_types = set()
         source_sessions = set()
         for row in rows:
+            if str(row["full_text"] or "").strip():
+                text_rows += 1
             tag_values: dict[str, str] = {}
             tags = _json_payload(row["tags_json"], [])
             if isinstance(tags, list):
@@ -8506,13 +8573,15 @@ def _ai_chat_db_stats(conn: sqlite3.Connection | None = None) -> dict[str, int]:
             provider_tokens += token_count
             if token_count:
                 token_receipts += 1
+            messages += _int_string(tag_values.get("message_count"))
             if tag_values.get("source_type"):
                 source_types.add(tag_values["source_type"])
             if tag_values.get("thread_key"):
                 source_sessions.add(tag_values["thread_key"])
         return {
             "rows": len(rows),
-            "messages": 0,
+            "text_rows": text_rows,
+            "messages": messages,
             "token_receipts": token_receipts,
             "provider_tokens": provider_tokens,
             "source_types": len(source_types),
