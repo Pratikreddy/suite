@@ -258,8 +258,6 @@ def _pg_is_stale(cfg: dict[str, Any]) -> bool:
     marker_mtime = PG_BUILD_MARKER.stat().st_mtime
     candidates = {
         GATE_PATH,
-        ROOT / "runtime/services/suite_read_api.py",
-        ROOT / "runtime/services/suite_palimpsest_schema.py",
         TWIT_DB,
         ASSISTANT_TIMELINE_RECORDS,
         ASSISTANT_USAGE_LATEST,
@@ -2378,7 +2376,10 @@ def _assistant_full_text(row: dict[str, Any], cache: dict[str, tuple[str, str, s
     if not record_id:
         return "", "", ""
     text, raw, source = cache.get(record_id, ("", "", ""))
-    return text, raw, source if text or raw else ""
+    # Clean ordered turns only. The raw JSON must NOT be the user-facing conversation
+    # text — it stays as provenance in the source files (source_path). If the parser
+    # produced no clean text, leave it empty (honest) rather than dumping raw JSON.
+    return text, "", (source if text else "")
 
 
 def _assistant_web_text(convo: dict[str, Any]) -> str:
@@ -2456,7 +2457,12 @@ def _message_content_text(value: Any) -> str:
                 parts.append(str(item.get("text") or item.get("content") or ""))
         return "\n".join(part.strip() for part in parts if part and part.strip())
     if isinstance(value, dict):
-        return str(value.get("text") or value.get("content") or "").strip()
+        # ChatGPT message content is {"content_type": "text"|"code"|..., "parts": [...]}.
+        # The text lives in parts, not in a "text"/"content" key — extract it (this is
+        # what was leaving ChatGPT turns empty and falling back to raw-JSON dumps).
+        if isinstance(value.get("parts"), list):
+            return _message_content_text(value["parts"])
+        return str(value.get("text") or value.get("content") or value.get("result") or "").strip()
     return ""
 
 
@@ -3515,15 +3521,40 @@ def root_summary(root_lanes: list[dict[str, Any]]) -> dict[str, int]:
 
 def aggregate_freshness(conn: sqlite3.Connection) -> dict[str, Any]:
     gate_payload = payload_row(conn, "suite_data_gate")
-    db_path = database_path()
-    return {
-        "status": gate_payload["freshness"].get("status", "missing"),
-        "data_gate": gate_payload["freshness"],
-        "database": {
+    if suite_db.is_postgres():
+        database = {"status": "fresh", "path": "postgres://suite", "exists": True}
+    else:
+        db_path = database_path()
+        database = {
             "status": "fresh" if db_path.exists() else "missing",
             "path": _relative(db_path),
             "exists": db_path.exists(),
-        },
+        }
+    return {
+        "status": gate_payload["freshness"].get("status", "missing"),
+        "data_gate": gate_payload["freshness"],
+        "database": database,
+    }
+
+
+def active_storage_info() -> dict[str, str]:
+    if suite_db.is_postgres():
+        return {
+            "engine": "postgres",
+            "path": "postgres://suite",
+            "path_template": "postgres://suite",
+            "suite_version": DEFAULT_SUITE_VERSION,
+        }
+    return storage_info()
+
+
+def postgres_node_meta(generated_at: str = "") -> dict[str, Any]:
+    return {
+        "node_type": NODE_TYPE,
+        "node_id": node_id_value(),
+        "privacy_default": PRIVACY_DEFAULT,
+        "storage": active_storage_info(),
+        "generated_at": generated_at,
     }
 
 
@@ -3540,7 +3571,7 @@ def node_payload() -> dict[str, Any]:
             "ports": m.get("ports", {}),
             "enabled_surfaces": m.get("enabled_surfaces", []),
             "privacy_default": m.get("privacy_default", PRIVACY_DEFAULT),
-            "storage": m.get("storage", DEFAULT_STORAGE),
+            "storage": active_storage_info(),
             "install_layout": agent_ops_file_status(ROOT),
             "root_items": gate_payload.get("root_items", {}),
             "generated_at": m.get("generated_at"),
@@ -3558,7 +3589,7 @@ def health_payload() -> dict[str, Any]:
             "node_type": m.get("node_type", NODE_TYPE),
             "node_id": m.get("node_id", node_id_value()),
             "privacy_default": m.get("privacy_default", PRIVACY_DEFAULT),
-            "storage": m.get("storage", DEFAULT_STORAGE),
+            "storage": active_storage_info(),
             "install_layout": {
                 "agent_ops_root_exists": (ROOT / "agent-ops").is_dir(),
                 "documentation_root_exists": (ROOT / "documentation").is_dir(),
@@ -3582,7 +3613,7 @@ def lanes_payload() -> dict[str, Any]:
             "node_type": m.get("node_type", NODE_TYPE),
             "node_id": m.get("node_id", node_id_value()),
             "privacy_default": m.get("privacy_default", PRIVACY_DEFAULT),
-            "storage": m.get("storage", DEFAULT_STORAGE),
+            "storage": active_storage_info(),
             "roots": roots,
             "lane_summary": lane_summary(all_lanes),
             "freshness": aggregate_freshness(conn),
@@ -3613,7 +3644,7 @@ def lanes_for_root_payload(root_key: str) -> tuple[int, dict[str, Any]]:
             "root_key": root_key,
             "lanes": root_lanes,
             "summary": root_summary(root_lanes),
-            "storage": m.get("storage", DEFAULT_STORAGE),
+            "storage": active_storage_info(),
         }
 
 
@@ -3623,7 +3654,7 @@ def lane_payload(root_key: str, lane_key: str) -> tuple[int, dict[str, Any]]:
         item = lane(conn, root_key, lane_key)
         if not item:
             return 404, {"error": "unknown lane", "root_key": root_key, "lane_key": lane_key}
-        return 200, {"schema_version": LANE_SCHEMA_VERSION, "lane": item, "storage": m.get("storage", DEFAULT_STORAGE)}
+        return 200, {"schema_version": LANE_SCHEMA_VERSION, "lane": item, "storage": active_storage_info()}
 
 
 def switchboard_companies_payload() -> dict[str, Any]:
@@ -3737,6 +3768,8 @@ def streams_payload() -> dict[str, Any]:
 
 
 def palimpsest_fast_home_payload(params: dict[str, list[str]]) -> dict[str, Any]:
+    if suite_db.is_postgres():
+        return _palimpsest_fast_home_postgres_payload(params)
     limit = _int_param(params, "limit", 500)
     actions = action_status_payload().get("actions", [])
     with db_connect() as conn:
@@ -3754,13 +3787,56 @@ def palimpsest_fast_home_payload(params: dict[str, list[str]]) -> dict[str, Any]
             "node_type": m.get("node_type", NODE_TYPE),
             "node_id": m.get("node_id", node_id_value()),
             "privacy_default": m.get("privacy_default", PRIVACY_DEFAULT),
-            "storage": m.get("storage", DEFAULT_STORAGE),
+            "storage": active_storage_info(),
             "install_layout": {
                 "agent_ops_root_exists": (ROOT / "agent-ops").is_dir(),
                 "documentation_root_exists": (ROOT / "documentation").is_dir(),
                 "agent_ops_files_lazy": True,
             },
             "freshness": aggregate_freshness(conn),
+        }
+        activities = fast_home_activities(limit, conn)
+        source_inventory = source_inventory_payload(conn)
+    return {
+        "schema_version": "suite-palimpsest-fast-home-v1",
+        "health": health,
+        "streams": streams,
+        "activities": activities,
+        "source_refs": [],
+        "source_inventory": source_inventory,
+        "actions": [fast_action_summary(action) for action in actions],
+    }
+
+
+def _palimpsest_fast_home_postgres_payload(params: dict[str, list[str]]) -> dict[str, Any]:
+    limit = _int_param(params, "limit", 500)
+    actions = action_status_payload().get("actions", [])
+    with suite_db.connect_postgres() as conn:
+        stream_counts = canonical_stream_counts(conn)
+        streams = [
+            {"key": "meeting", "plain_name": "Meetings", "count": stream_counts.get("meeting", 0), "mode": "dated"},
+            {"key": "x", "plain_name": "X posts", "count": stream_counts.get("x", 0), "mode": "dated"},
+            {"key": "ai_chat", "plain_name": "AI chats", "count": stream_counts.get("ai_chat", 0), "mode": "dated"},
+            {"key": "code", "plain_name": "Palimpsest LOC", "count": 0, "mode": "metric"},
+        ]
+        gate_freshness = freshness_for_path(GATE_PATH)
+        health = {
+            "ok": True,
+            "schema_version": SCHEMA_VERSION,
+            "node_type": NODE_TYPE,
+            "node_id": node_id_value(),
+            "privacy_default": PRIVACY_DEFAULT,
+            "storage": active_storage_info(),
+            "install_layout": {
+                "agent_ops_root_exists": (ROOT / "agent-ops").is_dir(),
+                "documentation_root_exists": (ROOT / "documentation").is_dir(),
+                "agent_ops_files_lazy": True,
+            },
+            "freshness": {
+                "status": gate_freshness.get("status", "missing"),
+                "data_gate": gate_freshness,
+                "database": {"status": "fresh", "path": "postgres://suite", "exists": True},
+            },
         }
         activities = fast_home_activities(limit, conn)
         source_inventory = source_inventory_payload(conn)
@@ -3826,23 +3902,28 @@ def source_inventory_payload(conn: sqlite3.Connection | None = None) -> list[dic
 
 def assistant_source_inventory_from_db(conn: sqlite3.Connection) -> list[dict[str, Any]]:
     rows = []
-    for item in conn.execute("SELECT palimpsest_id AS item_id FROM palimpsest WHERE kind = 'agent_session'"):
-        item_id = str(item["item_id"])
+    for item in conn.execute("SELECT tags_json FROM palimpsest WHERE kind = 'agent_session'"):
+        tag_values: dict[str, str] = {}
+        tags = _json_payload(item["tags_json"], [])
+        if isinstance(tags, list):
+            for tag in tags:
+                if isinstance(tag, dict):
+                    tag_values[str(tag.get("tag_key") or "")] = str(tag.get("tag_value") or "")
         rows.append(
             {
-                "source_type": _str_item_tag(conn, item_id, "source_type"),
-                "record_kind": _str_item_tag(conn, item_id, "record_kind") or "agent_session",
-                "thread_key": _str_item_tag(conn, item_id, "thread_key"),
-                "message_count": _int_item_tag(conn, item_id, "message_count"),
+                "source_type": tag_values.get("source_type", ""),
+                "record_kind": tag_values.get("record_kind", "") or "agent_session",
+                "thread_key": tag_values.get("thread_key", ""),
+                "message_count": int(tag_values.get("message_count") or 0),
                 "input_messages": 0,
                 "output_messages": 0,
-                "token_count": _int_item_tag(conn, item_id, "token_count"),
+                "token_count": int(tag_values.get("token_count") or 0),
                 "input_token_count": 0,
                 "output_token_count": 0,
                 "tool_token_count": 0,
                 "thinking_token_count": 0,
                 "other_token_count": 0,
-                "model": _str_item_tag(conn, item_id, "model"),
+                "model": tag_values.get("model", ""),
             }
         )
     source_map = {
@@ -4073,33 +4154,111 @@ def fast_action_summary(action: dict[str, Any]) -> dict[str, Any]:
 
 
 def fast_home_activities(limit: int, conn: sqlite3.Connection | None = None) -> list[dict[str, Any]]:
-    limit = max(50, min(limit, 1000))
+    limit = max(1, min(limit, 1000))
     if conn is None:
         with db_connect() as owned_conn:
-            rows = all_palimpsest_activities(owned_conn)
-    else:
-        rows = all_palimpsest_activities(conn)
-    today_md = date.today().isoformat()[5:10]
-    on_this_day = [row for row in rows if str(row.get("date") or "")[5:10] == today_md]
-    visible = [row for row in rows if row.get("stream") != "ai_chat"]
-    ai_rows = [row for row in rows if row.get("stream") == "ai_chat"]
-    on_this_day.sort(key=lambda row: str(row.get("event_at") or row.get("date") or ""), reverse=True)
-    visible.sort(key=lambda row: str(row.get("date") or ""), reverse=True)
-    ai_rows.sort(key=lambda row: str(row.get("date") or ""), reverse=True)
-    visible_limit = min(len(visible), max(100, limit // 2))
-    ai_limit = max(0, limit - visible_limit)
-    selected = []
-    seen = set()
-    for row in on_this_day + visible[:visible_limit] + ai_rows[:ai_limit]:
-        key = (row.get("stream"), row.get("source_record_id"), row.get("event_at"), row.get("date"))
-        if key in seen:
-            continue
-        seen.add(key)
-        selected.append(row)
-    return selected
+            return fast_home_activities(limit, owned_conn)
+    rows = conn.execute(
+        """
+        SELECT
+            palimpsest_id AS item_id,
+            kind AS item_type,
+            title AS item_title,
+            summary AS item_summary,
+            status AS item_status,
+            source_system AS source_name,
+            source_path,
+            source_record_id AS source_id,
+            happened_at,
+            captured_at,
+            body_preview,
+            word_count,
+            tags_json,
+            links_json
+        FROM palimpsest
+        WHERE kind IN ('tweet','meeting','agent_session','timeline_day')
+          AND status = 'active'
+        ORDER BY CASE WHEN happened_at = '' THEN 1 ELSE 0 END, happened_at DESC, palimpsest_id
+        LIMIT ?
+        """,
+        (limit,),
+    ).fetchall()
+    return [_fast_activity_from_row(row) for row in rows]
+
+
+def _fast_activity_from_row(row: sqlite3.Row) -> dict[str, Any]:
+    item = dict(row)
+    _root_key, _lane_key, stream, kind = _item_projection_keys(str(item["item_type"]))
+    tag_values: dict[str, str] = {}
+    tags: list[str] = []
+    tag_payload = _json_payload(item.get("tags_json"), [])
+    if isinstance(tag_payload, list):
+        for tag in tag_payload:
+            if not isinstance(tag, dict):
+                continue
+            key = str(tag.get("tag_key") or "")
+            value = str(tag.get("tag_value") or "")
+            if key:
+                tag_values[key] = value
+            if value:
+                tags.append(value)
+    links: dict[str, str] = {}
+    link_payload = _json_payload(item.get("links_json"), [])
+    if isinstance(link_payload, list):
+        for link in link_payload:
+            if isinstance(link, dict):
+                links[str(link.get("link_kind") or "")] = str(link.get("target") or "")
+    happened = str(item.get("happened_at") or "")
+    activity = {
+        "date": happened[:10] if happened else "",
+        "stream": stream,
+        "title": item["item_title"],
+        "detail": item["item_summary"] or item.get("body_preview") or "",
+        "status": item["item_status"],
+        "source_ref": item["source_name"],
+        "event_at": happened,
+        "source_path": item["source_path"],
+        "source_record_id": item["source_id"],
+        "open_target": links.get("open_target") or links.get("source") or "",
+        "external_url": links.get("external_url") or "",
+        "collected_at": item.get("captured_at") or "",
+        "tags": tags,
+        "token_count": _int_string(tag_values.get("token_count")),
+        "input_token_count": 0,
+        "output_token_count": 0,
+        "tool_token_count": 0,
+        "thinking_token_count": 0,
+        "other_token_count": 0,
+        "word_count": int(item.get("word_count") or 0),
+        "model": tag_values.get("model", ""),
+        "message_count": _int_string(tag_values.get("message_count")),
+        "is_archived": False,
+        "token_source": "",
+        "source_type": item["item_type"],
+        "record_kind": kind,
+        "role": "",
+        "model_source": "",
+        "thread_key": tag_values.get("thread_key", ""),
+        "agent_kind": tag_values.get("agent_kind", "main") or "main",
+        "agent_nickname": tag_values.get("agent_nickname", ""),
+        "parent_thread_id": tag_values.get("parent_thread_id", ""),
+        "input_messages": 0,
+        "output_messages": 0,
+    }
+    activity.update(token_sanity_fields(activity))
+    return activity
+
+
+def _int_string(value: Any) -> int:
+    try:
+        return int(value or 0)
+    except (TypeError, ValueError):
+        return 0
 
 
 def activities_payload(params: dict[str, list[str]]) -> dict[str, Any]:
+    if suite_db.is_postgres():
+        return _activities_payload_postgres(params)
     with db_connect() as conn:
         activities = all_palimpsest_activities(conn)
         start = _date_param(params, "from")
@@ -4135,6 +4294,77 @@ def activities_payload(params: dict[str, list[str]]) -> dict[str, Any]:
             "token_summary": token_summary(activities),
             "freshness": row["freshness"],
         }
+
+
+def _activities_payload_postgres(params: dict[str, list[str]]) -> dict[str, Any]:
+    start = _date_param(params, "from")
+    end = _date_param(params, "to")
+    exact = _date_param(params, "date")
+    month_day = (params.get("month_day") or [""])[0]
+    year = _int_param(params, "year", 0) if "year" in params else 0
+    month = _int_param(params, "month", 0) if "month" in params else 0
+    limit = max(1, min(_int_param(params, "limit", 500) if "limit" in params else 1000, 1000))
+    stream = (params.get("stream") or [""])[0]
+    stream_kinds = {"x": "tweet", "meeting": "meeting", "ai_chat": "agent_session", "timeline": "timeline_day"}
+    filters = ["kind IN ('tweet','meeting','agent_session','timeline_day')", "status = 'active'"]
+    values: list[Any] = []
+    if stream in stream_kinds:
+        filters.append("kind = ?")
+        values.append(stream_kinds[stream])
+    if exact:
+        filters.append("substr(happened_at, 1, 10) = ?")
+        values.append(exact.isoformat())
+    if month_day:
+        filters.append("substr(happened_at, 6, 5) = ?")
+        values.append(month_day)
+    if year:
+        filters.append("substr(happened_at, 1, 4) = ?")
+        values.append(f"{year:04d}")
+    if month:
+        filters.append("substr(happened_at, 6, 2) = ?")
+        values.append(f"{month:02d}")
+    if start:
+        filters.append("substr(happened_at, 1, 10) >= ?")
+        values.append(start.isoformat())
+    if end:
+        filters.append("substr(happened_at, 1, 10) <= ?")
+        values.append(end.isoformat())
+    values.append(limit)
+    with suite_db.connect_postgres() as conn:
+        rows = conn.execute(
+            f"""
+            SELECT
+                palimpsest_id AS item_id,
+                kind AS item_type,
+                title AS item_title,
+                summary AS item_summary,
+                status AS item_status,
+                source_system AS source_name,
+                source_path,
+                source_record_id AS source_id,
+                happened_at,
+                captured_at,
+                body_preview,
+                word_count,
+                tags_json,
+                links_json
+            FROM palimpsest
+            WHERE {' AND '.join(filters)}
+            ORDER BY CASE WHEN happened_at = '' THEN 1 ELSE 0 END, happened_at DESC, palimpsest_id
+            LIMIT ?
+            """,
+            values,
+        ).fetchall()
+    activities = [_fast_activity_from_row(row) for row in rows]
+    freshness = freshness_for_path(GATE_PATH)
+    return {
+        **postgres_node_meta(),
+        "activities": activities,
+        "source_counts": Counter(item["stream"] for item in activities),
+        "stream_summary": stream_summary(activities),
+        "token_summary": token_summary(activities),
+        "freshness": freshness,
+    }
 
 
 def _activity_row_date(item: dict[str, Any]) -> date | None:
@@ -4309,6 +4539,8 @@ def token_summary(activities: list[dict[str, Any]]) -> dict[str, int]:
 
 
 def tool_payload(tool: str) -> dict[str, Any]:
+    if suite_db.is_postgres():
+        return _tool_payload_postgres(tool)
     with db_connect() as conn:
         refs = source_refs_from_db(conn)
         activities = meeting_activities_from_db(conn)
@@ -4352,6 +4584,52 @@ def tool_payload(tool: str) -> dict[str, Any]:
             return {"error": "unknown tool", "tool": tool}
         row = payload_row(conn, "source_refs")
         return {**_node_meta(conn, row), "tool": tool, **tools[tool], "freshness": row["freshness"]}
+
+
+def _tool_payload_postgres(tool: str) -> dict[str, Any]:
+    source_payload = load_json(SOURCE_REFS_PATH, {"refs": []})
+    refs = source_payload.get("refs", []) or []
+    with suite_db.connect_postgres() as conn:
+        meeting_count = int(conn.execute("SELECT COUNT(*) FROM palimpsest WHERE kind = 'meeting' AND status = 'active'").fetchone()[0] or 0)
+        tools = {
+            "meeting": {
+                "plain_what": "Screen-recorded meetings converted into redacted metadata, transcript refs, and artifact counts.",
+                "metrics": [
+                    {"label": "Recordings", "value": meeting_count},
+                    {"label": "Each", "value": "audio / transcript / shots"},
+                ],
+                "actions": _actions(["scan_desktop", "start_extraction", "add_path"]),
+            },
+            "x": {
+                "plain_what": "One local X/Twit collector: fresh posts, comments, Palimpsest export, and dated events.",
+                "metrics": _twit_metrics(),
+                "actions": _actions(["x_collect_fresh"]),
+            },
+            "switchboard": {
+                "plain_what": "Switchboard work projected into Palimpsest as timeline material.",
+                "metrics": [
+                    {"label": "Workspaces", "value": ref_num(refs, "workspaces-manifest")},
+                    {"label": "Projects", "value": ref_num(refs, "projects-manifest")},
+                    {"label": "Services", "value": ref_num(refs, "services-manifest")},
+                    {"label": "Done tasks", "value": ref_num(refs, "old-switchboard-completed-tasks")},
+                ],
+                "actions": _held_actions(["sync_switchboard"]),
+            },
+            "agentops": {
+                "plain_what": "Agent Ops manager record metadata. Product UI/runtime remains held.",
+                "metrics": [{"label": "Gate", "value": "hold"}],
+                "actions": _held_actions(["sync_agent_ops"]),
+            },
+            "aichat": {
+                "plain_what": "ChatGPT and Claude conversation lanes. Raw messages stay private.",
+                "metrics": _ai_chat_metrics(conn),
+                "pull_stats": _ai_chat_pull_stats(conn),
+                "actions": _actions(["local_pull", "add_export_root"]) + _held_actions(["dot47_pull"]),
+            },
+        }
+    if tool not in tools:
+        return {"error": "unknown tool", "tool": tool}
+    return {**postgres_node_meta(str(source_payload.get("generated_at") or "")), "tool": tool, **tools[tool], "freshness": freshness_for_path(SOURCE_REFS_PATH)}
 
 
 def meeting_detail_payload(meeting_id: str) -> tuple[int, dict[str, Any]]:
@@ -4490,7 +4768,104 @@ def action_status_payload() -> dict[str, Any]:
     }
 
 
+def _switchboard_slug(value: str) -> str:
+    slug = re.sub(r"[^a-z0-9]+", "-", str(value or "").strip().lower()).strip("-")
+    return slug
+
+
+def _load_project_tree() -> dict[str, Any]:
+    data = load_json(PROJECT_TREE_PATH, {"companies": [], "task_activity": {"global": {"total": 0}}})
+    if not isinstance(data, dict):
+        data = {"companies": []}
+    data.setdefault("companies", [])
+    return data
+
+
+def _save_project_tree(data: dict[str, Any]) -> None:
+    PROJECT_TREE_PATH.parent.mkdir(parents=True, exist_ok=True)
+    data["generated_at"] = datetime.now(UTC).isoformat()
+    PROJECT_TREE_PATH.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def switchboard_add_company(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+    name = str(body.get("name") or "").strip()
+    if not name:
+        return 400, {"error": "name is required"}
+    tier = str(body.get("tier") or "none").strip().lower()
+    if tier not in {"none", "primary", "secondary"}:
+        tier = "none"
+    slug = _switchboard_slug(name)
+    if not slug:
+        return 400, {"error": "name must contain at least one letter or digit"}
+    company_id = f"company:{slug}"
+    data = _load_project_tree()
+    if any(c.get("company_id") == company_id for c in data["companies"]):
+        return 409, {"error": "company already exists", "company_id": company_id}
+    company = {
+        "company_id": company_id,
+        "name": name,
+        "favorite_tier": tier,
+        "status": "user_added",
+        "source_kind": "switchboard_ui_add",
+        "server_refs": [],
+        "projects": [],
+        "service_only_refs": [],
+        "service_refs": [],
+        "missing_service_refs": [],
+        "tags": ["company", "user_added"],
+        "counts": {
+            "project_count": 0,
+            "service_ref_count": 0,
+            "service_only_count": 0,
+            "server_ref_count": 0,
+            "missing_service_ref_count": 0,
+        },
+    }
+    data["companies"].append(company)
+    _save_project_tree(data)
+    return 200, {"status": "added", "company_id": company_id, "company": company}
+
+
+def switchboard_add_project(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+    company_id = str(body.get("company_id") or "").strip()
+    name = str(body.get("name") or "").strip()
+    if not company_id:
+        return 400, {"error": "company_id is required"}
+    if not name:
+        return 400, {"error": "name is required"}
+    proj_slug = _switchboard_slug(name)
+    if not proj_slug:
+        return 400, {"error": "name must contain at least one letter or digit"}
+    data = _load_project_tree()
+    company = next((c for c in data["companies"] if c.get("company_id") == company_id), None)
+    if company is None:
+        return 404, {"error": "company not found", "company_id": company_id}
+    company_slug = company_id.split(":", 1)[-1] or _switchboard_slug(company.get("name", ""))
+    project_id = f"project:{company_slug}:{proj_slug}"
+    company.setdefault("projects", [])
+    existing = {p.get("project_id") for p in company["projects"]}
+    existing |= {p.get("project_id") for p in company.get("service_only_refs", [])}
+    if project_id in existing:
+        return 409, {"error": "project already exists", "project_id": project_id}
+    project = {
+        "company_id": company_id,
+        "project_id": project_id,
+        "name": name,
+        "source_kind": "switchboard_ui_add",
+        "service_ids": [],
+    }
+    company["projects"].append(project)
+    counts = company.setdefault("counts", {})
+    counts["project_count"] = len(company["projects"])
+    _save_project_tree(data)
+    return 200, {"status": "added", "project_id": project_id, "company_id": company_id, "project": project}
+
+
 def action_post_payload(path: str, body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+    if path == "/api/switchboard/company/add":
+        return switchboard_add_company(body)
+    if path == "/api/switchboard/project/add":
+        return switchboard_add_project(body)
     if path == "/api/palimpsest/actions/open-target":
         target = str(body.get("target") or "").strip()
         if not target:
@@ -4575,49 +4950,61 @@ def action_post_payload(path: str, body: dict[str, Any]) -> tuple[int, dict[str,
 
 
 def source_refs_payload() -> dict[str, Any]:
+    if suite_db.is_postgres():
+        payload = load_json(SOURCE_REFS_PATH, {"summary": {}, "refs": []})
+        return {
+            **postgres_node_meta(str(payload.get("generated_at") or "")),
+            "summary": payload.get("summary", {}),
+            "refs": _safe_source_refs(payload.get("refs", []) or []),
+            "freshness": freshness_for_path(SOURCE_REFS_PATH),
+        }
     with db_connect() as conn:
         row = payload_row(conn, "source_refs")
         refs = source_refs_from_db(conn)
-        safe_refs = []
-        for ref in refs:
-            shape = ref.get("shape", {}) or {}
-            safe_refs.append(
-                {
-                    "category": ref.get("category", ""),
-                    "system": ref.get("system", ""),
-                    "exists": bool(ref.get("exists")),
-                    "privacy": ref.get("privacy", ""),
-                    "transfer_status": ref.get("transfer_status", ""),
-                    "prompt_use_policy": ref.get("prompt_use_policy", ""),
-                    "raw_content_committed": bool(ref.get("raw_content_committed", False)),
-                    "notes": ref.get("notes", ""),
-                    "next_bric": ref.get("next_bric", ""),
-                    "line_count": ref.get("line_count"),
-                    "size_bytes": ref.get("size_bytes"),
-                    "sha256": ref.get("sha256", ""),
-                    "shape": {
-                        key: value
-                        for key, value in shape.items()
-                        if key
-                        in {
-                            "json_parse",
-                            "jsonl_rows",
-                            "sources_count",
-                            "item_count",
-                            "tasks_count",
-                            "top_level_type",
-                            "top_level_keys",
-                        }
-                    },
-                    "local_ref_name": Path(str(ref.get("local_ref", ""))).name,
-                }
-            )
         return {
             **_node_meta(conn, row),
             "summary": (row["payload"] or {}).get("summary", {}),
-            "refs": safe_refs,
+            "refs": _safe_source_refs(refs),
             "freshness": row["freshness"],
         }
+
+
+def _safe_source_refs(refs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    safe_refs = []
+    for ref in refs:
+        shape = ref.get("shape", {}) or {}
+        safe_refs.append(
+            {
+                "category": ref.get("category", ""),
+                "system": ref.get("system", ""),
+                "exists": bool(ref.get("exists")),
+                "privacy": ref.get("privacy", ""),
+                "transfer_status": ref.get("transfer_status", ""),
+                "prompt_use_policy": ref.get("prompt_use_policy", ""),
+                "raw_content_committed": bool(ref.get("raw_content_committed", False)),
+                "notes": ref.get("notes", ""),
+                "next_bric": ref.get("next_bric", ""),
+                "line_count": ref.get("line_count"),
+                "size_bytes": ref.get("size_bytes"),
+                "sha256": ref.get("sha256", ""),
+                "shape": {
+                    key: value
+                    for key, value in shape.items()
+                    if key
+                    in {
+                        "json_parse",
+                        "jsonl_rows",
+                        "sources_count",
+                        "item_count",
+                        "tasks_count",
+                        "top_level_type",
+                        "top_level_keys",
+                    }
+                },
+                "local_ref_name": Path(str(ref.get("local_ref", ""))).name,
+            }
+        )
+    return safe_refs
 
 
 def code_lines_payload() -> dict[str, Any]:
@@ -6719,6 +7106,407 @@ def status_page_html() -> str:
 </html>"""
 
 
+SWITCHBOARD_VIEWER_HTML = r"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Switchboard</title>
+<style>
+  :root{
+    color-scheme:dark;
+    --bg:#0b0d12; --panel:#111827; --panel2:#0f172a; --line:#273142;
+    --text:#e5e7eb; --muted:#9aa4b2; --dim:#cbd5e1;
+    --green:#22c55e; --yellow:#eab308; --blue:#93c5fd;
+    --sky:#38bdf8; --violet:#a78bfa; --amber:#fbbf24; --pink:#f472b6;
+    font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+    background:var(--bg); color:var(--text);
+  }
+  *{box-sizing:border-box;}
+  body{margin:0; padding:0;}
+  a{color:var(--blue); text-decoration:none;}
+  a:hover{text-decoration:underline;}
+  main{max-width:1180px; margin:0 auto; padding:22px 24px 60px;}
+  header.bar{display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:6px;}
+  header.bar h1{font-size:26px; margin:0; display:flex; align-items:center; gap:10px;}
+  header.bar h1 a{color:inherit;}
+  .crumb{color:var(--muted); font-size:13px; margin:2px 0 18px;}
+  .crumb a{color:var(--muted);}
+  .row{display:flex; align-items:center; gap:8px; flex-wrap:wrap;}
+  button{font:inherit; cursor:pointer;}
+  .btn{border:1px solid var(--line); background:var(--panel); color:var(--text);
+       border-radius:8px; padding:7px 12px; font-size:13px; transition:border-color .12s,background .12s;}
+  .btn:hover{border-color:#3b4860; background:#162033;}
+  .btn.primary{background:rgba(34,197,94,.14); border-color:#15803d; color:#86efac; font-weight:600;}
+  .btn.primary:hover{background:rgba(34,197,94,.22);}
+  .btn.ghost{background:transparent;}
+  .btn.sm{padding:4px 9px; font-size:12px;}
+  .pill{display:inline-block; padding:1px 9px; border-radius:999px; font-size:11px; font-weight:600; vertical-align:middle;}
+  .pill.green{background:rgba(34,197,94,.13); color:var(--green); border:1px solid rgba(34,197,94,.4);}
+  .pill.yellow{background:rgba(234,179,8,.13); color:var(--yellow); border:1px solid rgba(234,179,8,.4);}
+  .pill.gray{background:rgba(148,163,184,.12); color:var(--muted); border:1px solid #334155;}
+  .chip{display:inline-block; padding:1px 8px; border-radius:6px; font-size:11px; border:1px solid var(--line); color:var(--dim); margin-right:4px;}
+  .chip.mono{font-family:ui-monospace,Menlo,monospace; color:#9aa4b2;}
+  .grid{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; margin:14px 0;}
+  @media (max-width:880px){ .grid{grid-template-columns:repeat(2,minmax(0,1fr));} }
+  @media (max-width:560px){ .grid{grid-template-columns:1fr;} }
+  .card{border:1px solid var(--line); background:var(--panel); border-radius:12px; padding:16px; display:flex; flex-direction:column; gap:10px; min-height:150px;}
+  .card.click{cursor:pointer; transition:border-color .12s, transform .08s;}
+  .card.click:hover{border-color:#3b4860; transform:translateY(-1px);}
+  .card h3{margin:0; font-size:17px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;}
+  .card .sub{color:var(--muted); font-size:12px;}
+  .card .foot{margin-top:auto; color:var(--muted); font-size:12px;}
+  .add-card{border:1px dashed #3b4860; background:transparent; align-items:center; justify-content:center; color:var(--muted); font-size:14px;}
+  .add-card:hover{border-color:var(--green); color:#86efac;}
+  h2.sec{font-size:15px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); margin:26px 0 4px;}
+  .divider{height:1px; background:var(--line); margin:22px 0;}
+  .empty{color:var(--muted); padding:14px 0; font-size:14px;}
+  .ledger{display:grid; gap:10px; margin-top:10px;}
+  .lcard{border:1px solid var(--line); border-radius:9px; background:var(--panel);}
+  .lcard summary{list-style:none; cursor:pointer; padding:12px 14px; display:flex; gap:10px; align-items:flex-start; justify-content:space-between;}
+  .lcard summary::-webkit-details-marker{display:none;}
+  .ltitle{font-weight:700; color:#f8fafc; line-height:1.3;}
+  .lmeta{color:var(--muted); font-size:12px; margin-top:7px; display:flex; flex-wrap:wrap; gap:6px;}
+  .lopen{color:var(--muted); font-size:18px; line-height:1;}
+  .lcard[open] .lopen{transform:rotate(90deg);}
+  .badge{display:inline-flex; align-items:center; height:22px; border-radius:7px; border:1px solid #344050; padding:0 8px; font-size:11px; font-weight:700;}
+  .badge.time{color:var(--dim); border-color:#475569; background:rgba(148,163,184,.10);}
+  .badge.service{color:var(--green); border-color:#15803d; background:rgba(34,197,94,.12);}
+  .badge.agent{color:var(--sky); border-color:#0369a1; background:rgba(56,189,248,.12);}
+  .badge.tool{color:var(--violet); border-color:#6d28d9; background:rgba(167,139,250,.12);}
+  .badge.task{color:var(--amber); border-color:#b45309; background:rgba(251,191,36,.12);}
+  .badge.tag{color:var(--pink); border-color:#be185d; background:rgba(244,114,182,.12);}
+  .lbody{border-top:1px solid #202633; padding:12px 14px 14px; color:var(--dim);}
+  .llabel{font-size:11px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); font-weight:700; margin:10px 0 4px;}
+  .lbody p{margin:0 0 8px; line-height:1.45;}
+  .paths{font-family:ui-monospace,Menlo,monospace; font-size:12px; white-space:pre-wrap; color:var(--dim); background:#090b10; border:1px solid #202633; border-radius:6px; padding:8px;}
+  dialog{border:1px solid var(--line); background:var(--panel); color:var(--text); border-radius:14px; padding:0; width:min(420px,92vw);}
+  dialog::backdrop{background:rgba(2,4,10,.6);}
+  .dlg-head{padding:16px 18px 0; font-size:18px; font-weight:700;}
+  .dlg-body{padding:12px 18px 4px; display:grid; gap:12px;}
+  .dlg-body label{font-size:12px; color:var(--muted); display:block; margin-bottom:5px;}
+  .dlg-body input, .dlg-body select{width:100%; background:var(--panel2); border:1px solid var(--line); color:var(--text); border-radius:8px; padding:9px 10px; font:inherit;}
+  .dlg-body input:focus, .dlg-body select:focus{outline:none; border-color:#3b82f6;}
+  .dlg-foot{padding:8px 18px 18px; display:flex; gap:8px; justify-content:flex-end; align-items:center;}
+  .dlg-err{color:#fca5a5; font-size:12px; margin-right:auto;}
+  .toast{position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:#0f172a; border:1px solid var(--line); color:var(--text); padding:10px 16px; border-radius:10px; font-size:13px; opacity:0; transition:opacity .2s; pointer-events:none; z-index:50;}
+  .toast.show{opacity:1;}
+  .toast.err{border-color:#7f1d1d; color:#fca5a5;}
+  .loading{color:var(--muted); padding:40px 0; text-align:center;}
+</style>
+</head>
+<body>
+<main id="app"><div class="loading">Loading switchboard&#8230;</div></main>
+<div class="toast" id="toast"></div>
+
+<dialog id="companyDialog">
+  <form method="dialog" id="companyForm">
+    <div class="dlg-head">Add company</div>
+    <div class="dlg-body">
+      <div><label for="cName">Company name</label><input id="cName" autocomplete="off" placeholder="Acme Corp"></div>
+      <div><label for="cTier">Favorite tier</label>
+        <select id="cTier"><option value="none">None</option><option value="primary">Primary</option><option value="secondary">Secondary</option></select></div>
+    </div>
+    <div class="dlg-foot">
+      <span class="dlg-err" id="cErr"></span>
+      <button type="button" class="btn ghost" data-close="companyDialog">Cancel</button>
+      <button type="submit" class="btn primary">Add company</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="projectDialog">
+  <form method="dialog" id="projectForm">
+    <div class="dlg-head">Add project</div>
+    <div class="dlg-body">
+      <div><label for="pName">Project name</label><input id="pName" autocomplete="off" placeholder="new-service"></div>
+    </div>
+    <div class="dlg-foot">
+      <span class="dlg-err" id="pErr"></span>
+      <button type="button" class="btn ghost" data-close="projectDialog">Cancel</button>
+      <button type="submit" class="btn primary">Add project</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+const state = { companies: [], ledger: {rows:[], row_count:0, unique_count:0}, loaded:false };
+
+const esc = s => String(s==null?"":s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+function humanDate(value){
+  const t = String(value||"").trim();
+  if(!t) return "";
+  let d;
+  const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(t);
+  if(dateOnly) d = new Date(t+"T00:00:00");
+  else d = new Date(t.replace(" ","T"));
+  if(isNaN(d)) return t;
+  const mon = d.toLocaleString("en-US",{month:"short"});
+  if(dateOnly) return d.getDate()+" "+mon+" "+d.getFullYear();
+  const h = d.getHours()%12 || 12;
+  const m = String(d.getMinutes()).padStart(2,"0");
+  const ap = d.getHours()<12 ? "AM":"PM";
+  return d.getDate()+" "+mon+" "+d.getFullYear()+", "+h+":"+m+" "+ap;
+}
+
+function normalizeCompanies(payload){
+  const out = [];
+  for(const w of (payload.companies||[])){
+    const servers = (w.server_refs||[]).map(s => ({label:s.display_label||"?", vpn:!!s.vpn_required}));
+    const projects = (w.projects||[]).map(p => ({
+      id:p.project_id, name:p.name, source_kind:p.source_kind, service_ids:p.service_ids||[]
+    })).concat((w.service_only_refs||[]).map(p => ({
+      id:p.project_id, name:p.name, source_kind:p.source_kind, service_ids:[p.service_id]
+    })));
+    out.push({
+      id:w.company_id, name:w.name, tier:w.favorite_tier||"none",
+      status:w.status||"active", servers, projects
+    });
+  }
+  return out;
+}
+
+async function loadAll(){
+  const [cRes, lRes] = await Promise.all([
+    fetch("/api/switchboard/companies").then(r=>r.json()),
+    fetch("/api/switchboard/task-ledger").then(r=>r.json()).catch(()=>({rows:[]}))
+  ]);
+  state.companies = normalizeCompanies(cRes);
+  state.ledger = lRes || {rows:[]};
+  state.loaded = true;
+}
+
+function tierPill(tier){
+  if(tier==="primary") return '<span class="pill green">Primary</span>';
+  if(tier==="secondary") return '<span class="pill yellow">Secondary</span>';
+  return '<span class="pill gray">None</span>';
+}
+function serverChips(servers){
+  if(!servers.length) return '<span class="chip mono">local</span>';
+  return servers.map(s => '<span class="chip mono">'+esc(s.label)+'</span>'+(s.vpn?'<span class="chip" style="color:#eab308;border-color:#854d0e">VPN</span>':'')).join("");
+}
+
+function taskText(row){
+  return [row.service_id,row.project_root,row.source_path,row.title,row.summary,(row.changed_paths||[]).join(" ")]
+    .filter(Boolean).map(x=>String(x).toLowerCase()).join(" ");
+}
+function matchTask(row, needles){
+  const text = taskText(row);
+  return needles.some(n => n && text.includes(String(n).toLowerCase()));
+}
+function ledgerRowsFor(company, project){
+  const rows = state.ledger.rows||[];
+  if(project){
+    return rows.filter(r => matchTask(r, [project.id, project.name]));
+  }
+  if(company){
+    const needles = [company.id, company.name];
+    for(const p of company.projects) needles.push(p.id, p.name);
+    return rows.filter(r => matchTask(r, needles));
+  }
+  return rows;
+}
+
+function badge(text, kind){ return '<span class="badge '+kind+'">'+esc(text)+'</span>'; }
+
+function ledgerCard(row, idx){
+  const meta = [];
+  if(row.timestamp) meta.push(badge(humanDate(row.timestamp),"time"));
+  if(row.service_id) meta.push(badge(row.service_id,"service"));
+  if(row.agent) meta.push(badge(row.agent,"agent"));
+  if(row.tool) meta.push(badge(row.tool,"tool"));
+  if(row.task_id) meta.push(badge(row.task_id,"task"));
+  (row.tags||[]).slice(0,6).forEach(t => meta.push(badge("#"+t,"tag")));
+  const body = [];
+  if(row.summary) body.push('<div class="llabel">Summary</div><p>'+esc(row.summary)+'</p>');
+  const changed = row.changed_paths||[];
+  if(changed.length){
+    const vis = changed.slice(0,24).join("\n") + (changed.length>24 ? "\n... "+(changed.length-24)+" more path(s)":"");
+    body.push('<div class="llabel">Changed paths</div><div class="paths">'+esc(vis)+'</div>');
+  }
+  if(row.source_path) body.push('<div class="llabel">Source</div><div class="paths">'+esc(row.source_path)+'#'+esc(row.source_index!=null?row.source_index:idx)+'</div>');
+  return '<details class="lcard"><summary><div style="min-width:0"><div class="ltitle">'+esc(row.title||"Untitled task")+
+    '</div><div class="lmeta">'+meta.join("")+'</div></div><div class="lopen">&#8250;</div></summary>'+
+    '<div class="lbody">'+(body.join("")||"<p>No detail fields in this source row.</p>")+'</div></details>';
+}
+
+function ledgerSection(scopeName, company, project){
+  const rows = ledgerRowsFor(company, project);
+  const total = state.ledger.row_count||0, uniq = state.ledger.unique_count||0;
+  let html = '<h2 class="sec">'+esc(scopeName)+' task ledger <span class="pill yellow">lineage-only</span></h2>';
+  html += '<div style="color:var(--muted);font-size:12px">'+rows.length+' matching row(s) here. '+total+' total source row(s), '+uniq+' unique.</div>';
+  if(!rows.length) return html + '<div class="empty">No matching task rows for this scope.</div>';
+  html += '<div class="ledger">'+rows.slice(0,25).map(ledgerCard).join("")+'</div>';
+  if(rows.length>25) html += '<div style="color:var(--muted);font-size:12px;margin-top:8px">Showing 25 of '+rows.length+' matching row(s).</div>';
+  return html;
+}
+
+function findCompany(id){ return state.companies.find(c=>c.id===id); }
+
+function homeView(){
+  let cards = state.companies.map(c =>
+    '<div class="card click" data-go="'+esc(c.id)+'">'+
+      '<h3>'+esc(c.name)+' '+tierPill(c.tier)+'</h3>'+
+      '<div>'+serverChips(c.servers)+'</div>'+
+      '<div class="foot">'+c.projects.length+' project(s) &middot; Open &rarr;</div>'+
+    '</div>').join("");
+  cards += '<button class="card add-card" id="addCompanyBtn">+ Add company</button>';
+  return '<header class="bar"><h1>&#128256; Switchboard</h1>'+
+    '<div class="row"><a class="btn sm ghost" href="/switchboard/ledger">Task ledger detail &rarr;</a>'+
+    '<a class="btn sm ghost" href="/">Suite status</a></div></header>'+
+    '<div class="crumb">Companies &amp; projects &middot; read-only viewer with add</div>'+
+    '<h2 class="sec">Companies</h2>'+
+    '<div class="grid">'+cards+'</div>'+
+    '<div class="divider"></div>'+
+    ledgerSection("Switchboard", null, null);
+}
+
+function companyView(id){
+  const c = findCompany(id);
+  if(!c){ location.hash = "#/"; return ""; }
+  let cards = c.projects.map(p =>
+    '<div class="card click" data-go="'+esc(c.id)+'" data-proj="'+esc(p.id)+'">'+
+      '<h3>'+esc(p.name)+'</h3>'+
+      '<div>'+serverChips(c.servers)+
+        (p.source_kind==="old_switchboard_service_only_ref"?'<span class="chip" style="color:#eab308;border-color:#854d0e">service-only</span>':'')+
+        (p.source_kind==="switchboard_ui_add"?'<span class="chip" style="color:#86efac;border-color:#15803d">added</span>':'')+
+      '</div>'+
+      '<div class="foot">Open &rarr;</div>'+
+    '</div>').join("");
+  cards += '<button class="card add-card" id="addProjectBtn">+ Add project</button>';
+  return '<header class="bar"><h1><a href="#/">&#128256; Switchboard</a></h1>'+
+    '<a class="btn sm ghost" href="#/">&larr; Home</a></header>'+
+    '<div class="crumb"><a href="#/">Home</a> / '+esc(c.name)+'</div>'+
+    '<h1 style="font-size:28px;margin:0 0 6px">'+esc(c.name)+' '+tierPill(c.tier)+'</h1>'+
+    '<div class="row" style="margin-bottom:6px"><span style="color:var(--muted)">Servers</span> '+serverChips(c.servers)+
+      '<span class="chip">'+esc(c.status)+'</span></div>'+
+    '<div class="divider"></div>'+
+    '<h2 class="sec">Projects</h2>'+
+    '<div class="grid">'+cards+'</div>'+
+    '<div class="divider"></div>'+
+    ledgerSection(c.name, c, null);
+}
+
+function projectView(cid, pid){
+  const c = findCompany(cid);
+  const p = c && c.projects.find(x=>x.id===pid);
+  if(!c || !p){ location.hash = c?("#/c/"+encodeURIComponent(cid)):"#/"; return ""; }
+  return '<header class="bar"><h1><a href="#/">&#128256; Switchboard</a></h1>'+
+    '<a class="btn sm ghost" href="#/c/'+encodeURIComponent(cid)+'">&larr; '+esc(c.name)+'</a></header>'+
+    '<div class="crumb"><a href="#/">Home</a> / <a href="#/c/'+encodeURIComponent(cid)+'">'+esc(c.name)+'</a> / '+esc(p.name)+'</div>'+
+    '<h1 style="font-size:28px;margin:0 0 6px">'+esc(p.name)+'</h1>'+
+    '<div class="row" style="margin-bottom:6px">'+serverChips(c.servers)+'</div>'+
+    '<div class="divider"></div>'+
+    ledgerSection(p.name, c, p);
+}
+
+function render(){
+  const app = document.getElementById("app");
+  if(!state.loaded){ app.innerHTML = '<div class="loading">Loading switchboard&#8230;</div>'; return; }
+  const hash = location.hash.replace(/^#/,"");
+  const parts = hash.split("/").filter(Boolean);
+  let html;
+  if(parts[0]==="c" && parts[1] && parts[2]==="p" && parts[3]) html = projectView(decodeURIComponent(parts[1]), decodeURIComponent(parts[3]));
+  else if(parts[0]==="c" && parts[1]) html = companyView(decodeURIComponent(parts[1]));
+  else html = homeView();
+  app.innerHTML = html;
+  wire();
+}
+
+function wire(){
+  document.querySelectorAll("[data-go]").forEach(el => el.addEventListener("click", () => {
+    const cid = el.getAttribute("data-go"), pid = el.getAttribute("data-proj");
+    location.hash = pid ? "#/c/"+encodeURIComponent(cid)+"/p/"+encodeURIComponent(pid) : "#/c/"+encodeURIComponent(cid);
+  }));
+  const acb = document.getElementById("addCompanyBtn");
+  if(acb) acb.addEventListener("click", openCompanyDialog);
+  const apb = document.getElementById("addProjectBtn");
+  if(apb) apb.addEventListener("click", openProjectDialog);
+}
+
+function toast(msg, isErr){
+  const t = document.getElementById("toast");
+  t.textContent = msg; t.className = "toast show"+(isErr?" err":"");
+  setTimeout(()=>{ t.className = "toast"+(isErr?" err":""); }, 2600);
+}
+
+document.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", () => document.getElementById(b.getAttribute("data-close")).close()));
+
+function openCompanyDialog(){
+  const dlg = document.getElementById("companyDialog");
+  document.getElementById("cName").value = "";
+  document.getElementById("cTier").value = "none";
+  document.getElementById("cErr").textContent = "";
+  dlg.showModal();
+  document.getElementById("cName").focus();
+}
+document.getElementById("companyForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const name = document.getElementById("cName").value.trim();
+  const tier = document.getElementById("cTier").value;
+  const errEl = document.getElementById("cErr");
+  if(!name){ errEl.textContent = "Name is required."; return; }
+  try{
+    const res = await fetch("/api/switchboard/company/add", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({name, tier})});
+    const data = await res.json();
+    if(!res.ok){ errEl.textContent = data.error || "Failed to add."; return; }
+    document.getElementById("companyDialog").close();
+    await loadAll();
+    toast("Added company: "+name);
+    location.hash = "#/c/"+encodeURIComponent(data.company_id);
+    render();
+  }catch(err){ errEl.textContent = String(err); }
+});
+
+let projectTargetCompany = null;
+function openProjectDialog(){
+  const hash = location.hash.replace(/^#/,"").split("/").filter(Boolean);
+  projectTargetCompany = (hash[0]==="c" && hash[1]) ? decodeURIComponent(hash[1]) : null;
+  if(!projectTargetCompany){ toast("Open a company first.", true); return; }
+  const dlg = document.getElementById("projectDialog");
+  document.getElementById("pName").value = "";
+  document.getElementById("pErr").textContent = "";
+  dlg.showModal();
+  document.getElementById("pName").focus();
+}
+document.getElementById("projectForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const name = document.getElementById("pName").value.trim();
+  const errEl = document.getElementById("pErr");
+  if(!name){ errEl.textContent = "Name is required."; return; }
+  if(!projectTargetCompany){ errEl.textContent = "No company selected."; return; }
+  try{
+    const res = await fetch("/api/switchboard/project/add", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({company_id:projectTargetCompany, name})});
+    const data = await res.json();
+    if(!res.ok){ errEl.textContent = data.error || "Failed to add."; return; }
+    document.getElementById("projectDialog").close();
+    await loadAll();
+    toast("Added project: "+name);
+    render();
+  }catch(err){ errEl.textContent = String(err); }
+});
+
+window.addEventListener("hashchange", render);
+loadAll().then(render).catch(err => {
+  document.getElementById("app").innerHTML = '<div class="loading">Failed to load: '+esc(err.message||err)+'</div>';
+});
+</script>
+</body>
+</html>"""
+
+
+def switchboard_page_html() -> str:
+    """Self-contained HTML viewer for Switchboard (replaces the Streamlit app).
+
+    Fully client-rendered: fetches /api/switchboard/companies and
+    /api/switchboard/task-ledger from this same origin, renders the
+    company/project drilldown, and adds companies/projects via the write
+    endpoints.
+    """
+    return SWITCHBOARD_VIEWER_HTML
+
+
 def switchboard_explain_page_html() -> str:
     payload = switchboard_task_ledger_payload()
     data = data_lines_payload()
@@ -6860,10 +7648,6 @@ def _switchboard_file_purpose(relative: str) -> str:
         return "Retired Switchboard implementation registry kept on disk until archive."
     if name == "tasks-completed.md":
         return "Local historical completed-task notes; lineage only."
-    if name == "app.py" and "/ui/" in relative:
-        return "Streamlit Switchboard UI: read-only Task Ledger surface."
-    if name == "config.toml":
-        return "Streamlit UI config."
     if name.endswith(".schema.json"):
         return "JSON schema contract: validates the shape of this Switchboard data/control object."
     if name.startswith("test_"):
@@ -7827,6 +8611,9 @@ class SuiteReadApiHandler(BaseHTTPRequestHandler):
             self._write_html(200, status_page_html())
             return
         if parsed.path == "/switchboard":
+            self._write_html(200, switchboard_page_html())
+            return
+        if parsed.path == "/switchboard/ledger":
             self._write_html(200, switchboard_explain_page_html())
             return
         if parsed.path == "/data":
@@ -7976,7 +8763,7 @@ def _node_meta(conn: sqlite3.Connection, row: dict[str, Any]) -> dict[str, Any]:
         "node_type": m.get("node_type", NODE_TYPE),
         "node_id": m.get("node_id", node_id_value()),
         "privacy_default": m.get("privacy_default", PRIVACY_DEFAULT),
-        "storage": m.get("storage", DEFAULT_STORAGE),
+        "storage": active_storage_info(),
         "generated_at": row.get("generated_at") or m.get("generated_at"),
     }
 
@@ -8085,14 +8872,30 @@ def _ai_chat_db_stats(conn: sqlite3.Connection | None = None) -> dict[str, int]:
         conn = db_connect()
         close_conn = True
     try:
-        item_ids = [str(row["item_id"]) for row in conn.execute("SELECT palimpsest_id AS item_id FROM palimpsest WHERE kind = 'agent_session'")]
-        provider_tokens = sum(_int_item_tag(conn, item_id, "token_count") for item_id in item_ids)
-        source_types = {value for item_id in item_ids if (value := _str_item_tag(conn, item_id, "source_type"))}
-        source_sessions = {value for item_id in item_ids if (value := _str_item_tag(conn, item_id, "thread_key"))}
+        rows = conn.execute("SELECT tags_json FROM palimpsest WHERE kind = 'agent_session'").fetchall()
+        provider_tokens = 0
+        token_receipts = 0
+        source_types = set()
+        source_sessions = set()
+        for row in rows:
+            tag_values: dict[str, str] = {}
+            tags = _json_payload(row["tags_json"], [])
+            if isinstance(tags, list):
+                for tag in tags:
+                    if isinstance(tag, dict):
+                        tag_values[str(tag.get("tag_key") or "")] = str(tag.get("tag_value") or "")
+            token_count = _int_string(tag_values.get("token_count"))
+            provider_tokens += token_count
+            if token_count:
+                token_receipts += 1
+            if tag_values.get("source_type"):
+                source_types.add(tag_values["source_type"])
+            if tag_values.get("thread_key"):
+                source_sessions.add(tag_values["thread_key"])
         return {
-            "rows": len(item_ids),
+            "rows": len(rows),
             "messages": 0,
-            "token_receipts": sum(1 for item_id in item_ids if _int_item_tag(conn, item_id, "token_count")),
+            "token_receipts": token_receipts,
             "provider_tokens": provider_tokens,
             "source_types": len(source_types),
             "source_sessions": len(source_sessions),

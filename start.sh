@@ -3,11 +3,11 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PYTHON="${PYTHON:-$ROOT/runtime/venv/bin/python}"
-SWITCHBOARD_PY="${SWITCHBOARD_PY:-$ROOT/runtime/venv/bin/python}"
 SERVICE_DIR="$ROOT/runtime/services"
 PID_DIR="${SUITE_PID_DIR:-$ROOT/runtime/pids}"
 LOG_DIR="${SUITE_LOG_DIR:-$ROOT/runtime/logs}"
-SERVICES=(read-api switchboard-ui palimpsest-ui portchecker)
+# Switchboard is now served by the read-api at /switchboard (plain HTML, no Streamlit).
+SERVICES=(read-api palimpsest-ui portchecker)
 
 cd "$ROOT"
 
@@ -26,7 +26,6 @@ PY
 }
 
 API_PORT="$(read_gate_value ports.read_api)"
-SWITCHBOARD_PORT="$(read_gate_value ports.switchboard_ui)"
 PALIMPSEST_PORT="$(read_gate_value ports.palimpsest_ui)"
 SUITE_VERSION="$(read_gate_value suite_version)"
 
@@ -46,18 +45,11 @@ require_runtimes() {
     printf 'Missing Python runtime: %s\n' "$PYTHON" >&2
     exit 1
   fi
-  for runtime in "$SWITCHBOARD_PY"; do
-    if [[ ! -x "$runtime" ]]; then
-      printf 'Missing executable runtime: %s\n' "$runtime" >&2
-      exit 1
-    fi
-  done
 }
 
 service_port() {
   case "$1" in
     read-api) printf '%s\n' "$API_PORT" ;;
-    switchboard-ui) printf '%s\n' "$SWITCHBOARD_PORT" ;;
     palimpsest-ui) printf '%s\n' "$PALIMPSEST_PORT" ;;
     portchecker) printf '%s\n' "-" ;;
     *) return 1 ;;
@@ -67,7 +59,6 @@ service_port() {
 service_url() {
   case "$1" in
     read-api) printf 'http://%s:%s/api/health\n' "$SERVICE_HOST" "$API_PORT" ;;
-    switchboard-ui) printf 'http://%s:%s\n' "$SERVICE_HOST" "$SWITCHBOARD_PORT" ;;
     palimpsest-ui) printf 'http://%s:%s\n' "$SERVICE_HOST" "$PALIMPSEST_PORT" ;;
     portchecker) printf '%s/runtime/portchecker.jsonl\n' "$ROOT" ;;
     *) return 1 ;;
@@ -92,9 +83,6 @@ pid_matches_service() {
   case "$service" in
     read-api)
       [[ "$cmd" == *"$SERVICE_DIR/suite_read_api.py"* && "$cmd" == *"--port $API_PORT"* ]]
-      ;;
-    switchboard-ui)
-      [[ "$cmd" == *"streamlit run $ROOT/switchboard/ui/app.py"* && "$cmd" == *"--server.port $SWITCHBOARD_PORT"* ]]
       ;;
     palimpsest-ui)
       [[ "$cmd" == *"$SERVICE_DIR/suite_palimpsest_fast_server.py"* && "$cmd" == *"--port $PALIMPSEST_PORT"* ]]
@@ -142,7 +130,7 @@ preflight_start() {
       exit 1
     fi
   done
-  for service in read-api switchboard-ui palimpsest-ui; do
+  for service in read-api palimpsest-ui; do
     port="$(service_port "$service")"
     listeners="$(listening_pids "$port")"
     [[ -n "$listeners" ]] || continue
@@ -164,9 +152,6 @@ start_service() {
   case "$service" in
     read-api)
       nohup "$PYTHON" "$SERVICE_DIR/suite_read_api.py" --host "$SERVICE_HOST" --port "$API_PORT" >>"$log" 2>&1 &
-      ;;
-    switchboard-ui)
-      nohup "$SWITCHBOARD_PY" -m streamlit run "$ROOT/switchboard/ui/app.py" --server.address "$SERVICE_HOST" --server.port "$SWITCHBOARD_PORT" --server.headless true >>"$log" 2>&1 &
       ;;
     palimpsest-ui)
       nohup "$PYTHON" "$SERVICE_DIR/suite_palimpsest_fast_server.py" --host "$SERVICE_HOST" --port "$PALIMPSEST_PORT" >>"$log" 2>&1 &
@@ -207,7 +192,6 @@ wait_for_service() {
 
 wait_for_all() {
   wait_for_service read-api
-  wait_for_service switchboard-ui
   wait_for_service palimpsest-ui
   wait_for_service portchecker
 }
@@ -217,24 +201,23 @@ start_tailscale_serve() {
   [[ -n "$TAILSCALE_HOST" ]] || return 0
   command -v tailscale >/dev/null 2>&1 || return 0
   tailscale serve --bg --tcp="$API_PORT" "127.0.0.1:$API_PORT" >/dev/null
-  tailscale serve --bg --tcp="$SWITCHBOARD_PORT" "127.0.0.1:$SWITCHBOARD_PORT" >/dev/null
   tailscale serve --bg --tcp="$PALIMPSEST_PORT" "127.0.0.1:$PALIMPSEST_PORT" >/dev/null
 }
 
 cmd_start() {
   preflight_start
   start_service read-api
-  start_service switchboard-ui
   start_service palimpsest-ui
   start_service portchecker
   wait_for_all
   start_tailscale_serve
   printf 'Suite v%s started under nohup/background.\n' "$SUITE_VERSION"
   cmd_status
+  printf '  switchboard:    http://%s:%s/switchboard\n' "$SERVICE_HOST" "$API_PORT"
   if [[ -n "$TAILSCALE_HOST" ]]; then
     printf '\nTailnet URLs:\n'
     printf '  read-api:       http://%s:%s/api/health\n' "$TAILSCALE_HOST" "$API_PORT"
-    printf '  switchboard-ui: http://%s:%s\n' "$TAILSCALE_HOST" "$SWITCHBOARD_PORT"
+    printf '  switchboard:    http://%s:%s/switchboard\n' "$TAILSCALE_HOST" "$API_PORT"
     printf '  palimpsest-ui:  http://%s:%s\n' "$TAILSCALE_HOST" "$PALIMPSEST_PORT"
   fi
 }
@@ -274,7 +257,6 @@ stop_service() {
 cmd_stop() {
   mkdir -p "$PID_DIR"
   stop_service read-api
-  stop_service switchboard-ui
   stop_service palimpsest-ui
   stop_service portchecker
 }
@@ -308,7 +290,6 @@ status_row() {
 cmd_status() {
   printf '%-15s %-15s %-6s %-8s %-7s %-10s %s\n' service host port pid alive listening url
   status_row read-api
-  status_row switchboard-ui
   status_row palimpsest-ui
   status_row portchecker
 }
@@ -326,8 +307,8 @@ cmd_logs() {
 
 cmd_tail() {
   mkdir -p "$LOG_DIR"
-  touch "$(log_file read-api)" "$(log_file switchboard-ui)" "$(log_file palimpsest-ui)" "$(log_file portchecker)"
-  tail -F "$(log_file read-api)" "$(log_file switchboard-ui)" "$(log_file palimpsest-ui)" "$(log_file portchecker)"
+  touch "$(log_file read-api)" "$(log_file palimpsest-ui)" "$(log_file portchecker)"
+  tail -F "$(log_file read-api)" "$(log_file palimpsest-ui)" "$(log_file portchecker)"
 }
 
 foreground() {
@@ -343,15 +324,13 @@ foreground() {
   trap cleanup EXIT INT TERM
   "$PYTHON" "$SERVICE_DIR/suite_read_api.py" --host "$SERVICE_HOST" --port "$API_PORT" &
   pids+=("$!")
-  "$SWITCHBOARD_PY" -m streamlit run "$ROOT/switchboard/ui/app.py" --server.address "$SERVICE_HOST" --server.port "$SWITCHBOARD_PORT" --server.headless true &
-  pids+=("$!")
   "$PYTHON" "$SERVICE_DIR/suite_palimpsest_fast_server.py" --host "$SERVICE_HOST" --port "$PALIMPSEST_PORT" &
   pids+=("$!")
   "$PYTHON" "$SERVICE_DIR/suite_portchecker.py" --host "$SERVICE_HOST" --interval 15 --timeout 30 --output "$ROOT/runtime/portchecker.jsonl" &
   pids+=("$!")
   printf 'Suite v%s foreground services requested:\n' "$SUITE_VERSION"
   printf '  read-api:       %s\n' "$(service_url read-api)"
-  printf '  switchboard-ui: %s\n' "$(service_url switchboard-ui)"
+  printf '  switchboard:    http://%s:%s/switchboard\n' "$SERVICE_HOST" "$API_PORT"
   printf '  palimpsest-ui:  %s\n' "$(service_url palimpsest-ui)"
   printf '  portchecker:    %s\n' "$(service_url portchecker)"
   wait
