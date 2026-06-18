@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import re
 import time
+import hashlib
 from pathlib import Path
 from typing import Any
 from urllib.request import urlopen
@@ -191,6 +192,35 @@ class TwitCollector:
             "error": error_message,
         }
 
+    def backfill_post_screenshots(self, screenshots_dir: Path, max_posts: int = 100) -> dict[str, Any]:
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError as error:
+            raise RuntimeError("Playwright is not installed. Run: pip install -e . && playwright install chromium") from error
+
+        screenshots_dir.mkdir(parents=True, exist_ok=True)
+        self.db.init()
+        rows = self.db.posts_missing_screenshots(limit=max_posts)
+        saved = 0
+        failed = 0
+        errors: list[dict[str, str]] = []
+        with sync_playwright() as pw:
+            browser = pw.chromium.connect_over_cdp(self.cdp_url)
+            context = browser.contexts[0]
+            page = context.new_page()
+            try:
+                for row in rows:
+                    try:
+                        image = self._capture_post_screenshot(page, str(row["post_url"]), screenshots_dir)
+                        self.db.add_post_screenshot(int(row["id"]), str(row["post_url"]), image)
+                        saved += 1
+                    except Exception as error:
+                        failed += 1
+                        errors.append({"post_url": str(row["post_url"]), "error": str(error)})
+            finally:
+                page.close()
+        return {"requested": len(rows), "saved": saved, "failed": failed, "errors": errors[:10], "screenshots_dir": str(screenshots_dir)}
+
     def _resolve_cutoff(self, explicit_cutoff: str | None = None) -> Any:
         if explicit_cutoff:
             return parse_iso(explicit_cutoff)
@@ -264,6 +294,48 @@ class TwitCollector:
             page.close()
         return saved
 
+    def _capture_post_screenshot(self, page: Any, post_url: str, screenshots_dir: Path) -> dict[str, Any]:
+        target = canonical_status_url(post_url)
+        page.goto(target, wait_until="domcontentloaded", timeout=60_000)
+        self._soft_wait_for_articles(page)
+        article = self._matching_article(page, target)
+        status = target.rstrip("/").rsplit("/", 1)[-1]
+        png_path = screenshots_dir / f"{status}.png"
+        webp_path = screenshots_dir / f"{status}.webp"
+        article.screenshot(path=str(png_path))
+        image_path = _compress_screenshot(png_path, webp_path)
+        data = image_path.read_bytes()
+        width = height = 0
+        try:
+            from PIL import Image
+
+            with Image.open(image_path) as image:
+                width, height = image.size
+        except Exception:
+            pass
+        return {
+            "image_path": str(image_path),
+            "image_width": width,
+            "image_height": height,
+            "image_bytes": len(data),
+            "image_sha256": hashlib.sha256(data).hexdigest(),
+            "captured_at": utc_now(),
+        }
+
+    def _matching_article(self, page: Any, target_url: str) -> Any:
+        articles = page.locator("article")
+        for index in range(articles.count()):
+            article = articles.nth(index)
+            links = article.locator('a[href*="/status/"]')
+            for link_index in range(links.count()):
+                href = links.nth(link_index).get_attribute("href")
+                if not href:
+                    continue
+                url = canonical_status_url("https://x.com" + href if href.startswith("/") else href)
+                if url == target_url:
+                    return article
+        return articles.first
+
     def _extract_articles(self, page: Any, source: str) -> list[dict[str, Any]]:
         articles = page.locator("article")
         records: list[dict[str, Any]] = []
@@ -328,3 +400,16 @@ class TwitCollector:
             page.locator("article").first.wait_for(timeout=15_000)
         except Exception:
             pass
+
+
+def _compress_screenshot(png_path: Path, webp_path: Path) -> Path:
+    try:
+        from PIL import Image
+
+        with Image.open(png_path) as image:
+            image.thumbnail((1100, 2200))
+            image.save(webp_path, "WEBP", quality=82, method=6)
+        png_path.unlink(missing_ok=True)
+        return webp_path
+    except Exception:
+        return png_path

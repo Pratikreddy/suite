@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import sqlite3
 
+import suite_db
+
 
 # ============================ WRITE-POLICY GATE ============================
 # The `palimpsest` spine table is MATERIALIZATION-ONLY. It is never written by
@@ -49,6 +51,12 @@ PALIMPSEST_KIND_CONFIG = {
         "subcategory": "ai_chat",
         "feature_key": "ai_chat_ingest",
         "tool_key": "assistant_usage_index",
+    },
+    "communication": {
+        "category": "personal_data",
+        "subcategory": "communications",
+        "feature_key": "communications",
+        "tool_key": "matrix_element",
     },
     "agentops_note": {
         "category": "agent_ops",
@@ -149,6 +157,11 @@ PALIMPSEST_TABLE = {
         "body_text TEXT NOT NULL DEFAULT ''",
         "body_preview TEXT NOT NULL DEFAULT ''",
         "search_text TEXT NOT NULL DEFAULT ''",
+        "full_text TEXT NOT NULL DEFAULT ''",
+        "thread_text TEXT NOT NULL DEFAULT ''",
+        "full_text_source TEXT NOT NULL DEFAULT ''",
+        "full_text_chars INTEGER NOT NULL DEFAULT 0",
+        "full_text_hash TEXT NOT NULL DEFAULT ''",
         "text_policy TEXT NOT NULL DEFAULT 'private_summary'",
         "language TEXT NOT NULL DEFAULT 'en'",
         "word_count INTEGER NOT NULL DEFAULT 0",
@@ -159,6 +172,9 @@ PALIMPSEST_TABLE = {
         "exports_json TEXT NOT NULL DEFAULT '[]'",
         "checks_json TEXT NOT NULL DEFAULT '[]'",
         "metadata_json TEXT NOT NULL DEFAULT '{}'",
+        # Annotation layer (#9): filled by the annotator, never overwritten by source rebuilds.
+        "annotation_json TEXT NOT NULL DEFAULT '{}'",
+        "label TEXT NOT NULL DEFAULT ''",
         "created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP",
         "updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP",
         "CHECK (kind <> '')",
@@ -183,6 +199,7 @@ CHILD_TABLE_NAMES = (
     "maps",
     "charts",
     "aichats",
+    "communications",
     "articles",
     "youtube",
     "notes",
@@ -200,6 +217,7 @@ CHILD_TABLE_ID_COLUMNS = {
     "maps": "map_id",
     "charts": "chart_id",
     "aichats": "aichat_id",
+    "communications": "communication_id",
     "articles": "article_id",
     "youtube": "youtube_id",
     "notes": "note_id",
@@ -214,6 +232,16 @@ CHILD_TABLE_ID_COLUMNS = {
 # satellite can carry readable, domain-specific fields (not just the generic set).
 # `(column_def, metadata_json_key)` — the key is read from palimpsest.metadata_json.
 CHILD_TABLE_EXTRA_COLUMNS = {
+    "x": [
+        ("post_text TEXT NOT NULL DEFAULT ''", "post_text"),
+        ("comments_text TEXT NOT NULL DEFAULT ''", "comments_text"),
+    ],
+    "meetings": [
+        ("transcript_text TEXT NOT NULL DEFAULT ''", "transcript_text"),
+    ],
+    "aichats": [
+        ("conversation_text TEXT NOT NULL DEFAULT ''", "conversation_text"),
+    ],
     "notes": [
         ("image_path TEXT NOT NULL DEFAULT ''", "image_path"),
         ("image_sha256 TEXT NOT NULL DEFAULT ''", "image_sha256"),
@@ -236,6 +264,18 @@ CHILD_TABLE_EXTRA_COLUMNS = {
         ("original_size_bytes INTEGER NOT NULL DEFAULT 0", "original_size_bytes"),
         ("stored_size_bytes INTEGER NOT NULL DEFAULT 0", "stored_size_bytes"),
         ("compressed INTEGER NOT NULL DEFAULT 0", "compressed"),
+    ],
+    "communications": [
+        ("conversation_id TEXT NOT NULL DEFAULT ''", "conversation_id"),
+        ("room_id TEXT NOT NULL DEFAULT ''", "room_id"),
+        ("event_id TEXT NOT NULL DEFAULT ''", "event_id"),
+        ("sender TEXT NOT NULL DEFAULT ''", "sender"),
+        ("message_type TEXT NOT NULL DEFAULT ''", "message_type"),
+        ("body_format TEXT NOT NULL DEFAULT ''", "body_format"),
+        ("media_count INTEGER NOT NULL DEFAULT 0", "media_count"),
+        ("has_media INTEGER NOT NULL DEFAULT 0", "has_media"),
+        ("transcription_status TEXT NOT NULL DEFAULT 'not_applicable'", "transcription_status"),
+        ("voice_note_status TEXT NOT NULL DEFAULT 'not_applicable'", "voice_note_status"),
     ],
 }
 
@@ -260,6 +300,9 @@ def child_table_columns(table_name: str) -> list[str]:
         "captured_at TEXT NOT NULL DEFAULT ''",
         "privacy_level TEXT NOT NULL DEFAULT 'private'",
         "metadata_json TEXT NOT NULL DEFAULT '{}'",
+        # Annotation layer (#9): filled by the annotator, never overwritten by source rebuilds.
+        "annotation_json TEXT NOT NULL DEFAULT '{}'",
+        "label TEXT NOT NULL DEFAULT ''",
         "created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP",
         "updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP",
     ]
@@ -314,8 +357,8 @@ PALIMPSEST_COMPAT_VIEWS = {
             json_extract(link.value, '$.link_kind') AS link_kind,
             COALESCE(json_extract(link.value, '$.label'), '') AS label,
             COALESCE(json_extract(link.value, '$.target'), '') AS target,
-            COALESCE(json_extract(link.value, '$.is_openable'), 0) AS is_openable,
-            COALESCE(json_extract(link.value, '$.is_private'), 1) AS is_private,
+            COALESCE(CAST(json_extract(link.value, '$.is_openable') AS INTEGER), 0) AS is_openable,
+            COALESCE(CAST(json_extract(link.value, '$.is_private') AS INTEGER), 1) AS is_private,
             COALESCE(json_extract(link.value, '$.created_at'), p.updated_at) AS created_at
         FROM palimpsest p, json_each(p.links_json) AS link
     """,
@@ -441,6 +484,15 @@ PALIMPSEST_READABLE_VIEWS = {
         FROM media m
         ORDER BY m.captured_at DESC
     """,
+    "v_communications_readable": """
+        CREATE VIEW IF NOT EXISTS v_communications_readable AS
+        SELECT c.communication_id, c.title, c.sender, c.message_type,
+               c.happened_at AS sent_at, c.captured_at,
+               c.media_count, c.transcription_status, c.voice_note_status,
+               c.room_id, c.event_id, c.source_record_id, c.palimpsest_id
+        FROM communications c
+        ORDER BY c.happened_at DESC, c.captured_at DESC
+    """,
 }
 
 
@@ -448,7 +500,7 @@ PALIMPSEST_READABLE_VIEWS = {
 # survive the connection — unlike the compat views, which are connection-local TEMP).
 PALIMPSEST_DBEAVER_VIEWS = {
     name: PALIMPSEST_READABLE_VIEWS[name]
-    for name in ("v_palimpsest_join_map", "v_notes_readable", "v_media_readable")
+    for name in ("v_palimpsest_join_map", "v_notes_readable", "v_media_readable", "v_communications_readable")
 }
 PALIMPSEST_VIEW_NAMES = tuple(PALIMPSEST_COMPAT_VIEWS) + tuple(PALIMPSEST_READABLE_VIEWS)
 OLD_CANONICAL_TABLE_NAMES = (
@@ -523,15 +575,22 @@ def create_palimpsest_schema(conn: sqlite3.Connection, *, reset: bool = False) -
         conn.execute(f'CREATE TABLE IF NOT EXISTS "{child_name}"(\n            {child_columns}\n        )')
     for _, sql in CHILD_TABLE_INDEXES:
         conn.execute(sql)
+    pg = suite_db.is_postgres()
     for sql in PALIMPSEST_COMPAT_VIEWS.values():
+        # json_each/json_extract are translated to PG equivalents by the suite_db adapter.
         conn.execute(sql.replace("CREATE VIEW", "CREATE TEMP VIEW", 1))
-    # Persistent readable views for DBeaver (survive the connection). Best-effort:
-    # if DBeaver holds a write lock right now, skip — they get recreated next rebuild
-    # and must never crash the materialization.
+    # Persistent readable views for DBeaver (survive the connection). Best-effort on
+    # SQLite. On Postgres these are SKIPPED entirely: a failed CREATE inside a
+    # transaction aborts the whole transaction (poisoning later statements), and the
+    # app's queries don't need them. On Postgres, open the raw tables in a GUI — the
+    # *_json columns are plain text JSON, readable as-is. (Flattened PG views are a
+    # possible future enhancement using savepoints.)
+    if pg:
+        return
     for sql in PALIMPSEST_DBEAVER_VIEWS.values():
         try:
             conn.execute(sql)
-        except sqlite3.OperationalError:
+        except Exception:
             pass
 
 

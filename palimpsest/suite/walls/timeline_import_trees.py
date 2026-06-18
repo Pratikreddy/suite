@@ -61,7 +61,6 @@ SWITCHBOARD_ROOT = next(
 )
 AGENT_OPS_CANONICAL_LOG_CANDIDATES = (
     REPO_ROOT / "agent-ops" / "canonical-edits" / "suite-edit-log.jsonl",
-    Path("/Users/p/Desktop/agent-ops/canonical-edits/suite-edit-log.jsonl"),
 )
 AGENT_OPS_CANONICAL_LOG = next(
     (path for path in AGENT_OPS_CANONICAL_LOG_CANDIDATES if path.exists()),

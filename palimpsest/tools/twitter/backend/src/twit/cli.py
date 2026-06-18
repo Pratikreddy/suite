@@ -6,7 +6,6 @@ import sys
 import time
 from pathlib import Path
 
-from .api import create_app
 from .browser import close_browser, open_browser
 from .config import TwitConfig, resolve_path
 from .db import TwitDB
@@ -75,7 +74,13 @@ def build_parser() -> argparse.ArgumentParser:
     fresh.add_argument("--max-replies-per-post", type=int, default=10)
     fresh.add_argument("--cutoff-timestamp")
     fresh.add_argument("--no-export", action="store_true", help="Skip Palimpsest export after collection.")
+    fresh.add_argument("--skip-screenshots", action="store_true", help="Skip cropped screenshot capture after collection.")
     fresh.add_argument("--keep-browser-open", action="store_true", help="Leave dedicated CDP Chrome open after collection.")
+    screenshots = collect_sub.add_parser("screenshots", help="Backfill cropped tweet screenshots for existing posts.")
+    screenshots.add_argument("--cdp-url", default=defaults.cdp_url)
+    screenshots.add_argument("--profile-url", default=defaults.profile_url)
+    screenshots.add_argument("--max-posts", type=int, default=100)
+    screenshots.add_argument("--screenshots-dir", default=str(defaults.screenshots_dir))
 
     status = sub.add_parser("status", help="Show current run and database status.")
     status.add_argument("--json", action="store_true")
@@ -191,6 +196,15 @@ def main(argv: list[str] | None = None) -> int:
                 max_replies_per_post=args.max_replies_per_post,
                 cutoff_timestamp=args.cutoff_timestamp,
             ) | result
+            new_posts = int(result.get("posts_saved") or 0)
+            if args.collect_command == "fresh" and not args.skip_screenshots and result.get("status") == "completed" and new_posts:
+                try:
+                    result["screenshots"] = collector.backfill_post_screenshots(
+                        screenshots_dir=config.screenshots_dir,
+                        max_posts=new_posts,
+                    )
+                except Exception as error:
+                    result["screenshots"] = {"status": "failed", "error": str(error)}
             report_extra = {"command": "collect incremental"}
             if args.collect_command == "fresh":
                 report_extra["command"] = "collect fresh"
@@ -211,6 +225,16 @@ def main(argv: list[str] | None = None) -> int:
                 result["browser_close"] = close_browser(config)
         print_json(result)
         return 0 if result.get("status") == "completed" else 1
+
+    if args.command == "collect" and args.collect_command == "screenshots":
+        ensure_runtime_dirs(config)
+        collector = TwitCollector(db, cdp_url=args.cdp_url, profile_url=args.profile_url)
+        result = collector.backfill_post_screenshots(
+            screenshots_dir=Path(args.screenshots_dir),
+            max_posts=args.max_posts,
+        )
+        print_json(result)
+        return 0 if result.get("failed") == 0 else 1
 
     if args.command == "status":
         db.init()
@@ -272,6 +296,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "api":
         import uvicorn
+        from .api import create_app
 
         uvicorn.run(create_app(db.path), host=args.host, port=args.port)
         return 0

@@ -53,6 +53,7 @@
     .row-title{font-weight:720;overflow-wrap:anywhere}.row-meta{font-size:12px;color:var(--muted);display:flex;gap:8px;flex-wrap:wrap}
     .split{display:grid;grid-template-columns:280px minmax(0,1fr);gap:14px;align-items:start}.split [data-tool]{height:42px}.split>.list{align-self:start;position:sticky;top:0}
     .scroll{max-height:62vh;overflow:auto}.reader{white-space:pre-wrap;font:12px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+    .spk{display:block;padding:2px 0}.spk b{font-weight:700}.spk1 b{color:#60a5fa}.spk2 b{color:#34d399}.spk3 b{color:#fbbf24}
     video{width:100%;aspect-ratio:16/10;background:#020403;display:block}audio{width:100%}
     .tabs{display:flex;gap:6px;padding:10px;border-bottom:1px solid var(--line);background:var(--panel2)}
     .path{font-size:11px;color:var(--muted);overflow-wrap:anywhere}.empty{border:1px dashed var(--line);border-radius:8px;min-height:160px;display:grid;place-items:center;color:var(--muted)}
@@ -102,7 +103,7 @@
 </div>
 
 <script>
-const API = location.port === "8790" ? location.origin : "http://127.0.0.1:8790";
+const API = location.port === "8790" ? location.origin : `${location.protocol}//${location.hostname}:8790`;
 const st = {page:"today", todayView:"wiki", grain:"Day", focusDate:"", tool:"aichat", drill:null, activities:[], activitiesLoaded:false, streams:[], refs:[], sourceInventory:[], actions:[], health:null, selectedMeeting:"", detail:null, reader:"transcript", newspaper:null, article:null};
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
@@ -464,8 +465,17 @@ function renderToolNotes(){
 }
 function renderToolAgentOps(){$("toolBody").innerHTML=`<div class="card card-pad"><h2>🛠️ Agent Ops Sync <span class="pill yellow">not built</span></h2><p class="muted">Agent Ops is a reserved tool slot. This mirrors the Streamlit placeholder.</p><button disabled>Sync Agent Ops</button></div>`}
 function renderToolMeeting(){
-  const meetings=st.activities.filter(a=>a.stream==="meeting" && (!st.drill || st.drill.stream!=="meeting" || String(a.date||"").slice(0,4)===st.drill.year)).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
-  $("toolBody").innerHTML=`<div class="layout"><div class="card"><div class="card-head"><strong>🎬 Meeting Extractor</strong><span>${meetings.length} extracted</span></div><div class="card-pad"><p class="muted">Screen-recorded meetings, turned into audio, transcript and screenshots.</p>${drillNotice("meeting")}<div class="grid2"><div class="metric"><b>${meetings.length}</b><span>Extracted meetings</span></div><div class="metric"><b>Desktop</b><span>Scan newest screen recording</span></div></div><div style="margin-top:12px" class="seg"><button id="scanDesktop" class="primary">Scan Desktop</button><input id="meetingPath" placeholder="/Users/p/Desktop/recording.mov" style="min-width:280px;flex:1"><button id="startMeeting">Start from path</button></div><div class="list scroll" style="margin-top:12px">${meetings.map(m=>`<button class="row ${m.source_record_id===st.selectedMeeting?"active":""}" data-mid="${esc(m.source_record_id)}"><div class="row-title">${esc(m.title)}</div><div class="row-meta">${esc(humanDate(m.date))} · ${esc(m.detail)} · ${esc(m.status)}</div></button>`).join("")}</div></div></div><div id="meetingDetail">${meetingEmpty()}</div></div>${actionHistory("meeting")}`;
+  const all=st.activities.filter(a=>a.stream==="meeting" && (!st.drill || st.drill.stream!=="meeting" || String(a.date||"").slice(0,4)===st.drill.year));
+  // One physical recording shows up twice: the extracted meeting + a "raw archive/deletion"
+  // ledger sibling. Fold the raw status into a badge on its meeting, matched by timestamp digits.
+  const isRaw=t=>/\braw\s+(archive|deletion)\b/i.test(t||"");
+  const dk=t=>((t||"").match(/\d/g)||[]).join("").slice(-14);
+  const rawByKey={};
+  all.filter(a=>isRaw(a.title)).forEach(a=>{const k=dk(a.title); if(k) rawByKey[k]=/deletion/i.test(a.title)?"raw deleted":"raw archived";});
+  const meetings=all.filter(a=>!isRaw(a.title)).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  const orphanRaw=all.filter(a=>isRaw(a.title) && !meetings.some(m=>dk(m.title)===dk(a.title))).length;
+  const badge=m=>{const s=rawByKey[dk(m.title)]; if(!s)return ""; const col=s==="raw deleted"?"#22c55e":"#eab308"; return `<span style="display:inline-block;border:1px solid ${col}66;color:${col};border-radius:999px;padding:1px 7px;font-size:11px;vertical-align:middle">${s}</span>`;};
+  $("toolBody").innerHTML=`<div class="layout"><div class="card"><div class="card-head"><strong>🎬 Meeting Extractor</strong><span>${meetings.length} meetings</span></div><div class="card-pad"><p class="muted">Screen-recorded meetings, turned into audio, transcript and screenshots.</p>${drillNotice("meeting")}<div class="grid2"><div class="metric"><b>${meetings.length}</b><span>Extracted meetings</span></div><div class="metric"><b>Desktop</b><span>Scan newest screen recording</span></div></div><div style="margin-top:12px" class="seg"><button id="scanDesktop" class="primary">Scan Desktop</button><input id="meetingPath" placeholder="/Users/p/Desktop/recording.mov" style="min-width:280px;flex:1"><button id="startMeeting">Start from path</button></div><div class="list scroll" style="margin-top:12px">${meetings.map(m=>`<button class="row ${m.source_record_id===st.selectedMeeting?"active":""}" data-mid="${esc(m.source_record_id)}"><div class="row-title">${esc(m.title)} ${badge(m)}</div><div class="row-meta">${esc(humanDate(m.date))} · ${esc(m.detail)}</div></button>`).join("")}</div>${orphanRaw?`<div class="muted" style="margin-top:8px;font-size:12px">+ ${orphanRaw} raw-ledger entr${orphanRaw===1?"y":"ies"} with no matching meeting</div>`:""}</div></div><div id="meetingDetail">${meetingEmpty()}</div></div>${actionHistory("meeting")}`;
   document.querySelectorAll("[data-mid]").forEach(b=>b.onclick=()=>selectMeeting(b.dataset.mid));
   $("scanDesktop").onclick=()=>post("/api/palimpsest/actions/meeting/scan-desktop",{}).then(loadActions).then(renderToolMeeting);
   $("startMeeting").onclick=()=>post("/api/palimpsest/actions/meeting/start",{path:$("meetingPath").value}).then(loadActions).then(renderToolMeeting);
@@ -475,10 +485,19 @@ function meetingEmpty(){return `<div class="card card-pad"><div class="empty">Se
 async function selectMeeting(id){
   st.selectedMeeting=id; st.detail=await json(`/api/palimpsest/meeting/${encodeURIComponent(id)}`);
   const d=st.detail, a=d.artifacts||{}, s=d.artifact_summary||{};
-  $("meetingDetail").innerHTML=`<div class="card"><video controls preload="metadata" src="${a.compressed_proxy?media(a.compressed_proxy):""}"></video><div class="card-pad grid4"><div class="metric"><b>${dur(s.duration_sec)}</b><span>Duration</span></div><div class="metric"><b>${bytes(s.compressed_proxy_size_bytes)}</b><span>Video</span></div><div class="metric"><b>${s.selected_screenshots??"-"}</b><span>Screenshots</span></div><div class="metric"><b>${Number(s.transcript_chars||0).toLocaleString()}</b><span>Transcript chars</span></div></div></div><div class="card" style="margin-top:10px"><div class="tabs"><button data-reader="transcript" class="${st.reader==="transcript"?"active":""}">Transcript</button><button data-reader="breakdown" class="${st.reader==="breakdown"?"active":""}">Breakdown</button></div><div id="reader" class="card-pad reader scroll">${esc(st.reader==="breakdown"?d.breakdown:d.transcript)}</div></div><div class="card card-pad" style="margin-top:10px"><strong>Parallel Context</strong><div class="list" style="margin-top:8px">${(d.parallel_context||[]).map(ctx=>`<div class="row"><div class="row-title">${esc(ctx.label||ctx.id)}</div>${ctx.converted_mp4?`<audio controls preload="metadata" src="${media(ctx.converted_mp4)}"></audio>`:""}<div class="row-meta">${esc(ctx.relationship)} · ${dur(ctx.ffprobe?.duration_sec)} · ${bytes(ctx.ffprobe?.size_bytes)}</div><button data-memo="${esc(ctx.whisper?.transcript_text||"")}">Show Memo Transcript</button></div>`).join("")||`<span class="muted">No attached context.</span>`}</div></div><div class="card card-pad" style="margin-top:10px"><strong>Artifacts</strong><div class="list" style="margin-top:8px">${(d.output_targets||[]).map(t=>`<div class="row"><div class="row-title">${esc(t.label)} <span class="${t.exists?"green":"yellow"}">${t.exists?"ready":"missing"}</span></div><div class="path">${esc(t.path)}</div><button data-open="${esc(t.path)}">Open</button></div>`).join("")}</div></div>`;
+  $("meetingDetail").innerHTML=`<div class="card"><video controls preload="metadata" src="${a.compressed_proxy?media(a.compressed_proxy):""}"></video><div class="card-pad grid4"><div class="metric"><b>${dur(s.duration_sec)}</b><span>Duration</span></div><div class="metric"><b>${bytes(s.compressed_proxy_size_bytes)}</b><span>Video</span></div><div class="metric"><b>${s.selected_screenshots??"-"}</b><span>Screenshots</span></div><div class="metric"><b>${Number(s.transcript_chars||0).toLocaleString()}</b><span>Transcript chars</span></div></div></div><div class="card" style="margin-top:10px"><div class="tabs"><button data-reader="transcript" class="${st.reader==="transcript"?"active":""}">Transcript</button><button data-reader="breakdown" class="${st.reader==="breakdown"?"active":""}">Breakdown</button></div><div id="reader" class="card-pad reader scroll">${st.reader==="breakdown"?esc(d.breakdown):speakerTranscript(d.transcript)}</div></div><div class="card card-pad" style="margin-top:10px"><strong>Parallel Context</strong><div class="list" style="margin-top:8px">${(d.parallel_context||[]).map(ctx=>`<div class="row"><div class="row-title">${esc(ctx.label||ctx.id)}</div>${ctx.converted_mp4?`<audio controls preload="metadata" src="${media(ctx.converted_mp4)}"></audio>`:""}<div class="row-meta">${esc(ctx.relationship)} · ${dur(ctx.ffprobe?.duration_sec)} · ${bytes(ctx.ffprobe?.size_bytes)}</div><button data-memo="${esc(ctx.whisper?.transcript_text||"")}">Show Memo Transcript</button></div>`).join("")||`<span class="muted">No attached context.</span>`}</div></div><div class="card card-pad" style="margin-top:10px"><strong>Artifacts</strong><div class="list" style="margin-top:8px">${(d.output_targets||[]).map(t=>`<div class="row"><div class="row-title">${esc(t.label)} <span class="${t.exists?"green":"yellow"}">${t.exists?"ready":"missing"}</span></div><div class="path">${esc(t.path)}</div><button data-open="${esc(t.path)}">Open</button></div>`).join("")}</div></div>`;
   document.querySelectorAll("[data-reader]").forEach(b=>b.onclick=()=>{st.reader=b.dataset.reader;selectMeeting(st.selectedMeeting)});
   document.querySelectorAll("[data-memo]").forEach(b=>b.onclick=async()=>{const r=await fetch(media(b.dataset.memo)); $("reader").textContent=await r.text();});
   document.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>openTarget(b.dataset.open));
+}
+
+function speakerTranscript(text){
+  return String(text||"").split(/\n/).map(line=>{
+    const m=line.match(/^(\[[^\]]+\]\s+)(Speaker\s+(\d+):)(.*)$/);
+    if(!m) return esc(line);
+    const n=Number(m[3]||0);
+    return `<span class="spk spk${Math.min(Math.max(n,1),3)}">${esc(m[1])}<b>${esc(m[2])}</b>${esc(m[4])}</span>`;
+  }).join("\n");
 }
 
 function drillNotice(stream){

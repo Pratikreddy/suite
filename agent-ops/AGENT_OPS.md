@@ -31534,3 +31534,71 @@ You are continuing Zapp Docgenerator work. First read Agent Ops section `2026-06
 - Now duration fixture returned 200 PDF.
 - All checked outputs were valid 3-page PDFs; page-1 renders were saved under the evidence folder.
 - Manager changelog updated at /Users/p/Desktop/work/zapp/docgenerator/reports/CHANGELOG-DOCGEN-2026-06-15.md.
+
+## 2026-06-18T11:32:00+05:30 | Codex OpenRouter non-OpenAI non-Claude profile
+
+Timestamp: `2026-06-18T11:32:00+05:30`
+Record id: `agent-ops-codex-openrouter-non-openai-claude-profile-20260618-1132ist`
+Status: `active`
+Owner: `Codex manager`
+Source: `CEO chat + local Codex config evidence + OpenRouter models API`
+
+### Pratik's Words / Source Language
+
+```text
+store these notes in agent ops and configure a open router api key for me and idk what model to configure yet but since my provider basically allows all lets configure all except open ai and claude models because i already have all of that in the claude code and codex
+```
+
+### Manager Read Back
+
+Pratik wants the Codex advanced configuration notes preserved in Agent Ops and wants a Codex OpenRouter path available without duplicating OpenAI or Claude/Anthropic model routes already covered by Codex and Claude Code. The default Codex setup must stay on the normal OpenAI-backed model unless the `openrouter` profile is selected.
+
+### Structured Fields
+
+```toml
+[record]
+record_id = "agent-ops-codex-openrouter-non-openai-claude-profile-20260618-1132ist"
+timestamp = "2026-06-18T11:32:00+05:30"
+system = "agent_ops"
+task = "Codex OpenRouter non-OpenAI non-Claude profile"
+owner = "Codex manager"
+status = "active"
+raw_source_preserved = true
+
+[scope]
+touch = ["/Users/p/.codex/config.toml", "/Users/p/.codex/openrouter.config.toml", "/Users/p/.codex/model-catalogs/openrouter-non-openai-claude.json", "/Users/p/Desktop/suite/agent-ops/AGENT_OPS.md"]
+do_not_touch = ["OpenAI default Codex provider", "Claude Code credentials", "OpenAI/Anthropic model routes in the OpenRouter catalog", "API key values in Agent Ops"]
+
+[evidence]
+proven = ["OpenRouter provider config points at https://openrouter.ai/api/v1 with wire_api responses", "OpenRouter profile uses model openrouter/auto", "Generated catalog retained 255 text-output routes", "Generated catalog excluded 64 openai routes and 20 anthropic routes from the live OpenRouter catalog", "Codex debug models accepted the custom catalog", "Catalog validation found has_openai=false and has_anthropic=false"]
+unproven = ["Actual OpenRouter API authentication, because no OPENROUTER_API_KEY was present in the shell or checked startup files"]
+artifact_paths = ["/Users/p/.codex/config.toml", "/Users/p/.codex/openrouter.config.toml", "/Users/p/.codex/model-catalogs/openrouter-non-openai-claude.json"]
+
+[decision_gate]
+blocked_before = ["Using the OpenRouter profile for real calls until OPENROUTER_API_KEY is provided in the environment or another approved secret store"]
+approval_needed_from = ["Pratik supplies/sets the OpenRouter API key value outside Agent Ops"]
+
+[next_action]
+type = "credential"
+owner = "Pratik/Codex manager"
+```
+
+### Completion / Handoff
+
+Configured Codex user-level provider/profile/catalog only; no project-local provider auth was added because Codex advanced config says provider/auth keys belong in user-level config. The secret value itself was not stored.
+
+## 2026-06-18T19:44:42+05:30 | Matrix ingest and outside Agent Ops hardcode audit
+
+Timestamp: `2026-06-18T19:44:42+05:30`
+Record id: `matrix-ingest-agent-ops-hardcode-audit-20260618-1944ist`
+Status: `active`
+Owner: `Codex`
+Report: `/Users/p/Desktop/suite/agent-ops/reports/2026-06-18-matrix-agent-ops-hardcode-audit.md`
+
+### Summary
+
+Matrix/Element ingest work was moved under Suite runtime ownership and registered as a Palimpsest communications source. The outside `/Users/p/Desktop/agent-ops/read-and-ingest/meeting-extraction-bric` recreation was traced to `palimpsest/meeting-extractor/scripts/meeting_bric.py`, where an Agent Ops mirror path was hardcoded as the default. That default is now disabled. A second executable fallback to `/Users/p/Desktop/agent-ops/canonical-edits/suite-edit-log.jsonl` was removed from `palimpsest/suite/walls/timeline_import_trees.py`.
+
+### Evidence
+
+See the linked report for the full hardcoded-path audit, Matrix ingest work summary, verification commands, remaining stale generated state fields, and next cleanup steps.

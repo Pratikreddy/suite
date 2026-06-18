@@ -25,10 +25,15 @@ def codex_local_rows(root: Path, *, timezone_name: str = DEFAULT_TIMEZONE) -> li
         file_rows = list(_iter_jsonl(path))
         session_meta = _codex_session_meta(file_rows)
         current_model = ""
+        conv_messages = conv_input = conv_output = 0
+        conv_first_ts: Any = None
+        conv_models: list[str] = []
+        conv_cwd = ""
         for index, row in enumerate(file_rows):
             payload = row.get("payload") if isinstance(row.get("payload"), Mapping) else {}
             if row.get("type") == "turn_context" and isinstance(payload, Mapping):
                 current_model = _model_from_mapping(payload) or current_model
+                conv_cwd = conv_cwd or str(payload.get("cwd") or "")
             elif isinstance(payload, Mapping):
                 current_model = (
                     _model_from_mapping(payload)
@@ -89,6 +94,40 @@ def codex_local_rows(root: Path, *, timezone_name: str = DEFAULT_TIMEZONE) -> li
                     token_breakdown=TokenBreakdown(),
                     timezone_name=timezone_name,
                     event_id_parts=(str(index),),
+                )
+            )
+            conv_messages += 1
+            conv_input += 1 if role == "user" else 0
+            conv_output += 1 if role == "assistant" else 0
+            if conv_first_ts is None:
+                conv_first_ts = timestamp
+            msg_model = _model_from_mapping(payload) or current_model
+            if msg_model and msg_model not in conv_models:
+                conv_models.append(msg_model)
+        # one conversation record per Codex session (grouped by cwd) -> becomes an
+        # agent_session in the spine, like the web exports. Local sessions previously
+        # produced only message/token_receipt rows and never appeared as conversations.
+        if conv_messages:
+            rows.append(
+                make_usage_row(
+                    source="Codex local",
+                    internal_source_type="codex_session",
+                    record_kind="conversation",
+                    event_at=conv_first_ts or path.stat().st_mtime,
+                    source_path=path,
+                    source_record_id=f"{path.stem}:conversation",
+                    model=conv_models[0] if conv_models else "",
+                    model_source="codex_turn_context" if conv_models else "",
+                    message_count=conv_messages,
+                    input_messages=conv_input,
+                    output_messages=conv_output,
+                    thread_key=str(path),
+                    agent_kind=session_meta["agent_kind"],
+                    agent_nickname=session_meta["agent_nickname"],
+                    parent_thread_id=conv_cwd or session_meta["parent_thread_id"],
+                    token_breakdown=TokenBreakdown(),
+                    timezone_name=timezone_name,
+                    event_id_parts=("conversation",),
                 )
             )
     return rows

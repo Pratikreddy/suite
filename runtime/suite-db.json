@@ -1,0 +1,12 @@
+{
+  "_comment": "Single source of truth for the Suite data store. Flip 'engine' to 'sqlite' to roll back instantly; the SQLite file is always kept as backup.",
+  "engine": "postgres",
+  "sqlite_path": "runtime/suite-v1.5.sqlite3",
+  "postgres": {
+    "host": "127.0.0.1",
+    "port": 5433,
+    "dbname": "suite",
+    "user": "p",
+    "password": ""
+  }
+}

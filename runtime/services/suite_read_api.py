@@ -30,6 +30,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
 
+import suite_db
 from suite_bootstrap import agent_ops_file_status, ensure_install_layout
 from suite_palimpsest_schema import (
     CHILD_TABLE_ID_COLUMNS,
@@ -65,6 +66,8 @@ SWITCHBOARD_TASKS_COMPLETED_MD = ROOT / "switchboard" / "switchboard" / "local" 
 ACTIONS_DIR = ROOT / "runtime" / "actions"
 MEDIA_ROOT = ROOT / "runtime" / "media"
 MEDIA_INDEX = MEDIA_ROOT / "media-index.jsonl"
+COMMUNICATIONS_ROOT = ROOT / "runtime" / "communications"
+MATRIX_EVENTS_INDEX = COMMUNICATIONS_ROOT / "matrix-events.jsonl"
 MEDIA_INGEST = ROOT / "palimpsest" / "tools" / "media_ingest.py"
 MEETING_BRIC = ROOT / "palimpsest" / "meeting-extractor" / "scripts" / "meeting_bric.py"
 RAG_RETRIEVAL_BUILD = ROOT / "palimpsest" / "tools" / "rag_retrieval_build.py"
@@ -126,7 +129,7 @@ ASSISTANT_SOURCE_INVENTORY_CACHE: dict[str, Any] = {"stamp": None, "cards": []}
 DB_FRESHNESS_CACHE: dict[str, float] = {"checked_at": 0.0}
 DB_FRESHNESS_CHECK_SECONDS = 15.0
 SEARCH_ROOTS = ("palimpsest", "agent_ops")
-PALIMPSEST_STREAM_LANES = {"x": "x_scraper", "meeting": "meeting_transcriber", "ai_chat": "ai_chat_ingest"}
+PALIMPSEST_STREAM_LANES = {"x": "x_scraper", "meeting": "meeting_transcriber", "ai_chat": "ai_chat_ingest", "communications": "communications"}
 PALIMPSEST_NEWSPAPER_SECTIONS = ("finance", "sports", "global_news", "meetings", "stats_maps", "agent_ops")
 AGENT_OPS_FEATURE_LANES = {
     "agentops-md": "agentops_md",
@@ -201,6 +204,9 @@ def storage_path_string(cfg: dict[str, Any] | None = None) -> str:
 
 
 def ensure_database() -> None:
+    if suite_db.is_postgres():
+        _ensure_database_postgres()
+        return
     db_path = database_path()
     now = time.monotonic()
     if db_path.exists() and now - DB_FRESHNESS_CACHE.get("checked_at", 0.0) < DB_FRESHNESS_CHECK_SECONDS:
@@ -238,7 +244,70 @@ def ensure_database() -> None:
             _insert_additional_palimpsest_items(conn)
             _flush_palimpsest_json_cache(conn)
             _sync_child_tables_from_palimpsest(conn, clear_first=structural_reset)
+            _fill_palimpsest_full_text(conn)
             _drop_legacy_projection_tables(conn)
+        DB_FRESHNESS_CACHE["checked_at"] = time.monotonic()
+
+
+PG_BUILD_MARKER = ROOT / "runtime" / ".pg-built-at"
+
+
+def _pg_is_stale(cfg: dict[str, Any]) -> bool:
+    if not PG_BUILD_MARKER.exists():
+        return True
+    marker_mtime = PG_BUILD_MARKER.stat().st_mtime
+    candidates = {
+        GATE_PATH,
+        ROOT / "runtime/services/suite_read_api.py",
+        ROOT / "runtime/services/suite_palimpsest_schema.py",
+        TWIT_DB,
+        ASSISTANT_TIMELINE_RECORDS,
+        ASSISTANT_USAGE_LATEST,
+        MEETING_RAW_ARCHIVE_LEDGER,
+        MEETING_RAW_DELETION_LEDGER,
+        SWITCHBOARD_TASKS_COMPLETED_MD,
+        MEDIA_INDEX,
+        MATRIX_EVENTS_INDEX,
+        PRATIKR_ARTICLES_PATH,
+    }
+    for name in ("maps-annotations.json", "charts-annotations.json", "youtube-videos.json",
+                 "public-suite-feed.json", "tweets-timeline.json", "tweets-annotations.json"):
+        candidates.add(PRATIKR_PUBLIC_DATA_ROOT / name)
+    return any(p.exists() and p.stat().st_mtime > marker_mtime for p in candidates)
+
+
+def _ensure_database_postgres() -> None:
+    now = time.monotonic()
+    if now - DB_FRESHNESS_CACHE.get("checked_at", 0.0) < DB_FRESHNESS_CHECK_SECONDS:
+        return
+    ensure_install_layout(ROOT)
+    cfg = gate_source()
+    if not _pg_is_stale(cfg):
+        DB_FRESHNESS_CACHE["checked_at"] = now
+        return
+    with DB_WRITE_LOCK:
+        if not _pg_is_stale(cfg):
+            DB_FRESHNESS_CACHE["checked_at"] = time.monotonic()
+            return
+        with suite_db.connect_postgres() as conn:
+            # Postgres is append/upsert-only: never drop product tables. Projection
+            # tables are TEMP and rebuilt per connection; no legacy-table cleanup.
+            _create_schema(conn, reset_palimpsest=False)
+            _clear_rows(conn, clear_product=False)
+            _insert_meta(conn, cfg)
+            _insert_lanes(conn, cfg)
+            _insert_payloads(conn, cfg)
+            _insert_timeline_activities(conn)
+            _insert_code_metrics(conn)
+            _insert_switchboard_task_ledger(conn)
+            _insert_search_documents(conn)
+            _insert_searchability_audit(conn)
+            _insert_canonical_items(conn)
+            _insert_additional_palimpsest_items(conn)
+            _flush_palimpsest_json_cache(conn)
+            _sync_child_tables_from_palimpsest(conn, clear_first=False)
+            _fill_palimpsest_full_text(conn)
+        PG_BUILD_MARKER.write_text(datetime.now(UTC).isoformat())
         DB_FRESHNESS_CACHE["checked_at"] = time.monotonic()
 
 
@@ -270,6 +339,11 @@ def _needs_structural_reset(db_path: Path) -> bool:
             "body_text",
             "body_preview",
             "search_text",
+            "full_text",
+            "thread_text",
+            "full_text_source",
+            "full_text_chars",
+            "full_text_hash",
             "links_json",
             "tags_json",
             "connections_json",
@@ -337,6 +411,7 @@ def _db_is_stale(db_path: Path, cfg: dict[str, Any]) -> bool:
         MEETING_RAW_DELETION_LEDGER,
         SWITCHBOARD_TASKS_COMPLETED_MD,
         MEDIA_INDEX,
+        MATRIX_EVENTS_INDEX,
     ):
         if external.exists():
             source_paths.add(external)
@@ -402,6 +477,43 @@ def _db_table_count(db_path: Path, table: str) -> int:
 
 def _create_canonical_schema(conn: sqlite3.Connection, *, reset_palimpsest: bool = False) -> None:
     create_palimpsest_schema(conn, reset=reset_palimpsest)
+    # #9 annotation layer: additively add the annotation columns to already-existing
+    # tables (CREATE TABLE IF NOT EXISTS won't alter them). No data is touched.
+    annotation_cols = {
+        "annotation_json": "TEXT NOT NULL DEFAULT '{}'",
+        "label": "TEXT NOT NULL DEFAULT ''",
+    }
+    for table in ("palimpsest", *CHILD_TABLE_NAMES):
+        _ensure_columns(conn, table, annotation_cols)
+    _ensure_columns(
+        conn,
+        "aichats",
+        {"conversation_text": "TEXT NOT NULL DEFAULT ''"},
+    )
+    _ensure_columns(
+        conn,
+        "meetings",
+        {"transcript_text": "TEXT NOT NULL DEFAULT ''"},
+    )
+    _ensure_columns(
+        conn,
+        "x",
+        {
+            "post_text": "TEXT NOT NULL DEFAULT ''",
+            "comments_text": "TEXT NOT NULL DEFAULT ''",
+        },
+    )
+    _ensure_columns(
+        conn,
+        "palimpsest",
+        {
+            "full_text": "TEXT NOT NULL DEFAULT ''",
+            "thread_text": "TEXT NOT NULL DEFAULT ''",
+            "full_text_source": "TEXT NOT NULL DEFAULT ''",
+            "full_text_chars": "INTEGER NOT NULL DEFAULT 0",
+            "full_text_hash": "TEXT NOT NULL DEFAULT ''",
+        },
+    )
 
 
 def _create_schema(conn: sqlite3.Connection, *, reset_palimpsest: bool = False) -> None:
@@ -957,6 +1069,7 @@ def _insert_additional_palimpsest_items(conn: sqlite3.Connection) -> None:
     _insert_meeting_raw_ledger_items(conn)
     _insert_switchboard_markdown_task_sections(conn)
     _insert_media_items(conn)
+    _insert_communication_items(conn)
 
 
 def _insert_media_items(conn: sqlite3.Connection) -> None:
@@ -1000,6 +1113,95 @@ def _insert_media_items(conn: sqlite3.Connection) -> None:
             export_state="blocked",
             export_reason="Private media; not a public export by default",
             checks=[("searchability", "pass", "Media metadata indexed")],
+        )
+
+
+def _insert_communication_items(conn: sqlite3.Connection) -> None:
+    """Materialize Matrix/Element message events from the Suite communications source.
+
+    The source of truth is runtime/communications/matrix-events.jsonl. A later
+    collector should append Matrix event JSON there; this function only turns those
+    source rows into Palimpsest `communication` rows and the communications child
+    table. Media attachments are linked to existing `media` rows via connections.
+    """
+    for entry in _iter_jsonl(MATRIX_EVENTS_INDEX):
+        source_id = str(entry.get("id") or entry.get("event_id") or entry.get("eventId") or "").strip()
+        if not source_id:
+            continue
+        sender = str(entry.get("sender") or entry.get("from") or "").strip()
+        room_id = str(entry.get("room_id") or entry.get("roomId") or "").strip()
+        message_type = str(entry.get("message_type") or entry.get("msgtype") or entry.get("event_type") or "m.room.message").strip()
+        body = str(entry.get("transcript_text") or entry.get("body") or entry.get("text") or entry.get("formatted_body") or "").strip()
+        media_items = entry.get("media_items") if isinstance(entry.get("media_items"), list) else []
+        media_ids = []
+        for item in media_items:
+            if isinstance(item, dict):
+                media_value = item.get("media_id") or item.get("id") or ""
+            else:
+                media_value = item
+            media_id = str(media_value or "").strip()
+            if media_id:
+                media_ids.append(media_id)
+        media_count = int(entry.get("media_count") or len(media_ids) or 0)
+        is_voice = message_type in {"m.audio", "audio", "voice", "voice_note"}
+        is_transcribable = is_voice or message_type in {"m.video", "video"}
+        metadata = {
+            **entry,
+            "source_ref_id": "source_palimpsest_matrix_element_001",
+            "source_tool": "matrix_element",
+            "conversation_id": str(entry.get("conversation_id") or room_id),
+            "room_id": room_id,
+            "event_id": source_id,
+            "sender": sender,
+            "message_type": message_type,
+            "body_format": str(entry.get("body_format") or entry.get("format") or "plain"),
+            "media_count": media_count,
+            "has_media": 1 if media_count else 0,
+            "media_ids": media_ids,
+            "transcription_status": str(entry.get("transcription_status") or ("pending" if is_transcribable else "not_applicable")),
+            "voice_note_status": str(entry.get("voice_note_status") or ("pending" if is_voice else "not_applicable")),
+        }
+        title_bits = [part for part in (sender, message_type, source_id[-8:]) if part]
+        item_id = _insert_external_item(
+            conn,
+            item_type="communication",
+            source_name="matrix_element",
+            source_table="matrix-events.jsonl",
+            source_id=source_id,
+            source_path=MATRIX_EVENTS_INDEX,
+            title=" · ".join(title_bits) or f"Matrix message {source_id[-8:]}",
+            summary=(body[:240] if body else f"{message_type} event"),
+            body=body,
+            happened_at=str(entry.get("happened_at") or entry.get("origin_server_ts_iso") or entry.get("sent_at") or ""),
+            captured_at=str(entry.get("captured_at") or ""),
+            privacy_level="private",
+            tags=["communications", "matrix", "element", message_type],
+            links=[("matrix_room", "Matrix room", room_id, 0, 1)] if room_id else [],
+            metadata=metadata,
+            export_state="blocked",
+            export_reason="Private communication source; not public export material",
+            checks=[
+                ("source_present", "pass", "Imported from Matrix/Element communications source"),
+                ("media_refs", "pass" if media_count == len(media_ids) else "warn", f"{len(media_ids)} linked media id(s), {media_count} declared"),
+            ],
+        )
+        if item_id and media_ids:
+            _insert_communication_media_connections(conn, item_id, media_ids)
+
+
+def _insert_communication_media_connections(conn: sqlite3.Connection, item_id: str, media_ids: list[str]) -> None:
+    for media_id in media_ids:
+        media_item_id = _stable_item_id("media", "media_library", "media-index.jsonl", media_id)
+        _upsert_palimpsest_json_entry(
+            conn,
+            item_id,
+            "connections_json",
+            {
+                "child_palimpsest_id": media_item_id,
+                "connection_kind": "attached_media",
+                "connection_note": f"Matrix/Element message attachment {media_id}",
+            },
+            ("child_palimpsest_id", "connection_kind"),
         )
 
 
@@ -1360,6 +1562,9 @@ def _insert_public_tweet_annotation_facts(conn: sqlite3.Connection) -> None:
 
 
 def _insert_meeting_raw_ledger_items(conn: sqlite3.Connection) -> None:
+    # Raw archive/deletion ledgers describe storage handling for a meeting.
+    # They stay in manifest/ledger files and should not become separate meeting rows.
+    return
     for row in _iter_jsonl(MEETING_RAW_ARCHIVE_LEDGER):
         meeting_id = _clean_text(row.get("meeting_id"))
         if not meeting_id:
@@ -1893,6 +2098,7 @@ CHILD_TABLE_KIND_MAP = {
     "maps": {"map"},
     "charts": {"chart"},
     "aichats": {"agent_session"},
+    "communications": {"communication"},
     "articles": {"article"},
     "timeline": {"timeline_day"},
     "readiness": {"readiness_note"},
@@ -1967,6 +2173,348 @@ def _sync_child_tables_from_palimpsest(conn: sqlite3.Connection, *, clear_first:
     _promote_child_typed_columns(conn)
 
 
+def _fill_palimpsest_full_text(conn: sqlite3.Connection) -> None:
+    rows = conn.execute(
+        """
+        SELECT palimpsest_id, kind, source_record_id, source_path, metadata_json
+        FROM palimpsest
+        WHERE kind IN ('meeting','agent_session','tweet','map','chart','communication')
+        """
+    ).fetchall()
+    ai_cache = _assistant_raw_cache(rows)
+    for row in rows:
+        item = dict(row)
+        kind = str(item.get("kind") or "")
+        full_text = ""
+        thread_text = ""
+        source = ""
+        if kind == "meeting":
+            full_text, source = _meeting_full_text(item)
+        elif kind == "agent_session":
+            full_text, thread_text, source = _assistant_full_text(item, ai_cache)
+        elif kind == "tweet":
+            full_text, thread_text, source = _x_full_text(item)
+        elif kind in {"map", "chart"}:
+            full_text, source = _visual_full_text(item)
+        elif kind == "communication":
+            full_text, source = _communication_full_text(item)
+        full_text = _pg_text(full_text)
+        thread_text = _pg_text(thread_text)
+        combined = "\n\n".join(part for part in (full_text, thread_text) if part)
+        conn.execute(
+            """
+            UPDATE palimpsest
+            SET full_text = ?,
+                thread_text = ?,
+                full_text_source = ?,
+                full_text_chars = ?,
+                full_text_hash = ?,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE palimpsest_id = ?
+            """,
+            (
+                full_text,
+                thread_text,
+                source,
+                len(combined),
+                hashlib.sha256(combined.encode("utf-8")).hexdigest() if combined else "",
+                item["palimpsest_id"],
+            ),
+        )
+
+
+def _meeting_full_text(row: dict[str, Any]) -> tuple[str, str]:
+    meeting_id = str(row.get("source_record_id") or "")
+    manifest_path = Path(str(row.get("source_path") or ""))
+    if not manifest_path.exists() and meeting_id:
+        manifest_path = MEETING_EXTRACTOR_ROOT / "library" / meeting_id / "manifest.json"
+    manifest = load_json(manifest_path, {}) if manifest_path.exists() else {}
+    artifacts = manifest.get("artifacts", {}) if isinstance(manifest, dict) else {}
+    transcript_path = Path(str(artifacts.get("speaker_transcript_text") or artifacts.get("transcript_text") or ""))
+    if not transcript_path.exists() and meeting_id:
+        transcript_path = MEETING_EXTRACTOR_ROOT / "library" / meeting_id / "transcripts_whisper" / f"{meeting_id}.audio.txt"
+    if not transcript_path.exists():
+        return "", ""
+    try:
+        return transcript_path.read_text(encoding="utf-8", errors="ignore").strip(), str(transcript_path)
+    except OSError:
+        return "", str(transcript_path)
+
+
+def _communication_full_text(row: dict[str, Any]) -> tuple[str, str]:
+    metadata = _json_payload(row.get("metadata_json"), {})
+    if not isinstance(metadata, dict):
+        return "", ""
+    body = str(metadata.get("body") or metadata.get("text") or metadata.get("formatted_body") or "").strip()
+    return body, str(row.get("source_path") or MATRIX_EVENTS_INDEX)
+
+
+def _assistant_raw_cache(rows: list[Any]) -> dict[str, tuple[str, str, str]]:
+    needed_ids: set[str] = set()
+    web_paths: set[Path] = set()
+    jsonl_needed: dict[Path, set[str]] = {}
+    for row in rows:
+        item = dict(row)
+        if str(item.get("kind") or "") != "agent_session":
+            continue
+        source_path = str(item.get("source_path") or "")
+        record_id = str(item.get("source_record_id") or "")
+        if source_path and record_id and Path(source_path).exists():
+            jsonl_needed.setdefault(Path(source_path), set()).add(record_id)
+        if record_id:
+            needed_ids.add(record_id)
+    out: dict[str, tuple[str, str, str]] = {}
+    if not needed_ids or not ASSISTANT_TIMELINE_RECORDS.exists():
+        return out
+    try:
+        with ASSISTANT_TIMELINE_RECORDS.open(encoding="utf-8", errors="ignore") as handle:
+            for line in handle:
+                if not line.strip():
+                    continue
+                try:
+                    row = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                source_type = str(row.get("source_type") or "")
+                source_path = str(row.get("source_path") or row.get("lineage", {}).get("raw_source") or "")
+                path = Path(source_path)
+                if source_type in {"chatgpt_web_export", "claude_web_export"} and path.exists():
+                    web_paths.add(path)
+                ids = {
+                    str(row.get("source_record_id") or ""),
+                    str(row.get("record_id") or ""),
+                    str(row.get("hash") or ""),
+                    *[str(item) for item in row.get("lineage", {}).get("derived_from", [])],
+                }
+                matched = {item for item in ids if item in needed_ids}
+                if not matched or not path.exists():
+                    continue
+                if source_type in {"claude_code_jsonl", "codex_session_jsonl"}:
+                    jsonl_needed.setdefault(path, set()).update(matched)
+    except OSError:
+        return out
+    for path, ids in jsonl_needed.items():
+        out.update(_assistant_jsonl_payloads(path, ids))
+    still_missing = needed_ids - set(out)
+    for record_id in list(still_missing):
+        codex_path = _codex_session_path(record_id)
+        if codex_path:
+            out.update(_assistant_jsonl_payloads(codex_path, {record_id}))
+    still_missing = needed_ids - set(out)
+    if still_missing:
+        for path in web_paths:
+            out.update(_assistant_web_payloads(path, still_missing))
+            still_missing -= set(out)
+            if not still_missing:
+                break
+    return out
+
+
+def _codex_session_path(record_id: str) -> Path | None:
+    match = re.match(r"^(rollout-[^:]+):(?:user|assistant):\d+$", record_id)
+    if not match:
+        return None
+    session_name = match.group(1)
+    root = Path.home() / ".codex" / "sessions"
+    if not root.exists():
+        return None
+    direct = next(root.glob(f"**/{session_name}.jsonl"), None)
+    return direct if direct and direct.exists() else None
+
+
+def _assistant_jsonl_payloads(path: Path, ids: set[str]) -> dict[str, tuple[str, str, str]]:
+    out: dict[str, tuple[str, str, str]] = {}
+    indexed_ids = {item for item in ids if re.search(r"[-:](\d+)$", item)}
+    try:
+        with path.open(encoding="utf-8", errors="ignore") as handle:
+            for index, line in enumerate(handle):
+                if not line.strip():
+                    continue
+                try:
+                    row = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                raw_ids = {str(row.get("uuid") or ""), str(row.get("id") or "")}
+                raw_ids.update(item for item in indexed_ids if item.endswith(f"-{index}") or item.endswith(f":{index}"))
+                for record_id in raw_ids & ids:
+                    text = _assistant_raw_text(row)
+                    raw = _json_text(row)
+                    if text or raw:
+                        out[record_id] = (text, raw, str(path))
+    except OSError:
+        return out
+    return out
+
+
+def _assistant_web_payloads(path: Path, ids: set[str]) -> dict[str, tuple[str, str, str]]:
+    out: dict[str, tuple[str, str, str]] = {}
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8", errors="ignore"))
+    except (OSError, json.JSONDecodeError):
+        return out
+    conversations = payload if isinstance(payload, list) else list(payload.values()) if isinstance(payload, dict) else []
+    for index, convo in enumerate(conversations):
+        if not isinstance(convo, dict):
+            continue
+        raw_ids = {
+            str(convo.get("uuid") or ""),
+            str(convo.get("id") or ""),
+            str(convo.get("conversation_id") or ""),
+            f"{path.stem}-{index}",
+        }
+        matched = raw_ids & ids
+        if not matched:
+            continue
+        text = _assistant_web_text(convo)
+        raw = _json_text(convo)
+        for record_id in matched:
+            if text or raw:
+                out[record_id] = (text, raw, str(path))
+    return out
+
+
+def _assistant_full_text(row: dict[str, Any], cache: dict[str, tuple[str, str, str]]) -> tuple[str, str, str]:
+    record_id = str(row.get("source_record_id") or "")
+    if not record_id:
+        return "", "", ""
+    text, raw, source = cache.get(record_id, ("", "", ""))
+    return text, raw, source if text or raw else ""
+
+
+def _assistant_web_text(convo: dict[str, Any]) -> str:
+    if isinstance(convo.get("mapping"), dict):
+        messages = []
+        for node in convo["mapping"].values():
+            message = node.get("message") if isinstance(node, dict) else None
+            if isinstance(message, dict):
+                messages.append(message)
+        messages.sort(key=lambda item: item.get("create_time") or 0)
+        return "\n\n".join(_assistant_message_line(item) for item in messages if _assistant_message_line(item))
+    chat_messages = convo.get("chat_messages")
+    if isinstance(chat_messages, list):
+        return "\n\n".join(_assistant_message_line(item) for item in chat_messages if isinstance(item, dict) and _assistant_message_line(item))
+    return _assistant_raw_text(convo)
+
+
+def _assistant_message_line(message: dict[str, Any]) -> str:
+    author = message.get("author") if isinstance(message.get("author"), dict) else {}
+    role = str(
+        author.get("role")
+        or author.get("name")
+        or message.get("sender")
+        or message.get("role")
+        or message.get("type")
+        or "message"
+    ).strip()
+    text = _message_content_text(message.get("content", message.get("text")))
+    return f"{role}: {text}".strip(": ").strip() if text else ""
+
+
+def _assistant_raw_text(raw: dict[str, Any]) -> str:
+    if not raw:
+        return ""
+    if isinstance(raw.get("payload"), dict):
+        payload = raw["payload"]
+        role = str(payload.get("role") or raw.get("type") or "").strip()
+        content = payload.get("content", payload.get("message"))
+        if content is None and isinstance(payload.get("payload"), dict):
+            content = payload["payload"].get("content")
+        if isinstance(content, str):
+            text = content
+        else:
+            text = _message_content_text(content)
+        if not text and payload.get("message"):
+            text = str(payload.get("message") or "")
+        return f"{role}: {text}".strip(": ").strip() if text else ""
+    message = raw.get("message") if isinstance(raw.get("message"), dict) else {}
+    role = str(message.get("role") or raw.get("type") or raw.get("role") or "").strip()
+    content = message.get("content", raw.get("content"))
+    text = _message_content_text(content)
+    return f"{role}: {text}".strip(": ").strip() if text else ""
+
+
+def _json_text(value: Any) -> str:
+    try:
+        return _pg_text(json.dumps(value, ensure_ascii=False, sort_keys=True))
+    except (TypeError, ValueError):
+        return ""
+
+
+def _pg_text(value: str) -> str:
+    return str(value or "").replace("\x00", "")
+
+
+def _message_content_text(value: Any) -> str:
+    if isinstance(value, str):
+        return value.strip()
+    if isinstance(value, list):
+        parts = []
+        for item in value:
+            if isinstance(item, str):
+                parts.append(item)
+            elif isinstance(item, dict):
+                parts.append(str(item.get("text") or item.get("content") or ""))
+        return "\n".join(part.strip() for part in parts if part and part.strip())
+    if isinstance(value, dict):
+        return str(value.get("text") or value.get("content") or "").strip()
+    return ""
+
+
+def _x_full_text(row: dict[str, Any]) -> tuple[str, str, str]:
+    status_id = str(row.get("source_record_id") or "")
+    if not TWIT_DB.exists() or not status_id:
+        return "", "", ""
+    try:
+        with sqlite3.connect(TWIT_DB, factory=ClosingConnection) as x_conn:
+            x_conn.row_factory = sqlite3.Row
+            post = x_conn.execute(
+                """
+                SELECT p.id, pv.text
+                FROM posts p
+                LEFT JOIN post_versions pv ON pv.post_id = p.id AND pv.version_hash = p.latest_version_hash
+                WHERE p.status_id = ?
+                LIMIT 1
+                """,
+                (status_id,),
+            ).fetchone()
+            if not post:
+                return "", "", str(TWIT_DB)
+            comments = x_conn.execute(
+                """
+                SELECT c.author_handle, cv.text
+                FROM comments c
+                LEFT JOIN comment_versions cv ON cv.comment_id = c.id AND cv.version_hash = c.latest_version_hash
+                WHERE c.parent_post_id = ?
+                ORDER BY COALESCE(c.latest_timestamp, c.first_seen_at), c.id
+                """,
+                (post["id"],),
+            ).fetchall()
+    except sqlite3.Error:
+        return "", "", str(TWIT_DB)
+    full_text = _clean_x_post_text(str(post["text"] or ""))
+    thread_text = "\n\n".join(
+        f"{str(comment['author_handle'] or '').strip()}: {_clean_x_post_text(str(comment['text'] or ''))}".strip(": ")
+        for comment in comments
+        if str(comment["text"] or "").strip()
+    )
+    return full_text, thread_text, str(TWIT_DB)
+
+
+def _visual_full_text(row: dict[str, Any]) -> tuple[str, str]:
+    metadata = _json_payload(row.get("metadata_json"), {})
+    if not isinstance(metadata, dict):
+        return "", ""
+    parts: list[str] = []
+    for key in ("visibleText", "visualFeatures", "notes", "title", "summary"):
+        value = metadata.get(key)
+        if isinstance(value, list):
+            parts.extend(str(item) for item in value if str(item or "").strip())
+        elif value:
+            parts.append(str(value))
+    source = str(metadata.get("source_path") or row.get("source_path") or "")
+    return "\n".join(dict.fromkeys(part.strip() for part in parts if part.strip())), source
+
+
 def _promote_child_typed_columns(conn: sqlite3.Connection) -> None:
     """Fill each satellite's typed columns from its spine row's metadata_json.
 
@@ -1996,6 +2544,41 @@ def _promote_child_typed_columns(conn: sqlite3.Connection) -> None:
                     ){cast_close}, {default})
                 """
             )
+    conn.execute(
+        """
+        UPDATE aichats
+        SET conversation_text = COALESCE((
+            SELECT trim(p.full_text || CASE WHEN p.thread_text <> '' THEN char(10) || char(10) || p.thread_text ELSE '' END)
+            FROM palimpsest p
+            WHERE p.palimpsest_id = aichats.palimpsest_id
+        ), '')
+        """
+    )
+    conn.execute(
+        """
+        UPDATE meetings
+        SET transcript_text = COALESCE((
+            SELECT p.full_text
+            FROM palimpsest p
+            WHERE p.palimpsest_id = meetings.palimpsest_id
+        ), '')
+        """
+    )
+    conn.execute(
+        """
+        UPDATE x
+        SET post_text = COALESCE((
+                SELECT p.full_text
+                FROM palimpsest p
+                WHERE p.palimpsest_id = x.palimpsest_id
+            ), ''),
+            comments_text = COALESCE((
+                SELECT p.thread_text
+                FROM palimpsest p
+                WHERE p.palimpsest_id = x.palimpsest_id
+            ), '')
+        """
+    )
 
 
 def _child_table_for_palimpsest_row(row: sqlite3.Row) -> str:
@@ -2564,6 +3147,12 @@ def _date_from_slug(value: str) -> str:
     return f"{year.group(1)}-01-01" if year else ""
 
 
+def _meeting_recorded_at(meeting_id: str) -> str:
+    # Meeting ids are created from the source recording name and carry the
+    # recording date. Processing/import timestamps must not become event dates.
+    return _date_from_slug(meeting_id)
+
+
 def _date_from_public_text(value: str) -> str:
     text = _clean_text(value)
     if not text:
@@ -2839,8 +3428,12 @@ def freshness_for_path(path: Path, cfg: dict[str, Any] | None = None) -> dict[st
     }
 
 
-def db_connect() -> sqlite3.Connection:
+def db_connect():
     ensure_database()
+    if suite_db.is_postgres():
+        conn = suite_db.connect_postgres()
+        _prepare_runtime_tables(conn)
+        return conn
     conn = sqlite3.connect(database_path(), timeout=30, factory=ClosingConnection)
     conn.execute("PRAGMA busy_timeout = 30000")
     conn.execute("PRAGMA journal_mode=WAL")  # readers (DBeaver) + writer coexist; no lock fights
@@ -3771,7 +4364,13 @@ def meeting_detail_payload(meeting_id: str) -> tuple[int, dict[str, Any]]:
         return 404, {"error": "meeting not found", "meeting_id": safe_id}
     manifest = load_json(manifest_path, {})
     artifacts = manifest.get("artifacts", {}) if isinstance(manifest, dict) else {}
-    transcript_path = Path(str(artifacts.get("transcript_text") or meeting_dir / "transcripts_whisper" / "source_proxy.txt"))
+    transcript_path = Path(
+        str(
+            artifacts.get("speaker_transcript_text")
+            or artifacts.get("transcript_text")
+            or meeting_dir / "transcripts_whisper" / "source_proxy.txt"
+        )
+    )
     breakdown_path = Path(str(artifacts.get("meeting_breakdown_md") or meeting_dir / "meeting_breakdown_mlx.md"))
     transcript = _read_text_limited(transcript_path, 24000)
     breakdown = _read_text_limited(breakdown_path, 24000)
@@ -3918,6 +4517,7 @@ def action_post_payload(path: str, body: dict[str, Any]) -> tuple[int, dict[str,
                 source,
                 "--compression-mode",
                 "fast-hevc",
+                "--diarize",
             ],
             ROOT / "palimpsest" / "meeting-extractor",
             {"source": source},
@@ -3932,6 +4532,7 @@ def action_post_payload(path: str, body: dict[str, Any]) -> tuple[int, dict[str,
                 "--latest-desktop",
                 "--compression-mode",
                 "fast-hevc",
+                "--diarize",
             ],
             ROOT / "palimpsest" / "meeting-extractor",
             {"source": str(DESKTOP_ROOT), "selection": "latest_desktop_screen_recording"},
@@ -5129,7 +5730,7 @@ def meeting_activities_from_db(conn: sqlite3.Connection) -> list[dict[str, Any]]
                 detail_bits.append(f"{frame_count:,} frames")
             activities_by_id[meeting_id] = {
                 "date": event_date.isoformat(),
-                "event_at": str(record.get("updated_at_utc") or event_date.isoformat()),
+                "event_at": _meeting_recorded_at(meeting_id),
                 "stream": "meeting",
                 "title": _clean_title(meeting_id[11:]),
                 "detail": " · ".join(detail_bits) if detail_bits else ("transcript ready" if transcript_chars else "transcript available"),
@@ -5138,7 +5739,8 @@ def meeting_activities_from_db(conn: sqlite3.Connection) -> list[dict[str, Any]]
                 "source_path": manifest_path,
                 "source_record_id": meeting_id,
                 "open_target": compressed_proxy or manifest_path,
-                "collected_at": str(record.get("updated_at_utc") or ""),
+                "collected_at": _meeting_recorded_at(meeting_id),
+                "processed_at": str(record.get("updated_at_utc") or ""),
             }
     return sorted(activities_by_id.values(), key=lambda item: item["date"])
 
@@ -5735,19 +6337,37 @@ def status_source_modes() -> dict[str, str]:
 
 def data_model_payload() -> dict[str, Any]:
     approved_tables = ["palimpsest", *CHILD_TABLE_NAMES]
-    with sqlite3.connect(database_path(), timeout=30, factory=ClosingConnection) as conn:
+    pg = suite_db.is_postgres()
+    conn = db_connect() if pg else sqlite3.connect(database_path(), timeout=30, factory=ClosingConnection)
+    if not pg:
         conn.row_factory = sqlite3.Row
+    with conn:
+        # Real on-disk size per table: dbstat on SQLite, pg_total_relation_size on Postgres.
+        size_by_table: dict[str, int] = {}
+        try:
+            if pg:
+                for row in conn.execute(
+                    "SELECT tablename AS name, pg_total_relation_size(quote_ident(tablename)) AS bytes "
+                    "FROM pg_tables WHERE schemaname='public'"
+                ):
+                    size_by_table[str(row["name"])] = int(row["bytes"] or 0)
+            else:
+                for row in conn.execute("SELECT name, SUM(pgsize) AS bytes FROM dbstat GROUP BY name"):
+                    size_by_table[str(row["name"])] = int(row["bytes"] or 0)
+        except suite_db.db_errors():
+            size_by_table = {}
         tables = []
         for table_name in approved_tables:
             try:
                 row_count = int(conn.execute(f"SELECT COUNT(*) FROM {_quote_identifier(table_name)}").fetchone()[0] or 0)
-            except sqlite3.Error:
+            except suite_db.db_errors():
                 row_count = 0
             tables.append(
                 {
                     "name": table_name,
                     "role": "parent timeline table" if table_name == "palimpsest" else "child data table",
                     "row_count": row_count,
+                    "size_bytes": size_by_table.get(table_name, 0),
                     "joins_to": "" if table_name == "palimpsest" else "palimpsest.palimpsest_id",
                     "join_column": "palimpsest_id",
                 }
@@ -5797,7 +6417,8 @@ def record_uptime_sample() -> None:
     cutoff = (datetime.now(UTC).timestamp() - UPTIME_RETENTION_DAYS * 86400)
     try:
         with DB_WRITE_LOCK:
-            with sqlite3.connect(database_path(), timeout=30, factory=ClosingConnection) as conn:
+            conn = suite_db.connect_postgres() if suite_db.is_postgres() else sqlite3.connect(database_path(), timeout=30, factory=ClosingConnection)
+            with conn:
                 conn.execute("PRAGMA busy_timeout = 30000")
                 _create_schema(conn)
                 for row in _service_probe_rows():
@@ -5810,13 +6431,14 @@ def record_uptime_sample() -> None:
                     )
                 cutoff_iso = datetime.fromtimestamp(cutoff, UTC).isoformat()
                 conn.execute("DELETE FROM uptime_samples WHERE sampled_at < ?", (cutoff_iso,))
-    except sqlite3.Error:
+    except suite_db.db_errors():
         return
 
 
 def uptime_window_payload() -> dict[str, Any]:
     try:
-        with sqlite3.connect(database_path(), factory=ClosingConnection) as conn:
+        conn = suite_db.connect_postgres() if suite_db.is_postgres() else sqlite3.connect(database_path(), factory=ClosingConnection)
+        with conn:
             _create_schema(conn)
             cutoff_iso = datetime.fromtimestamp(datetime.now(UTC).timestamp() - UPTIME_RETENTION_DAYS * 86400, UTC).isoformat()
             rows = list(
@@ -5834,7 +6456,7 @@ def uptime_window_payload() -> dict[str, Any]:
                     (cutoff_iso,),
                 )
             )
-    except sqlite3.Error:
+    except suite_db.db_errors():
         rows = []
     services = {}
     for row in rows:
@@ -5928,15 +6550,19 @@ def status_page_html() -> str:
     for table in _tables:
         join_text = str(table.get("joins_to") or "parent")
         rows_n = int(table.get("row_count") or 0)
-        is_spine = str(table.get("name")) == "palimpsest"
+        table_name = str(table.get("name") or "")
+        size_bytes = int(table.get("size_bytes") or 0)
+        is_spine = table_name == "palimpsest"
         bar_w = max(2, int(rows_n / _max_rows * 100))
         bar_color = "#60a5fa" if is_spine else "#22c55e"
+        href = f"/data?table={html.escape(table_name)}"
         data_table_rows.append(
             "<tr>"
-            f"<td><b>{html.escape(str(table.get('name') or ''))}</b></td>"
+            f"<td><a href='{href}'><b>{html.escape(table_name)}</b></a></td>"
             f"<td class='muted'>{html.escape(str(table.get('role') or ''))}</td>"
             f"<td style='text-align:right'>{rows_n:,}</td>"
-            f"<td style='width:38%'><div class='bar'><span style='width:{bar_w}%;background:{bar_color}'></span></div></td>"
+            f"<td style='text-align:right' class='muted'>{html.escape(_human_size(size_bytes))}</td>"
+            f"<td style='width:32%'><div class='bar'><span style='width:{bar_w}%;background:{bar_color}'></span></div></td>"
             f"<td class='muted'>{html.escape(join_text)}</td>"
             "</tr>"
         )
@@ -6062,7 +6688,7 @@ def status_page_html() -> str:
   <h2>Your data</h2>
   <p class="muted">The spine (<code>palimpsest</code>) and every satellite joined to it by <code>palimpsest_id</code>, sorted by size.</p>
   <table>
-    <thead><tr><th>Table</th><th>Holds</th><th style="text-align:right">Rows</th><th>Share</th><th>Joins to</th></tr></thead>
+    <thead><tr><th>Table</th><th>Holds</th><th style="text-align:right">Rows</th><th style="text-align:right">Size</th><th>Share</th><th>Joins to</th></tr></thead>
     <tbody>{''.join(data_table_rows)}</tbody>
   </table>
   <h2>Services</h2>
@@ -6715,6 +7341,20 @@ def data_browser_page_html() -> str:
     .empty {{ padding:24px; color:#9aa4b2; }}
     .rel-list {{ display:flex; flex-wrap:wrap; gap:8px; }}
     .rel {{ border:1px solid #334155; border-radius:999px; padding:4px 9px; color:#cbd5e1; background:#0b1220; font-size:12px; }}
+    tr.data-row {{ cursor:pointer; }}
+    tr.data-row:hover td {{ background:#0b1220; }}
+    .rc-overlay {{ display:none; position:fixed; inset:0; background:rgba(2,6,12,.72); z-index:50; padding:28px; overflow:auto; }}
+    .rc-overlay.show {{ display:block; }}
+    .rc-card {{ max-width:900px; margin:0 auto; background:#111827; border:1px solid #273142; border-radius:12px; padding:20px 22px 26px; box-shadow:0 24px 70px rgba(0,0,0,.5); }}
+    .rc-head {{ display:flex; justify-content:space-between; align-items:flex-start; gap:16px; margin-bottom:16px; }}
+    .rc-table {{ color:#60a5fa; font-size:12px; text-transform:uppercase; letter-spacing:.05em; }}
+    .rc-title {{ margin:2px 0 0; font-size:22px; word-break:break-word; }}
+    .rc-grid {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:10px; margin-bottom:14px; }}
+    .rc-field {{ border:1px solid #273142; border-radius:8px; background:#0b1220; padding:9px 11px; min-width:0; }}
+    .rc-key {{ color:#9aa4b2; font-size:11px; text-transform:uppercase; letter-spacing:.04em; margin-bottom:3px; }}
+    .rc-val {{ font-size:14px; word-break:break-word; }}
+    .rc-block {{ margin-top:12px; }}
+    .rc-pre {{ margin:4px 0 0; background:#0b1220; border:1px solid #273142; border-radius:8px; padding:12px; font-size:12.5px; line-height:1.5; white-space:pre-wrap; word-break:break-word; max-height:46vh; overflow:auto; }}
     @media (max-width: 820px) {{
       .layout {{ grid-template-columns:1fr; }}
       aside {{ border-right:0; border-bottom:1px solid #273142; max-height:42vh; }}
@@ -6765,8 +7405,9 @@ def data_browser_page_html() -> str:
     </section>
   </main>
 </div>
+<div id="rowCardOverlay" class="rc-overlay"><div class="rc-card" id="rowCardBody"></div></div>
 <script>
-const state = {{ db: "suite", tables: [], table: "" }};
+const state = {{ db: "suite", tables: [], table: new URLSearchParams(location.search).get("table") || "", lastRows: [], lastColumns: [] }};
 const tableList = document.getElementById("tableList");
 const tableFilter = document.getElementById("tableFilter");
 const tableTitle = document.getElementById("tableTitle");
@@ -6831,10 +7472,41 @@ async function loadTable(name) {{
     rows.innerHTML = `<div class="empty">No rows for this query.</div>`;
     return;
   }}
+  state.lastRows = payload.rows;
+  state.lastColumns = payload.columns;
   rows.innerHTML = `<table><thead><tr>${{payload.columns.map(c => `<th>${{esc(c.name)}}</th>`).join("")}}</tr></thead><tbody>
-    ${{payload.rows.map(row => `<tr>${{payload.columns.map(c => `<td title="${{esc(row[c.name])}}">${{esc(row[c.name])}}</td>`).join("")}}</tr>`).join("")}}
+    ${{payload.rows.map((row, i) => `<tr class="data-row" data-ridx="${{i}}">${{payload.columns.map(c => `<td title="${{esc(row[c.name])}}">${{esc(row[c.name])}}</td>`).join("")}}</tr>`).join("")}}
   </tbody></table>`;
+  for (const tr of rows.querySelectorAll("tr.data-row")) {{
+    tr.addEventListener("click", () => openRowCard(Number(tr.dataset.ridx)));
+  }}
 }}
+
+function openRowCard(idx) {{
+  const row = state.lastRows[idx];
+  if (!row) return;
+  const cols = state.lastColumns;
+  // Long text / json columns get full-width blocks; short scalars sit in a tidy grid.
+  const isLong = v => String(v ?? "").length > 80 || /^[\\[{{]/.test(String(v ?? "").trim());
+  const scalars = cols.filter(c => !isLong(row[c.name]));
+  const longs = cols.filter(c => isLong(row[c.name]));
+  const fmt = (c) => {{
+    let v = row[c.name];
+    if (/_json$/.test(c.name)) {{ try {{ v = JSON.stringify(JSON.parse(v), null, 2); }} catch (e) {{}} }}
+    return esc(v == null || v === "" ? "—" : v);
+  }};
+  const grid = scalars.map(c => `<div class="rc-field"><div class="rc-key">${{esc(c.name)}}</div><div class="rc-val">${{fmt(c)}}</div></div>`).join("");
+  const blocks = longs.map(c => `<div class="rc-block"><div class="rc-key">${{esc(c.name)}}</div><pre class="rc-pre">${{fmt(c)}}</pre></div>`).join("");
+  const title = esc(row.title || row[cols[0]?.name] || state.table);
+  document.getElementById("rowCardBody").innerHTML =
+    `<div class="rc-head"><div><div class="rc-table">${{esc(state.table)}}</div><h2 class="rc-title">${{title}}</h2></div>` +
+    `<button type="button" id="rowCardClose">✕ Close</button></div>` +
+    (grid ? `<div class="rc-grid">${{grid}}</div>` : "") + blocks;
+  document.getElementById("rowCardOverlay").classList.add("show");
+  document.getElementById("rowCardClose").addEventListener("click", closeRowCard);
+}}
+
+function closeRowCard() {{ document.getElementById("rowCardOverlay").classList.remove("show"); }}
 
 for (const tab of document.querySelectorAll("[data-db]")) {{
   tab.addEventListener("click", async () => {{
@@ -6845,6 +7517,8 @@ for (const tab of document.querySelectorAll("[data-db]")) {{
   }});
 }}
 tableFilter.addEventListener("input", renderTables);
+document.getElementById("rowCardOverlay").addEventListener("click", e => {{ if (e.target.id === "rowCardOverlay") closeRowCard(); }});
+document.addEventListener("keydown", e => {{ if (e.key === "Escape") closeRowCard(); }});
 document.getElementById("refresh").addEventListener("click", loadTables);
 document.getElementById("loadRows").addEventListener("click", () => state.table && loadTable(state.table));
 document.getElementById("query").addEventListener("keydown", event => {{ if (event.key === "Enter" && state.table) loadTable(state.table); }});
@@ -6875,32 +7549,40 @@ def _sqlite_readonly_connect(path: Path) -> sqlite3.Connection:
     return conn
 
 
-def _data_tables(conn: sqlite3.Connection) -> list[dict[str, Any]]:
-    rows = conn.execute(
-        """
-        SELECT name, type
-        FROM sqlite_master
-        WHERE type IN ('table', 'view') AND name NOT LIKE 'sqlite_%'
-        ORDER BY name
-        """
-    ).fetchall()
+def _data_tables(conn, pg: bool = False) -> list[dict[str, Any]]:
+    if pg:
+        rows = conn.execute(
+            "SELECT tablename AS name, 'table' AS type FROM pg_tables WHERE schemaname='public' "
+            "UNION ALL SELECT viewname AS name, 'view' AS type FROM pg_views WHERE schemaname='public' "
+            "ORDER BY name"
+        ).fetchall()
+    else:
+        rows = conn.execute(
+            """
+            SELECT name, type
+            FROM sqlite_master
+            WHERE type IN ('table', 'view') AND name NOT LIKE 'sqlite_%'
+            ORDER BY name
+            """
+        ).fetchall()
     tables = []
     for row in rows:
         name = str(row["name"])
         count_sql = f"SELECT COUNT(*) FROM {_quote_identifier(name)}"
         try:
             row_count = int(conn.execute(count_sql).fetchone()[0])
-        except sqlite3.Error:
+        except suite_db.db_errors():
             row_count = 0
         tables.append({"name": name, "type": row["type"], "row_count": row_count, "system": name.startswith("search_documents_fts")})
     return tables
 
 
-def _data_columns(conn: sqlite3.Connection, table: str) -> list[dict[str, Any]]:
+def _data_columns(conn, table: str) -> list[dict[str, Any]]:
+    # PRAGMA table_info works on SQLite and is translated to information_schema by the
+    # suite_db adapter on Postgres. (table_xinfo's hidden-column handling isn't needed
+    # here — the product/projection tables have no hidden/generated columns.)
     columns = []
-    for row in conn.execute(f"PRAGMA table_xinfo({_quote_identifier(table)})"):
-        if int(row["hidden"] or 0):
-            continue
+    for row in conn.execute(f"PRAGMA table_info({_quote_identifier(table)})"):
         columns.append(
             {
                 "name": row["name"],
@@ -6940,16 +7622,18 @@ def data_tables_payload(params: dict[str, list[str]]) -> tuple[int, dict[str, An
         return 400, {"error": "unknown db", "allowed": ["suite", "twitter"]}
     if config["ensure"]:
         ensure_database()
+    pg = alias == "suite" and suite_db.is_postgres()
     path = Path(config["path"])
-    if not path.exists():
+    if not pg and not path.exists():
         return 404, {"error": "database missing", "path": _relative(path)}
-    with _sqlite_readonly_connect(path) as conn:
-        tables = _data_tables(conn)
+    conn = suite_db.connect_postgres() if pg else _sqlite_readonly_connect(path)
+    with conn:
+        tables = _data_tables(conn, pg=pg)
         return 200, {
             "schema_version": "suite-data-browser-v1",
             "db": alias,
-            "db_label": config["label"],
-            "path": _relative(path),
+            "db_label": "Suite DB (Postgres)" if pg else config["label"],
+            "path": f"postgres://{suite_db.config()['postgres']['dbname']}" if pg else _relative(path),
             "tables": tables,
             "relationship_hints": _data_relationship_hints(conn, [table["name"] for table in tables if not table["system"]]),
         }
@@ -6966,11 +7650,13 @@ def data_table_payload(params: dict[str, list[str]]) -> tuple[int, dict[str, Any
         return 400, {"error": "unknown db", "allowed": ["suite", "twitter"]}
     if config["ensure"]:
         ensure_database()
+    pg = alias == "suite" and suite_db.is_postgres()
     path = Path(config["path"])
-    if not path.exists():
+    if not pg and not path.exists():
         return 404, {"error": "database missing", "path": _relative(path)}
-    with _sqlite_readonly_connect(path) as conn:
-        table_names = {item["name"] for item in _data_tables(conn)}
+    conn = suite_db.connect_postgres() if pg else _sqlite_readonly_connect(path)
+    with conn:
+        table_names = {item["name"] for item in _data_tables(conn, pg=pg)}
         if table not in table_names:
             return 404, {"error": "unknown table", "table": table}
         columns = _data_columns(conn, table)
@@ -7000,8 +7686,8 @@ def data_table_payload(params: dict[str, list[str]]) -> tuple[int, dict[str, Any
         return 200, {
             "schema_version": "suite-data-browser-table-v1",
             "db": alias,
-            "db_label": config["label"],
-            "path": _relative(path),
+            "db_label": "Suite DB (Postgres)" if pg else config["label"],
+            "path": f"postgres://{suite_db.config()['postgres']['dbname']}" if pg else _relative(path),
             "table": table,
             "columns": columns,
             "row_count": row_count,
@@ -7045,6 +7731,10 @@ def build_response(path: str, params: dict[str, list[str]] | None = None) -> tup
         return 200, searchability_payload(params)
     if path == "/api/data/relationships":
         return data_relationships_payload()
+    if path == "/api/data/tables":
+        return data_tables_payload(params)
+    if path == "/api/data/table":
+        return data_table_payload(params)
     if path == "/api/search/newspaper":
         return 200, newspaper_payload(params)
     if path == "/api/code-lines":
@@ -7101,10 +7791,31 @@ def build_response(path: str, params: dict[str, list[str]] | None = None) -> tup
     return 404, {"error": "not found", "path": path}
 
 
+READ_API_LOG = ROOT / "runtime" / "logs" / "read-api.log"
+
+
+def _log_request(method: str, path: str, seconds: float) -> None:
+    """#17: one line per request with compute time + which engine served it. Simple,
+    append-only, never raises into the request path."""
+    try:
+        READ_API_LOG.parent.mkdir(parents=True, exist_ok=True)
+        with READ_API_LOG.open("a") as fh:
+            fh.write(f"{datetime.now(UTC).isoformat()} {method} {path} {seconds * 1000:.0f}ms engine={suite_db.engine()}\n")
+    except Exception:
+        pass
+
+
 class SuiteReadApiHandler(BaseHTTPRequestHandler):
     server_version = "SuiteReadAPI/1.0"
 
     def do_GET(self) -> None:
+        _t0 = time.perf_counter()
+        try:
+            self._route_get()
+        finally:
+            _log_request("GET", self.path, time.perf_counter() - _t0)
+
+    def _route_get(self) -> None:
         parsed = urlparse(self.path)
         if parsed.path == "/palimpsest-fast":
             self._write_html_file(PALIMPSEST_FAST_HTML)
@@ -7118,10 +7829,20 @@ class SuiteReadApiHandler(BaseHTTPRequestHandler):
         if parsed.path == "/switchboard":
             self._write_html(200, switchboard_explain_page_html())
             return
+        if parsed.path == "/data":
+            self._write_html(200, data_browser_page_html())
+            return
         status, payload = build_response(parsed.path, parse_qs(parsed.query))
         self._write_json(status, payload)
 
     def do_POST(self) -> None:
+        _t0 = time.perf_counter()
+        try:
+            self._route_post()
+        finally:
+            _log_request("POST", self.path, time.perf_counter() - _t0)
+
+    def _route_post(self) -> None:
         parsed = urlparse(self.path)
         length = int(self.headers.get("Content-Length") or 0)
         raw = self.rfile.read(length) if length else b"{}"

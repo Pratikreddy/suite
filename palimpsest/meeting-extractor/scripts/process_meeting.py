@@ -58,6 +58,7 @@ WHISPER_CLI_CANDIDATES = [
 ]
 WHISPER_MODEL = "base"
 WHISPER_MODEL_DIR = Path("/Users/p/.cache/whisper")
+TINYDIARIZE_MODEL = ROOT / "models" / "ggml-small.en-tdrz.bin"
 STOPWORDS = {
     "about",
     "again",
@@ -1232,6 +1233,308 @@ def transcribe_existing_meeting(
     }
 
 
+def diarize_existing_meeting(
+    root: Path,
+    meeting_id: str,
+    model_path: Path | None = None,
+    force: bool = False,
+    duration_sec: int | None = None,
+) -> dict[str, Any]:
+    meeting_dir = root / "library" / meeting_id
+    manifest_path = meeting_dir / "manifest.json"
+    if not manifest_path.exists():
+        raise RuntimeError(f"manifest not found: {manifest_path}")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    artifacts = manifest.setdefault("artifacts", {})
+    audio_path = Path(artifacts.get("audio_wav", audio_path_for(meeting_dir)))
+    transcript_json = Path(artifacts.get("transcript_json", transcript_path_for(meeting_dir, "json")))
+    if not audio_path.exists():
+        audio_path = audio_path_for(meeting_dir)
+    if not transcript_json.exists():
+        transcript_json = transcript_path_for(meeting_dir, "json")
+    diarize_dir = meeting_dir / "speaker_diarization"
+    speaker_json = diarize_dir / f"{meeting_id}.speaker_source.json"
+    speaker_turns = diarize_dir / f"{meeting_id}.speaker_turns.jsonl"
+    speaker_text = diarize_dir / f"{meeting_id}.speaker_transcript.txt"
+    speaker_summary = diarize_dir / f"{meeting_id}.speaker_summary.json"
+    speaker_identity_notes = diarize_dir / f"{meeting_id}.speaker_identity_notes.json"
+    log_path = meeting_dir / "logs" / "speaker_diarization.log"
+    model = model_path or Path(os.environ.get("MEETING_DIARIZE_MODEL", str(TINYDIARIZE_MODEL))).expanduser()
+
+    if not audio_path.exists():
+        result = {"available": False, "reason": f"missing audio: {audio_path}"}
+        mark_stage(manifest, "speaker_diarization", "blocked", result, manifest_path)
+        write_status_markdown(meeting_dir, manifest)
+        return {"meeting_id": meeting_id, "status": "blocked", **result}
+    if not transcript_json.exists():
+        result = {"available": False, "reason": f"missing transcript json: {transcript_json}"}
+        mark_stage(manifest, "speaker_diarization", "blocked", result, manifest_path)
+        write_status_markdown(meeting_dir, manifest)
+        return {"meeting_id": meeting_id, "status": "blocked", **result}
+    if not model.exists():
+        result = {
+            "available": False,
+            "reason": f"missing tinydiarize model: {model}",
+            "model_hint": "download ggml-small.en-tdrz.bin into palimpsest/meeting-extractor/models/",
+        }
+        mark_stage(manifest, "speaker_diarization", "blocked", result, manifest_path)
+        write_status_markdown(meeting_dir, manifest)
+        return {"meeting_id": meeting_id, "status": "blocked", **result}
+    if speaker_turns.exists() and speaker_text.exists() and not force:
+        rows = _read_speaker_turn_rows(speaker_turns)
+        source_text = speaker_json.read_text(encoding="utf-8") if speaker_json.exists() else ""
+        identity_notes = _speaker_identity_notes(meeting_id, rows, source_text)
+        write_json(speaker_identity_notes, identity_notes)
+        artifacts.update({"speaker_identity_notes_json": str(speaker_identity_notes)})
+        write_json(manifest_path, manifest)
+        return {
+            "meeting_id": meeting_id,
+            "status": "reused",
+            "speaker_turns_jsonl": str(speaker_turns),
+            "speaker_transcript_text": str(speaker_text),
+            "speaker_identity_notes_json": str(speaker_identity_notes),
+        }
+
+    diarize_dir.mkdir(parents=True, exist_ok=True)
+    output_base = diarize_dir / f"{meeting_id}.tinydiarize"
+    cmd = [
+        "whisper-cli",
+        "-m",
+        str(model),
+        "-f",
+        str(audio_path),
+        "-tdrz",
+        "-oj",
+        "-ojf",
+        "-of",
+        str(output_base),
+        "-l",
+        "en",
+        "-np",
+    ]
+    if duration_sec:
+        cmd.extend(["-d", str(int(duration_sec * 1000))])
+    result = run_capture(cmd, log_path)
+    generated_json = Path(str(output_base) + ".json")
+    if result.returncode != 0 or not generated_json.exists():
+        details = {
+            "available": True,
+            "returncode": result.returncode,
+            "stderr_tail": result.stderr[-1200:],
+            "stdout_tail": result.stdout[-1200:],
+            "model": str(model),
+        }
+        mark_stage(manifest, "speaker_diarization", "failed", details, manifest_path)
+        write_status_markdown(meeting_dir, manifest)
+        return {"meeting_id": meeting_id, "status": "failed", **details}
+    speaker_json.write_text(generated_json.read_text(encoding="utf-8"), encoding="utf-8")
+
+    transcript_segments = _load_transcript_segments(transcript_json)
+    if duration_sec:
+        transcript_segments = [segment for segment in transcript_segments if segment["start"] < duration_sec]
+    diarize_segments = _load_diarize_segments(speaker_json)
+    rows = _join_speaker_turns(transcript_segments, diarize_segments)
+    with speaker_turns.open("w", encoding="utf-8") as handle:
+        for row in rows:
+            handle.write(json.dumps(row, sort_keys=True, ensure_ascii=False) + "\n")
+    speaker_text.write_text(_speaker_transcript_text(rows), encoding="utf-8")
+    identity_notes = _speaker_identity_notes(meeting_id, rows, speaker_json.read_text(encoding="utf-8"))
+    write_json(speaker_identity_notes, identity_notes)
+    summary = {
+        "schema": "meeting.speaker_diarization.v1",
+        "meeting_id": meeting_id,
+        "engine": "whisper.cpp tinydiarize",
+        "model": str(model),
+        "source_audio": str(audio_path),
+        "source_transcript_json": str(transcript_json),
+        "speaker_label_policy": "provisional: tinydiarize marks speaker turns, labels alternate as Speaker 1 / Speaker 2",
+        "partial_duration_sec": duration_sec,
+        "turn_count": len(rows),
+        "speaker_labels": sorted({row["speaker_label"] for row in rows}),
+        "speaker_identity_policy": "not automatic: identity notes record cues only; no real person names are assigned by the core engine",
+        "generated_at_utc": now_utc(),
+    }
+    write_json(speaker_summary, summary)
+    artifacts.update(
+        {
+            "speaker_diarization_dir": str(diarize_dir),
+            "speaker_source_json": str(speaker_json),
+            "speaker_turns_jsonl": str(speaker_turns),
+            "speaker_transcript_text": str(speaker_text),
+            "speaker_summary_json": str(speaker_summary),
+            "speaker_identity_notes_json": str(speaker_identity_notes),
+        }
+    )
+    mark_stage(manifest, "speaker_diarization", "ok", summary, manifest_path)
+    write_json(manifest_path, manifest)
+    write_status_markdown(meeting_dir, manifest)
+    return {"meeting_id": meeting_id, "status": "ok", **summary, "speaker_transcript_text": str(speaker_text)}
+
+
+def _load_transcript_segments(path: Path) -> list[dict[str, Any]]:
+    data = json.loads(path.read_text(encoding="utf-8"))
+    segments = data.get("segments", []) if isinstance(data, dict) else []
+    out = []
+    for segment in segments:
+        text = str(segment.get("text") or "").strip()
+        if not text:
+            continue
+        out.append({"start": float(segment.get("start") or 0.0), "end": float(segment.get("end") or 0.0), "text": text})
+    return out
+
+
+def _load_diarize_segments(path: Path) -> list[dict[str, Any]]:
+    data = json.loads(path.read_text(encoding="utf-8"))
+    raw_segments = data.get("segments") or data.get("transcription") or [] if isinstance(data, dict) else []
+    out = []
+    for segment in raw_segments:
+        text = str(segment.get("text") or "").strip()
+        token_text = " ".join(str(token.get("text") or "") for token in segment.get("tokens", []) if isinstance(token, dict))
+        if text:
+            out.append(
+                {
+                    "start": _segment_time(segment, "start", "from"),
+                    "end": _segment_time(segment, "end", "to"),
+                    "text": text,
+                    "speaker_turn": "[SPEAKER_TURN]" in text or "[_SOLM_]" in token_text,
+                }
+            )
+    return out
+
+
+def _segment_time(segment: dict[str, Any], simple_key: str, timestamp_key: str) -> float:
+    if simple_key in segment:
+        try:
+            return float(segment.get(simple_key) or 0.0)
+        except (TypeError, ValueError):
+            return 0.0
+    timestamps = segment.get("timestamps")
+    if isinstance(timestamps, dict):
+        return _parse_timestamp(str(timestamps.get(timestamp_key) or "0"))
+    offsets = segment.get("offsets")
+    if isinstance(offsets, dict):
+        try:
+            return float(offsets.get(timestamp_key) or 0) / 1000.0
+        except (TypeError, ValueError):
+            return 0.0
+    return 0.0
+
+
+def _parse_timestamp(value: str) -> float:
+    numbers = [float(part) for part in re.findall(r"\d+(?:\.\d+)?", value)]
+    if len(numbers) >= 3:
+        return numbers[-3] * 3600 + numbers[-2] * 60 + numbers[-1]
+    if len(numbers) == 2:
+        return numbers[0] * 60 + numbers[1]
+    return numbers[0] if numbers else 0.0
+
+
+def _join_speaker_turns(transcript_segments: list[dict[str, Any]], diarize_segments: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    speaker = 1
+    diarize_index = 0
+    rows = []
+    for index, segment in enumerate(transcript_segments):
+        while diarize_index < len(diarize_segments) and diarize_segments[diarize_index]["end"] <= segment["start"]:
+            if diarize_segments[diarize_index]["speaker_turn"]:
+                speaker = 2 if speaker == 1 else 1
+            diarize_index += 1
+        marker = next(
+            (
+                item
+                for item in diarize_segments[diarize_index : diarize_index + 3]
+                if item["start"] < segment["end"] and item["end"] > segment["start"]
+            ),
+            {},
+        )
+        rows.append(
+            {
+                "schema": "meeting.speaker_turn.v1",
+                "segment_index": index,
+                "speaker_label": f"Speaker {speaker}",
+                "start_sec": segment["start"],
+                "end_sec": segment["end"],
+                "text": segment["text"],
+                "diarization_note": "provisional_tinydiarize_turn_join",
+                "speaker_turn_marker": bool(marker.get("speaker_turn")),
+            }
+        )
+        if marker.get("speaker_turn"):
+            speaker = 2 if speaker == 1 else 1
+    return rows
+
+
+def _speaker_transcript_text(rows: list[dict[str, Any]]) -> str:
+    lines = []
+    for row in rows:
+        lines.append(
+            f"[{_format_sec(float(row['start_sec']))} --> {_format_sec(float(row['end_sec']))}] "
+            f"{row['speaker_label']}: {row['text']}"
+        )
+    return "\n".join(lines) + ("\n" if lines else "")
+
+
+def _read_speaker_turn_rows(path: Path) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            rows.append(json.loads(line))
+    return rows
+
+
+def _speaker_identity_notes(meeting_id: str, rows: list[dict[str, Any]], source_text: str = "") -> dict[str, Any]:
+    speakers: dict[str, dict[str, Any]] = {}
+    for row in rows:
+        label = str(row.get("speaker_label") or "Speaker")
+        text = str(row.get("text") or "")
+        lower = text.lower()
+        item = speakers.setdefault(
+            label,
+            {
+                "label": label,
+                "segment_count": 0,
+                "duration_sec": 0.0,
+                "text_cues": {"sudha": 0, "sir": 0},
+                "evidence": [],
+            },
+        )
+        item["segment_count"] += 1
+        item["duration_sec"] += max(0.0, float(row.get("end_sec") or 0.0) - float(row.get("start_sec") or 0.0))
+        for cue in ("sudha", "sir"):
+            if cue in lower:
+                item["text_cues"][cue] += lower.count(cue)
+                if len(item["evidence"]) < 5:
+                    item["evidence"].append(
+                        {
+                            "cue": cue,
+                            "start_sec": row.get("start_sec"),
+                            "end_sec": row.get("end_sec"),
+                            "text": text[:240],
+                        }
+                    )
+    for item in speakers.values():
+        item["duration_sec"] = round(float(item["duration_sec"]), 3)
+    return {
+        "schema": "meeting.speaker_identity_notes.v1",
+        "meeting_id": meeting_id,
+        "generated_at_utc": now_utc(),
+        "policy": "identity is not assigned automatically; this records simple text cues for later human or AI labeling",
+        "speaker_count_detected": len(speakers),
+        "global_text_cues_not_speaker_aligned": {
+            "sudha": source_text.lower().count("sudha"),
+            "sir": source_text.lower().count("sir"),
+        },
+        "speakers": [speakers[key] for key in sorted(speakers)],
+    }
+
+
+def _format_sec(value: float) -> str:
+    millis = int(round(value * 1000))
+    seconds, ms = divmod(millis, 1000)
+    minutes, sec = divmod(seconds, 60)
+    hours, minute = divmod(minutes, 60)
+    return f"{hours:02d}:{minute:02d}:{sec:02d}.{ms:03d}"
+
+
 def write_status_markdown(meeting_dir: Path, manifest: dict[str, Any]) -> None:
     source = manifest.get("source", {})
     artifacts = manifest.get("artifacts", {})
@@ -1908,6 +2211,10 @@ def process_meeting(args: argparse.Namespace) -> int:
         transcribe_existing_meeting(root, meeting_id, force=args.force, prefer_mlx=not args.no_mlx)
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
 
+    if getattr(args, "diarize", False):
+        diarize_existing_meeting(root, meeting_id, force=args.force)
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+
     validation = validate_artifact_bundle(meeting_dir, manifest)
     mark_stage(manifest, "artifact_validation", "ok", validation, manifest_path)
     if args.keep_raw:
@@ -2044,6 +2351,20 @@ def transcribe_command(args: argparse.Namespace) -> int:
     return 0
 
 
+def diarize_command(args: argparse.Namespace) -> int:
+    root = Path(args.root).expanduser().resolve()
+    ensure_layout(root)
+    result = diarize_existing_meeting(
+        root,
+        args.meeting_id,
+        model_path=Path(args.model_path).expanduser() if args.model_path else None,
+        force=args.force,
+        duration_sec=args.duration_sec,
+    )
+    print(json.dumps(result, indent=2, ensure_ascii=False))
+    return 0 if result.get("status") in {"ok", "reused"} else 1
+
+
 def pipeline(args: argparse.Namespace) -> int:
     root = Path(args.root).expanduser().resolve()
     ensure_layout(root)
@@ -2060,6 +2381,7 @@ def pipeline(args: argparse.Namespace) -> int:
             force=args.force,
             no_mlx=args.no_mlx,
             no_transcribe=args.no_transcribe,
+            diarize=args.diarize,
             keep_raw=args.keep_raw,
             compression_mode=args.compression_mode,
         )
@@ -2089,6 +2411,7 @@ def main(argv: list[str] | None = None) -> int:
     process_parser.add_argument("--force", action="store_true", help="overwrite generated artifacts")
     process_parser.add_argument("--no-mlx", action="store_true", help="skip MLX health check")
     process_parser.add_argument("--no-transcribe", action="store_true", help="skip existing Whisper CLI transcription fallback")
+    process_parser.add_argument("--diarize", action="store_true", help="append speaker-turn sidecars after transcription")
     process_parser.add_argument("--keep-raw", action="store_true", help="keep raw input after artifact validation")
     process_parser.add_argument(
         "--compression-mode",
@@ -2140,6 +2463,13 @@ def main(argv: list[str] | None = None) -> int:
     transcribe_parser.add_argument("--no-mlx", action="store_true", help="skip local MLX Whisper and use CLI Whisper fallback")
     transcribe_parser.set_defaults(func=transcribe_command)
 
+    diarize_parser = sub.add_parser("diarize", help="append speaker-turn sidecars for an existing meeting")
+    diarize_parser.add_argument("--meeting-id", required=True, help="meeting id under library/")
+    diarize_parser.add_argument("--model-path", default=None, help="tinydiarize ggml model path")
+    diarize_parser.add_argument("--duration-sec", type=int, default=None, help="process only the first N seconds for smoke checks")
+    diarize_parser.add_argument("--force", action="store_true", help="overwrite existing speaker sidecars")
+    diarize_parser.set_defaults(func=diarize_command)
+
     pipeline_parser = sub.add_parser(
         "pipeline",
         aliases=["process-new"],
@@ -2149,6 +2479,7 @@ def main(argv: list[str] | None = None) -> int:
     pipeline_parser.add_argument("--force", action="store_true", help="overwrite generated artifacts")
     pipeline_parser.add_argument("--no-mlx", action="store_true", help="skip MLX health check")
     pipeline_parser.add_argument("--no-transcribe", action="store_true", help="skip existing Whisper CLI transcription fallback")
+    pipeline_parser.add_argument("--diarize", action="store_true", help="append speaker-turn sidecars after transcription")
     pipeline_parser.add_argument("--keep-raw", action="store_true", help="keep raw inputs after artifact validation")
     pipeline_parser.add_argument(
         "--compression-mode",

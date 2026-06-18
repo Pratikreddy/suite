@@ -201,6 +201,18 @@
           "materialized_files": ["documentation/imports/2026-06-01-palimpsest-rag-ai-chat-import.json"],
           "actions": [{"action_id": "ai_chat_local_pull", "state": "live"}]
         },
+        "communications": {
+          "label": "Palimpsest Communications",
+          "original_row": "Palimpsest Communications",
+          "state": "partial",
+          "gate": "partial",
+          "exposure_state": "private",
+          "ui_visible": true,
+          "blocker": "Matrix/Element source is registered; collector/export into runtime/communications/matrix-events.jsonl is next.",
+          "make_running_action": "Append Matrix/Element message events to the Suite communications source, then materialize into palimpsest -> communications/media child tables.",
+          "materialized_files": ["runtime/communications/matrix-events.jsonl"],
+          "actions": [{"action_id": "matrix_element_collect", "state": "partial"}]
+        },
         "newspaper": {
           "label": "Palimpsest Newspaper",
           "original_row": "Palimpsest Newspaper",

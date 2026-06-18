@@ -57,3 +57,34 @@ The old flow `POST /generate-cv → filename → GET /download/{filename}` is **
 
 ## Rollback
 Restore the tar from step 1 (or `git checkout prod-pre-deploy-2026-06-15`), `pip install` old requirements, restart. No data to revert.
+
+---
+
+## 2026-06-17 — Date-less resumes (Syed edge case) + Bitbucket sync
+
+### What surfaced
+Syed test-generated a record (`37fe3127`, test DB) that rendered "DevOps Engineer Experience" with no year and "Working Duration: Unknown" on every role. Root cause: the structured `resumes` records store experience as numbers (`totalExperience`, per-job `duration`), NOT as date ranges — `workingPeriod` is null on 100% of records in both DBs. Dates only exist in raw `resume_text`. So any resume WITHOUT a `resume_text` falls back to the dateless structured doc and the generator (which only read dates) showed "Unknown".
+
+### Scale (read-only audit, both DBs)
+- Prod: 34,145 resumes; 5,506 (~16%) have no `resume_text` -> would render "Unknown"; 4,857 of those have a `totalExperience` number that was being ignored.
+- Test: 310 resumes; 128 (~41%) no text.
+
+### Fix (2 files: main.py, prompts.py)
+- `compute_total_experience`: fallback ladder — dates -> sum of per-role `duration_months` -> `total_experience.years`. Dates always win.
+- `normalize_durations` (new): fills each Work Experience row's duration from `duration_months`, or from the per-job duration captured from the source record (positional, only when counts match). No more "Duration not specified" when the length is known.
+- `_structured_resume_to_text` (new): no-text fallback now hands the model clean labeled text (Total Experience, per-role durations, etc.) instead of raw JSON.
+- `get_resume_text`: captures `fallback_job_years` from the structured doc for the row fallback.
+- prompts.py: tell the model to copy explicit duration/total numbers into `duration_months` / `total_experience.years` when dates are absent (extraction, not guessing).
+
+### Verified live (test .114)
+Syed `37fe3127` -> header "13 years", rows 1y/4y/2y/6y. FT samples + dated controls all correct. 17/17 regression tests pass (added 3 for the fallback ladder, row normalization, structured text).
+
+### Bitbucket (zapp-resume-parser, branch master)
+Committed + pushed: HEAD `c0dd6e3`. Added CHANGELOG.md, updated README.md + api.md. Emoji-scan gate in place (no emojis in tracked files).
+- NOTE: commit `71cea81` briefly contained emoji log prints in main.py; `c0dd6e3` stripped them. Live tree is clean; the emoji commit remains in history (forward-only). Purge via history rewrite only if required.
+- Local source of truth: `/Users/p/Desktop/work/zapp/docgenerator` (kept in sync, emoji-free).
+
+### Still open
+- Deploy the latest `main.py` to PROD `.253` (the row-fix was verified on test only).
+- `.env` with live secrets is still committed on Bitbucket master — rotate + purge from history.
+- Upstream: ask the parsing team why `workingPeriod` is null on 100% of structured records; populating it at parse time closes the gap at the source.

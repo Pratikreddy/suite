@@ -25,7 +25,7 @@ MEETING_ROOT = Path(__file__).resolve().parents[1]
 PROCESS_MEETING = MEETING_ROOT / "scripts" / "process_meeting.py"
 DESKTOP = Path("/Users/p/Desktop")
 STATE_DIR = MEETING_ROOT / "state" / "bric_runs"
-AGENT_OPS_MIRROR_DIR = Path("/Users/p/Desktop/agent-ops/read-and-ingest/meeting-extraction-bric")
+AGENT_OPS_MIRROR_DIR: Path | None = None
 RAW_ARCHIVE_DIR = MEETING_ROOT / "state" / "raw_archive"
 RAW_ARCHIVE_LEDGER = MEETING_ROOT / "state" / "raw_archive_ledger.jsonl"
 VIDEO_EXTENSIONS = {".mov", ".mp4", ".m4v", ".qt"}
@@ -482,6 +482,8 @@ def process_command(args: argparse.Namespace, source: Path, meeting_id: str) -> 
         cmd.append("--no-mlx")
     if args.no_transcribe:
         cmd.append("--no-transcribe")
+    if args.diarize:
+        cmd.append("--diarize")
     return cmd
 
 
@@ -812,8 +814,8 @@ def add_shared_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--summary-dir", default=str(STATE_DIR), help="canonical bric output directory")
     parser.add_argument(
         "--agent-ops-mirror-dir",
-        default=str(AGENT_OPS_MIRROR_DIR),
-        help="optional Agent Ops mirror directory for manager compatibility",
+        default=str(AGENT_OPS_MIRROR_DIR) if AGENT_OPS_MIRROR_DIR else None,
+        help="optional explicit Agent Ops mirror directory for manager compatibility",
     )
 
 
@@ -846,6 +848,7 @@ def build_parser() -> argparse.ArgumentParser:
         item.add_argument("--force", action="store_true", help="pass --force to the extractor")
         item.add_argument("--no-mlx", action="store_true", help="pass --no-mlx to the extractor")
         item.add_argument("--no-transcribe", action="store_true", help="pass --no-transcribe to the extractor")
+        item.add_argument("--diarize", action="store_true", help="append speaker-turn sidecars after transcription")
         item.add_argument(
             "--compression-mode",
             choices=("fast-h264", "fast-hevc", "small-x264"),

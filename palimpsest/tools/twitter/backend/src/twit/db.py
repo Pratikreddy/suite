@@ -75,6 +75,19 @@ CREATE TABLE IF NOT EXISTS thread_chunks (
   UNIQUE(post_id, chunk_hash)
 );
 
+CREATE TABLE IF NOT EXISTS post_screenshots (
+  id INTEGER PRIMARY KEY,
+  post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+  post_url TEXT NOT NULL,
+  image_path TEXT NOT NULL,
+  image_width INTEGER NOT NULL DEFAULT 0,
+  image_height INTEGER NOT NULL DEFAULT 0,
+  image_bytes INTEGER NOT NULL DEFAULT 0,
+  image_sha256 TEXT NOT NULL,
+  captured_at TEXT NOT NULL,
+  UNIQUE(post_id)
+);
+
 CREATE TABLE IF NOT EXISTS runs (
   id TEXT PRIMARY KEY,
   kind TEXT NOT NULL,
@@ -108,6 +121,7 @@ CREATE INDEX IF NOT EXISTS idx_post_versions_post ON post_versions(post_id);
 CREATE INDEX IF NOT EXISTS idx_comments_parent ON comments(parent_post_id);
 CREATE INDEX IF NOT EXISTS idx_comment_versions_comment ON comment_versions(comment_id);
 CREATE INDEX IF NOT EXISTS idx_thread_chunks_post ON thread_chunks(post_id);
+CREATE INDEX IF NOT EXISTS idx_post_screenshots_post ON post_screenshots(post_id);
 CREATE INDEX IF NOT EXISTS idx_runs_status ON runs(status, started_at);
 CREATE INDEX IF NOT EXISTS idx_run_events_run ON run_events(run_id, created_at);
 """
@@ -441,6 +455,7 @@ class TwitDB:
                 "comments": conn.execute("SELECT COUNT(*) FROM comments").fetchone()[0],
                 "comment_versions": conn.execute("SELECT COUNT(*) FROM comment_versions").fetchone()[0],
                 "thread_chunks": conn.execute("SELECT COUNT(*) FROM thread_chunks").fetchone()[0],
+                "post_screenshots": conn.execute("SELECT COUNT(*) FROM post_screenshots").fetchone()[0],
             }
             latest = conn.execute(
                 "SELECT latest_post_timestamp FROM posts WHERE latest_post_timestamp IS NOT NULL ORDER BY latest_post_timestamp DESC LIMIT 1"
@@ -491,6 +506,47 @@ class TwitDB:
                 (f"%{query.lower()}%", limit),
             ).fetchall()
         return [dict(row) for row in rows]
+
+    def posts_missing_screenshots(self, limit: int = 100) -> list[dict[str, Any]]:
+        with self.connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT p.id, p.post_url, p.status_id
+                FROM posts p
+                LEFT JOIN post_screenshots s ON s.post_id = p.id
+                WHERE s.id IS NULL
+                ORDER BY COALESCE(p.latest_post_timestamp, p.first_seen_at) DESC, p.id DESC
+                LIMIT ?
+                """,
+                (limit,),
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def add_post_screenshot(self, post_id: int, post_url: str, image: dict[str, Any]) -> None:
+        with self.connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO post_screenshots (post_id, post_url, image_path, image_width, image_height, image_bytes, image_sha256, captured_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(post_id) DO UPDATE SET
+                  image_path=excluded.image_path,
+                  image_width=excluded.image_width,
+                  image_height=excluded.image_height,
+                  image_bytes=excluded.image_bytes,
+                  image_sha256=excluded.image_sha256,
+                  captured_at=excluded.captured_at
+                """,
+                (
+                    post_id,
+                    post_url,
+                    image["image_path"],
+                    int(image.get("image_width") or 0),
+                    int(image.get("image_height") or 0),
+                    int(image.get("image_bytes") or 0),
+                    image["image_sha256"],
+                    image["captured_at"],
+                ),
+            )
 
     def _reply_hash(self, parent_url: str, record: dict[str, Any]) -> str:
         return sha256_text("|".join(str(record.get(key, "")) for key in ("post_url", "author_handle", "timestamp", "text")) + "|" + parent_url)
