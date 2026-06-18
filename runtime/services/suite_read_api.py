@@ -2378,7 +2378,10 @@ def _assistant_full_text(row: dict[str, Any], cache: dict[str, tuple[str, str, s
     if not record_id:
         return "", "", ""
     text, raw, source = cache.get(record_id, ("", "", ""))
-    return text, raw, source if text or raw else ""
+    # Clean ordered turns only. The raw JSON must NOT be the user-facing conversation
+    # text — it stays as provenance in the source files (source_path). If the parser
+    # produced no clean text, leave it empty (honest) rather than dumping raw JSON.
+    return text, "", (source if text else "")
 
 
 def _assistant_web_text(convo: dict[str, Any]) -> str:
@@ -2456,7 +2459,12 @@ def _message_content_text(value: Any) -> str:
                 parts.append(str(item.get("text") or item.get("content") or ""))
         return "\n".join(part.strip() for part in parts if part and part.strip())
     if isinstance(value, dict):
-        return str(value.get("text") or value.get("content") or "").strip()
+        # ChatGPT message content is {"content_type": "text"|"code"|..., "parts": [...]}.
+        # The text lives in parts, not in a "text"/"content" key — extract it (this is
+        # what was leaving ChatGPT turns empty and falling back to raw-JSON dumps).
+        if isinstance(value.get("parts"), list):
+            return _message_content_text(value["parts"])
+        return str(value.get("text") or value.get("content") or value.get("result") or "").strip()
     return ""
 
 
