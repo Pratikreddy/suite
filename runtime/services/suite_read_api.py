@@ -100,6 +100,7 @@ ASSISTANT_TIMELINE_RECORDS = PALIMPSEST_PRIVATE_ROOT / "timeline" / "assistant_i
 ASSISTANT_USAGE_INDEX_ROOT = PALIMPSEST_PRIVATE_ROOT / "index" / "assistant-usage" / "v2"
 ASSISTANT_USAGE_LATEST = ASSISTANT_USAGE_INDEX_ROOT / "latest.json"
 ASSISTANT_LATEST_MANIFEST = PALIMPSEST_PRIVATE_ROOT / "manifests" / "latest.json"
+CLAUDE_PROJECTS_ROOT = Path.home() / ".claude" / "projects"
 SUITE_PYTHON = ROOT / "runtime" / "venv" / "bin" / "python"
 SUITE_PYTHON = _existing_or_live(SUITE_PYTHON)
 TWIT_ROOT = ROOT / "palimpsest" / "tools" / "twitter"
@@ -2340,6 +2341,17 @@ def _assistant_raw_cache(rows: list[Any]) -> dict[str, tuple[str, str, str]]:
         if codex_path:
             out.update(_assistant_jsonl_payloads(codex_path, {record_id}))
     still_missing = needed_ids - set(out)
+    for record_id in list(still_missing):
+        codex_path = _codex_conversation_path(record_id)
+        if not codex_path:
+            continue
+        text = _assistant_session_text(codex_path)
+        if text:
+            out[record_id] = (text, "", str(codex_path))
+    still_missing = needed_ids - set(out)
+    if still_missing:
+        out.update(_assistant_claude_local_payloads(still_missing))
+    still_missing = needed_ids - set(out)
     if still_missing:
         for path in web_paths:
             out.update(_assistant_web_payloads(path, still_missing))
@@ -2354,11 +2366,69 @@ def _codex_session_path(record_id: str) -> Path | None:
     if not match:
         return None
     session_name = match.group(1)
+    return _codex_session_file(session_name)
+
+
+def _codex_conversation_path(record_id: str) -> Path | None:
+    match = re.match(r"^(rollout-[^:]+):conversation$", record_id)
+    if not match:
+        return None
+    return _codex_session_file(match.group(1))
+
+
+def _codex_session_file(session_name: str) -> Path | None:
     root = Path.home() / ".codex" / "sessions"
     if not root.exists():
         return None
     direct = next(root.glob(f"**/{session_name}.jsonl"), None)
     return direct if direct and direct.exists() else None
+
+
+def _assistant_session_text(path: Path) -> str:
+    lines: list[str] = []
+    try:
+        with path.open(encoding="utf-8", errors="ignore") as handle:
+            for line in handle:
+                if not line.strip():
+                    continue
+                try:
+                    row = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                text = _assistant_raw_text(row)
+                if text:
+                    lines.append(text)
+    except OSError:
+        return ""
+    return "\n\n".join(lines)
+
+
+def _assistant_claude_local_payloads(ids: set[str]) -> dict[str, tuple[str, str, str]]:
+    targets = {item for item in ids if re.fullmatch(r"[0-9a-fA-F-]{36}", item)}
+    out: dict[str, tuple[str, str, str]] = {}
+    if not targets or not CLAUDE_PROJECTS_ROOT.exists():
+        return out
+    for path in CLAUDE_PROJECTS_ROOT.glob("**/*.jsonl"):
+        if targets <= set(out):
+            break
+        try:
+            with path.open(encoding="utf-8", errors="ignore") as handle:
+                for line in handle:
+                    if not line.strip():
+                        continue
+                    try:
+                        row = json.loads(line)
+                    except json.JSONDecodeError:
+                        continue
+                    record_id = str(row.get("uuid") or "")
+                    if record_id not in targets or record_id in out:
+                        continue
+                    text = _assistant_raw_text(row)
+                    if text:
+                        out[record_id] = (text, "", str(path))
+        except OSError:
+            continue
+    return out
 
 
 def _assistant_jsonl_payloads(path: Path, ids: set[str]) -> dict[str, tuple[str, str, str]]:
@@ -8644,12 +8714,13 @@ def _twit_metrics(conn: sqlite3.Connection | None = None) -> list[dict[str, Any]
         {"label": "Posts", "value": stats["posts"]},
         {"label": "Post text rows", "value": stats["post_text_rows"]},
         {"label": "Comment text rows", "value": stats["comment_text_rows"]},
+        {"label": "Screenshot rows", "value": stats["screenshot_rows"]},
         {"label": "Latest", "value": _human_datetime(stats["latest_post_timestamp"]) or "none"},
     ]
 
 
 def _twit_counts(conn: sqlite3.Connection | None = None) -> dict[str, Any]:
-    stats = {"posts": 0, "post_text_rows": 0, "comment_text_rows": 0, "latest_post_timestamp": ""}
+    stats = {"posts": 0, "post_text_rows": 0, "comment_text_rows": 0, "screenshot_rows": 0, "latest_post_timestamp": ""}
     if conn is not None:
         try:
             row = conn.execute(
@@ -8667,6 +8738,11 @@ def _twit_counts(conn: sqlite3.Connection | None = None) -> dict[str, Any]:
                     "posts": int(row["posts"] or 0),
                     "post_text_rows": int(row["post_text_rows"] or 0),
                     "comment_text_rows": int(row["comment_text_rows"] or 0),
+                    "screenshot_rows": sum(
+                        1
+                        for item in conn.execute("SELECT metadata_json FROM palimpsest WHERE kind = 'tweet' AND status = 'active'")
+                        if _json_payload(item["metadata_json"], {}).get("media_refs")
+                    ),
                     "latest_post_timestamp": str(row["latest_post_timestamp"] or ""),
                 }
         except suite_db.db_errors():
@@ -8678,6 +8754,10 @@ def _twit_counts(conn: sqlite3.Connection | None = None) -> dict[str, Any]:
                 stats["posts"] = conn.execute("SELECT COUNT(*) FROM posts").fetchone()[0]
                 stats["post_text_rows"] = stats["posts"]
                 stats["comment_text_rows"] = conn.execute("SELECT COUNT(DISTINCT parent_post_id) FROM comments").fetchone()[0]
+                try:
+                    stats["screenshot_rows"] = conn.execute("SELECT COUNT(DISTINCT post_id) FROM post_screenshots").fetchone()[0]
+                except sqlite3.Error:
+                    stats["screenshot_rows"] = 0
                 latest = conn.execute(
                     "SELECT latest_post_timestamp FROM posts WHERE latest_post_timestamp IS NOT NULL ORDER BY latest_post_timestamp DESC LIMIT 1"
                 ).fetchone()
