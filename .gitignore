@@ -42,3 +42,4 @@ agent-ops/football extraction/
 .restore-run-*/
 palimpsest/meeting-extractor/models/
 palimpsest/meeting-extractor/urgent_transcripts/
+agent-ops/plugins/
