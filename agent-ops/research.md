@@ -27947,3 +27947,13 @@ Canonical editor verification:
 Operating rule from here:
 - Future Agent Ops documentation goes through `suite_bootstrap.py agent-ops-write` unless a separate approved projection tool replaces it.
 - Future data-shape changes must first state the small contract: what type, what source id, what id-depth, where it appears in Status/debugger, and whether it needs a real schema change.
+
+## 2026-06-19 - Worktree location reminder
+
+Source: CEO reminder during Suite cleanup.
+
+Rule:
+- Future Suite parallel branches/worktrees must be placed inside the Suite home, not scattered on Desktop.
+- Preferred location: `/Users/p/Desktop/suite/worktrees/<branch-or-task-name>` or another explicit folder under `/Users/p/Desktop/suite`.
+- Do not create `/Users/p/Desktop/suite-claude-*` or `/Users/p/Desktop/suite-codex-*` style sibling folders unless Pratik explicitly asks for that layout.
+- Branches can still be normal git branches; this is about filesystem placement and cleanup.
