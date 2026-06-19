@@ -9246,10 +9246,16 @@ class SuiteReadApiHandler(BaseHTTPRequestHandler):
         raw_path = unquote((params.get("path") or [""])[0])
         try:
             path = Path(raw_path).expanduser().resolve()
-            allowed_root = (MEETING_EXTRACTOR_ROOT / "library").resolve()
-            path.relative_to(allowed_root)
+            # Read-only serving roots: meeting library artifacts + the media-table store
+            # (runtime/media) so the media tool can render real thumbnails. No writes.
+            allowed_roots = [
+                (MEETING_EXTRACTOR_ROOT / "library").resolve(),
+                MEDIA_ROOT.resolve(),
+            ]
+            if not any(root == path or root in path.parents for root in allowed_roots):
+                raise ValueError("outside allowed media roots")
         except (OSError, ValueError):
-            self.send_error(403, "media path is outside Palimpsest meeting library")
+            self.send_error(403, "media path is outside the allowed media roots")
             return
         if not path.exists() or not path.is_file():
             self.send_error(404, "media file not found")
