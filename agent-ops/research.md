@@ -27918,3 +27918,32 @@ Use these names for the Palimpsest AI Chat Ingest summary layer:
 `feature_root`, `feature_key`, `feature_label`, `source`, `provider`, `thread_count`, `turn_count`, `human_turn_count`, `agent_turn_count`, `model_count`, `token_usage_record_count`, `provider_total_tokens`, `input_tokens`, `output_tokens`, `thinking_tokens`, `tool_tokens`, `other_tokens`, `first_date`, `last_date`.
 
 Primary link key for detail rows remains `source + thread_id`.
+
+## 2026-06-19 - Suite mainline, Agent Ops typing, and canonical editor check
+
+Source: CEO chat, two Claude agent reports, and local verification.
+
+Current git truth:
+- The active Suite mainline is the `suite` branch.
+- Literal `main` is an older unrelated-history branch from May. It must not be force-replaced or pushed over without explicit approval.
+- Builder and Codex Palimpsest work is merged into `suite` and committed through `9664914`.
+- The only untracked item left is `agent-ops/plugins/sample-database.db.mv.db`, a local plugin database artifact, not source documentation.
+
+What is documented now:
+- `palimpsest-type-source-id-contract-20260619` records the data contract: one spine row per item, child rows as one-to-one details, and no random public tables or columns without approval.
+- Type is currently `kind`.
+- Source identity is currently `source_system`, `source_record_id`, and `source_path`.
+- Deeper ids and modality/source-specific facts belong in `metadata_json` and `tags_json` first.
+- Agent Ops entries are also data. They must carry kind/type/source/provenance and must not collapse into one vague note type.
+- Suite Status exposes this as `data_model.type_source_contract`; `/status` also shows a visible Type / source / id contract section.
+
+Canonical editor verification:
+- Command used: `runtime/services/suite_bootstrap.py agent-ops-status`.
+- Registered files are visible and lazy-created through the canonical boundary.
+- Command used for writes: `runtime/services/suite_bootstrap.py agent-ops-write --key <key> --content ... --append`.
+- A dummy secret-like write was rejected with `ValueError: secret-like value rejected`.
+- This note and the matching JSONL record were written through `agent-ops-write`, not direct file editing.
+
+Operating rule from here:
+- Future Agent Ops documentation goes through `suite_bootstrap.py agent-ops-write` unless a separate approved projection tool replaces it.
+- Future data-shape changes must first state the small contract: what type, what source id, what id-depth, where it appears in Status/debugger, and whether it needs a real schema change.
