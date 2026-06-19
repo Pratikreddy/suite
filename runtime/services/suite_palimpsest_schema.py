@@ -204,8 +204,6 @@ CHILD_TABLE_NAMES = (
     "youtube",
     "notes",
     "media",
-    "timeline",
-    "readiness",
 )
 
 
@@ -222,8 +220,6 @@ CHILD_TABLE_ID_COLUMNS = {
     "youtube": "youtube_id",
     "notes": "note_id",
     "media": "media_id",
-    "timeline": "timeline_id",
-    "readiness": "readiness_id",
 }
 
 
@@ -520,6 +516,8 @@ OLD_CANONICAL_VIEW_NAMES = (
     "v_export_gate",
 )
 OLD_PALIMPSEST_SIDE_TABLE_NAMES = (
+    "timeline",
+    "readiness",
     "xposts",
     "palimpsest_text",
     "palimpsest_links",

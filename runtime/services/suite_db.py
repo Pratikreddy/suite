@@ -11,6 +11,7 @@ never deleted.
 from __future__ import annotations
 
 import json
+import os
 import re
 import sqlite3
 from pathlib import Path
@@ -85,7 +86,19 @@ def config() -> dict[str, Any]:
     # seed it from the tracked template so the app still starts deterministically.
     if not CONFIG_PATH.exists() and EXAMPLE_PATH.exists():
         CONFIG_PATH.write_text(EXAMPLE_PATH.read_text())
-    return json.loads(CONFIG_PATH.read_text())
+    cfg = json.loads(CONFIG_PATH.read_text())
+    pg = cfg.setdefault("postgres", {})
+    if os.environ.get("SUITE_PG_HOST"):
+        pg["host"] = os.environ["SUITE_PG_HOST"]
+    if os.environ.get("SUITE_PG_PORT"):
+        pg["port"] = int(os.environ["SUITE_PG_PORT"])
+    if os.environ.get("SUITE_PG_DBNAME"):
+        pg["dbname"] = os.environ["SUITE_PG_DBNAME"]
+    if os.environ.get("SUITE_PG_USER"):
+        pg["user"] = os.environ["SUITE_PG_USER"]
+    if os.environ.get("SUITE_PG_PASSWORD") is not None:
+        pg["password"] = os.environ["SUITE_PG_PASSWORD"]
+    return cfg
 
 
 def engine() -> str:

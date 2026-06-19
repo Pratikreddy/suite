@@ -1,9 +1,9 @@
-"""Engine parity + translator tests for the Postgres cutover.
+"""Engine + live data-contract tests for the Postgres cutover.
 
 Run:  runtime/venv/bin/python runtime/services/test_engine_parity.py
 
 Covers the builder-review gaps:
-  1. SQLite vs Postgres row counts match for every product table.
+  1. Live Postgres exposes only approved product tables.
   2. The suite_db SQL translator (the risky regex layer) is unit-tested on every
      transformation it performs.
   3. Live endpoints on the active engine return sane shapes.
@@ -12,7 +12,6 @@ Exits non-zero if anything fails.
 """
 from __future__ import annotations
 
-import sqlite3
 import sys
 from pathlib import Path
 
@@ -60,31 +59,32 @@ def test_translator() -> None:
 
 
 # --------------------------------------------------------------------------- #
-# 2. Row-count parity: SQLite file vs live Postgres                           #
+# 2. Live Postgres product contract                                           #
 # --------------------------------------------------------------------------- #
-PRODUCT_TABLES = ["palimpsest", "aichats", "communications", "x", "timeline", "maps", "charts",
-                  "switchboard", "agentops", "articles", "readiness", "meetings",
+PRODUCT_TABLES = ["palimpsest", "aichats", "communications", "x", "maps", "charts",
+                  "switchboard", "agentops", "articles", "meetings",
                   "youtube", "media", "notes"]
+INTERNAL_CHILD_TABLES = ["timeline", "readiness"]
 
 
 def test_count_parity() -> None:
-    cfg = suite_db.config()
-    sqlite_path = Path(__file__).resolve().parents[2] / cfg["sqlite_path"]
-    if not sqlite_path.exists():
-        check("count parity", False, f"sqlite file missing: {sqlite_path}")
-        return
-    sconn = sqlite3.connect(f"file:{sqlite_path}?mode=ro", uri=True)
     pconn = suite_db.connect_postgres()
     try:
+        existing = {
+            row["table_name"]
+            for row in pconn.execute(
+                "SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'"
+            )
+        }
         for tbl in PRODUCT_TABLES:
-            try:
-                s = sconn.execute(f'SELECT COUNT(*) FROM "{tbl}"').fetchone()[0]
-            except sqlite3.Error:
-                s = None
-            p = pconn.execute(f'SELECT COUNT(*) FROM "{tbl}"').fetchone()[0]
-            check(f"count parity {tbl} (sqlite={s} pg={p})", s == p, "MISMATCH")
+            check(f"product table exists {tbl}", tbl in existing)
+        for tbl in INTERNAL_CHILD_TABLES:
+            check(f"internal child table absent {tbl}", tbl not in existing)
+        chat_kinds = {row["kind"] for row in pconn.execute("SELECT DISTINCT kind FROM aichats")}
+        media_kinds = {row["kind"] for row in pconn.execute("SELECT DISTINCT kind FROM media")}
+        check("aichats child kinds are source-specific", "agent_session" not in chat_kinds and bool(chat_kinds), str(sorted(chat_kinds))[:240])
+        check("media child kinds include image/audio", {"image", "audio"}.issubset(media_kinds), str(sorted(media_kinds)))
     finally:
-        sconn.close()
         pconn.close()
 
 

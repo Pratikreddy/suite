@@ -2137,12 +2137,32 @@ CHILD_TABLE_KIND_MAP = {
     "aichats": {"agent_session"},
     "communications": {"communication"},
     "articles": {"article"},
-    "timeline": {"timeline_day"},
-    "readiness": {"readiness_note"},
     "youtube": {"youtube"},
     "notes": {"note"},
     "media": {"media"},
 }
+
+
+def _child_visible_kind(table: str, row: sqlite3.Row) -> str:
+    """Human-facing subtype for child tables; the spine keeps the broad lane."""
+    kind = str(row["kind"] or "")
+    metadata = _json_payload(row["metadata_json"], {})
+    if not isinstance(metadata, dict):
+        metadata = {}
+    if table == "aichats":
+        source_type = str(metadata.get("source_type") or "").strip()
+        record_kind = str(metadata.get("record_kind") or "").strip()
+        if source_type:
+            return source_type if not record_kind else f"{source_type}:{record_kind}"
+    if table == "media":
+        media_type = str(metadata.get("media_type") or "").strip()
+        if media_type:
+            return media_type
+    if table == "communications":
+        message_type = str(metadata.get("message_type") or metadata.get("msgtype") or "").strip()
+        if message_type:
+            return message_type
+    return kind
 
 
 def _sync_child_tables_from_palimpsest(conn: sqlite3.Connection, *, clear_first: bool = False) -> None:
@@ -2195,7 +2215,7 @@ def _sync_child_tables_from_palimpsest(conn: sqlite3.Connection, *, clear_first:
             {
                 "child_id": _stable_item_id(table, row["palimpsest_id"]),
                 "palimpsest_id": row["palimpsest_id"],
-                "kind": str(row["kind"] or ""),
+                "kind": _child_visible_kind(table, row),
                 "title": str(row["title"] or table),
                 "summary": str(row["summary"] or ""),
                 "source_system": str(row["source_system"] or ""),
@@ -2215,7 +2235,7 @@ def _fill_palimpsest_full_text(conn: sqlite3.Connection) -> None:
         """
         SELECT palimpsest_id, kind, source_record_id, source_path, metadata_json
         FROM palimpsest
-        WHERE kind IN ('meeting','agent_session','tweet','map','chart','communication')
+        WHERE kind IN ('meeting','agent_session','tweet','map','chart','communication','media','note')
         """
     ).fetchall()
     ai_cache = _assistant_raw_cache(rows)
@@ -2235,6 +2255,10 @@ def _fill_palimpsest_full_text(conn: sqlite3.Connection) -> None:
             full_text, source = _visual_full_text(item)
         elif kind == "communication":
             full_text, source = _communication_full_text(item)
+        elif kind == "media":
+            full_text, source = _media_full_text(item)
+        elif kind == "note":
+            full_text, source = _note_full_text(item)
         full_text = _pg_text(full_text)
         thread_text = _pg_text(thread_text)
         combined = "\n\n".join(part for part in (full_text, thread_text) if part)
@@ -2338,6 +2362,33 @@ def _communication_full_text(row: dict[str, Any]) -> tuple[str, str]:
         return "", ""
     body = str(metadata.get("body") or metadata.get("text") or metadata.get("formatted_body") or "").strip()
     return body, str(row.get("source_path") or MATRIX_EVENTS_INDEX)
+
+
+def _media_full_text(row: dict[str, Any]) -> tuple[str, str]:
+    metadata = _json_payload(row.get("metadata_json"), {})
+    if not isinstance(metadata, dict):
+        return "", ""
+    parts = [
+        str(metadata.get("title") or "").strip(),
+        str(metadata.get("media_type") or "").strip(),
+        str(metadata.get("mime_type") or "").strip(),
+        str(metadata.get("original_path") or "").strip(),
+        str(metadata.get("stored_path") or "").strip(),
+    ]
+    width = int(metadata.get("image_width") or 0)
+    height = int(metadata.get("image_height") or 0)
+    if width or height:
+        parts.append(f"{width}x{height}")
+    return "\n".join(part for part in parts if part), str(metadata.get("stored_path") or row.get("source_path") or MEDIA_INDEX)
+
+
+def _note_full_text(row: dict[str, Any]) -> tuple[str, str]:
+    metadata = _json_payload(row.get("metadata_json"), {})
+    if not isinstance(metadata, dict):
+        return "", ""
+    text = str(metadata.get("ocr_text") or metadata.get("text") or "").strip()
+    source = str(metadata.get("image_path") or row.get("source_path") or "")
+    return text, source
 
 
 def _assistant_raw_cache(rows: list[Any]) -> dict[str, tuple[str, str, str]]:
@@ -4802,12 +4853,12 @@ def tool_payload(tool: str) -> dict[str, Any]:
                 "actions": _actions(["scan_desktop", "start_extraction", "add_path"]),
             },
             "whisperx": _whisperx_tool_payload(),
-            "x": {
+            "x": lambda: {
                 "plain_what": "One X/Twit collector: fresh posts, comments, Palimpsest export, and timeline rows.",
                 "metrics": _twit_metrics(conn),
                 "actions": _actions(["x_collect_fresh"]),
             },
-            "switchboard": {
+            "switchboard": lambda: {
                 "plain_what": "Switchboard work projected into Palimpsest as timeline material.",
                 "metrics": [
                     {"label": "Workspaces", "value": ref_num(refs, "workspaces-manifest")},
@@ -4822,17 +4873,24 @@ def tool_payload(tool: str) -> dict[str, Any]:
                 "metrics": [{"label": "Gate", "value": "hold"}],
                 "actions": _held_actions(["sync_agent_ops"]),
             },
-            "aichat": {
+            "aichat": lambda: {
                 "plain_what": "ChatGPT and Claude conversation lanes. Raw messages stay private.",
                 "metrics": _ai_chat_metrics(conn),
                 "pull_stats": _ai_chat_pull_stats(conn),
                 "actions": _actions(["local_pull", "add_export_root"]) + _held_actions(["dot47_pull"]),
             },
+            "notes": lambda: {
+                "plain_what": "Scanned note OCR rows. Counts come from the live notes table, not preview files.",
+                "metrics": _notes_metrics(conn),
+                "actions": _held_actions(["notes_ocr"]),
+            },
         }
         if tool not in tools:
             return {"error": "unknown tool", "tool": requested_tool}
         row = payload_row(conn, "source_refs")
-        return {**_node_meta(conn, row), "tool": requested_tool, **tools[tool], "freshness": row["freshness"]}
+        selected = tools[tool]
+        selected_payload = selected() if callable(selected) else selected
+        return {**_node_meta(conn, row), "tool": requested_tool, **selected_payload, "freshness": row["freshness"]}
 
 
 def _tool_payload_postgres(tool: str, requested_tool: str | None = None) -> dict[str, Any]:
@@ -4840,12 +4898,11 @@ def _tool_payload_postgres(tool: str, requested_tool: str | None = None) -> dict
     source_payload = load_json(SOURCE_REFS_PATH, {"refs": []})
     refs = source_payload.get("refs", []) or []
     with suite_db.connect_postgres() as conn:
-        meeting_count = int(conn.execute("SELECT COUNT(*) FROM palimpsest WHERE kind = 'meeting' AND status = 'active'").fetchone()[0] or 0)
         tools = {
-            "meeting": {
+            "meeting": lambda: {
                 "plain_what": "Screen-recorded meetings converted into redacted metadata, transcript refs, and artifact counts.",
                 "metrics": [
-                    {"label": "Recordings", "value": meeting_count},
+                    {"label": "Recordings", "value": int(conn.execute("SELECT COUNT(*) FROM palimpsest WHERE kind = 'meeting' AND status = 'active'").fetchone()[0] or 0)},
                     *_meeting_metrics(conn),
                     {"label": "Each", "value": "audio / transcript / shots"},
                     *_whisperx_tool_metrics(),
@@ -4853,12 +4910,12 @@ def _tool_payload_postgres(tool: str, requested_tool: str | None = None) -> dict
                 "actions": _actions(["scan_desktop", "start_extraction", "add_path"]),
             },
             "whisperx": _whisperx_tool_payload(),
-            "x": {
+            "x": lambda: {
                 "plain_what": "One local X/Twit collector: fresh posts, comments, Palimpsest export, and dated events.",
                 "metrics": _twit_metrics(conn),
                 "actions": _actions(["x_collect_fresh"]),
             },
-            "switchboard": {
+            "switchboard": lambda: {
                 "plain_what": "Switchboard work projected into Palimpsest as timeline material.",
                 "metrics": [
                     {"label": "Workspaces", "value": ref_num(refs, "workspaces-manifest")},
@@ -4873,16 +4930,23 @@ def _tool_payload_postgres(tool: str, requested_tool: str | None = None) -> dict
                 "metrics": [{"label": "Gate", "value": "hold"}],
                 "actions": _held_actions(["sync_agent_ops"]),
             },
-            "aichat": {
+            "aichat": lambda: {
                 "plain_what": "ChatGPT and Claude conversation lanes. Raw messages stay private.",
                 "metrics": _ai_chat_metrics(conn),
                 "pull_stats": _ai_chat_pull_stats(conn),
                 "actions": _actions(["local_pull", "add_export_root"]) + _held_actions(["dot47_pull"]),
             },
+            "notes": lambda: {
+                "plain_what": "Scanned note OCR rows. Counts come from the live notes table, not preview files.",
+                "metrics": _notes_metrics(conn),
+                "actions": _held_actions(["notes_ocr"]),
+            },
         }
-    if tool not in tools:
-        return {"error": "unknown tool", "tool": requested_tool}
-    return {**postgres_node_meta(str(source_payload.get("generated_at") or "")), "tool": requested_tool, **tools[tool], "freshness": freshness_for_path(SOURCE_REFS_PATH)}
+        if tool not in tools:
+            return {"error": "unknown tool", "tool": requested_tool}
+        selected = tools[tool]
+        selected_payload = selected() if callable(selected) else selected
+        return {**postgres_node_meta(str(source_payload.get("generated_at") or "")), "tool": requested_tool, **selected_payload, "freshness": freshness_for_path(SOURCE_REFS_PATH)}
 
 
 def meeting_detail_payload(meeting_id: str) -> tuple[int, dict[str, Any]]:
@@ -9378,6 +9442,31 @@ def _twit_counts(conn: sqlite3.Connection | None = None) -> dict[str, Any]:
     return stats
 
 
+def _notes_metrics(conn: sqlite3.Connection | None = None) -> list[dict[str, Any]]:
+    if conn is None:
+        return []
+    try:
+        row = conn.execute(
+            """
+            SELECT COUNT(*) AS rows,
+                   SUM(CASE WHEN COALESCE(ocr_text, '') <> '' THEN 1 ELSE 0 END) AS text_rows,
+                   SUM(COALESCE(ocr_char_count, 0)) AS ocr_chars,
+                   MAX(captured_at) AS latest
+            FROM notes
+            """
+        ).fetchone()
+        if not row:
+            return []
+        return [
+            {"label": "Live note rows", "value": int(row["rows"] or 0)},
+            {"label": "OCR text rows", "value": int(row["text_rows"] or 0)},
+            {"label": "OCR chars", "value": int(row["ocr_chars"] or 0)},
+            {"label": "Latest", "value": _human_datetime(str(row["latest"] or "")) or "none"},
+        ]
+    except suite_db.db_errors():
+        return []
+
+
 def _ai_chat_count_summary() -> dict[str, int]:
     if ASSISTANT_USAGE_LATEST.exists():
         try:
@@ -9446,34 +9535,39 @@ def _ai_chat_db_stats(conn: sqlite3.Connection | None = None) -> dict[str, int]:
         conn = db_connect()
         close_conn = True
     try:
-        rows = conn.execute("SELECT tags_json, full_text FROM palimpsest WHERE kind = 'agent_session'").fetchall()
+        rows = conn.execute(
+            """
+            SELECT
+                json_extract(a.metadata_json, '$.source_type') AS source_type,
+                json_extract(a.metadata_json, '$.thread_key') AS thread_key,
+                json_extract(a.metadata_json, '$.message_count') AS message_count,
+                json_extract(a.metadata_json, '$.token_count') AS token_count,
+                CASE WHEN COALESCE(p.full_text_chars, 0) > 0 THEN 1 ELSE 0 END AS has_text
+            FROM aichats a
+            JOIN palimpsest p ON p.palimpsest_id = a.palimpsest_id
+            """
+        ).fetchall()
         provider_tokens = 0
         token_receipts = 0
         messages = 0
         text_rows = 0
-        source_types = set()
+        source_types: set[str] = set()
         source_families = set()
         source_sessions = set()
         for row in rows:
-            if str(row["full_text"] or "").strip():
+            if int(row["has_text"] or 0):
                 text_rows += 1
-            tag_values: dict[str, str] = {}
-            tags = _json_payload(row["tags_json"], [])
-            if isinstance(tags, list):
-                for tag in tags:
-                    if isinstance(tag, dict):
-                        tag_values[str(tag.get("tag_key") or "")] = str(tag.get("tag_value") or "")
-            token_count = _int_string(tag_values.get("token_count"))
+            token_count = _int_string(str(row["token_count"] or ""))
             provider_tokens += token_count
             if token_count:
                 token_receipts += 1
-            messages += _int_string(tag_values.get("message_count"))
-            if tag_values.get("source_type"):
-                source_type = tag_values["source_type"]
+            messages += _int_string(str(row["message_count"] or ""))
+            if row["source_type"]:
+                source_type = str(row["source_type"])
                 source_types.add(source_type)
                 source_families.add(_ai_chat_source_family(source_type))
-            if tag_values.get("thread_key"):
-                source_sessions.add(tag_values["thread_key"])
+            if row["thread_key"]:
+                source_sessions.add(str(row["thread_key"]))
         return {
             "rows": len(rows),
             "text_rows": text_rows,

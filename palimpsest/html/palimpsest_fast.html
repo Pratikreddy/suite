@@ -460,14 +460,12 @@ function renderToolMedia(){
     }catch(e){$("mediaResult").innerHTML=`<span class="yellow">${esc(String(e))}</span>`}
   };
 }
-function renderToolNotes(){
+async function renderToolNotes(){
+  const p=await toolPayload("notes");
   $("toolBody").innerHTML=`<div class="card card-pad"><h2>🖊️ Notes</h2>
-    <p class="muted">Scanned handwritten notes become searchable text (stored as note metadata; annotate &amp; tag later). Extraction is <b>local only</b> — nothing leaves this Mac.</p>
-    <div class="grid2" style="margin-top:10px">
-      <div class="metric"><b>21</b><span>saffron notes (test set)</span></div>
-      <div class="metric"><b>0.69</b><span>avg confidence · on-device Apple Vision</span></div>
-    </div>
-    <p class="muted" style="margin-top:12px">Local-quality preview saved at <code>runtime/notes-ocr-preview.html</code> (image + extracted text side by side). The production engine is <b>dots.ocr</b> (best for handwriting) — it writes text into the <code>notes</code> table once enabled. Parked until you confirm the engine.</p>
+    <p class="muted">Scanned handwritten notes become searchable text in the live notes table. Extraction is <b>local only</b> — nothing leaves this Mac.</p>
+    ${metricGrid(p.metrics)}
+    <p class="muted" style="margin-top:12px">Preview files are not counted as ingested notes. A note appears here only after a row exists in the <code>notes</code> table and its father row exists in <code>palimpsest</code>.</p>
   </div>`;
 }
 function renderToolAgentOps(){$("toolBody").innerHTML=`<div class="card card-pad"><h2>🛠️ Agent Ops Sync <span class="pill yellow">not built</span></h2><p class="muted">Agent Ops is a reserved tool slot. This mirrors the Streamlit placeholder.</p><button disabled>Sync Agent Ops</button></div>`}

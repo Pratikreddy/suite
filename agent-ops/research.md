@@ -27971,3 +27971,27 @@ What changed:
 Important:
 - This was local only. No GitHub force-push was run.
 - If publishing is needed, explicitly approve the push plan because old remote/main may still be the stale unrelated history.
+
+## 2026-06-19 — Palimpsest data-shape and speed cleanup
+
+Purpose: make the Suite data tables simpler and more honest without a UI redesign. Child tables are intake/enrichment lanes. The father table is `palimpsest`; every child row must point to one father row by `palimpsest_id`. Full text belongs in the child where useful and is also promoted/compressed into the father row for annotation, labeling, search, and future UI work.
+
+What changed:
+- Removed `timeline` and `readiness` as visible child tables. Their rows remain in `palimpsest` as internal `timeline_day` / `readiness_note` father rows.
+- Made child `kind` human-readable where it was too generic: AI chats now show source family such as `chatgpt_web_export:conversation`; media shows `image` or `audio`; communications can show the message type.
+- Removed fake Notes tool numbers. Notes now reports the live `notes` table count; today it is honestly 0 rows. Preview files do not count as ingested notes.
+- Kept the screenshot `/Users/p/Desktop/Screenshot 2026-06-16 at 6.43.23 AM.png` as a media row with `media_type=image` and child `kind=image`.
+- Fixed AI-chat tool metrics so they do not read giant conversation text just to count rows. They use metadata and father-row length fields.
+- Stopped the always-on Matrix `--materialize` watcher because it was repeatedly updating large tables and hurting latency. Collection/materialization must be append/controlled, not full-table churn every 10 seconds.
+
+Current live proof:
+- Visible product tables: 13 (`palimpsest`, `aichats`, `communications`, `x`, `maps`, `charts`, `switchboard`, `agentops`, `articles`, `meetings`, `youtube`, `media`, `notes`).
+- Hidden/folded internal child tables: `timeline`, `readiness`.
+- Tests: `runtime/venv/bin/python runtime/services/test_engine_parity.py` -> 37 passed, 0 failed.
+- Timings after fix: Notes tool ~0.006-0.20s, AI-chat tool ~0.42-0.52s, X tool ~0.03-0.13s, health ~0.25-0.29s, Palimpsest UI shell ~0.001-0.004s, Switchboard shell ~0.001-0.003s.
+
+Boundaries:
+- No broad UI redesign.
+- No chat-turn table explosion. If a chat has 20 messages, it remains one father Palimpsest row; the child may hold the full conversation text and metadata.
+- ID depth should stay bounded: father id + child id + source id + optional subtype/group id, not unlimited nesting.
+- Notes still need real OCR ingestion before claiming note rows.
