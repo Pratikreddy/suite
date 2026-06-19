@@ -4885,52 +4885,6 @@ def _tool_payload_postgres(tool: str, requested_tool: str | None = None) -> dict
     return {**postgres_node_meta(str(source_payload.get("generated_at") or "")), "tool": requested_tool, **tools[tool], "freshness": freshness_for_path(SOURCE_REFS_PATH)}
 
 
-def _tool_payload_postgres(tool: str) -> dict[str, Any]:
-    source_payload = load_json(SOURCE_REFS_PATH, {"refs": []})
-    refs = source_payload.get("refs", []) or []
-    with suite_db.connect_postgres() as conn:
-        meeting_count = int(conn.execute("SELECT COUNT(*) FROM palimpsest WHERE kind = 'meeting' AND status = 'active'").fetchone()[0] or 0)
-        tools = {
-            "meeting": {
-                "plain_what": "Screen-recorded meetings converted into redacted metadata, transcript refs, and artifact counts.",
-                "metrics": [
-                    {"label": "Recordings", "value": meeting_count},
-                    {"label": "Each", "value": "audio / transcript / shots"},
-                ],
-                "actions": _actions(["scan_desktop", "start_extraction", "add_path"]),
-            },
-            "x": {
-                "plain_what": "One local X/Twit collector: fresh posts, comments, Palimpsest export, and dated events.",
-                "metrics": _twit_metrics(),
-                "actions": _actions(["x_collect_fresh"]),
-            },
-            "switchboard": {
-                "plain_what": "Switchboard work projected into Palimpsest as timeline material.",
-                "metrics": [
-                    {"label": "Workspaces", "value": ref_num(refs, "workspaces-manifest")},
-                    {"label": "Projects", "value": ref_num(refs, "projects-manifest")},
-                    {"label": "Services", "value": ref_num(refs, "services-manifest")},
-                    {"label": "Done tasks", "value": ref_num(refs, "old-switchboard-completed-tasks")},
-                ],
-                "actions": _held_actions(["sync_switchboard"]),
-            },
-            "agentops": {
-                "plain_what": "Agent Ops manager record metadata. Product UI/runtime remains held.",
-                "metrics": [{"label": "Gate", "value": "hold"}],
-                "actions": _held_actions(["sync_agent_ops"]),
-            },
-            "aichat": {
-                "plain_what": "ChatGPT and Claude conversation lanes. Raw messages stay private.",
-                "metrics": _ai_chat_metrics(conn),
-                "pull_stats": _ai_chat_pull_stats(conn),
-                "actions": _actions(["local_pull", "add_export_root"]) + _held_actions(["dot47_pull"]),
-            },
-        }
-    if tool not in tools:
-        return {"error": "unknown tool", "tool": tool}
-    return {**postgres_node_meta(str(source_payload.get("generated_at") or "")), "tool": tool, **tools[tool], "freshness": freshness_for_path(SOURCE_REFS_PATH)}
-
-
 def meeting_detail_payload(meeting_id: str) -> tuple[int, dict[str, Any]]:
     safe_id = re.sub(r"[^A-Za-z0-9_.-]+", "-", meeting_id).strip("-")
     if not safe_id:
