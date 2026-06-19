@@ -38,3 +38,7 @@ agent-ops/football extraction/
 *.p12
 *.crt
 *.cert
+# Large local-only artifacts (kept on disk, never tracked)
+.restore-run-*/
+palimpsest/meeting-extractor/models/
+palimpsest/meeting-extractor/urgent_transcripts/

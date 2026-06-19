@@ -586,6 +586,8 @@ def create_palimpsest_schema(conn: sqlite3.Connection, *, reset: bool = False) -
     # *_json columns are plain text JSON, readable as-is. (Flattened PG views are a
     # possible future enhancement using savepoints.)
     if pg:
+        for view_name in PALIMPSEST_DBEAVER_VIEWS:
+            conn.execute(f'DROP VIEW IF EXISTS "{view_name}"')
         return
     for sql in PALIMPSEST_DBEAVER_VIEWS.values():
         try:

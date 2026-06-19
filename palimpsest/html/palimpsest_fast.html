@@ -261,15 +261,22 @@ function renderWiki(rows){
     body.innerHTML = `<div class="empty">Loading events...</div>`;
     return;
   }
-  const scoped = wikiScopeRows(rows);
+  let scoped = wikiScopeRows(rows);
+  const fallbackLatest = !scoped.length && rows.length;
+  if(fallbackLatest){
+    scoped = [...rows]
+      .sort((a,b)=>String(b.event_at||b.date||"").localeCompare(String(a.event_at||a.date||"")))
+      .slice(0,80);
+  }
   const yearsGrouped = groupByYear(scoped);
   const yearsList = Object.keys(yearsGrouped).sort().reverse();
   const chosenDate = focusDate();
   const years = scoped.map(r=>Number(String(r.date||"").slice(0,4))).filter(Boolean);
   const minYear = years.length ? Math.min(...years) : "";
   const maxYear = years.length ? Math.max(...years) : "";
-  const headlineDate = scopeLabel(chosenDate);
+  const headlineDate = fallbackLatest ? "Latest activity" : scopeLabel(chosenDate);
   body.innerHTML = scoped.length ? `
+    ${fallbackLatest ? `<div class="muted" style="margin-bottom:10px">No activity matched ${esc(scopeLabel(chosenDate))}; showing latest Palimpsest rows.</div>` : ""}
     <div class="day-summary">${daySummaryTabs(scoped, headlineDate, minYear, maxYear)}</div>
     <div class="timeline">${yearsList.map(year => yearBlock(year, yearsGrouped[year])).join("")}</div>
   ` : `<div class="empty">No activity found.</div>`;
@@ -345,7 +352,7 @@ function streamSummary(stream, rows){
   if(stream==="x") return `${rows.length} collected post/comment event${rows.length===1?"":"s"}.`;
   const agents = agentCounts(rows);
   const conversations = rows.filter(r=>r.record_kind==="conversation").length;
-  const messages = rows.filter(r=>r.record_kind==="message" || r.role).length;
+  const messages = rows.reduce((sum,r)=>sum+Number(r.message_count||0),0) || rows.filter(r=>r.record_kind==="message" || r.role).length;
   const tokenReceipts = rows.filter(r=>r.record_kind==="token_receipt" || Number(r.token_count||0)>0).length;
   const tokens = rows.reduce((sum,r)=>sum+Number(r.token_count||0),0);
   if(tokens) return `${agents.main.toLocaleString()} main agent${agents.main===1?"":"s"}, ${agents.subagent.toLocaleString()} subagent${agents.subagent===1?"":"s"}, ${messages.toLocaleString()} messages, ${tokenReceipts.toLocaleString()} token receipts, ${tokens.toLocaleString()} provider tokens.`;
