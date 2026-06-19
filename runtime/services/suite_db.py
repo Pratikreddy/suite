@@ -32,6 +32,7 @@ _JSON_EACH_RE = re.compile(r"json_each\(\s*([^)]+?)\s*\)\s+AS\s+(\w+)", re.IGNOR
 _AUTOINC_RE = re.compile(r"\bAUTOINCREMENT\b", re.IGNORECASE)
 _SERIAL_RE = re.compile(r"\bINTEGER\s+PRIMARY\s+KEY\b", re.IGNORECASE)
 _ROWID_RE = re.compile(r"\browid\b", re.IGNORECASE)
+_CHAR_FN_RE = re.compile(r"\bchar\(\s*(\d+)\s*\)", re.IGNORECASE)  # SQLite char(10) fn -> PG chr(10)
 _SCHEMA_PREFIX_RE = re.compile(r"\b(?:main|temp)\.", re.IGNORECASE)
 _TABLE_INFO_RE = re.compile(r"^\s*PRAGMA\s+table_info\(\s*['\"]?(\w+)['\"]?\s*\)\s*;?\s*$", re.IGNORECASE)
 _LIKE_RE = re.compile(r"(?<!I)\bLIKE\b", re.IGNORECASE)
@@ -68,6 +69,8 @@ def _dialect(sql: str) -> str:
         sql = _LIKE_RE.sub("ILIKE", sql)
     if "rowid" in sql.lower():
         sql = _ROWID_RE.sub("ctid", sql)  # SQLite implicit rowid -> PG physical ctid
+    if "char(" in sql.lower():
+        sql = _CHAR_FN_RE.sub(r"chr(\1)", sql)  # SQLite char(10) function -> PG chr(10)
     return sql
 
 
