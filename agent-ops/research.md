@@ -27957,3 +27957,17 @@ Rule:
 - Preferred location: `/Users/p/Desktop/suite/worktrees/<branch-or-task-name>` or another explicit folder under `/Users/p/Desktop/suite`.
 - Do not create `/Users/p/Desktop/suite-claude-*` or `/Users/p/Desktop/suite-codex-*` style sibling folders unless Pratik explicitly asks for that layout.
 - Branches can still be normal git branches; this is about filesystem placement and cleanup.
+
+## 2026-06-19 - Main branch reconnected
+
+Source: CEO correction and local git verification.
+
+What changed:
+- Active Suite worktree is now on branch `main`.
+- `main` now points to the current Suite work that was previously on `suite`.
+- The old stale May `main` was preserved as `main-stale-backup-20260619-093421` before moving it.
+- `suite` still exists and points to the same current work commit for now.
+
+Important:
+- This was local only. No GitHub force-push was run.
+- If publishing is needed, explicitly approve the push plan because old remote/main may still be the stale unrelated history.
