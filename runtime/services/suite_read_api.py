@@ -9322,6 +9322,10 @@ def _media_content_type(path: Path) -> str:
         return "image/jpeg"
     if suffix == ".png":
         return "image/png"
+    if suffix == ".webp":
+        return "image/webp"
+    if suffix == ".gif":
+        return "image/gif"
     if suffix == ".vtt":
         return "text/vtt; charset=utf-8"
     if suffix == ".txt":
