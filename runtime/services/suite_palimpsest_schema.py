@@ -276,6 +276,114 @@ CHILD_TABLE_EXTRA_COLUMNS = {
 }
 
 
+AICHATS_TYPED_COLUMNS = {
+    "row_type": "TEXT NOT NULL DEFAULT 'chat'",
+    "source_lane_id": "TEXT NOT NULL DEFAULT ''",
+    "source_family": "TEXT NOT NULL DEFAULT ''",
+    "source_provider": "TEXT NOT NULL DEFAULT ''",
+    "source_artifact_id": "TEXT NOT NULL DEFAULT ''",
+    "source_artifact_path": "TEXT NOT NULL DEFAULT ''",
+    "source_artifact_sha256": "TEXT NOT NULL DEFAULT ''",
+    "source_artifact_size_bytes": "INTEGER NOT NULL DEFAULT 0",
+    "source_artifact_mtime": "TEXT NOT NULL DEFAULT ''",
+    "source_event_id": "TEXT NOT NULL DEFAULT ''",
+    "event_at": "TEXT NOT NULL DEFAULT ''",
+    "content_hash": "TEXT NOT NULL DEFAULT ''",
+    "sync_status": "TEXT NOT NULL DEFAULT ''",
+    "parse_status": "TEXT NOT NULL DEFAULT ''",
+    "error_summary": "TEXT NOT NULL DEFAULT ''",
+    "consumption_lane_id": "TEXT NOT NULL DEFAULT ''",
+    "machine_accessible": "INTEGER NOT NULL DEFAULT 1",
+    "aichat_chat_id": "TEXT NOT NULL DEFAULT ''",
+    "source_chat_id": "TEXT NOT NULL DEFAULT ''",
+    "source_conversation_id": "TEXT NOT NULL DEFAULT ''",
+    "source_session_id": "TEXT NOT NULL DEFAULT ''",
+    "source_thread_id": "TEXT NOT NULL DEFAULT ''",
+    "source_message_id": "TEXT NOT NULL DEFAULT ''",
+    "source_parent_message_id": "TEXT NOT NULL DEFAULT ''",
+    "source_turn_id": "TEXT NOT NULL DEFAULT ''",
+    "source_row_number": "INTEGER NOT NULL DEFAULT 0",
+    "role": "TEXT NOT NULL DEFAULT ''",
+    "model": "TEXT NOT NULL DEFAULT ''",
+    "content_text": "TEXT NOT NULL DEFAULT ''",
+    "content_json": "TEXT NOT NULL DEFAULT '{}'",
+    "tool_name": "TEXT NOT NULL DEFAULT ''",
+    "tool_provider": "TEXT NOT NULL DEFAULT ''",
+    "input_tokens": "INTEGER NOT NULL DEFAULT 0",
+    "output_tokens": "INTEGER NOT NULL DEFAULT 0",
+    "reasoning_tokens": "INTEGER NOT NULL DEFAULT 0",
+    "cached_input_tokens": "INTEGER NOT NULL DEFAULT 0",
+    "cache_creation_input_tokens": "INTEGER NOT NULL DEFAULT 0",
+    "cache_read_input_tokens": "INTEGER NOT NULL DEFAULT 0",
+    "tool_tokens": "INTEGER NOT NULL DEFAULT 0",
+    "total_tokens": "INTEGER NOT NULL DEFAULT 0",
+    "estimated_cost_usd": "TEXT NOT NULL DEFAULT ''",
+    "cost_source": "TEXT NOT NULL DEFAULT ''",
+    "cost_confidence": "TEXT NOT NULL DEFAULT ''",
+}
+
+
+SUITE_DATA_REGISTRY_TABLE = {
+    "name": "suite_data_registry",
+    "columns": [
+        "registry_id TEXT PRIMARY KEY",
+        "registry_level TEXT NOT NULL",
+        "parent_table TEXT NOT NULL DEFAULT 'palimpsest'",
+        "child_table TEXT NOT NULL DEFAULT ''",
+        "row_type TEXT NOT NULL DEFAULT ''",
+        "source_lane_id TEXT NOT NULL DEFAULT ''",
+        "source_family TEXT NOT NULL DEFAULT ''",
+        "source_provider TEXT NOT NULL DEFAULT ''",
+        "consumption_lane_id TEXT NOT NULL DEFAULT ''",
+        "consumption_family TEXT NOT NULL DEFAULT ''",
+        "id_field_name TEXT NOT NULL DEFAULT ''",
+        "id_prefix TEXT NOT NULL DEFAULT ''",
+        "id_level TEXT NOT NULL DEFAULT ''",
+        "required_fields_json TEXT NOT NULL DEFAULT '[]'",
+        "indexed_fields_json TEXT NOT NULL DEFAULT '[]'",
+        "allowed_child_table TEXT NOT NULL DEFAULT ''",
+        "palimpsest_required INTEGER NOT NULL DEFAULT 0",
+        "machine_accessible INTEGER NOT NULL DEFAULT 1",
+        "privacy_level TEXT NOT NULL DEFAULT 'private'",
+        "status TEXT NOT NULL DEFAULT 'active'",
+        "cardinality TEXT NOT NULL DEFAULT ''",
+        "parent_link_rule TEXT NOT NULL DEFAULT ''",
+        "row_scope TEXT NOT NULL DEFAULT ''",
+        "description TEXT NOT NULL DEFAULT ''",
+        "metadata_json TEXT NOT NULL DEFAULT '{}'",
+        "created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP",
+        "updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP",
+        "CHECK (registry_id <> '')",
+        "CHECK (registry_level IN ('system','table','row_type','source_lane','consumption_lane','id_rule','index_rule','privacy_rule'))",
+    ],
+}
+
+
+SUITE_DATA_REGISTRY_INDEXES = [
+    (
+        "ux_suite_data_registry_identity",
+        "CREATE UNIQUE INDEX IF NOT EXISTS ux_suite_data_registry_identity "
+        "ON suite_data_registry(registry_level,child_table,row_type,source_lane_id,consumption_lane_id,id_field_name,id_level)",
+    ),
+    (
+        "ix_suite_data_registry_child_type",
+        "CREATE INDEX IF NOT EXISTS ix_suite_data_registry_child_type ON suite_data_registry(child_table,row_type,status)",
+    ),
+    (
+        "ix_suite_data_registry_source_lane",
+        "CREATE INDEX IF NOT EXISTS ix_suite_data_registry_source_lane ON suite_data_registry(source_lane_id,source_provider,status)",
+    ),
+    (
+        "ix_suite_data_registry_consumption_lane",
+        "CREATE INDEX IF NOT EXISTS ix_suite_data_registry_consumption_lane ON suite_data_registry(consumption_lane_id,status)",
+    ),
+    (
+        "ix_suite_data_registry_cardinality",
+        "CREATE INDEX IF NOT EXISTS ix_suite_data_registry_cardinality ON suite_data_registry(cardinality,parent_link_rule)",
+    ),
+]
+
+
 def child_extra_columns(table_name: str) -> list[tuple[str, str]]:
     """[(column_def, metadata_json_key)] of typed columns for a satellite."""
     return CHILD_TABLE_EXTRA_COLUMNS.get(table_name, [])
@@ -285,7 +393,7 @@ def child_table_columns(table_name: str) -> list[str]:
     id_column = CHILD_TABLE_ID_COLUMNS[table_name]
     columns = [
         f"{id_column} TEXT PRIMARY KEY",
-        "palimpsest_id TEXT NOT NULL UNIQUE",
+        "palimpsest_id TEXT NOT NULL" + ("" if table_name == "aichats" else " UNIQUE"),
         "kind TEXT NOT NULL DEFAULT ''",
         "title TEXT NOT NULL",
         "summary TEXT NOT NULL DEFAULT ''",
@@ -303,6 +411,8 @@ def child_table_columns(table_name: str) -> list[str]:
         "updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP",
     ]
     columns.extend(column_def for column_def, _ in child_extra_columns(table_name))
+    if table_name == "aichats":
+        columns.extend(f"{name} {declaration}" for name, declaration in AICHATS_TYPED_COLUMNS.items())
     columns.extend([
         f"CHECK ({id_column} <> '')",
         "CHECK (palimpsest_id <> '')",
@@ -528,6 +638,7 @@ OLD_PALIMPSEST_SIDE_TABLE_NAMES = (
     "palimpsest_checks",
 )
 PRODUCT_TABLE_NAMES = (
+    SUITE_DATA_REGISTRY_TABLE["name"],
     PALIMPSEST_TABLE["name"],
     *CHILD_TABLE_NAMES,
 )
@@ -563,7 +674,12 @@ def create_palimpsest_schema(conn: sqlite3.Connection, *, reset: bool = False) -
             _drop_table_if_present(conn, table_name)
         for table_name in (*CHILD_TABLE_NAMES, PALIMPSEST_TABLE["name"]):
             _drop_table_if_present(conn, table_name)
+        _drop_table_if_present(conn, SUITE_DATA_REGISTRY_TABLE["name"])
 
+    registry_columns = ",\n            ".join(SUITE_DATA_REGISTRY_TABLE["columns"])
+    conn.execute(f'CREATE TABLE IF NOT EXISTS "{SUITE_DATA_REGISTRY_TABLE["name"]}"(\n            {registry_columns}\n        )')
+    for _, sql in SUITE_DATA_REGISTRY_INDEXES:
+        conn.execute(sql)
     columns = ",\n            ".join(PALIMPSEST_TABLE["columns"])
     conn.execute(f'CREATE TABLE IF NOT EXISTS "{PALIMPSEST_TABLE["name"]}"(\n            {columns}\n        )')
     for _, sql in PALIMPSEST_INDEXES:

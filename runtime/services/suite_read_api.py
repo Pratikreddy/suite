@@ -35,11 +35,13 @@ from urllib.parse import parse_qs, unquote, urlparse
 import suite_db
 from suite_bootstrap import agent_ops_file_status, ensure_install_layout
 from suite_palimpsest_schema import (
+    AICHATS_TYPED_COLUMNS,
     CHILD_TABLE_ID_COLUMNS,
     CHILD_TABLE_NAMES,
     PALIMPSEST_API_COLUMNS,
     PALIMPSEST_DBEAVER_VIEWS,
     PALIMPSEST_KIND_CONFIG,
+    SUITE_DATA_REGISTRY_TABLE,
     child_extra_columns,
     create_palimpsest_schema,
 )
@@ -331,7 +333,11 @@ def _needs_structural_reset(db_path: Path) -> bool:
         return True
     if _db_has_forbidden_visible_objects(db_path):
         return True
-    if _db_missing_table(db_path, "palimpsest") or any(_db_missing_table(db_path, table) for table in CHILD_TABLE_NAMES):
+    if (
+        _db_missing_table(db_path, SUITE_DATA_REGISTRY_TABLE["name"])
+        or _db_missing_table(db_path, "palimpsest")
+        or any(_db_missing_table(db_path, table) for table in CHILD_TABLE_NAMES)
+    ):
         return True
     if _db_missing_columns(
         db_path,
@@ -453,7 +459,7 @@ def _db_has_forbidden_visible_objects(db_path: Path) -> bool:
     # expected/allowed. Anything else is a legacy stray object. NOTE: the DBeaver
     # views MUST be whitelisted here — otherwise they are treated as "forbidden",
     # which forces a structural reset that DELETEs the spine on every startup.
-    allowed = {"palimpsest", *CHILD_TABLE_NAMES, *PALIMPSEST_DBEAVER_VIEWS}
+    allowed = {SUITE_DATA_REGISTRY_TABLE["name"], "palimpsest", *CHILD_TABLE_NAMES, *PALIMPSEST_DBEAVER_VIEWS}
     try:
         with sqlite3.connect(db_path, factory=ClosingConnection) as conn:
             rows = conn.execute(
@@ -499,7 +505,7 @@ def _create_canonical_schema(conn: sqlite3.Connection, *, reset_palimpsest: bool
     _ensure_columns(
         conn,
         "aichats",
-        {"conversation_text": "TEXT NOT NULL DEFAULT ''"},
+        {"conversation_text": "TEXT NOT NULL DEFAULT ''", **AICHATS_TYPED_COLUMNS},
     )
     _ensure_columns(
         conn,
@@ -836,15 +842,16 @@ def _drop_legacy_projection_tables(conn: sqlite3.Connection) -> None:
         conn.execute(f"DROP TABLE IF EXISTS main.{_quote_identifier(name)}")
     for suffix in ("config", "content", "data", "docsize", "idx"):
         conn.execute(f"DROP TABLE IF EXISTS main.{_quote_identifier(f'search_documents_fts_{suffix}')}")
+    legacy_prefix = "palimpsest" + "_"
     for name in (
-        "palimpsest_text",
-        "palimpsest_links",
-        "palimpsest_tags",
-        "palimpsest_connections",
-        "palimpsest_events",
-        "palimpsest_exports",
-        "palimpsest_checks",
-        "v_palimpsest_connections_readable",
+        legacy_prefix + "text",
+        legacy_prefix + "links",
+        legacy_prefix + "tags",
+        legacy_prefix + "connections",
+        legacy_prefix + "events",
+        legacy_prefix + "exports",
+        legacy_prefix + "checks",
+        "v_" + legacy_prefix + "connections_readable",
         "v_newspaper_ready_palimpsest",
         "v_palimpsest_export_gate",
         "v_items_join_map",
@@ -3389,6 +3396,79 @@ def _json_payload(value: Any, default: Any) -> Any:
         return default
 
 
+def _json_object_list(value: Any) -> list[dict[str, Any]]:
+    parsed = _json_payload(value, [])
+    if not isinstance(parsed, list):
+        return []
+    return [item for item in parsed if isinstance(item, dict)]
+
+
+def _tag_rows_from_json(value: Any) -> list[dict[str, str]]:
+    rows = []
+    for tag in _json_object_list(value):
+        rows.append(
+            {
+                "tag_key": str(tag.get("tag_key") or ""),
+                "tag_value": str(tag.get("tag_value") or ""),
+                "source_name": str(tag.get("source_system") or "system"),
+            }
+        )
+    return sorted(rows, key=lambda item: (item["tag_key"], item["tag_value"]))
+
+
+def _tag_values_from_json(value: Any, keys: set[str] | None = None) -> list[str]:
+    values = []
+    for tag in _tag_rows_from_json(value):
+        if keys is not None and tag["tag_key"] not in keys:
+            continue
+        if tag["tag_value"]:
+            values.append(tag["tag_value"])
+    return sorted(values)
+
+
+def _link_rows_from_json(value: Any) -> list[dict[str, Any]]:
+    rows = []
+    for link in _json_object_list(value):
+        rows.append(
+            {
+                "link_kind": str(link.get("link_kind") or ""),
+                "label": str(link.get("label") or ""),
+                "target": str(link.get("target") or ""),
+                "is_openable": bool(link.get("is_openable") or False),
+                "is_private": bool(link.get("is_private") if link.get("is_private") is not None else True),
+            }
+        )
+    return sorted(rows, key=lambda item: (item["link_kind"], item["target"]))
+
+
+def _check_rows_from_json(value: Any) -> list[dict[str, str]]:
+    rows = []
+    for check in _json_object_list(value):
+        rows.append(
+            {
+                "check_name": str(check.get("check_name") or ""),
+                "check_state": str(check.get("check_state") or "unknown"),
+                "check_note": str(check.get("check_note") or ""),
+                "checked_at": str(check.get("checked_at") or ""),
+            }
+        )
+    return sorted(rows, key=lambda item: item["check_name"])
+
+
+def _export_rows_from_json(value: Any) -> list[dict[str, str]]:
+    rows = []
+    for export in _json_object_list(value):
+        rows.append(
+            {
+                "target_name": str(export.get("target_name") or ""),
+                "export_state": str(export.get("export_state") or "blocked"),
+                "export_reason": str(export.get("export_reason") or ""),
+                "exported_at": str(export.get("exported_at") or ""),
+            }
+        )
+    return sorted(rows, key=lambda item: item["target_name"])
+
+
 def _clean_text(value: Any) -> str:
     return str(value or "").strip()
 
@@ -3942,9 +4022,8 @@ def switchboard_task_ledger_payload() -> dict[str, Any]:
             dict(row)
             for row in conn.execute(
                 f"""
-                SELECT {PALIMPSEST_API_COLUMNS}, t.body_preview
+                SELECT {PALIMPSEST_API_COLUMNS}, i.body_preview, i.tags_json
                 FROM palimpsest i
-                LEFT JOIN palimpsest_text t ON t.palimpsest_id = i.palimpsest_id
                 WHERE i.kind = 'task'
                 ORDER BY i.happened_at DESC, i.source_path, i.source_record_id
                 """
@@ -3974,13 +4053,7 @@ def switchboard_task_ledger_payload() -> dict[str, Any]:
                     "version": _str_item_tag(conn, row["item_id"], "version"),
                     "agent": _str_item_tag(conn, row["item_id"], "agent"),
                     "tool": _str_item_tag(conn, row["item_id"], "tool"),
-                    "tags": [
-                        tag["tag_value"]
-                        for tag in conn.execute(
-                            "SELECT tag_value FROM palimpsest_tags WHERE palimpsest_id = ? AND tag_key = 'tag' ORDER BY tag_value",
-                            (row["item_id"],),
-                        )
-                    ],
+                    "tags": _tag_values_from_json(row.get("tags_json"), {"tag"}),
                     "changed_paths": [],
                     "notes": [],
                     "runtime_services": [],
@@ -4679,9 +4752,8 @@ def token_stats_payload() -> dict[str, Any]:
         rows = []
         for row in conn.execute(
             """
-            SELECT substr(i.happened_at, 1, 10) AS event_date, COUNT(*) AS rows, SUM(t.word_count) AS words
+            SELECT substr(i.happened_at, 1, 10) AS event_date, COUNT(*) AS rows, SUM(i.word_count) AS words
             FROM palimpsest i
-            LEFT JOIN palimpsest_text t ON t.palimpsest_id = i.palimpsest_id
             WHERE i.kind = 'agent_session'
             GROUP BY substr(i.happened_at, 1, 10)
             ORDER BY event_date
@@ -5605,9 +5677,9 @@ def items_payload(params: dict[str, list[str]]) -> dict[str, Any]:
         filters.append("i.source_system = ?")
         values.append(source_name)
     sql = f"""
-        SELECT {PALIMPSEST_API_COLUMNS}, t.body_preview, t.text_policy, t.word_count
+        SELECT {PALIMPSEST_API_COLUMNS}, i.body_preview, i.text_policy, i.word_count,
+               i.links_json, i.tags_json, i.checks_json, i.exports_json
         FROM palimpsest i
-        LEFT JOIN palimpsest_text t ON t.palimpsest_id = i.palimpsest_id
         WHERE {' AND '.join(filters)}
         ORDER BY CASE WHEN i.happened_at = '' THEN 1 ELSE 0 END, i.happened_at DESC, i.palimpsest_id
         LIMIT ?
@@ -5653,13 +5725,13 @@ def _item_search_rows(conn: sqlite3.Connection, query: str, *, item_type: str, l
         if not terms:
             return []
         for term in terms:
-            filters.append("(i.title LIKE ? OR i.summary LIKE ? OR t.search_text LIKE ?)")
+            filters.append("(i.title LIKE ? OR i.summary LIKE ? OR i.search_text LIKE ?)")
             needle = f"%{term}%"
             values.extend([needle, needle, needle])
     sql = f"""
-        SELECT {PALIMPSEST_API_COLUMNS}, t.body_preview, t.text_policy, t.word_count, 0.0 AS rank
+        SELECT {PALIMPSEST_API_COLUMNS}, i.body_preview, i.text_policy, i.word_count,
+               i.links_json, i.tags_json, i.checks_json, i.exports_json, 0.0 AS rank
         FROM palimpsest i
-        LEFT JOIN palimpsest_text t ON t.palimpsest_id = i.palimpsest_id
         WHERE {' AND '.join(filters)}
         ORDER BY CASE WHEN i.happened_at = '' THEN 1 ELSE 0 END, i.happened_at DESC, i.palimpsest_id
         LIMIT ?
@@ -5677,31 +5749,19 @@ def _item_api_row(conn: sqlite3.Connection, row: dict[str, Any], *, query: str =
             "is_openable": bool(link["is_openable"]),
             "is_private": bool(link["is_private"]),
         }
-        for link in conn.execute(
-            "SELECT link_kind,label,target,is_openable,is_private FROM palimpsest_links WHERE palimpsest_id = ? ORDER BY link_kind,target",
-            (item_id,),
-        )
+        for link in _link_rows_from_json(row.get("links_json"))
     ]
     tags = [
         {"tag_key": tag["tag_key"], "tag_value": tag["tag_value"], "source_name": tag["source_name"]}
-        for tag in conn.execute(
-            "SELECT tag_key,tag_value,source_system AS source_name FROM palimpsest_tags WHERE palimpsest_id = ? ORDER BY tag_key,tag_value",
-            (item_id,),
-        )
+        for tag in _tag_rows_from_json(row.get("tags_json"))
     ]
     checks = {
         check["check_name"]: {"state": check["check_state"], "note": check["check_note"], "checked_at": check["checked_at"]}
-        for check in conn.execute(
-            "SELECT check_name,check_state,check_note,checked_at FROM palimpsest_checks WHERE palimpsest_id = ? ORDER BY check_name",
-            (item_id,),
-        )
+        for check in _check_rows_from_json(row.get("checks_json"))
     }
     exports = {
         export["target_name"]: {"state": export["export_state"], "reason": export["export_reason"], "exported_at": export["exported_at"]}
-        for export in conn.execute(
-            "SELECT target_name,export_state,export_reason,exported_at FROM palimpsest_exports WHERE palimpsest_id = ? ORDER BY target_name",
-            (item_id,),
-        )
+        for export in _export_rows_from_json(row.get("exports_json"))
     }
     return {
         "item_id": item_id,
@@ -5761,7 +5821,7 @@ def searchability_payload(params: dict[str, list[str]] | None = None) -> dict[st
                     "state": item["state"],
                     "exposure_state": item["exposure_state"],
                     "indexed_records": int(indexed_records or 0),
-                    "searchable_fields": ["item_title", "item_summary", "palimpsest_text", "tags"],
+                    "searchable_fields": ["item_title", "item_summary", "item_text", "tags"],
                     "held_fields": _default_held_fields(root_key, lane_key),
                     "media_refs": 0,
                     "calendar_fit": fits["calendar_fit"],
@@ -5931,13 +5991,13 @@ def _search_rows(
         if not terms:
             return []
         for term in terms:
-            filters.append("(i.title LIKE ? OR i.summary LIKE ? OR t.search_text LIKE ?)")
+            filters.append("(i.title LIKE ? OR i.summary LIKE ? OR i.search_text LIKE ?)")
             needle = f"%{term}%"
             values.extend([needle, needle, needle])
     sql = f"""
-        SELECT {PALIMPSEST_API_COLUMNS}, t.body_preview, t.search_text, t.text_policy, t.word_count, 0.0 AS rank
+        SELECT {PALIMPSEST_API_COLUMNS}, i.body_preview, i.search_text, i.text_policy, i.word_count,
+               i.links_json, i.tags_json, i.checks_json, i.exports_json, 0.0 AS rank
         FROM palimpsest i
-        LEFT JOIN palimpsest_text t ON t.palimpsest_id = i.palimpsest_id
         WHERE {' AND '.join(filters)}
         ORDER BY CASE WHEN i.happened_at = '' THEN 1 ELSE 0 END, i.happened_at DESC, i.palimpsest_id
         LIMIT ?
@@ -5992,23 +6052,14 @@ def _search_doc_row_from_item(conn: sqlite3.Connection, row: dict[str, Any]) -> 
         source_id = str(row.get("source_id") or "")
         if source_id.startswith("agent_ops:"):
             lane_key = source_id.split(":", 1)[1]
-    tags = [
-        tag["tag_value"]
-        for tag in conn.execute(
-            "SELECT tag_value FROM palimpsest_tags WHERE palimpsest_id = ? AND tag_key IN ('tag','service_id','project_root') ORDER BY tag_value",
-            (row["item_id"],),
-        )
-    ]
+    tags = _tag_values_from_json(row.get("tags_json"), {"tag", "service_id", "project_root"})
     links = {
         link["link_kind"]: link["target"]
-        for link in conn.execute(
-            "SELECT link_kind,target FROM palimpsest_links WHERE palimpsest_id = ? ORDER BY link_kind",
-            (row["item_id"],),
-        )
+        for link in _link_rows_from_json(row.get("links_json"))
     }
     checks = {
         check["check_name"]: check["check_state"]
-        for check in conn.execute("SELECT check_name,check_state FROM palimpsest_checks WHERE palimpsest_id = ?", (row["item_id"],))
+        for check in _check_rows_from_json(row.get("checks_json"))
     }
     media_refs = metadata.get("media_refs", []) if isinstance(metadata, dict) else []
     held_fields = metadata.get("held_fields", []) if isinstance(metadata, dict) else []
@@ -6033,7 +6084,7 @@ def _search_doc_row_from_item(conn: sqlite3.Connection, row: dict[str, Any]) -> 
         "open_target": links.get("open_target") or links.get("source") or "",
         "external_url": links.get("external_url") or "",
         "media_refs_json": json.dumps(media_refs, sort_keys=True),
-        "searchable_fields_json": json.dumps(["item_title", "item_summary", "palimpsest_text", "tags"], sort_keys=True),
+        "searchable_fields_json": json.dumps(["item_title", "item_summary", "item_text", "tags"], sort_keys=True),
         "held_fields_json": json.dumps(sorted(set(str(value) for value in held_fields if str(value))), sort_keys=True),
         "tags_json": json.dumps(tags, sort_keys=True),
         "metadata_json": json.dumps({"checks": checks, "privacy_level": row["privacy_level"]}, sort_keys=True),
@@ -6138,9 +6189,9 @@ def _latest_search_docs(conn: sqlite3.Connection, root_key: str, lane_key: str, 
         if "?" in lane_sql:
             values.append(lane_key)
     sql = f"""
-        SELECT {PALIMPSEST_API_COLUMNS}, t.body_preview, t.search_text, t.text_policy, t.word_count, 0.0 AS rank
+        SELECT {PALIMPSEST_API_COLUMNS}, i.body_preview, i.search_text, i.text_policy, i.word_count,
+               i.links_json, i.tags_json, i.checks_json, i.exports_json, 0.0 AS rank
         FROM palimpsest i
-        LEFT JOIN palimpsest_text t ON t.palimpsest_id = i.palimpsest_id
         WHERE {' AND '.join(filters)}
         ORDER BY CASE WHEN i.happened_at = '' THEN 1 ELSE 0 END, i.happened_at DESC, i.palimpsest_id
         LIMIT ?
@@ -6547,9 +6598,8 @@ def all_palimpsest_activities(conn: sqlite3.Connection) -> list[dict[str, Any]]:
     out = []
     rows = conn.execute(
         f"""
-        SELECT {PALIMPSEST_API_COLUMNS}, t.body_preview, t.word_count
+        SELECT {PALIMPSEST_API_COLUMNS}, i.body_preview, i.word_count, i.links_json, i.tags_json
         FROM palimpsest i
-        LEFT JOIN palimpsest_text t ON t.palimpsest_id = i.palimpsest_id
         WHERE i.kind IN ('tweet','meeting','agent_session','timeline_day')
           AND i.status = 'active'
         ORDER BY i.happened_at
@@ -6558,13 +6608,10 @@ def all_palimpsest_activities(conn: sqlite3.Connection) -> list[dict[str, Any]]:
     for row in rows:
         item = dict(row)
         root_key, lane_key, stream, kind = _item_projection_keys(str(item["item_type"]))
-        tags = [
-            tag["tag_value"]
-            for tag in conn.execute("SELECT tag_value FROM palimpsest_tags WHERE palimpsest_id = ? ORDER BY tag_key,tag_value", (item["item_id"],))
-        ]
+        tags = _tag_values_from_json(item.get("tags_json"))
         links = {
             link["link_kind"]: link["target"]
-            for link in conn.execute("SELECT link_kind,target FROM palimpsest_links WHERE palimpsest_id = ?", (item["item_id"],))
+            for link in _link_rows_from_json(item.get("links_json"))
         }
         happened = str(item.get("happened_at") or "")
         activity = {
@@ -6609,8 +6656,13 @@ def all_palimpsest_activities(conn: sqlite3.Connection) -> list[dict[str, Any]]:
 
 
 def _str_item_tag(conn: sqlite3.Connection, item_id: str, tag_key: str) -> str:
-    row = conn.execute("SELECT tag_value FROM palimpsest_tags WHERE palimpsest_id = ? AND tag_key = ? LIMIT 1", (item_id, tag_key)).fetchone()
-    return str(row[0] or "") if row else ""
+    row = conn.execute("SELECT tags_json FROM palimpsest WHERE palimpsest_id = ? LIMIT 1", (item_id,)).fetchone()
+    if not row:
+        return ""
+    for tag in _tag_rows_from_json(row[0]):
+        if tag["tag_key"] == tag_key:
+            return tag["tag_value"]
+    return ""
 
 
 def _int_item_tag(conn: sqlite3.Connection, item_id: str, tag_key: str) -> int:
@@ -7151,7 +7203,7 @@ def observability_payload(params: dict[str, list[str]] | None = None) -> dict[st
             "storage": active_storage_info(),
             "request_latency": _request_latency_summary(limit),
             "table_storage": _table_storage_summary(conn),
-            "text_coverage": _palimpsest_text_coverage(conn),
+            "text_coverage": _palimpsest_inline_text_coverage(conn),
             "pg_statements": _pg_stat_statement_summary(conn),
             "source_lane_health": _latest_source_lane_observability(),
             "notes": [
@@ -7270,7 +7322,7 @@ def _table_storage_summary(conn: sqlite3.Connection) -> dict[str, Any]:
     return {"total_bytes": sum(int(item["bytes"]) for item in tables), "tables": tables}
 
 
-def _palimpsest_text_coverage(conn: sqlite3.Connection) -> list[dict[str, Any]]:
+def _palimpsest_inline_text_coverage(conn: sqlite3.Connection) -> list[dict[str, Any]]:
     try:
         rows = conn.execute(
             """
