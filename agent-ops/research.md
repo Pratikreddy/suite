@@ -28187,3 +28187,257 @@ It does not yet fully enforce:
 - annotation source for mistake records.
 
 GPT Pro should inspect `runtime/services/suite_bootstrap.py` and propose the smallest full-gate intake before any implementation.
+
+## 2026-06-20 - GPT Pro Database Observability Prompt And Access Boundary
+
+Timestamp: 2026-06-20T14:58:30+05:30
+Purpose: Give GPT Pro a direct prompt for the database/observability/source-lane fix, while making the GitHub/raw-chat boundary explicit.
+
+### Can GPT Pro See All Data?
+
+| Data class | On GitHub? | What GPT Pro can see from GitHub | What remains local/private |
+| --- | --- | --- | --- |
+| Suite code | yes | current `main`, services, schema config, UI files, docs | live runtime process state unless reported |
+| Agent Ops evidence | yes | canonical logs, research packets, mistakes summaries, counts, locked rules | raw full private chat bodies |
+| AI Chat pull evidence | partial | counts, row IDs, source type gaps, source path hashes, action IDs | raw full message text unless exported/shared |
+| Raw Codex/Claude local chats | no | counts and source path patterns from evidence packets | full local JSONL bodies |
+| ChatGPT/Claude web exports | no | counts and source file refs from evidence packets | full export files unless separately shared |
+| Runtime DB contents | no | schema/code and reported counts | live Postgres data unless the agent has local access |
+
+Conclusion: GPT Pro can inspect all committed evidence and code, but it cannot see the full local chat bodies from GitHub alone. That is intentional for privacy. The committed packet gives it as much as is safe: counts, IDs, source refs, hashes, locked rules, and culprit commits.
+
+### Prior GPT Pro GitHub Access Issues To Remember
+
+| Record | Meaning |
+| --- | --- |
+| `suite-gpt-pro-private-repo-access-failure` | GPT Pro lacked authenticated access to private `Pratikreddy/suite`; public 404 caused wrong fallback to public Switchboard. |
+| `suite-gpt-pro-github-app-sync-still-failed` | Even after GitHub app connection and repo sync, GPT Pro did not find private `Pratikreddy/suite`. |
+| `suite-gpt-pro-access-now-verified-correction` | Later corrected: a GPT Pro run verified `Pratikreddy/suite` at `be28c4c` and did repo-first analysis. |
+
+New rule: GPT Pro must first state the exact commit it sees. If it sees anything stale or cannot access the repo, it must stop.
+
+### Prompt To Give GPT Pro
+
+```text
+You are the GPT Pro planning/review agent for Suite. Use Extended Research/GitHub repo access first. Target repo is https://github.com/Pratikreddy/suite on branch main. If you cannot see the current main branch or the commit hash provided by Pratik/Codex, stop and report an access failure. Do not plan from a public fallback repo, stale cached branch, or old commit.
+
+Starting evidence commit from Codex will be provided in the chat. Read these committed files first:
+- agent-ops/research.md: sections `2026-06-20 - GPT Pro Evidence Packet: AI Chat, Palimpsest, Agent Ops, And Locked Rules`, `2026-06-20 - AI Chat ID Contract And Agent Ops Gating Diagnostic`, and this prompt packet.
+- agent-ops/MISTAKES.md: sections `Palimpsest AI Chat Action History Leaked Meeting Language - 2026-06-20` and `AI Chat ID Contract And Agent Ops Gating Drift - 2026-06-20`.
+- agent-ops/canonical-edits/suite-edit-log.jsonl: records for GPT Pro access issues, main branch reconnection, AI Chat ID/gating diagnosis, and GPT Pro evidence packet.
+- runtime/services/suite_read_api.py, runtime/services/suite_palimpsest_schema.py, runtime/services/suite_bootstrap.py, suite-data-gate.json, start.sh, palimpsest/html/palimpsest_fast.html.
+
+Boundary: GitHub does not contain full raw private chats. Do not assume you saw all chats. The repo contains evidence summaries, counts, source paths/hashes, and IDs. Raw chat bodies stay local/private unless Pratik separately exports them. Your job is to use the committed evidence to design the smallest correct fix plan, not invent missing facts.
+
+Current high-level goal: Suite must become a living, machine-accessible data system. Backend must stay small and snappy. UI is already meant to pull only what it needs; the backend/data layer must make that true. Diagnose and propose a build plan for clean Postgres-first data/observability, with source-lane isolation so one slow/broken source such as ChatGPT/Claude web export cannot block local Codex/Claude data or an entire table.
+
+Hard locks:
+- Do not propose committing raw full chats to GitHub.
+- Do not propose schema changes without an explicit table/column contract and approval gate.
+- Do not make Metabase the latency source of truth. Metabase can browse data later; latency facts should come from Postgres stats, route logs, and collector facts.
+- Do not let read routes, UI loads, or health checks trigger rebuilds/materialization/writes.
+- Do not merge UI and backend concerns. No UI redesign. No broad framework rewrite.
+- Active Suite truth is branch `main` in Pratikreddy/suite. Do not treat `suite`, stale origin/main, or worktrees as canonical unless the current repo evidence says so.
+- Switchboard current route is `/switchboard` on read-api port 8790; old 8787 is not current truth.
+- Suite currently runs from local Python/start.sh, not Docker Compose.
+
+Specific problems to account for:
+1. AI Chat web exports are currently indexed at conversation level even though raw files contain prompt/response message IDs. Plan the smallest path to materialize turn/message rows with stable IDs and timestamps.
+2. Mistakes/pattern labels are annotation-layer records, not raw sync facts. Plan annotation rounds with ids and evidence refs.
+3. Agent Ops canonical writer is only partially gated. It allowlists target files and rejects secrets but does not yet enforce per-record required fields or automatic projection by record type. Plan the smallest full gate.
+4. Observability needs table/source-lane health: route latency, query latency, storage/table size, row counts, source lane status, data completeness, bandwidth/bytes in/out where available, and slow/broken source isolation.
+5. Prior failures include read-triggered rebuilds, Postgres lock contention, stale portchecker route assumptions, Palimpsest action renderer leaking meeting frame/transcript fields into AI Chat, and repeated main-branch rule failures.
+
+Required output from GPT Pro:
+- First, state whether you can see the GitHub repo and exact current commit. If not, stop.
+- Then give a concise diagnosis table: problem, evidence file/commit, risk, smallest fix.
+- Then give a backend-only build plan in phases with approval gates.
+- Include a source-lane model showing how slow web-chat lanes do not block local-chat lanes.
+- Include a minimal observability contract and where each fact comes from.
+- Include the exact tests/checks Codex should run locally.
+- Keep the plan small. Prefer existing code paths and Postgres stats over new stacks.
+
+```
+
+## 2026-06-20 - GPT Pro Frustration Evidence Packet And Branch Rule
+
+Timestamp: 2026-06-20T15:03:20+05:30
+Purpose: Duplicate the relevant frustration/evidence signal from local chats into a GitHub-visible packet without committing full private chats. This gives GPT Pro enough context to understand why the next plan must be evidence-first, branch-clean, and small.
+
+### New GPT Pro Operating Rule
+
+- Context size is not the limiting concern for the Pro pass; more evidence is preferred over a thin summary.
+- First action must be repository verification: confirm `https://github.com/Pratikreddy/suite`, branch `main`, and the exact commit hash provided by Codex/Pratik.
+- If repo access is stale, missing, public-fallback, or on the wrong owner, GPT Pro must stop and report the access problem.
+- After verification, GPT Pro should create its own branch from current `main` and commit a plan artifact only. It should not directly change runtime/schema/UI code in that planning pass.
+- The planning branch should be named clearly, for example `gpt-pro/suite-db-observability-plan-20260620` or the nearest allowed branch prefix for the tool.
+
+### What Was Scanned
+
+| Source family | Files scanned | User messages scanned | Notes |
+| --- | ---: | ---: | --- |
+| Codex local sessions | 159 | 2865 | `/Users/p/.codex/sessions/**/*.jsonl`; only Suite-relevant themed messages were excerpted. |
+| Claude local project sessions | 65 | 5474 | `/Users/p/.claude/projects/**/*.jsonl`; only Suite-relevant themed messages were excerpted. |
+| Current Codex thread | 1 | 1 | Added the latest branch/context-size instruction before commit. |
+
+### Theme Counts From Local Chat Scan
+
+| Theme | Matching Suite-relevant user messages | Meaning for GPT Pro |
+| --- | ---: | --- |
+| `main_branch_commit_github` | 1537 | Repeated branch/GitHub/main/commit concern. Plan must begin from verified main and leave a commit hash. |
+| `gpt_pro_access_and_plan_branch` | 35 | Prior Pro/GitHub access and current instruction to create a branch and commit a plan. |
+| `schema_tables_columns_common` | 561 | Repeated concern about 13 tables, 310 columns, common columns, naming, and bloat. |
+| `id_gating_source_registry` | 563 | Demand for hard IDs, registered sources/types/tools/tables/columns, and palimpsest linkage. |
+| `data_lane_observability` | 578 | Latency, Postgres, Metabase boundary, source-lane health, bandwidth, polling, and table/storage metrics. |
+| `ai_chat_sync_turns_tokens` | 1787 | AI Chat sync, ChatGPT/Claude/Codex sources, turns/messages/models/tokens, and source granularity. |
+| `ui_crash_status_switchboard` | 3283 | UI crash/down/reloading/status/Switchboard/Palimpsest operational failures. |
+| `docker_service_port_confusion` | 1606 | Docker vs local runtime, ports 8788/8790/8787, restart/listener confusion. |
+| `media_screenshot_ingest` | 1157 | Screenshots/images/media table metadata, annotation, and labels. |
+| `agent_ops_mistakes_blame` | 965 | Mistake trail, Agent Ops canonical evidence, blame, culprit model/commit, audit packet. |
+| `frustration_escalation_marker` | 491 | Frustration language marker. Graphic/violent phrases are redacted; the count remains a severity signal. |
+
+Frustration-language marker occurrences inside the Suite-relevant matched records: `622`. Exact graphic/violent language is intentionally redacted in committed evidence; the point is repeated severity, not reproducing harm.
+
+### Incident Signal To Preserve
+
+| Incident | Evidence signal |
+| --- | --- |
+| AI Chat wrong action terms | AI Chat Sync displayed meeting-style words like frame/transcript because shared action progress rendering leaked generic meeting fields into AI Chat action history. Culprit already recorded: b578b404 renderer plus 71a5f646 AI Chat actionHistory wiring; fixed in 682d47f. |
+| Suite status stuck/reloading | User reported Suite status reloading for 15 minutes and all three UIs crashed. This must be diagnosed from logs/processes before any schema or UI work. |
+| Switchboard down confusion | Switchboard current truth is /switchboard on 8790, not old 8787. Portchecker/stale route assumptions were already recorded as a failure mode. |
+| Docker confusion | User expected Suite may have been launched through Docker because Docker screenshots existed; current evidence packet says Suite local runtime is start.sh/read-api, not Docker Compose. |
+| DB/schema trust break | 310 columns / 13 tables triggered a trust break. Future schema changes require table/column contracts, common-column lock, source/type/id registration, and approval gate. |
+| Raw chat privacy boundary | User wants evidence from chats, but full raw private chat bodies should not be committed. This packet carries counts, short excerpts, chat refs, hashes, and decision rules. |
+
+### Curated Excerpts Policy
+
+The first broad keyword pass produced a raw excerpt table that caught unrelated older repository text and config-like snippets. That table is intentionally excluded from the committed packet. GitHub should get only counts, vetted Suite incident summaries, chat refs, hashes, and sanitized examples; local raw files remain searchable by Codex when exact evidence is needed.
+
+Vetted Suite-specific evidence buckets preserved here:
+
+| Bucket | Evidence preserved |
+| --- | --- |
+| AI Chat wrong action terms | The AI Chat action panel displayed meeting-style words such as frame/transcript because shared action rendering leaked generic action fields into AI Chat. Culprit commits and fix commit are recorded in `agent-ops/MISTAKES.md`. |
+| 13 tables / 310 columns trust break | The user challenged table count, column count, common-column naming, and bloat. Future schema work needs a table/column contract before implementation. |
+| Palimpsest relationship | `palimpsest_id` is accepted because it clearly names the parent registration row. Source/chat/turn/token/mistake lanes must link into that parent ID rather than replacing it. |
+| Main/GitHub rule | The user repeatedly asked for current main/GitHub truth. Pro must verify repo owner, branch, and commit before planning. |
+| UI/status failure | Suite Status reloading, UI crash, Switchboard down/stale route, and Docker-vs-local confusion are operational evidence that read paths and health checks need live facts, not rebuilds or stale assumptions. |
+| Raw chat privacy | Full raw private chats are not committed. Evidence packets contain summaries, counts, short sanitized snippets, and source refs only. |
+
+### Interpretation For GPT Pro
+
+The frustration is not just tone; it is evidence of repeated broken control boundaries. The next plan must handle these facts directly:
+
+1. The user needs table-readable evidence, counts, IDs, commits, branches, and timestamps, not dense prose only.
+2. Data model decisions must be gated: tables, common columns, source/type IDs, tool IDs, parent-child palimpsest registration, and timestamp naming should be locked before broad implementation.
+3. AI Chat sync must preserve source-native structure down to turns/messages/token receipts where present. Mistakes and blame belong in annotation/evidence layers, not raw sync facts.
+4. Observability should start local and small: route logs, `pg_stat_statements`, Postgres relation stats, process snapshots, storage snapshots, lane status, and append-only facts. Metabase is browsing, not the latency source.
+5. Read paths and UI status checks must never trigger rebuilds or action JSON writes. Slow/broken source lanes must not block already-good lanes.
+6. The branch rule matters: current GitHub `main` must be verified first; planning/code work must happen on an explicit branch; commits and hashes must be reported.
+
+### Prompt Addition For GPT Pro
+
+```text
+Additional instruction: Do not optimize for a tiny context. Use the committed evidence packets, Agent Ops logs, and mistake notes heavily. First prove you are looking at the correct GitHub repository, owner, branch, and commit. Then create a new branch from current main and commit a plan artifact only. Do not implement schema/runtime/UI changes in that planning branch unless Pratik explicitly asks after reviewing the plan.
+```
+
+## 2026-06-20 - GPT Pro Source Rationale, Other-Agent Feedback, And Corrected AI Chat Contract
+
+Timestamp: 2026-06-20T15:06:48+05:30
+Purpose: Add the follow-up instruction that Palimpsest is the target product index, but local Codex/Claude chat stores still had to be scanned because the current AI Chat lane is not yet materialized at turn/message level. Also record the corrected raw-sync vs annotation contract and the wider other-agent feedback signal.
+
+### Why Local Chat Stores Were Scanned
+
+| Source checked | Why it was checked | Why Palimpsest alone was not enough yet | Future desired state |
+| --- | --- | --- | --- |
+| `/Users/p/.codex/sessions/**/*.jsonl` | Local Codex sessions contain raw user/assistant turns, timestamps, cwd, and thread/session IDs. User asked to collect evidence from chats and other agents. | Palimpsest currently has indexed AI Chat evidence, but the known defect is that web/local chat sources are not fully materialized as clean turn/message/token rows yet. | Palimpsest AI Chat should expose registered source, chat, turn, token receipt, pattern, annotation, and mistake layers with IDs. |
+| `/Users/p/.claude/projects/**/*.jsonl` | Claude project sessions contain model names, session IDs, project paths, assistant reviews, and source-native message/usage structure. | Current Palimpsest/AI Chat view can collapse or mislabel parts of this structure; using it alone would hide the source-level gap. | Claude local rows should be source-registered and joined to Palimpsest through stable suite IDs. |
+| `agent-ops/MISTAKES.md` and `agent-ops/research.md` | These are committed canonical/evidence summaries already written for agents to inspect. | They summarize incidents, but they do not contain the full raw chat bodies and should not. | Agent Ops should remain the committed evidence layer: counts, excerpts, refs, hashes, decisions, and mistakes. |
+| Palimpsest UI/index | It is the intended browsing/index surface. | It is one of the systems under diagnosis, so it cannot be treated as the only source of truth until the ID contract is fixed. | Palimpsest becomes the human/machine-readable access point after raw lanes are correctly registered. |
+
+### Operator Signal / Vibe To Preserve
+
+This is not an emotional build instruction. It is a severity signal about repeated control failures.
+
+| Signal | What it means for the Pro agent |
+| --- | --- |
+| Trust is broken around invisible writes and branch drift. | Start from current GitHub `main`, state the exact SHA, create a plan branch, commit the plan, and report the hash. |
+| Dense prose is making things worse. | Use tables: counts, file refs, commit refs, route/status state, row counts, ID coverage. |
+| Palimpsest is liked as a concept, but the current data plumbing is not trusted. | Preserve `palimpsest_id` and the singular parent-registration idea; fix source/turn IDs underneath it. |
+| The user does not want agents inventing mistakes during raw sync. | Raw sync captures facts only. Interpretation belongs to annotation rounds with IDs and evidence refs. |
+| Bloat and jargon are treated as product failures. | Keep backend small, source-native, explain table/column names in non-technical human terms, and do not add schemas without approval. |
+| Status pages and UIs must not lie. | Readiness/health must be grounded in live process/log/DB facts and must not trigger rebuilds. |
+| Slow/broken source lanes must not block good lanes. | Isolate ChatGPT/Claude web export slowness from local Codex/Claude data and from the whole AI Chat table. |
+
+### Other-Agent Feedback Search Result
+
+Search scope: local Codex sessions, local Claude project sessions, and committed Agent Ops evidence, filtered to Suite/Palimpsest/Switchboard/Agent Ops terms after 2026-05-01.
+
+| Result | Count | Interpretation |
+| --- | ---: | --- |
+| Codex assistant messages scanned | 11,139 | Local assistant outputs available in Codex session logs. |
+| Claude assistant messages scanned | 11,324 | Local assistant outputs available in Claude project logs. |
+| Explicit Suite feedback/review/audit/correction hits from Codex | 944 | Broad count of relevant assistant feedback messages, not unique incidents. |
+| Explicit Suite feedback/review/audit/correction hits from Claude | 282 | Broad count of relevant assistant feedback messages, not unique incidents. |
+| Total explicit Suite feedback/review/audit/correction hits | 1,226 | Enough signal to justify a dedicated Pro evidence pass; exact incident dedupe should be a later annotation job. |
+
+Representative other-agent feedback already visible in local evidence:
+
+| Source | Date | Feedback signal |
+| --- | --- | --- |
+| Codex local session `019dd817-ed99-7990-ae97-2b6e3e8b652d` | 2026-05-10 | Switchboard 1.12.5 was visible on GitHub but still had source-of-truth drift, pull-bundle authority issues, UI clutter, task-ledger density, snapshot behavior, and repo pollution to normalize. |
+| Codex local session `019dd817-ed99-7990-ae97-2b6e3e8b652d` | 2026-05-10 | A hard audit said the expectation was valid and that docs were overclaiming completion. |
+| Claude local session `bad6f797-ea1a-4fd3-bf50-3b546849281f` | 2026-05-28 | Agent Ops audit said the concern about planning slop was partially validated and that the stronger issue was missing guardrails/control. |
+| Agent Ops mistakes ledger | existing | Agent Feedback was supposed to mean agents leave notes about their experience using Switchboard, not a normal human UI feedback form. |
+| Agent Ops mistakes ledger | existing | Switchboard bloat was recorded with labels such as collector god-file, service-detail bulk UI, type-contract sprawl, and registry bulk. |
+| Codex local session `019ede93-b9ce-7fe3-b87e-7e72afda6b91` | 2026-06-20 | Current Suite main was pushed to GitHub at `40f10b4`, after prior stale remote/main confusion. |
+| Codex local session `019ede93-b9ce-7fe3-b87e-7e72afda6b91` | 2026-06-20 | AI Chat coverage was reported in tables, with raw message IDs not fully represented as turn/message rows. |
+
+### Corrected AI Chat Contract
+
+The base AI Chat pull must not pretend it knows every mistake automatically. It should register the raw chat structure cleanly first. Mistake, pattern, and annotation rows are added by agent review or later annotation rounds.
+
+| Layer | One row per | Who creates it | Required IDs |
+| --- | --- | --- | --- |
+| Source registry | source family / source type | system/config | `source_id`, `source_type_id`, `tool_id` |
+| Chat/session index | conversation/thread | sync pull | `chat_id`, `thread_key`, `source_record_id`, `palimpsest_id` |
+| Turn/message index | each prompt/response | sync pull | `turn_id`, `chat_id`, `role`, `source_message_id`, `timestamp` |
+| Token receipt index | each usage record | sync pull | `token_receipt_id`, `turn_id` or `chat_id`, `model`, token fields |
+| Pattern counts | counted words/phrases | analysis job | `pattern_count_id`, `pattern_id`, `chat_id` or `turn_id`, `source`, `role`, `count` |
+| Annotation rounds | each review pass | agent/human annotation | `annotation_round_id`, `agent_id`, `scope`, `started_at`, `finished_at` |
+| Mistake trail | each confirmed incident | agent/human annotation, not raw sync | `mistake_id`, `annotation_round_id`, `chat_id`, `turn_id/source_quote_ref`, `file_ref`, `commit_ref` |
+
+Locked interpretation:
+
+1. Sync job: capture everything with IDs.
+2. Annotation job: interpret mistakes, repeated ignored instructions, branch violations, UI/data mismatches, abuse/frustration patterns, and links to commit/file/service/log evidence.
+3. Pattern counts are analysis facts, not raw chat facts.
+4. Mistake trail rows are confirmed incidents and must point back to an annotation round.
+5. No agent should claim the mistake trail is complete until the raw ID layers are complete.
+
+### GPT Pro Prompt Addition
+
+```text
+Additional evidence rule: More evidence is preferred over a tiny context. First verify `Pratikreddy/suite` branch `main` and the exact SHA provided by Codex/Pratik. Then create a new branch from current main and commit a plan artifact only.
+
+Do not rely on Palimpsest alone as the source of chat evidence yet. Palimpsest is the intended product index, but the current defect is that AI Chat is not fully materialized as source/chat/turn/token/mistake layers with stable IDs. Use the committed Agent Ops packets plus local-source evidence summaries to plan the fix.
+
+Use the corrected AI Chat contract: raw sync captures source/chat/turn/token facts only; pattern counts are analysis facts; annotation rounds create interpreted mistake rows with evidence refs.
+```
+
+## 2026-06-20 - Insultbench And AI Chat Relationship Note
+
+Timestamp: 2026-06-20T15:13:48+05:30
+Purpose: Record the current instruction that insult/frustration detection should become a future registered AI Chat analysis lane, not a raw sync fact and not a schema change today.
+
+| Point | Recorded decision |
+| --- | --- |
+| Existing canonical file | `agent-ops/insultbench.md` is the current Agent Ops target for this lane. |
+| Current action | Record contract and exploratory counts only. |
+| Not approved | No DB table, schema change, UI change, RAG/vector index, daemon, or scoring tool. |
+| Future joins | `pattern_count_id` -> `pattern_id` -> `chat_id`/`turn_id`/`source_quote_ref` -> `palimpsest_id`; annotation rows may later link to `mistake_id`. |
+| Matching approach | Regex first, typo/fuzzy matching second, vector/RAG similarity later. |
+| Product reason | User anger typing has spelling drift, so exact keyword matching alone will miss evidence. |
+| Lane rule | Must be isolated from raw sync and from UI reads; slow web-chat lanes cannot block local AI Chat or Palimpsest loading. |
+
+Exploratory count summary: `3297` Suite-relevant user messages scanned; `1339` messages had exact/fuzzy insult-pattern hits; `mother_mom_family` had `129` occurrences across `86` messages. Fuzzy typo count is high-noise and must not be treated as a final metric.

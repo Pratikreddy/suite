@@ -55,3 +55,59 @@ One benchmark, two lanes:
 - Builder evidence: unblocked the lane without adding code or dataset.
 - Claude-review risk: B05 is direction-only, not a generated registry row; registering now would invent benchmark facts before CEO notes.
 - _(planner fills after builder pass 1; end with RUBRIC line)_
+
+## 2026-06-20 - Insultbench AI Chat Analysis Lane Contract
+
+Timestamp: 2026-06-20T15:13:48+05:30
+Source: CEO correction in current Codex thread plus attachment `/Users/p/.codex/attachments/a7802ac7-1252-4006-b121-c84fcf4cde54/pasted-text.txt`.
+Status: recorded as a future lane contract only. No schema, DB table, UI, daemon, RAG index, vector store, or automated judgment was created.
+
+### Read-Back
+
+The intended `insultbench` / insult-pattern work is not a raw AI Chat sync job. It is an analysis lane that should later read clean AI Chat turn/message rows and produce pattern-count or annotation rows linked back to source evidence.
+
+| Layer | Status now | Future relationship |
+| --- | --- | --- |
+| Raw AI Chat sync | Must capture source/chat/turn/token facts with stable IDs. | Provides `source_id`, `source_type_id`, `chat_id`, `turn_id`, `source_message_id`, `timestamp`, role, and text refs. |
+| Insult/pattern scan | Contract recorded only. | Produces `pattern_count_id` rows by `pattern_id`, linked to `chat_id` or `turn_id` plus `source_quote_ref`. |
+| Annotation round | Contract recorded only. | Human/agent review creates `annotation_round_id` and may promote pattern evidence into mistake/frustration incidents. |
+| Mistake trail | Not automatic. | Confirmed incidents use `mistake_id`, `annotation_round_id`, chat/turn refs, file refs, commit refs, and service/log evidence. |
+| Palimpsest link | Parent registration remains important. | Pattern/annotation/mistake rows should be joinable back to `palimpsest_id` without polluting raw sync. |
+
+### Detection Plan, Not Approved Build
+
+| Phase | Method | Notes |
+| --- | --- | --- |
+| 1 | Exact regex families | Match stable families such as `mother/mom`, `fuck`, `cunt`, `whore`, `bitch`, `dick`, `slop/garbage`, and `rage/wtf`. |
+| 2 | Typo-tolerant fuzzy match | Needed because anger typing creates spelling drift. Current exploratory count is high-noise and must be human verified before use. |
+| 3 | Registered keyword/pattern IDs | Each pattern family gets a reviewed `pattern_id`; raw strings do not become schema. |
+| 4 | Vector/RAG similarity | Later only, after raw AI Chat rows are clean and latency by lane is visible. |
+| 5 | Lane isolation | This analysis must run as a separate lane so slow web-chat processing does not block local chat data or UI loads. |
+
+### Exploratory Search Counts
+
+Scope: local Suite-relevant user messages after 2026-05-01 from Codex and Claude local chat stores. Counts are evidence for planning, not final product metrics.
+
+| Metric | Count |
+| --- | ---: |
+| Codex local session files scanned | 159 |
+| Claude local project files scanned | 65 |
+| Suite-relevant user messages scanned | 3297 |
+| Messages with exact/fuzzy insult-pattern hit | 1339 |
+
+| Pattern family | Occurrences | Messages hit | Interpretation |
+| --- | ---: | ---: | --- |
+| `mother_mom_family` | 129 | 86 | User specifically asked to search `mother`, `mom`, and related variants. |
+| `fuck_family` | 588 | 207 | High severity/frustration signal, not a raw mistake label. |
+| `cunt_family` | 84 | 54 | High severity/frustration signal. |
+| `whore_family` | 6 | 6 | Low count, high severity; examples should remain redacted. |
+| `bitch_family` | 4 | 4 | Low count, high severity; examples should remain redacted. |
+| `dick_family` | 10 | 7 | Direct insult family. |
+| `slop_garbage_family` | 164 | 94 | Product-quality frustration, often tied to bloat or bad data. |
+| `stupid_dumb_family` | 37 | 34 | Frustration/quality signal. |
+| `miserable_rage_family` | 607 | 331 | Includes `wtf`, rage, miserable; broad severity signal. |
+| `fuzzy_typo_signal` | 5294 | 1182 | Exploratory typo-similarity bucket; intentionally marked high-noise until reviewed. |
+
+### Locked Boundary
+
+No human CEO pass has been given to build the table/tool/vector lane. The only approved action here is to record the relationship contract and exploratory counts for the GPT Pro evidence packet.
