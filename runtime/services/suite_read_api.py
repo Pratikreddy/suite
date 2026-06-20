@@ -305,32 +305,19 @@ def _ensure_database_postgres() -> None:
     if now - DB_FRESHNESS_CACHE.get("checked_at", 0.0) < DB_FRESHNESS_CHECK_SECONDS:
         return
     ensure_install_layout(ROOT)
-    cfg = gate_source()
-    if not _pg_is_stale(cfg):
+    # Postgres reads must not trigger a full source rematerialization. That work can
+    # take minutes and it blocks the read API before it even starts listening.
+    # Source collectors/actions update source files; materialization belongs behind
+    # an explicit rebuild lane, not health/status/page reads.
+    if PG_BUILD_MARKER.exists():
         DB_FRESHNESS_CACHE["checked_at"] = now
         return
     with DB_WRITE_LOCK:
-        if not _pg_is_stale(cfg):
+        if PG_BUILD_MARKER.exists():
             DB_FRESHNESS_CACHE["checked_at"] = time.monotonic()
             return
         with suite_db.connect_postgres() as conn:
-            # Postgres is append/upsert-only: never drop product tables. Projection
-            # tables are TEMP and rebuilt per connection; no legacy-table cleanup.
-            _create_schema(conn, reset_palimpsest=False)
-            _clear_rows(conn, clear_product=False)
-            _insert_meta(conn, cfg)
-            _insert_lanes(conn, cfg)
-            _insert_payloads(conn, cfg)
-            _insert_timeline_activities(conn)
-            _insert_code_metrics(conn)
-            _insert_switchboard_task_ledger(conn)
-            _insert_search_documents(conn)
-            _insert_searchability_audit(conn)
-            _insert_canonical_items(conn)
-            _insert_additional_palimpsest_items(conn)
-            _flush_palimpsest_json_cache(conn)
-            _sync_child_tables_from_palimpsest(conn, clear_first=False)
-            _fill_palimpsest_full_text(conn)
+            _create_canonical_schema(conn, reset_palimpsest=False)
         PG_BUILD_MARKER.write_text(datetime.now(UTC).isoformat())
         DB_FRESHNESS_CACHE["checked_at"] = time.monotonic()
 
@@ -540,8 +527,14 @@ def _create_canonical_schema(conn: sqlite3.Connection, *, reset_palimpsest: bool
     )
 
 
-def _create_schema(conn: sqlite3.Connection, *, reset_palimpsest: bool = False) -> None:
-    _create_canonical_schema(conn, reset_palimpsest=reset_palimpsest)
+def _create_schema(
+    conn: sqlite3.Connection,
+    *,
+    reset_palimpsest: bool = False,
+    include_canonical: bool = True,
+) -> None:
+    if include_canonical:
+        _create_canonical_schema(conn, reset_palimpsest=reset_palimpsest)
     conn.execute("CREATE TEMP TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT NOT NULL)")
     conn.execute(
         """
@@ -864,7 +857,7 @@ def _drop_legacy_projection_tables(conn: sqlite3.Connection) -> None:
 
 def _prepare_runtime_tables(conn: sqlite3.Connection) -> None:
     cfg = gate_source()
-    _create_schema(conn)
+    _create_schema(conn, include_canonical=not suite_db.is_postgres())
     conn.execute("DELETE FROM meta")
     conn.execute("DELETE FROM lanes")
     conn.execute("DELETE FROM payloads")
@@ -7353,7 +7346,7 @@ def record_uptime_sample() -> None:
             conn = suite_db.connect_postgres() if suite_db.is_postgres() else sqlite3.connect(database_path(), timeout=30, factory=ClosingConnection)
             with conn:
                 conn.execute("PRAGMA busy_timeout = 30000")
-                _create_schema(conn)
+                _create_schema(conn, include_canonical=not suite_db.is_postgres())
                 for row in _service_probe_rows():
                     conn.execute(
                         """
@@ -7372,7 +7365,7 @@ def uptime_window_payload() -> dict[str, Any]:
     try:
         conn = suite_db.connect_postgres() if suite_db.is_postgres() else sqlite3.connect(database_path(), factory=ClosingConnection)
         with conn:
-            _create_schema(conn)
+            _create_schema(conn, include_canonical=not suite_db.is_postgres())
             cutoff_iso = datetime.fromtimestamp(datetime.now(UTC).timestamp() - UPTIME_RETENTION_DAYS * 86400, UTC).isoformat()
             rows = list(
                 conn.execute(

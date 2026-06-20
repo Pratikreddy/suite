@@ -562,11 +562,13 @@ function actionOutput(a){
     const deltaText=delta===null||delta===undefined ? "" : ` · ${delta>=0?"+":""}${Number(delta).toLocaleString()} vs previous`;
     return `${Number(s.row_count||0).toLocaleString()} rows${deltaText}`;
   }
-  if(a.progress){
+  const actionType=String(a.action_type||a.action_id||"");
+  if(a.progress && actionType.includes("meeting")){
     const p=a.progress;
     const noTx=(p.blocked_stages||[]).some(s=>String(s).includes("transcription"));
     return `${Number(p.frame_count||0)} frames · ${noTx?"no transcript":"transcript ok"}`;
   }
+  if(a.progress) return `${Number(a.progress.percent||0)}% · ${esc(a.progress.stage||"working")}`;
   return a.output_video||"";
 }
 

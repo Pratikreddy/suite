@@ -655,3 +655,11 @@ Agent note: "AGENT OPS / mistakes.md" in *Suite Agent Notes*.
   - Correction: Finance is a private provider candidate; pratikr is a likely curated public/private receiver. Dirty adjacent repos must be reviewed before being treated as clean inputs.
 - Mistake: Risked broad UI churn while the user asked for forward data direction only.
   - Correction: Keep UI locked unless explicitly asked; improve data projections, annotations, tests, and readable content under existing surfaces.
+
+## Palimpsest AI Chat Action History Leaked Meeting Language - 2026-06-20
+
+- Mistake: The Palimpsest AI Chat Sync panel could show meeting-style action output such as `frames` and `transcript ok` because the shared `actionOutput(a)` renderer in `palimpsest/html/palimpsest_fast.html` formats any action with a generic `progress` object as meeting extraction progress. AI Chat has no frames and no meeting transcript; those words must never appear in the AI Chat sync lane.
+- Evidence: `renderToolAi()` calls `actionHistory("aichat")` at `palimpsest/html/palimpsest_fast.html:442`; `actionOutput(a)` renders `progress.frame_count` and `transcript ok` at `palimpsest/html/palimpsest_fast.html:565-568`.
+- Attribution evidence: git blame shows the AI Chat action-history panel line came from commit `71a5f646` (`Separate local assistant subagents`, no model marker in git metadata). The generic frames/transcript action-output branch came from commit `b578b404` (`Palimpsest data-layer + UI hardening...`), whose commit message includes `Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>`. Do not claim a model for `71a5f646` unless separate Agent Ops evidence proves it.
+- Correction: Tool action history must be typed by `action_type`/tool lane before formatting output. Meeting-only progress fields (`frame_count`, transcription stages, transcript text/status) must be rendered only for meeting extractor actions. AI Chat output should show AI pull stats only: rows, text rows, messages, token receipts, provider tokens, source families, source counts, and last pull result.
+- Guardrail: A shared renderer may be reused only after each tool gets an explicit formatter or an allowlist of fields. If a field name belongs to another source system, stop and add a typed adapter instead of leaking it into the wrong lane.

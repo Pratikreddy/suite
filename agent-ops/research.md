@@ -27995,3 +27995,24 @@ Boundaries:
 - No chat-turn table explosion. If a chat has 20 messages, it remains one father Palimpsest row; the child may hold the full conversation text and metadata.
 - ID depth should stay bounded: father id + child id + source id + optional subtype/group id, not unlimited nesting.
 - Notes still need real OCR ingestion before claiming note rows.
+
+## 2026-06-19 - Agent Ops tool candidates: Parallel Code and GitHub Spec Kit
+
+Source: CEO asked whether Tom Dorr's Parallel Code and GitHub Spec Kit should become Agent Ops registered tools, with tool-use data flowing back to Agent Ops.
+
+Current agent availability:
+- UI agent is unavailable/on holiday. Its branch remains preview-only and must be tested before merge.
+- Backend agent is available. Its safe scope is backend-only observability and tool-study work; no UI, no schema, no live-port restarts unless explicitly approved.
+
+Decision:
+- Parallel Code is a candidate execution/worktree runner, not an immediate dependency. It solves branch/worktree isolation and multi-agent task monitoring. If adopted, Agent Ops should wrap or mirror its events instead of trusting its private Electron state alone.
+- GitHub Spec Kit is a candidate planning/spec workflow, not an immediate dependency. It is useful when a feature is large enough to need constitution/spec/plan/tasks gates. It writes `.specify` artifacts and should be tested outside live Suite first.
+- Neither tool should be installed into Suite main yet. First step is a tiny Agent Ops tool-candidate contract and a disposable-repo test.
+
+Minimum event contract for both tools:
+- `event_id`, `tool_key`, `tool_run_id`, `operation`, `status`, `repo_path`, `branch`, `worktree_path`, `base_branch`, `agent_name`, `prompt_hash`, `prompt_excerpt`, `artifact_path`, `artifact_type`, `git_commit`, `pr_url`, `duration_ms`, `started_at`, `finished_at`, `error_text`.
+
+Backend-agent next action:
+- Finish and commit the backend observability collector on `codex/suite-observability` if review passes.
+- Add a small backend-only design note for two candidate tool registrations: `parallel_code_task_runner` and `github_spec_kit_workflow`.
+- Do not install, run, or integrate either tool in Suite main without approval.

@@ -19,9 +19,10 @@ DEFAULT_OUTPUT = ROOT / "runtime" / "portchecker.jsonl"
 def gate_ports() -> dict[str, int]:
     payload = json.loads(GATE_PATH.read_text())
     ports = payload.get("ports", {})
+    read_api = int(ports.get("read_api", 8790))
     return {
-        "read-api": int(ports.get("read_api", 8790)),
-        "switchboard-ui": int(ports.get("switchboard_ui", 8787)),
+        "read-api": read_api,
+        "switchboard": read_api,
         "palimpsest-ui": int(ports.get("palimpsest_ui", 8788)),
     }
 
@@ -55,6 +56,10 @@ def sample(host: str, timeout: float) -> dict[str, object]:
         }
         if service == "read-api":
             url = f"http://{host}:{port}/api/health"
+            row["health_url"] = url
+            row["http_ok"] = http_ok(url, timeout)
+        elif service == "switchboard":
+            url = f"http://{host}:{port}/switchboard"
             row["health_url"] = url
             row["http_ok"] = http_ok(url, timeout)
         services.append(row)
