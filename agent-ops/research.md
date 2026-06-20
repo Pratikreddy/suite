@@ -28016,3 +28016,79 @@ Backend-agent next action:
 - Finish and commit the backend observability collector on `codex/suite-observability` if review passes.
 - Add a small backend-only design note for two candidate tool registrations: `parallel_code_task_runner` and `github_spec_kit_workflow`.
 - Do not install, run, or integrate either tool in Suite main without approval.
+
+## 2026-06-20 - AI Chat ID Contract And Agent Ops Gating Diagnostic
+
+Timestamp: 2026-06-20T10:34:12+05:30
+Source: CEO chat, fresh AI Chat pull, local raw Codex/Claude/ChatGPT/Claude-export files, and Agent Ops canonical writer status.
+
+### Diagnosis
+
+The current AI Chat pull is improved but not complete for the full ID-depth contract. It writes one stable `event_id` per indexed row and all indexed rows have `source_record_id`, `thread_key`, `event_at_utc`, and `source_path_hash`. The gap is that web exports are still collapsed to conversation-level records in the assistant-usage v2 index even though the raw export files contain per-message IDs.
+
+### Fresh Pull Evidence
+
+- action_id: `aichat-local-pull-c98cf6a8fa`
+- generated_at: `2026-06-20T04:36:14Z`
+- indexed rows: `49,902`
+- unique event IDs: `49,902`
+- unique thread keys: `3,240`
+- raw payload field count: `0`
+- missing model token rows: `0`
+
+| Source | Indexed rows | Current indexed shape | Raw prompt/user rows found | Raw response rows found | Raw message IDs found | Gap |
+| --- | ---: | --- | ---: | ---: | ---: | --- |
+| Codex local | 38,418 | conversation + message + token receipt | 2,974 | 11,107 | source-record ID per indexed row | Mostly message-level; token/raw event reconciliation still needed. |
+| Claude local | 8,448 | message only | 5,551 structural user rows | 11,324 structural assistant rows | 18,890 | Many raw rows are not represented; no conversation rows. |
+| ChatGPT web export | 2,779 | conversation only | 22,497 | 38,860 | 85,115 | Raw messages have IDs but are not materialized as turn/message rows. |
+| Claude web export | 257 | conversation/metadata only | 2,362 | 2,269 | 4,631 | Raw messages have IDs but are not materialized as turn/message rows. |
+
+### Corrected Data Contract
+
+| Layer | One row per | Created by | Required IDs |
+| --- | --- | --- | --- |
+| Source registry | source family / source type | system/config | `source_id`, `source_type_id`, `tool_id` |
+| Chat/session index | conversation/thread | sync pull | `chat_id`, `thread_key`, `source_record_id`, `palimpsest_id` |
+| Turn/message index | each prompt/response | sync pull | `turn_id`, `chat_id`, `role`, `source_message_id`, `timestamp` |
+| Token receipt index | each usage record | sync pull | `token_receipt_id`, `turn_id` or `chat_id`, `model`, token fields |
+| Pattern counts | counted words/phrases | analysis job | `pattern_count_id`, `pattern_id`, `chat_id` or `turn_id`, `source`, `role`, `count` |
+| Annotation rounds | each review pass | agent/human annotation | `annotation_round_id`, `agent_id`, `scope`, `started_at`, `finished_at` |
+| Mistake trail | each confirmed incident | annotation layer, not raw sync | `mistake_id`, `annotation_round_id`, `chat_id`, `turn_id` or `source_quote_ref`, `file_ref`, `commit_ref` |
+
+Mistakes and pattern labels must not be invented by the raw sync. Raw sync captures IDs and timestamps. Annotation rounds interpret the data and create reviewable mistake/pattern records.
+
+### Repeated Main-Rule Evidence
+
+The earlier answer that said the exact phrase appeared once was too narrow. The local evidence shows the rule has been repeated far beyond normal operating tolerance.
+
+| Count view | Count |
+| --- | ---: |
+| Broad raw main/commit/branch matches | 431 |
+| Distinct broad snippets after simple dedupe | 354 |
+| Naive sum of commit/push/merge/branch-main buckets | 216 |
+
+This should be enforced as a preflight rule, not remembered by the human.
+
+### Agent Ops Gating Diagnosis
+
+Current canonical writer status:
+
+- Registered spaces exist: `canonical_log`, `research_md`, `mistakes_md`, `agentops_md`, `agent_timestamps`, `insultbench_md`, `start_md`, `talk_to_agent`, `talk_to_chrome`.
+- Writes are gated by allowlisted file keys.
+- Secret-like values are rejected.
+- The writer emits `written_at` for each write operation.
+
+Current gap:
+
+- Record content is not yet fully schema-gated per record type.
+- The canonical writer does not yet force every event to include `id`, `kind`, `status`, `timestamp`, `source`, `owner`, `target_space`, and evidence refs.
+- Projection to the correct destination is still mostly caller discipline: the agent chooses `research_md` vs `mistakes_md` vs `canonical_log`.
+
+Required next contract, proposal only:
+
+1. One intake function with required typed records.
+2. Record types decide destination automatically.
+3. Timestamp is mandatory and generated if absent.
+4. Every record needs source/evidence refs.
+5. Mistake records require annotation source, not raw-sync guesswork.
+6. No schema/database change until approved.
