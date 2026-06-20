@@ -28092,3 +28092,98 @@ Required next contract, proposal only:
 4. Every record needs source/evidence refs.
 5. Mistake records require annotation source, not raw-sync guesswork.
 6. No schema/database change until approved.
+
+## 2026-06-20 - GPT Pro Evidence Packet: AI Chat, Palimpsest, Agent Ops, And Locked Rules
+
+Timestamp: 2026-06-20T10:43:17+05:30
+Purpose: Give GPT Pro enough evidence to inspect the current Suite failures without committing raw full chats.
+
+### What Is Going To GitHub
+
+This packet records counts, IDs, source paths, blame evidence, commit IDs, and locked rules. It does not commit full private chat bodies. The future GPT Pro agent should inspect local sources when available and use these references as the map.
+
+### Locked Rules That Must Not Change
+
+| Rule | Locked Meaning |
+| --- | --- |
+| Active branch | Suite active truth is `main`, not `suite`, not a random worktree branch. |
+| Raw chats | Do not commit full raw chats. Commit counts, IDs, hashes, source refs, and evidence summaries. |
+| AI Chat sync | Raw sync captures source/chat/turn/token facts only. Mistakes are annotation-layer records. |
+| Mistake trail | A mistake record needs `mistake_id`, annotation source, quote ref, file/commit refs, and timestamp. |
+| Read lane | Read API startup and read endpoints must not rebuild/materialize/write. |
+| Schema | No new DB tables/schema changes without explicit approval. |
+| Agent Ops | Writes go through canonical writer; next step is full schema-gated intake by record type. |
+| Action UI | Meeting-only fields (`frame_count`, transcript status) must never render in AI Chat. |
+| Switchboard route | Switchboard current route is `/switchboard` on read-api `8790`; old `8787` is not the current truth. |
+| Docker | Current Suite runtime is local Python/start.sh, not Docker Compose. Attu/Matrix containers are not Suite. |
+
+### Palimpsest AI Chat Frame/Transcript Culprit
+
+| Question | Answer |
+| --- | --- |
+| Bad visible effect | AI Chat Sync action history could show meeting language: frames, no transcript, transcript ok. |
+| Direct bad renderer | `actionOutput(a)` rendered any `a.progress` as meeting progress. |
+| Bad lines before fix | `palimpsest/html/palimpsest_fast.html:565-568` in `682d47f^`. |
+| Blame commit | `b578b404fa211a2f330ae568593781f871d858ce`. |
+| Commit subject | `Palimpsest data-layer + UI hardening: append-only spine, notes/media, clean dates, switchboard drilldown`. |
+| Git author | `Pratikreddy <pratik@example.com>`. |
+| Model/agent marker | Commit message contains `Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>`. |
+| Why it likely happened | Inference from commit message/diff: the change tried to add real progress/auto-poll for all actions, but put meeting-specific fields inside a shared renderer instead of a typed meeting-only formatter. |
+| How AI Chat exposed it | AI Chat was wired to shared `actionHistory("aichat")`, so any AI action with a generic progress object could be formatted through the bad shared branch. |
+| AI Chat action-history commit | `71a5f646140483d6fe240cd502eeee953a377539` (`Separate local assistant subagents`). |
+| AI Chat commit model marker | No model marker found in git metadata for `71a5f646`; do not assign a model without separate evidence. |
+| Fix commit | `682d47f Fix Suite read startup and action status drift`; it gates frame/transcript output to meeting actions only. |
+
+Evidence commands already run:
+
+```text
+git blame 682d47f^ -L 558,570 -- palimpsest/html/palimpsest_fast.html
+git blame 682d47f^ -L 436,446 -- palimpsest/html/palimpsest_fast.html
+git show -s --format='%H%n%ad%n%an <%ae>%n%B' --date=iso-strict b578b404
+git show -s --format='%H%n%ad%n%an <%ae>%n%B' --date=iso-strict 71a5f646
+```
+
+### AI Chat Data Contract Gap
+
+Fresh pull evidence from `aichat-local-pull-c98cf6a8fa`:
+
+| Metric | Count |
+| --- | ---: |
+| Indexed assistant rows | 49,902 |
+| Unique indexed event IDs | 49,902 |
+| Unique thread keys | 3,240 |
+| Codex local indexed rows | 38,418 |
+| Claude local indexed rows | 8,448 |
+| ChatGPT web indexed conversations | 2,779 |
+| Claude web indexed rows | 257 |
+| Raw ChatGPT web message IDs found | 85,115 |
+| Raw Claude web message IDs found | 4,631 |
+
+Current gap: the raw web exports already have per-message IDs, but the current index stores web exports at conversation level. GPT Pro should materialize prompt/response turn rows with stable IDs, then let annotation rounds create mistake/pattern records.
+
+### Repeated Main-Rule Evidence
+
+| Count view | Count |
+| --- | ---: |
+| Broad raw main/commit/branch matches | 431 |
+| Distinct broad snippets after simple dedupe | 354 |
+| Naive sum of commit/push/merge/branch-main buckets | 216 |
+
+Conclusion: this is not a human-memory problem. The main-branch rule must be enforced by preflight.
+
+### Agent Ops Gating Gap
+
+Current canonical writer does:
+
+- allowlisted Agent Ops file keys;
+- rejects secret-like values;
+- records writer timestamp.
+
+It does not yet fully enforce:
+
+- required per-record fields;
+- automatic destination by record type;
+- required evidence refs;
+- annotation source for mistake records.
+
+GPT Pro should inspect `runtime/services/suite_bootstrap.py` and propose the smallest full-gate intake before any implementation.
