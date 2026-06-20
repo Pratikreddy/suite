@@ -7153,11 +7153,30 @@ def observability_payload(params: dict[str, list[str]] | None = None) -> dict[st
             "table_storage": _table_storage_summary(conn),
             "text_coverage": _palimpsest_text_coverage(conn),
             "pg_statements": _pg_stat_statement_summary(conn),
+            "source_lane_health": _latest_source_lane_observability(),
             "notes": [
-                "read_only: this endpoint reads request logs, Postgres sizes, pg_stat_statements, and palimpsest text coverage",
+                "read_only: this endpoint reads request logs, Postgres sizes, pg_stat_statements, palimpsest text coverage, and source-lane snapshots",
                 "no product rows are written here",
             ],
         }
+
+
+def _latest_source_lane_observability() -> dict[str, Any]:
+    path = ROOT / "runtime" / "observability" / "source_lanes.jsonl"
+    for line in reversed(_tail_text_lines(path, 20)):
+        try:
+            row = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        data = row.get("data")
+        if isinstance(data, dict):
+            return {
+                "available": True,
+                "path": _relative(path),
+                "generated_at": str(row.get("generated_at") or ""),
+                "lanes": data.get("lanes") or [],
+            }
+    return {"available": False, "path": _relative(path), "generated_at": "", "lanes": []}
 
 
 def _request_latency_summary(limit: int) -> dict[str, Any]:
