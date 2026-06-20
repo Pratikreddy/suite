@@ -36,6 +36,7 @@ import suite_db
 from suite_bootstrap import agent_ops_file_status, ensure_install_layout
 from suite_palimpsest_schema import (
     AICHATS_TYPED_COLUMNS,
+    CHILD_TYPED_COLUMNS,
     CHILD_TABLE_ID_COLUMNS,
     CHILD_TABLE_NAMES,
     PALIMPSEST_API_COLUMNS,
@@ -502,6 +503,8 @@ def _create_canonical_schema(conn: sqlite3.Connection, *, reset_palimpsest: bool
     }
     for table in ("palimpsest", *CHILD_TABLE_NAMES):
         _ensure_columns(conn, table, annotation_cols)
+    for table in CHILD_TABLE_NAMES:
+        _ensure_columns(conn, table, CHILD_TYPED_COLUMNS)
     _ensure_columns(
         conn,
         "aichats",
@@ -2165,6 +2168,54 @@ def _child_visible_kind(table: str, row: sqlite3.Row) -> str:
     return kind
 
 
+CHILD_DEFAULT_ROW_TYPES = {
+    "aichats": "chat",
+    "x": "post",
+    "meetings": "meeting",
+    "switchboard": "task",
+    "agentops": "note",
+    "maps": "map",
+    "charts": "chart",
+    "articles": "article",
+    "youtube": "video",
+    "notes": "note",
+    "media": "media",
+    "communications": "message",
+}
+
+
+CHILD_DEFAULT_SOURCE_LANES = {
+    "aichats": "ai_chat_ingest",
+    "x": "x_scraper",
+    "meetings": "meeting_bric",
+    "switchboard": "switchboard_task_ledger",
+    "agentops": "canonical_editor",
+    "maps": "pratikr_public_data",
+    "charts": "pratikr_public_data",
+    "articles": "pratikr_public_data",
+    "youtube": "youtube",
+    "notes": "notes_ocr",
+    "media": "media_library",
+    "communications": "matrix_element",
+}
+
+
+CHILD_DEFAULT_CONSUMPTION_LANES = {
+    "aichats": "palimpsest_timeline",
+    "x": "timeline",
+    "meetings": "meeting_library",
+    "switchboard": "task_ledger",
+    "agentops": "manager",
+    "maps": "map_browser",
+    "charts": "chart_browser",
+    "articles": "article_browser",
+    "youtube": "video_browser",
+    "notes": "note_browser",
+    "media": "media_browser",
+    "communications": "conversation_browser",
+}
+
+
 def _sync_child_tables_from_palimpsest(conn: sqlite3.Connection, *, clear_first: bool = False) -> None:
     # Satellites mirror the active spine rows via deterministic child ids, so the
     # upsert below keeps them in sync without a wipe. Only clear on a structural
@@ -2175,7 +2226,7 @@ def _sync_child_tables_from_palimpsest(conn: sqlite3.Connection, *, clear_first:
     rows = conn.execute(
         """
         SELECT palimpsest_id, kind, title, summary, source_system, source_record_id,
-               source_path, happened_at, captured_at, privacy_level, metadata_json
+               source_path, happened_at, captured_at, privacy_level, content_hash, metadata_json
         FROM palimpsest
         WHERE status = 'active'
         ORDER BY happened_at, palimpsest_id
@@ -2192,11 +2243,17 @@ def _sync_child_tables_from_palimpsest(conn: sqlite3.Connection, *, clear_first:
             f"""
             INSERT INTO {table_sql}(
                 {id_sql},palimpsest_id,kind,title,summary,source_system,source_record_id,
-                source_path,happened_at,captured_at,privacy_level,metadata_json
+                source_path,happened_at,captured_at,privacy_level,metadata_json,
+                row_type,source_lane_id,source_family,source_provider,source_artifact_id,
+                source_artifact_path,source_event_id,event_at,content_hash,sync_status,
+                parse_status,consumption_lane_id,machine_accessible
             )
             VALUES(
                 :child_id,:palimpsest_id,:kind,:title,:summary,:source_system,:source_record_id,
-                :source_path,:happened_at,:captured_at,:privacy_level,:metadata_json
+                :source_path,:happened_at,:captured_at,:privacy_level,:metadata_json,
+                :row_type,:source_lane_id,:source_family,:source_provider,:source_artifact_id,
+                :source_artifact_path,:source_event_id,:event_at,:content_hash,:sync_status,
+                :parse_status,:consumption_lane_id,:machine_accessible
             )
             ON CONFLICT({id_sql}) DO UPDATE SET
                 palimpsest_id=excluded.palimpsest_id,
@@ -2210,6 +2267,19 @@ def _sync_child_tables_from_palimpsest(conn: sqlite3.Connection, *, clear_first:
                 captured_at=excluded.captured_at,
                 privacy_level=excluded.privacy_level,
                 metadata_json=excluded.metadata_json,
+                row_type=excluded.row_type,
+                source_lane_id=excluded.source_lane_id,
+                source_family=excluded.source_family,
+                source_provider=excluded.source_provider,
+                source_artifact_id=excluded.source_artifact_id,
+                source_artifact_path=excluded.source_artifact_path,
+                source_event_id=excluded.source_event_id,
+                event_at=excluded.event_at,
+                content_hash=excluded.content_hash,
+                sync_status=excluded.sync_status,
+                parse_status=excluded.parse_status,
+                consumption_lane_id=excluded.consumption_lane_id,
+                machine_accessible=excluded.machine_accessible,
                 updated_at=CURRENT_TIMESTAMP
             """,
             {
@@ -2225,6 +2295,19 @@ def _sync_child_tables_from_palimpsest(conn: sqlite3.Connection, *, clear_first:
                 "captured_at": str(row["captured_at"] or ""),
                 "privacy_level": str(row["privacy_level"] or "private"),
                 "metadata_json": row["metadata_json"] or "{}",
+                "row_type": CHILD_DEFAULT_ROW_TYPES.get(table, str(row["kind"] or table)),
+                "source_lane_id": CHILD_DEFAULT_SOURCE_LANES.get(table, str(row["source_system"] or table)),
+                "source_family": table,
+                "source_provider": str(row["source_system"] or CHILD_DEFAULT_SOURCE_LANES.get(table, table)),
+                "source_artifact_id": _stable_item_id(f"{table}:artifact", row["source_path"] or row["palimpsest_id"]),
+                "source_artifact_path": str(row["source_path"] or ""),
+                "source_event_id": str(row["source_record_id"] or row["palimpsest_id"]),
+                "event_at": str(row["happened_at"] or ""),
+                "content_hash": str(row["content_hash"] or _stable_item_id(f"{table}:content", row["palimpsest_id"])),
+                "sync_status": "ready_not_synced" if table != "aichats" else "synced",
+                "parse_status": "parsed",
+                "consumption_lane_id": CHILD_DEFAULT_CONSUMPTION_LANES.get(table, ""),
+                "machine_accessible": 1,
             },
         )
     _promote_child_typed_columns(conn)

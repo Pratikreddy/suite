@@ -23,7 +23,9 @@ if str(ROOT / "runtime" / "services") not in sys.path:
 import suite_db
 from suite_palimpsest_schema import (
     AICHATS_TYPED_COLUMNS,
+    CHILD_TABLE_ID_COLUMNS,
     CHILD_TABLE_NAMES,
+    CHILD_TYPED_COLUMNS,
     SUITE_DATA_REGISTRY_INDEXES,
     create_palimpsest_schema,
 )
@@ -67,6 +69,21 @@ CHILD_ROW_TYPES = {
     "communications": ["source", "sync_run", "room", "conversation", "message", "media_ref", "sender", "event"],
 }
 
+DEFAULT_ROW_TYPES = {
+    "aichats": "chat",
+    "x": "post",
+    "meetings": "meeting",
+    "switchboard": "task",
+    "agentops": "note",
+    "maps": "map",
+    "charts": "chart",
+    "articles": "article",
+    "youtube": "video",
+    "notes": "note",
+    "media": "media",
+    "communications": "message",
+}
+
 SOURCE_LANES = {
     "aichats": list(AI_SOURCE_LANES),
     "x": ["x_scraper", "twit_db", "screenshot_store"],
@@ -95,6 +112,12 @@ CONSUMPTION_LANES = {
     "notes": ["note_browser", "ocr_search"],
     "media": ["media_browser", "file_view"],
     "communications": ["conversation_browser", "search"],
+}
+
+DEFAULT_CONSUMPTION_LANE = {
+    table: lanes[0]
+    for table, lanes in CONSUMPTION_LANES.items()
+    if lanes
 }
 
 AICHAT_COLUMNS = [
@@ -246,13 +269,58 @@ def ensure_columns(conn: Any, table: str, columns: Mapping[str, str]) -> None:
             conn.execute(f'ALTER TABLE "{table}" ADD COLUMN "{name}" {declaration}')
 
 
-def ensure_aichat_schema(conn: Any) -> None:
-    create_palimpsest_schema(conn, reset=False)
-    ensure_columns(conn, "aichats", {"conversation_text": "TEXT NOT NULL DEFAULT ''", **AICHATS_TYPED_COLUMNS})
+def ensure_registry_constraint(conn: Any) -> None:
+    if not suite_db.is_postgres():
+        return
+    conn.execute("ALTER TABLE suite_data_registry DROP CONSTRAINT IF EXISTS suite_data_registry_registry_level_check")
+    conn.execute(
+        """
+        ALTER TABLE suite_data_registry
+        ADD CONSTRAINT suite_data_registry_registry_level_check
+        CHECK (registry_level IN (
+            'system','table','row_type','source_lane','consumption_lane',
+            'id_rule','index_rule','privacy_rule','cardinality'
+        ))
+        """
+    )
+
+
+def drop_child_palimpsest_unique(conn: Any, table: str) -> None:
     if suite_db.is_postgres():
-        conn.execute("ALTER TABLE aichats DROP CONSTRAINT IF EXISTS aichats_palimpsest_id_key")
-    else:
+        conn.execute(f"ALTER TABLE {table} DROP CONSTRAINT IF EXISTS {table}_palimpsest_id_key")
+    elif table == "aichats":
         relax_sqlite_aichats_unique(conn)
+
+
+def child_typed_indexes(table: str) -> list[str]:
+    return [
+        f"CREATE INDEX IF NOT EXISTS ix_{table}_palimpsest ON {table}(palimpsest_id)",
+        f"CREATE INDEX IF NOT EXISTS ix_{table}_row_type_lane ON {table}(row_type,source_lane_id)",
+        f"CREATE INDEX IF NOT EXISTS ix_{table}_source_event ON {table}(source_event_id)",
+        f"CREATE INDEX IF NOT EXISTS ix_{table}_source_artifact ON {table}(source_artifact_id)",
+        f"CREATE INDEX IF NOT EXISTS ix_{table}_event_at ON {table}(event_at)",
+        f"CREATE INDEX IF NOT EXISTS ix_{table}_content_hash ON {table}(content_hash)",
+    ]
+
+
+def ensure_all_child_typed_schema(conn: Any) -> None:
+    create_palimpsest_schema(conn, reset=False)
+    ensure_registry_constraint(conn)
+    for table in CHILD_TABLE_NAMES:
+        columns = dict(CHILD_TYPED_COLUMNS)
+        if table == "aichats":
+            columns.update(AICHATS_TYPED_COLUMNS)
+            columns["conversation_text"] = "TEXT NOT NULL DEFAULT ''"
+        ensure_columns(conn, table, columns)
+        drop_child_palimpsest_unique(conn, table)
+        for sql in child_typed_indexes(table):
+            conn.execute(sql)
+    for _, sql in SUITE_DATA_REGISTRY_INDEXES:
+        conn.execute(sql)
+
+
+def ensure_aichat_schema(conn: Any) -> None:
+    ensure_all_child_typed_schema(conn)
     indexes = [
         "CREATE INDEX IF NOT EXISTS ix_aichats_palimpsest ON aichats(palimpsest_id)",
         "CREATE INDEX IF NOT EXISTS ix_aichats_chat_type ON aichats(aichat_chat_id,row_type)",
@@ -318,36 +386,68 @@ def registry_row(level: str, *, child_table: str = "", row_type: str = "", sourc
 def seed_registry(conn: Any) -> int:
     rows: list[dict[str, Any]] = []
     for table in CHILD_TABLE_NAMES:
-        cardinality = "one_to_many" if table == "aichats" else "one_to_one"
+        cardinality = "one_to_many"
+        id_column = CHILD_TABLE_ID_COLUMNS[table]
         rows.append(registry_row(
             "table",
             child_table=table,
             cardinality=cardinality,
-            parent_link_rule="palimpsest_id indexed, not unique" if table == "aichats" else "palimpsest_id unique",
-            row_scope="typed_child_rows" if table == "aichats" else "domain_row",
+            parent_link_rule="palimpsest_id indexed_not_unique",
+            row_scope="typed_child_rows",
             description=f"{table} child table contract",
-            indexed=["palimpsest_id", "source_record_id"],
+            indexed=["palimpsest_id", "row_type", "source_lane_id", "event_at", "source_record_id"],
+        ))
+        rows.append(registry_row(
+            "cardinality",
+            child_table=table,
+            cardinality=cardinality,
+            parent_link_rule="palimpsest_id indexed_not_unique",
+            row_scope="typed_child_rows",
+            description=f"{table} may hold multiple typed rows under one palimpsest parent",
         ))
         for row_type in CHILD_ROW_TYPES.get(table, []):
             rows.append(registry_row(
                 "row_type",
                 child_table=table,
                 row_type=row_type,
-                cardinality=cardinality if table == "aichats" else "one_to_one",
+                cardinality=cardinality,
                 parent_link_rule=(
                     "palimpsest_parent_required" if table == "aichats" and row_type == "chat"
                     else "links_to_chat" if table == "aichats" else "palimpsest_parent_required"
                 ),
                 row_scope=row_type,
                 palimpsest_required=1 if row_type in {"chat", "post", "meeting", "task", "note", "map", "chart", "article", "video", "media", "message"} else 0,
-                required=["palimpsest_id", "source_record_id", "metadata_json"],
-                indexed=["row_type", "source_lane_id", "source_record_id"],
+                required=[id_column, "palimpsest_id", "row_type", "source_lane_id", "source_record_id", "metadata_json"],
+                indexed=["row_type", "source_lane_id", "source_record_id", "event_at"],
                 description=f"{table}.{row_type} typed row",
             ))
         for lane in SOURCE_LANES.get(table, []):
             rows.append(registry_row("source_lane", child_table=table, source_lane_id=lane, family=table, provider=lane, description=f"{table} source lane {lane}"))
         for lane in CONSUMPTION_LANES.get(table, []):
             rows.append(registry_row("consumption_lane", child_table=table, consumption_lane_id=lane, consumption_family=table, description=f"{table} consumption lane {lane}"))
+        rows.append(registry_row(
+            "id_rule",
+            child_table=table,
+            id_field_name=id_column,
+            id_prefix=f"{table}_",
+            id_level="child_row",
+            required=[id_column, "palimpsest_id", "row_type"],
+            description=f"{table} deterministic child id",
+        ))
+        rows.append(registry_row(
+            "index_rule",
+            child_table=table,
+            indexed=["palimpsest_id", "row_type", "source_lane_id", "source_event_id", "source_artifact_id", "event_at", "content_hash"],
+            cardinality=cardinality,
+            parent_link_rule="palimpsest_id indexed_not_unique",
+            description=f"{table} typed-row lookup indexes",
+        ))
+        rows.append(registry_row(
+            "privacy_rule",
+            child_table=table,
+            required=["privacy_level", "metadata_json"],
+            description=f"{table} rows retain parent privacy and local metadata",
+        ))
     for prefix, row_type in [
         ("aichat_src_", "source"), ("aichat_run_", "sync_run"), ("aichat_art_", "artifact"),
         ("aichat_chat_", "chat"), ("aichat_msg_", "message"), ("aichat_tok_", "token_receipt"),
@@ -453,6 +553,166 @@ def backfill_existing_aichats(conn: Any) -> int:
         updates,
     )
     return len(updates)
+
+
+def table_snapshot(conn: Any) -> dict[str, dict[str, Any]]:
+    snapshot: dict[str, dict[str, Any]] = {}
+    for table in CHILD_TABLE_NAMES:
+        id_col = CHILD_TABLE_ID_COLUMNS[table]
+        columns = [str(row["name"]) for row in conn.execute(f'PRAGMA table_info("{table}")')]
+        row = conn.execute(f'SELECT COUNT(*) AS n FROM "{table}"').fetchone()
+        unique = False
+        if suite_db.is_postgres():
+            unique = any(
+                "UNIQUE (palimpsest_id)" in str(item["def"])
+                for item in conn.execute(
+                    """
+                    SELECT pg_get_constraintdef(oid) AS def
+                    FROM pg_constraint
+                    WHERE conrelid=to_regclass(?) AND contype='u'
+                    """,
+                    (f"public.{table}",),
+                )
+            )
+        snapshot[table] = {
+            "rows": int(row["n"] or 0),
+            "columns": len(columns),
+            "id_column": id_col,
+            "palimpsest_unique": unique,
+        }
+    return snapshot
+
+
+def backfill_child_typed_rows(conn: Any) -> dict[str, int]:
+    touched: dict[str, int] = {}
+    for table in CHILD_TABLE_NAMES:
+        id_col = CHILD_TABLE_ID_COLUMNS[table]
+        row_type = DEFAULT_ROW_TYPES[table]
+        lane = SOURCE_LANES.get(table, [table])[0]
+        consumption_lane = DEFAULT_CONSUMPTION_LANE.get(table, "")
+        sync_status = "synced" if table == "aichats" else "ready_not_synced"
+        if suite_db.is_postgres():
+            cursor = conn.execute(
+                f"""
+                UPDATE {table}
+                SET row_type=COALESCE(NULLIF(row_type, ''), ?),
+                    source_record_id=COALESCE(NULLIF(source_record_id, ''), {id_col}),
+                    source_lane_id=COALESCE(NULLIF(source_lane_id, ''), ?),
+                    source_family=COALESCE(NULLIF(source_family, ''), ?),
+                    source_provider=COALESCE(NULLIF(source_provider, ''), NULLIF(source_system, ''), ?),
+                    source_artifact_id=COALESCE(NULLIF(source_artifact_id, ''), ? || md5(COALESCE(NULLIF(source_path, ''), palimpsest_id))),
+                    source_artifact_path=COALESCE(NULLIF(source_artifact_path, ''), source_path),
+                    source_artifact_sha256=CASE
+                        WHEN COALESCE(source_artifact_sha256, '') <> '' THEN source_artifact_sha256
+                        WHEN source_path LIKE 'sha256:%' THEN substr(source_path, 8)
+                        ELSE source_artifact_sha256
+                    END,
+                    source_event_id=COALESCE(NULLIF(source_event_id, ''), NULLIF(source_record_id, ''), palimpsest_id),
+                    event_at=COALESCE(NULLIF(event_at, ''), happened_at),
+                    content_hash=COALESCE(NULLIF(content_hash, ''), md5(COALESCE(metadata_json, '') || '|' || COALESCE(source_record_id, '') || '|' || COALESCE({id_col}, ''))),
+                    sync_status=COALESCE(NULLIF(sync_status, ''), ?),
+                    parse_status=COALESCE(NULLIF(parse_status, ''), 'parsed'),
+                    consumption_lane_id=COALESCE(NULLIF(consumption_lane_id, ''), ?),
+                    machine_accessible=COALESCE(machine_accessible, 1),
+                    error_summary=CASE
+                        WHEN COALESCE(machine_accessible, 1) = 0 AND COALESCE(error_summary, '') = '' THEN 'source_required; parser_required; approval_required'
+                        ELSE error_summary
+                    END,
+                    updated_at=CURRENT_TIMESTAMP
+                """,
+                (row_type, lane, table, lane, f"{table}_artifact_", sync_status, consumption_lane),
+            )
+            touched[table] = max(int(cursor.rowcount or 0), 0)
+        else:
+            rows = list(conn.execute(f'SELECT * FROM "{table}"'))
+            updates = []
+            for row in rows:
+                data = dict(row)
+                child_id = str(data.get(id_col) or "")
+                source_record = str(data.get("source_record_id") or child_id)
+                artifact_path = str(data.get("source_artifact_path") or data.get("source_path") or "")
+                updates.append(
+                    {
+                        "id": child_id,
+                        "row_type": str(data.get("row_type") or row_type),
+                        "source_record_id": source_record,
+                        "source_lane_id": str(data.get("source_lane_id") or lane),
+                        "source_family": str(data.get("source_family") or table),
+                        "source_provider": str(data.get("source_provider") or data.get("source_system") or lane),
+                        "source_artifact_id": str(data.get("source_artifact_id") or stable(f"{table}_artifact_", artifact_path or data.get("palimpsest_id"))),
+                        "source_artifact_path": artifact_path,
+                        "source_event_id": str(data.get("source_event_id") or source_record or data.get("palimpsest_id")),
+                        "event_at": str(data.get("event_at") or data.get("happened_at") or ""),
+                        "content_hash": str(data.get("content_hash") or sha_text(str(data.get("metadata_json") or "") + source_record + child_id)),
+                        "sync_status": str(data.get("sync_status") or sync_status),
+                        "parse_status": str(data.get("parse_status") or "parsed"),
+                        "consumption_lane_id": str(data.get("consumption_lane_id") or consumption_lane),
+                    }
+                )
+            conn.executemany(
+                f"""
+                UPDATE "{table}"
+                SET row_type=:row_type,
+                    source_record_id=:source_record_id,
+                    source_lane_id=:source_lane_id,
+                    source_family=:source_family,
+                    source_provider=:source_provider,
+                    source_artifact_id=:source_artifact_id,
+                    source_artifact_path=:source_artifact_path,
+                    source_event_id=:source_event_id,
+                    event_at=:event_at,
+                    content_hash=:content_hash,
+                    sync_status=:sync_status,
+                    parse_status=:parse_status,
+                    consumption_lane_id=:consumption_lane_id,
+                    machine_accessible=1,
+                    updated_at=CURRENT_TIMESTAMP
+                WHERE "{id_col}"=:id
+                """,
+                updates,
+            )
+            touched[table] = len(updates)
+    return touched
+
+
+def run_typed_ready() -> dict[str, Any]:
+    started = now_iso()
+    with suite_db.connect_postgres() if suite_db.is_postgres() else sqlite3.connect(ROOT / "runtime" / "suite-v1.5.sqlite3") as conn:
+        if not suite_db.is_postgres():
+            conn.row_factory = sqlite3.Row
+        before = table_snapshot(conn)
+        ensure_all_child_typed_schema(conn)
+        registry_count = seed_registry(conn)
+        touched = backfill_child_typed_rows(conn)
+        after = table_snapshot(conn)
+        missing = {}
+        orphan_counts = {}
+        duplicate_pk = {}
+        for table in CHILD_TABLE_NAMES:
+            id_col = CHILD_TABLE_ID_COLUMNS[table]
+            missing[table] = {
+                "id": int(conn.execute(f'SELECT COUNT(*) AS n FROM "{table}" WHERE COALESCE("{id_col}", \'\')=\'\'').fetchone()["n"] or 0),
+                "palimpsest_id": int(conn.execute(f'SELECT COUNT(*) AS n FROM "{table}" WHERE COALESCE(palimpsest_id, \'\')=\'\'').fetchone()["n"] or 0),
+                "row_type": int(conn.execute(f'SELECT COUNT(*) AS n FROM "{table}" WHERE COALESCE(row_type, \'\')=\'\'').fetchone()["n"] or 0),
+                "source_lane_id": int(conn.execute(f'SELECT COUNT(*) AS n FROM "{table}" WHERE COALESCE(source_lane_id, \'\')=\'\'').fetchone()["n"] or 0),
+                "source_record_id": int(conn.execute(f'SELECT COUNT(*) AS n FROM "{table}" WHERE COALESCE(source_record_id, \'\')=\'\'').fetchone()["n"] or 0),
+            }
+            orphan_counts[table] = int(conn.execute(f'SELECT COUNT(*) AS n FROM "{table}" c LEFT JOIN palimpsest p ON p.palimpsest_id=c.palimpsest_id WHERE p.palimpsest_id IS NULL').fetchone()["n"] or 0)
+            duplicate_pk[table] = int(conn.execute(f'SELECT COUNT(*) AS n FROM (SELECT "{id_col}" FROM "{table}" GROUP BY "{id_col}" HAVING COUNT(*)>1) d').fetchone()["n"] or 0)
+        registry_rows = int(conn.execute("SELECT COUNT(*) AS n FROM suite_data_registry").fetchone()["n"] or 0)
+    return {
+        "ok": True,
+        "started_at": started,
+        "finished_at": now_iso(),
+        "before": before,
+        "after": after,
+        "registry_rows_seeded_attempted": registry_count,
+        "registry_rows": registry_rows,
+        "rows_touched": touched,
+        "missing": missing,
+        "orphan_counts": orphan_counts,
+        "duplicate_primary_key_groups": duplicate_pk,
+    }
 
 
 def existing_chat_map(conn: Any) -> dict[tuple[str, str], dict[str, str]]:
@@ -1013,8 +1273,9 @@ def run_sync() -> dict[str, Any]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--json", action="store_true")
+    parser.add_argument("--typed-ready", action="store_true", help="Prepare all child tables for registry-backed typed rows without source sync")
     args = parser.parse_args()
-    result = run_sync()
+    result = run_typed_ready() if args.typed_ready else run_sync()
     print(json.dumps(result, indent=2, sort_keys=True) if args.json else result)
     return 0
 

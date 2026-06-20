@@ -276,8 +276,8 @@ CHILD_TABLE_EXTRA_COLUMNS = {
 }
 
 
-AICHATS_TYPED_COLUMNS = {
-    "row_type": "TEXT NOT NULL DEFAULT 'chat'",
+CHILD_TYPED_COLUMNS = {
+    "row_type": "TEXT NOT NULL DEFAULT ''",
     "source_lane_id": "TEXT NOT NULL DEFAULT ''",
     "source_family": "TEXT NOT NULL DEFAULT ''",
     "source_provider": "TEXT NOT NULL DEFAULT ''",
@@ -294,6 +294,10 @@ AICHATS_TYPED_COLUMNS = {
     "error_summary": "TEXT NOT NULL DEFAULT ''",
     "consumption_lane_id": "TEXT NOT NULL DEFAULT ''",
     "machine_accessible": "INTEGER NOT NULL DEFAULT 1",
+}
+
+
+AICHATS_EXTRA_TYPED_COLUMNS = {
     "aichat_chat_id": "TEXT NOT NULL DEFAULT ''",
     "source_chat_id": "TEXT NOT NULL DEFAULT ''",
     "source_conversation_id": "TEXT NOT NULL DEFAULT ''",
@@ -321,6 +325,9 @@ AICHATS_TYPED_COLUMNS = {
     "cost_source": "TEXT NOT NULL DEFAULT ''",
     "cost_confidence": "TEXT NOT NULL DEFAULT ''",
 }
+
+
+AICHATS_TYPED_COLUMNS = {**CHILD_TYPED_COLUMNS, **AICHATS_EXTRA_TYPED_COLUMNS}
 
 
 SUITE_DATA_REGISTRY_TABLE = {
@@ -354,7 +361,7 @@ SUITE_DATA_REGISTRY_TABLE = {
         "created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP",
         "updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP",
         "CHECK (registry_id <> '')",
-        "CHECK (registry_level IN ('system','table','row_type','source_lane','consumption_lane','id_rule','index_rule','privacy_rule'))",
+        "CHECK (registry_level IN ('system','table','row_type','source_lane','consumption_lane','id_rule','index_rule','privacy_rule','cardinality'))",
     ],
 }
 
@@ -393,7 +400,7 @@ def child_table_columns(table_name: str) -> list[str]:
     id_column = CHILD_TABLE_ID_COLUMNS[table_name]
     columns = [
         f"{id_column} TEXT PRIMARY KEY",
-        "palimpsest_id TEXT NOT NULL" + ("" if table_name == "aichats" else " UNIQUE"),
+        "palimpsest_id TEXT NOT NULL",
         "kind TEXT NOT NULL DEFAULT ''",
         "title TEXT NOT NULL",
         "summary TEXT NOT NULL DEFAULT ''",
@@ -411,8 +418,9 @@ def child_table_columns(table_name: str) -> list[str]:
         "updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP",
     ]
     columns.extend(column_def for column_def, _ in child_extra_columns(table_name))
+    columns.extend(f"{name} {declaration}" for name, declaration in CHILD_TYPED_COLUMNS.items())
     if table_name == "aichats":
-        columns.extend(f"{name} {declaration}" for name, declaration in AICHATS_TYPED_COLUMNS.items())
+        columns.extend(f"{name} {declaration}" for name, declaration in AICHATS_EXTRA_TYPED_COLUMNS.items())
     columns.extend([
         f"CHECK ({id_column} <> '')",
         "CHECK (palimpsest_id <> '')",
@@ -444,6 +452,38 @@ CHILD_TABLE_INDEXES = [
     (
         f"ix_{table_name}_time",
         f"CREATE INDEX IF NOT EXISTS ix_{table_name}_time ON {table_name}(happened_at DESC)",
+    )
+    for table_name in CHILD_TABLE_NAMES
+]
+
+CHILD_TYPED_INDEXES = [
+    (
+        f"ix_{table_name}_row_type_lane",
+        f"CREATE INDEX IF NOT EXISTS ix_{table_name}_row_type_lane ON {table_name}(row_type,source_lane_id)",
+    )
+    for table_name in CHILD_TABLE_NAMES
+] + [
+    (
+        f"ix_{table_name}_source_event",
+        f"CREATE INDEX IF NOT EXISTS ix_{table_name}_source_event ON {table_name}(source_event_id)",
+    )
+    for table_name in CHILD_TABLE_NAMES
+] + [
+    (
+        f"ix_{table_name}_source_artifact",
+        f"CREATE INDEX IF NOT EXISTS ix_{table_name}_source_artifact ON {table_name}(source_artifact_id)",
+    )
+    for table_name in CHILD_TABLE_NAMES
+] + [
+    (
+        f"ix_{table_name}_event_at",
+        f"CREATE INDEX IF NOT EXISTS ix_{table_name}_event_at ON {table_name}(event_at)",
+    )
+    for table_name in CHILD_TABLE_NAMES
+] + [
+    (
+        f"ix_{table_name}_content_hash",
+        f"CREATE INDEX IF NOT EXISTS ix_{table_name}_content_hash ON {table_name}(content_hash)",
     )
     for table_name in CHILD_TABLE_NAMES
 ]
@@ -689,6 +729,13 @@ def create_palimpsest_schema(conn: sqlite3.Connection, *, reset: bool = False) -
         conn.execute(f'CREATE TABLE IF NOT EXISTS "{child_name}"(\n            {child_columns}\n        )')
     for _, sql in CHILD_TABLE_INDEXES:
         conn.execute(sql)
+    child_typed_columns_present = all(
+        any(str(row["name"]) == "row_type" for row in conn.execute(f'PRAGMA table_info("{table_name}")'))
+        for table_name in CHILD_TABLE_NAMES
+    )
+    if child_typed_columns_present:
+        for _, sql in CHILD_TYPED_INDEXES:
+            conn.execute(sql)
     pg = suite_db.is_postgres()
     for sql in PALIMPSEST_COMPAT_VIEWS.values():
         # json_each/json_extract are translated to PG equivalents by the suite_db adapter.
