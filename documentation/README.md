@@ -1,12 +1,13 @@
 # Suite v1.5
 
-Suite v1.5 is a local manager node with one read-only HTTP API, one Streamlit
-Switchboard UI, and one HTML Palimpsest UI. The current backend is one local
-SQLite database whose path is resolved from `suite-data-gate.json`
-`storage.path_template`; the current configured path is
-`runtime/suite-v1.5.sqlite3`. JSON files in this repository are
-bootstrap/import source material; the API serves materialized rows from SQLite
-and rebuilds that database when source files are newer.
+Current as of 2026-06-21.
+
+Suite v1.5 is a local manager node with one read-only HTTP API, a Switchboard
+page served by that API, and one HTML Palimpsest UI. The current live backend is
+Postgres, selected by `runtime/suite-db.json`; the SQLite file at
+`runtime/suite-v1.5.sqlite3` is retained only as rollback/local fallback
+storage. JSON files in this repository are source/control material, not the
+live product database.
 
 This package is data-agnostic. The checked-in source file names show the
 expected shapes, but private raw data is not required and should not be exposed.
@@ -16,13 +17,14 @@ for another node.
 ## Runtime Surfaces
 
 - Read API and Suite Status: `http://127.0.0.1:8790`
-- Switchboard UI: `http://127.0.0.1:8787`
+- Switchboard: `http://127.0.0.1:8790/switchboard`
 - Palimpsest UI: `http://127.0.0.1:8788`
 
 The read API is implemented with Python standard-library HTTP code in
-`runtime/services/runtime/services/suite_read_api.py`. Switchboard is a Streamlit app at `switchboard/ui/app.py`.
+`runtime/services/suite_read_api.py`. Switchboard is now a read-API HTML page,
+not a separate Streamlit service.
 Palimpsest is the fast HTML UI at `palimpsest/html/palimpsest_fast.html`,
-served by `runtime/services/runtime/services/suite_palimpsest_fast_server.py`.
+served by `runtime/services/suite_palimpsest_fast_server.py`.
 
 ## Install
 
@@ -61,14 +63,14 @@ all services in the foreground.
 Logs:
 
 - `runtime/logs/read-api.log`
-- `runtime/logs/switchboard-ui.log`
 - `runtime/logs/palimpsest-ui.log`
+- `runtime/logs/portchecker.log`
 
 PID files:
 
 - `runtime/pids/read-api.pid`
-- `runtime/pids/switchboard-ui.pid`
 - `runtime/pids/palimpsest-ui.pid`
+- `runtime/pids/portchecker.pid`
 
 Useful checks:
 
@@ -77,16 +79,41 @@ Useful checks:
 ./start.sh logs
 curl -sS http://127.0.0.1:8790/api/health
 curl -sS http://127.0.0.1:8790/api/status
+curl -sS http://127.0.0.1:8790/api/data/tables
 curl -sS http://127.0.0.1:8790/api/lanes
 curl -sS http://127.0.0.1:8790/api/palimpsest/source-refs
-lsof -nP -iTCP:8787 -iTCP:8788 -iTCP:8790 -sTCP:LISTEN
+lsof -nP -iTCP:8788 -iTCP:8790 -sTCP:LISTEN
 ```
 
 ## Data Model
 
+The current data-system map is
+`documentation/2026-06-21-suite-current-data-system.md`.
+
 The node configuration lives in `suite-data-gate.json`. It defines ports,
-storage, enabled root items, lane state, lane visibility, source file paths, and
-held actions.
+enabled root items, lane state, lane visibility, source file paths, and held
+actions. The live engine switch lives in `runtime/suite-db.json`.
+
+Current product tables:
+
+- Mother/control map: `suite_data_registry`
+- Father timeline spine: `palimpsest`
+- 12 child tables: `aichats`, `x`, `meetings`, `switchboard`, `agentops`,
+  `maps`, `charts`, `articles`, `youtube`, `notes`, `media`,
+  `communications`
+
+Live verified shape:
+
+- 14 public product tables
+- 522 product columns
+- 208 registry rows
+- 6,271 Palimpsest parent rows
+- 269,311 AI Chat typed rows
+
+All 12 child tables are typed-ready, source-lane-aware, indexed by
+`palimpsest_id`, and linked to `palimpsest` as the parent spine. `aichats` is
+the first detailed one-to-many typed mirror; the other 11 child tables are
+typed-ready but not fully detailed-synced.
 
 Current root items:
 
@@ -102,7 +129,8 @@ Fresh installs create these root folders automatically:
 
 Agent Ops content files are lazy: `AGENT_OPS.md`, `research.md`, `MISTAKES.md`,
 `start.md`, proof logs, and canonical logs are created only on first canonical
-editor write through `runtime/services/runtime/services/suite_bootstrap.py`, not assumed to exist at checkout.
+editor write through `runtime/services/suite_bootstrap.py`, not assumed to exist
+at checkout.
 
 Lane state semantics:
 
@@ -122,13 +150,11 @@ To run Suite against different data:
 1. Keep private raw data out of the package.
 2. Replace source JSON files with redacted/sample files that preserve the
    expected shapes, or point lanes in `suite-data-gate.json` at your own files.
-3. Keep `storage.path` set to a local SQLite path such as
-   `runtime/suite-v1.5.sqlite3`.
+3. Configure the live engine in `runtime/suite-db.json`.
 4. Run `./start.sh reload`.
 
-There is no separate polished importer command in this package. The read API
-checks source mtimes and rebuilds the SQLite database on startup or first
-request when the DB is missing or stale.
+Do not wire source syncs into read routes. Sync/import tools are explicit,
+operator-run tasks; read routes should stay read-only.
 
 ## HTTP API
 
@@ -138,11 +164,13 @@ and accepts no request body. The main groups are:
 - Node and lane status: `/`, `/status`, `/api/status`, `/api/health`, `/api/node`, `/api/suite-data-gate`,
   `/api/lanes`, `/api/lanes/{root_key}`,
   `/api/lanes/{root_key}/{lane_key}`
+- Data browser JSON: `/api/data/tables`, `/api/data/table?table=<table>&limit=5`
 - Switchboard projections: `/api/switchboard/companies`,
-  `/api/switchboard/bric-board`
+  `/api/switchboard/task-ledger`
 - Palimpsest projections: `/api/palimpsest/streams`,
   `/api/palimpsest/source-refs`, `/api/palimpsest/activities`, `/api/palimpsest/calendar`,
-  `/api/palimpsest/tool/{meeting|x|switchboard|agentops|aichat}`
+  `/api/palimpsest/tool/{meeting|x|switchboard|agentops|aichat}`,
+  `/api/palimpsest/observability`
 
 ## .47 Deployment
 

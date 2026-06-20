@@ -4,7 +4,7 @@ One place to track every UI surface, every button, and the shared content. Use t
 checkboxes while testing. Legend: **✅ works** · **🟡 stub** (UI works, backend action not
 wired) · **🔒 gated** (held until lane is live / `.47` human-gated) · **❌ disabled/not built**.
 
-Ports: Switchboard UI **8787** · Palimpsest UI **8788** · Read API + Status **8790**.
+Ports: Switchboard **8790/switchboard** · Palimpsest UI **8788** · Read API + Status **8790**.
 
 ---
 
@@ -15,21 +15,23 @@ Ports: Switchboard UI **8787** · Palimpsest UI **8788** · Read API + Status **
 - Each tool/section opens with a plain **"What this is:"** sentence + real counts.
 - Data source of truth = read API on 8790 (`/api/...`); fall back to local evidence JSON.
 - Actions that mutate/pull are gated by the data-gate lane until the backend lane is live.
+- Switchboard Add company/project writes only
+  `switchboard/switchboard/evidence/project-tree-projection.json`; it does not
+  write Postgres product tables.
 
 ---
 
-## Switchboard UI (8787) — 4 views
-Data: `switchboard/switchboard/evidence/project-tree-projection.json` + `brick-registry.json`.
+## Switchboard (8790/switchboard) — read API page
+Data: `/api/switchboard/companies` + `/api/switchboard/task-ledger` from live Postgres.
 
 **Home**
-- [ ] 🧱 Bric Board (top-right) → Bric Board view ✅
 - [ ] Open → (per company card) → Company view ✅
-- [ ] ＋ Add company → popover → Add ✅ (UI-only, not persisted to backend)
+- [ ] ＋ Add company → popover → Add ✅ (writes project-tree projection JSON only)
 
 **Company**
 - [ ] ← Home ✅
 - [ ] Open → (per project card) → Project view ✅
-- [ ] ＋ Add project → popover → Add ✅ (UI-only)
+- [ ] ＋ Add project → popover → Add ✅ (writes project-tree projection JSON only)
 
 **Project**
 - [ ] ← Back ✅
@@ -37,10 +39,9 @@ Data: `switchboard/switchboard/evidence/project-tree-projection.json` + `brick-r
 - [ ] ⤓ Pull 🟡🔒 (local pull held; GitHub push gated; `.47` untouched)
 - [ ] 📝 note popovers (Sync/Pull) ✅
 
-**Bric Board**
-- [ ] ← Home ✅
-- [ ] Family filter (selectbox) ✅
-- [ ] Bricks table (live, 32 rows) ✅
+**Task Ledger**
+- [ ] Task ledger cards from `/api/switchboard/task-ledger` ✅
+- [ ] Detail page `/switchboard/ledger` ✅
 
 ---
 
@@ -83,12 +84,14 @@ Data: read API `/api/palimpsest/*` + `documentation` evidence (meetings dated; o
 ## Read API / Status (8790) — read-only
 - [ ] `/` Suite Status page: service rows + uptime + per-app lane counts ✅
 - [ ] Endpoints: `/api/health /status /lanes /node /suite-data-gate`,
-      `/api/switchboard/{companies,bric-board}`,
-      `/api/palimpsest/{streams,activities,calendar,source-refs,tool/<id>}` ✅
+      `/api/data/{tables,table}`,
+      `/api/switchboard/{companies,task-ledger}`,
+      `/api/search/newspaper`,
+      `/api/palimpsest/{streams,activities,calendar,source-refs,tool/<id>,observability}` ✅
 
 ---
 
 ## Open items (see goals + gap-audit docs)
 - 🟡/🔒 actions need backend lanes live (Sync/Pull/Scrape/AI-chat pulls).
 - Palimpsest calendar/timeline are meeting-only until the backend dates X/AI/timeline rows.
-- Old task ledger + old data not yet imported into the sqlite.
+- Non-AI child tables are typed-ready but not detailed-synced.

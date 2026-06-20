@@ -1,7 +1,7 @@
 {
   "schema_version": "suite-data-gate-v1",
   "suite_version": "1.5",
-  "generated_at": "2026-06-04T10:30:00+05:30",
+  "generated_at": "2026-06-21T01:11:48+05:30",
   "node_type": "manager",
   "node_id_template": "suite-v{suite_version}-local-manager",
   "privacy_default": "private",
@@ -11,8 +11,10 @@
   "enabled_suite_items": ["switchboard", "palimpsest", "agent_ops"],
   "root_item_order": ["switchboard", "palimpsest", "agent_ops"],
   "storage": {
-    "engine": "sqlite",
-    "path_template": "runtime/suite-v{suite_version}.sqlite3"
+    "engine": "postgres",
+    "path_template": "postgres://suite",
+    "engine_switch": "runtime/suite-db.json",
+    "sqlite_fallback_path": "runtime/suite-v{suite_version}.sqlite3"
   },
   "install_layout": {
     "auto_create_dirs": ["agent-ops", "documentation", "documentation", "runtime/logs", "runtime"],
@@ -41,7 +43,8 @@
     }
   },
   "ports": {
-    "switchboard_ui": 8787,
+    "switchboard": 8790,
+    "switchboard_route": "/switchboard",
     "palimpsest_ui": 8788,
     "read_api": 8790
   },
@@ -64,7 +67,9 @@
     "single_line_privacy_control": "privacy_default",
     "single_lane_exposure_control": "exposure_state",
     "root_feature_table": "three_root_items_only",
-    "sqlite_single_local_backend": true,
+    "postgres_primary_backend": true,
+    "sqlite_single_local_backend": false,
+    "sqlite_file_kept_as_rollback_backup": true,
     "json_files_are_import_sources_only": true,
     "install_dirs_auto_created": true,
     "agent_ops_files_created_on_first_canonical_write": true,
@@ -85,7 +90,7 @@
       "gate": "live",
       "exposure_state": "private",
       "materialized_files": [
-        "runtime/suite-v{suite_version}.sqlite3"
+        "runtime/suite-db.json"
       ],
       "lanes": {
         "task_ledger": {
@@ -96,8 +101,8 @@
           "exposure_state": "private",
           "ui_visible": true,
           "blocker": "",
-          "make_running_action": "Keep serving read-only completed task lineage rows from the singular Palimpsest table.",
-          "materialized_files": ["runtime/suite-v{suite_version}.sqlite3"],
+          "make_running_action": "Keep serving read-only completed task lineage rows from Postgres through /switchboard on the read API.",
+          "materialized_files": ["runtime/suite-db.json"],
           "actions": [{"action_id": "view_task_ledger", "state": "live"}]
         }
       }
@@ -137,7 +142,7 @@
           "exposure_state": "private",
           "ui_visible": true,
           "blocker": "",
-          "make_running_action": "Keep serving catalog/map count projection through SQLite.",
+          "make_running_action": "Keep serving catalog/map count projection through live storage.",
           "materialized_files": ["documentation/imports/2026-06-01-palimpsest-timeline-project-tree-import.json"],
           "actions": [{"action_id": "project_tree_promote", "state": "live"}]
         },
@@ -222,7 +227,7 @@
           "ui_visible": true,
           "blocker": "",
           "make_running_action": "Keep serving the private dynamic newspaper view from indexed and annotated Palimpsest/Agent Ops records.",
-          "materialized_files": ["runtime/suite-v{suite_version}.sqlite3"],
+          "materialized_files": ["runtime/suite-db.json"],
           "actions": [{"action_id": "newspaper_render", "state": "live"}]
         }
       }

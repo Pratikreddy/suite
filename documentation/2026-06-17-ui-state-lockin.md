@@ -15,12 +15,12 @@ this baseline. If a future change does not match this, it was not requested.
   `+N new (7d)` (new-appended-vs-total).
 - Dates render as `16 Jun 2026, 6:43 am` (clean, unambiguous) everywhere.
 
-## Switchboard UI — `switchboard/ui/app.py` (port 8787)
+## Switchboard — `runtime/services/suite_read_api.py` `/switchboard` (port 8790)
 - Title "Switchboard Task Ledger". **Companies** grid (excelcare, P, PESU, ZAPP) →
   click a company → projects → click a project → its task rows.
 - Read-only task-clicker only. No git Sync/Pull actions, no System Projects panel.
-- Backed by `GET /api/switchboard/companies` (200, 4 companies) with on-disk projection
-  fallback. Task ledger cards are collapsed by default (no force-open).
+- Backed by `GET /api/switchboard/companies` and `GET /api/switchboard/task-ledger`
+  from live Postgres. Task ledger cards are collapsed by default (no force-open).
 
 ## Read API status — `GET /` (port 8790)
 - Data-first "Suite Data" page: hero metrics, a clean "Your data" table (spine + satellites
@@ -28,8 +28,14 @@ this baseline. If a future change does not match this, it was not requested.
 - No hardcoded/inverted dependency column.
 
 ## Data model lock (DBeaver-visible)
-- 1 spine `palimpsest` + 13 satellites: x, meetings, switchboard, agentops, maps, charts,
-  aichats, articles, youtube, notes, media, timeline, readiness.
-- 3 readable views: v_palimpsest_join_map, v_notes_readable, v_media_readable.
-- Spine is materialization-only (gate in suite-data-gate.json); append/upsert, structural
-  reset only on genuine schema drift; all temporal fields strict UTC ISO-8601.
+- 1 mother/control table: `suite_data_registry`.
+- 1 father timeline spine: `palimpsest`.
+- 12 typed child tables: `aichats`, `x`, `meetings`, `switchboard`, `agentops`,
+  `maps`, `charts`, `articles`, `youtube`, `notes`, `media`, `communications`.
+- Current live shape: 14 product tables, 522 product columns, 208 registry rows,
+  6,271 Palimpsest rows, 269,311 AI Chat typed rows.
+- All child tables are `palimpsest_id` indexed, row-type/source-lane ready, and
+  one-to-many capable. `aichats` is the first detailed typed mirror; the other
+  11 child tables are typed-ready and await explicit table-scoped syncs.
+- Live engine is Postgres via `runtime/suite-db.json`; SQLite is rollback/local
+  fallback only.

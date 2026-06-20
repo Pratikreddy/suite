@@ -2,7 +2,8 @@
 
 Base URL: `http://127.0.0.1:8790`
 
-All endpoints are read-only `GET` endpoints served by `runtime/services/runtime/services/suite_read_api.py`.
+Most documented product/data endpoints are read-only `GET` endpoints served by
+`runtime/services/suite_read_api.py`.
 
 Suite v1.5 bootstraps `agent-ops/` and `documentation/` as install-time folders.
 Agent Ops content files are created lazily by canonical editor writes, so read
@@ -10,23 +11,24 @@ endpoints must not require `agent-ops/AGENT_OPS.md` or sibling files to exist.
 Requests use no body. `/` and `/status` return the HTML Suite Status page.
 `/api/*` endpoints return JSON with `Content-Type:
 application/json; charset=utf-8`. `OPTIONS` returns `204` for CORS preflight.
-There are no write, sync, mutate, login, deploy, runner, or private-data upload
-endpoints in this API.
+There are no sync, login, deploy, runner, or private-data upload endpoints in
+this API. The only current POST helpers are small Switchboard project-tree
+edits and local-open helpers listed below.
 
 The Suite status page is served by the read API at `http://127.0.0.1:8790/`.
-Switchboard and Palimpsest product UIs do not own the full Suite lane table.
+Switchboard is served by the read API at `/switchboard`; Palimpsest UI is served separately on port 8788. Product UIs do not own the full Suite lane table.
 
-The backing store path is resolved from `suite-data-gate.json`
-`storage.path_template`; the current configured path is
-`runtime/suite-v1.5.sqlite3`. JSON files are bootstrap/import source material.
-The API rebuilds SQLite when the database is missing or stale.
+Live storage is selected by `runtime/suite-db.json`. The current live path is
+`postgres://suite`. `suite-data-gate.json` remains the lane/port/control file.
+JSON files are source/control material; read routes do not run source syncs or
+database rebuilds.
 
 ## Common Fields
 
 - `node_type`: node role, currently `manager`.
 - `node_id`: local node id, for example `suite-v1.5-local-manager`.
 - `privacy_default`: default exposure, currently `private`.
-- `storage`: SQLite storage metadata, including the resolved `path`,
+- `storage`: storage metadata, including the resolved `path`,
   `path_template`, and `suite_version`.
 - `generated_at`: source generation timestamp when available.
 - `freshness`: source/database freshness metadata.
@@ -68,9 +70,9 @@ server rather than returned as `400`.
 Body: none.
 
 Returns the Suite Status HTML page. This page is intentionally separate from
-the Switchboard UI and contains:
+the Switchboard page and contains:
 
-- service uptime/status rows for read API, Switchboard UI, and Palimpsest UI.
+- service uptime/status rows for read API, Switchboard route, and Palimpsest UI.
 - code-line totals by product/layer; `sysdocs` is support documentation, not a
   fourth product.
 - aggregate live/partial/hold lane counts.
@@ -104,8 +106,8 @@ Example:
     "node_id": "suite-v1.5-local-manager",
     "privacy_default": "private",
     "storage": {
-      "engine": "sqlite",
-      "path": "runtime/suite-v1.5.sqlite3"
+      "engine": "postgres",
+      "path": "postgres://suite"
     }
   },
   "services": [
@@ -145,7 +147,7 @@ Example:
       "exposure_state": "private",
       "api_path": "/api/lanes/switchboard/project_trees",
       "blocker": "",
-      "make_running_action": "Keep serving redacted project tree projection from SQLite."
+      "make_running_action": "Keep serving redacted project tree projection from Postgres."
     }
   ],
   "bric_summary": {
@@ -166,8 +168,8 @@ Example:
     }
   },
   "storage": {
-    "engine": "sqlite",
-    "path": "runtime/suite-v1.5.sqlite3"
+    "engine": "postgres",
+    "path": "postgres://suite"
   }
 }
 ```
@@ -176,7 +178,7 @@ Example:
 
 Body: none.
 
-Returns active code-line counts from the same SQLite backend used by the status
+Returns active code-line counts from the same Postgres backend used by the status
 page. Counts exclude `archive/`, `runtime/`, `logs/`, `sysdocs/`, and
 `documentation/`. `sysdocs` remains support documentation, not a product.
 
@@ -199,8 +201,8 @@ Example:
   "node_id": "suite-v1.5-local-manager",
   "privacy_default": "private",
   "storage": {
-    "engine": "sqlite",
-    "path": "runtime/suite-v1.5.sqlite3"
+    "engine": "postgres",
+    "path": "postgres://suite"
   },
   "freshness": {
     "status": "fresh",
@@ -211,7 +213,7 @@ Example:
     },
     "database": {
       "status": "fresh",
-      "path": "runtime/suite-v1.5.sqlite3",
+      "path": "postgres://suite",
       "exists": true
     }
   }
@@ -238,15 +240,15 @@ Example:
   "node_id": "suite-v1.5-local-manager",
   "mode": "read_api",
   "ports": {
-    "switchboard_ui": 8787,
+    "switchboard": 8790,
     "palimpsest_ui": 8788,
     "read_api": 8790
   },
   "enabled_surfaces": ["switchboard", "palimpsest", "agent_ops"],
   "privacy_default": "private",
   "storage": {
-    "engine": "sqlite",
-    "path": "runtime/suite-v1.5.sqlite3"
+    "engine": "postgres",
+    "path": "postgres://suite"
   },
   "root_items": {
     "switchboard": {
@@ -300,8 +302,8 @@ Example:
   "node_id": "suite-v1.5-local-manager",
   "privacy_default": "private",
   "storage": {
-    "engine": "sqlite",
-    "path": "runtime/suite-v1.5.sqlite3"
+    "engine": "postgres",
+    "path": "postgres://suite"
   },
   "roots": [
     {
@@ -318,7 +320,7 @@ Example:
           "ui_visible": true,
           "api_path": "/api/lanes/switchboard/project_trees",
           "blocker": "",
-          "make_running_action": "Keep serving redacted project tree projection from SQLite.",
+          "make_running_action": "Keep serving redacted project tree projection from Postgres.",
           "materialized_files": ["switchboard/switchboard/evidence/project-tree-projection.json"],
           "actions": [
             {
@@ -385,8 +387,8 @@ Example:
     "total": 7
   },
   "storage": {
-    "engine": "sqlite",
-    "path": "runtime/suite-v1.5.sqlite3"
+    "engine": "postgres",
+    "path": "postgres://suite"
   }
 }
 ```
@@ -432,7 +434,7 @@ Example:
     "ui_visible": true,
     "api_path": "/api/lanes/switchboard/project_trees",
     "blocker": "",
-    "make_running_action": "Keep serving redacted project tree projection from SQLite.",
+    "make_running_action": "Keep serving redacted project tree projection from Postgres.",
     "materialized_files": [
       "switchboard/switchboard/evidence/project-tree-projection.json",
       "documentation/imports/sample-switchboard-project-trees-import.json"
@@ -450,8 +452,8 @@ Example:
     }
   },
   "storage": {
-    "engine": "sqlite",
-    "path": "runtime/suite-v1.5.sqlite3"
+    "engine": "postgres",
+    "path": "postgres://suite"
   }
 }
 ```
@@ -478,7 +480,9 @@ Core fields: common fields plus `schema_version`, `mode`, `policy`, `summary`,
 
 Current response constants:
 
-- `schema_version`: `switchboard-ui-project-projection-v1`
+- `schema_version`: `switchboard-ui-project-projection-v1` retained as the
+  legacy projection schema name even though Switchboard is now served at
+  `/switchboard` on the read API.
 - `mode`: `old_switchboard_redacted_projection`
 
 Example:
@@ -489,8 +493,8 @@ Example:
   "node_id": "suite-v1.5-local-manager",
   "privacy_default": "private",
   "storage": {
-    "engine": "sqlite",
-    "path": "runtime/suite-v1.5.sqlite3"
+    "engine": "postgres",
+    "path": "postgres://suite"
   },
   "generated_at": "2026-06-03T20:52:00+05:30",
   "schema_version": "switchboard-ui-project-projection-v1",
@@ -531,21 +535,20 @@ Example:
 }
 ```
 
-## GET /api/switchboard/bric-board
+## GET /api/switchboard/task-ledger
 
 Body: none.
 
-Returns the Switchboard Bric Board registry projection with node metadata and
-freshness.
+Returns the Switchboard task ledger projection with node metadata and
+row counts.
 
-Core fields: common fields plus registry fields such as `schema_version`,
-`summary`, `bricks`, `candidates`, `authority_contract`, `privacy`, `source`,
-and `freshness`.
+Core fields: common fields plus `schema_version`, `mode`, `row_count`, `rows`,
+`sources`, `source_count`, and `unique_count`.
 
 Current response constants:
 
-- `schema_version`: `switchboard-brick-registry-v0`
-- `source`: `switchboard/local/tasks-completed.md + git metadata`
+- `schema_version`: `switchboard-task-ledger-projection-v1`
+- `mode`: `read_only`
 
 Example:
 
@@ -555,34 +558,53 @@ Example:
   "node_id": "suite-v1.5-local-manager",
   "privacy_default": "private",
   "storage": {
-    "engine": "sqlite",
-    "path": "runtime/suite-v1.5.sqlite3"
+    "engine": "postgres",
+    "path": "postgres://suite"
   },
-  "generated_at": "2026-06-01T19:00:34Z",
-  "schema_version": "switchboard-brick-registry-v0",
-  "summary": {
-    "accepted_brick_count": 3,
-    "candidate_count": 1
-  },
-  "bricks": [
+  "schema_version": "switchboard-task-ledger-projection-v1",
+  "mode": "read_only",
+  "row_count": 101,
+  "rows": [
     {
-      "brick_id": "switchboard.sample",
-      "family": "switchboard",
-      "status": "accepted",
-      "version": 1
+      "task_row_id": "switchboard_task_ledger:example",
+      "title": "Example task",
+      "source_path": "switchboard/switchboard/local/tasks-completed.md"
     }
-  ],
-  "candidates": [],
-  "privacy": {
-    "raw_private_data": "omitted"
-  },
-  "freshness": {
-    "status": "fresh",
-    "path": "switchboard/switchboard/evidence/brick-registry.json",
-    "exists": true
-  }
+  ]
 }
 ```
+
+`/api/switchboard/bric-board` is retired and returns `410` with replacement
+`/api/switchboard/task-ledger`.
+
+## POST /api/switchboard/company/add
+
+Body: JSON object with `name` and optional `tier`.
+
+Adds a user-created company row to
+`switchboard/switchboard/evidence/project-tree-projection.json`. It does not
+write Postgres product tables directly.
+
+Status codes: `200`, `400`, or `409`.
+
+## POST /api/switchboard/project/add
+
+Body: JSON object with `company_id` and `name`.
+
+Adds a user-created project under an existing company in
+`switchboard/switchboard/evidence/project-tree-projection.json`. It does not
+write Postgres product tables directly.
+
+Status codes: `200`, `400`, `404`, or `409`.
+
+## POST /api/palimpsest/actions/open-target
+
+Body: JSON object with `target`.
+
+Opens an HTTP(S) URL or local path with the host OS. This is a local operator
+convenience action, not a data sync.
+
+Status codes: `200` or `400`.
 
 ## GET /api/palimpsest/streams
 
@@ -600,8 +622,8 @@ Example:
   "node_id": "suite-v1.5-local-manager",
   "privacy_default": "private",
   "storage": {
-    "engine": "sqlite",
-    "path": "runtime/suite-v1.5.sqlite3"
+    "engine": "postgres",
+    "path": "postgres://suite"
   },
   "generated_at": "2026-06-01T12:26:36+05:30",
   "streams": [
@@ -661,8 +683,8 @@ Example:
   "node_id": "suite-v1.5-local-manager",
   "privacy_default": "private",
   "storage": {
-    "engine": "sqlite",
-    "path": "runtime/suite-v1.5.sqlite3"
+    "engine": "postgres",
+    "path": "postgres://suite"
   },
   "generated_at": "2026-06-01T12:26:36+05:30",
   "summary": {
@@ -722,8 +744,8 @@ Example:
   "node_id": "suite-v1.5-local-manager",
   "privacy_default": "private",
   "storage": {
-    "engine": "sqlite",
-    "path": "runtime/suite-v1.5.sqlite3"
+    "engine": "postgres",
+    "path": "postgres://suite"
   },
   "generated_at": "2026-06-01T13:10:00+05:30",
   "activities": [
@@ -766,8 +788,8 @@ Example:
   "node_id": "suite-v1.5-local-manager",
   "privacy_default": "private",
   "storage": {
-    "engine": "sqlite",
-    "path": "runtime/suite-v1.5.sqlite3"
+    "engine": "postgres",
+    "path": "postgres://suite"
   },
   "generated_at": "2026-06-01T13:10:00+05:30",
   "year": 2026,
@@ -812,8 +834,8 @@ Example:
   "node_id": "suite-v1.5-local-manager",
   "privacy_default": "private",
   "storage": {
-    "engine": "sqlite",
-    "path": "runtime/suite-v1.5.sqlite3"
+    "engine": "postgres",
+    "path": "postgres://suite"
   },
   "generated_at": "2026-06-01T12:26:36+05:30",
   "tool": "meeting",
@@ -854,6 +876,72 @@ Unknown tool example:
   "tool": "missing"
 }
 ```
+
+## GET /api/data/tables
+
+Body: none.
+
+Returns the product-table list from live storage. Current live storage is
+Postgres and exposes 14 product tables: `suite_data_registry`, `palimpsest`,
+and the 12 child tables.
+
+Core fields: `schema_version`, `db`, `db_label`, `path`, `tables`, and
+`relationship_hints`.
+
+Status codes: `200`.
+
+## GET /api/data/table?table=<table>&limit=N
+
+Body: none.
+
+Returns read-only rows for one allowed product table. This is a data browser
+projection, not a write/sync route.
+
+Allowed product tables:
+
+- `suite_data_registry`
+- `palimpsest`
+- `aichats`
+- `x`
+- `meetings`
+- `switchboard`
+- `agentops`
+- `maps`
+- `charts`
+- `articles`
+- `youtube`
+- `notes`
+- `media`
+- `communications`
+
+Core fields: `schema_version`, `db`, `table`, `row_count`, `columns`, and
+`rows`.
+
+Status codes:
+
+- `200`: table found.
+- `404`: table is not part of the allowed data browser surface.
+
+## GET /api/search/newspaper?limit=N
+
+Body: none.
+
+Returns the read-only newspaper/search projection from Palimpsest-backed data.
+It reads from JSON/text columns on the live tables and does not depend on legacy
+compatibility views.
+
+Status codes: `200`.
+
+## GET /api/palimpsest/observability
+
+Body: none.
+
+Returns read-only Palimpsest observability plus the latest source-lane health
+snapshot when `runtime/observability/source_lanes.jsonl` exists.
+
+Current source-lane field: `source_lane_health`.
+
+Status codes: `200`.
 
 ## Unknown Path
 

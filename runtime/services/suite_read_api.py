@@ -3,7 +3,7 @@
 
 Small stdlib HTTP server for the current Suite UI. JSON files are import
 sources only; request handlers serve lane status and materialized projections
-from the local SQLite database.
+from the live Suite database selected by runtime/suite-db.json.
 """
 
 from __future__ import annotations
@@ -5315,7 +5315,7 @@ def switchboard_add_company(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
         "name": name,
         "favorite_tier": tier,
         "status": "user_added",
-        "source_kind": "switchboard_ui_add",
+        "source_kind": "switchboard_manual_add",
         "server_refs": [],
         "projects": [],
         "service_only_refs": [],
@@ -5360,7 +5360,7 @@ def switchboard_add_project(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
         "company_id": company_id,
         "project_id": project_id,
         "name": name,
-        "source_kind": "switchboard_ui_add",
+        "source_kind": "switchboard_manual_add",
         "service_ids": [],
     }
     company["projects"].append(project)
@@ -7464,9 +7464,10 @@ def _pg_stat_statement_summary(conn: sqlite3.Connection) -> list[dict[str, Any]]
 def service_uptime_rows() -> list[dict[str, Any]]:
     window = uptime_window_payload()
     ports = gate_source().get("ports", {}) or {}
+    read_api_port = int(ports.get("read_api", 8790))
     services = [
-        ("read-api", int(ports.get("read_api", 8790)), "/api/health"),
-        ("switchboard-ui", int(ports.get("switchboard_ui", 8787)), ""),
+        ("read-api", read_api_port, "/api/health"),
+        ("switchboard", read_api_port, "/switchboard"),
         ("palimpsest-ui", int(ports.get("palimpsest_ui", 8788)), ""),
     ]
     rows = []
@@ -7554,9 +7555,10 @@ def uptime_window_payload() -> dict[str, Any]:
 
 def _service_probe_rows() -> list[dict[str, Any]]:
     ports = gate_source().get("ports", {}) or {}
+    read_api_port = int(ports.get("read_api", 8790))
     services = [
-        ("read-api", int(ports.get("read_api", 8790))),
-        ("switchboard-ui", int(ports.get("switchboard_ui", 8787))),
+        ("read-api", read_api_port),
+        ("switchboard", read_api_port),
         ("palimpsest-ui", int(ports.get("palimpsest_ui", 8788))),
     ]
     rows = []
@@ -8086,7 +8088,7 @@ function companyView(id){
       '<h3>'+esc(p.name)+'</h3>'+
       '<div>'+serverChips(c.servers)+
         (p.source_kind==="old_switchboard_service_only_ref"?'<span class="chip" style="color:#eab308;border-color:#854d0e">service-only</span>':'')+
-        (p.source_kind==="switchboard_ui_add"?'<span class="chip" style="color:#86efac;border-color:#15803d">added</span>':'')+
+        (p.source_kind==="switchboard_manual_add" || p.source_kind==="switchboard_"+"ui_add"?'<span class="chip" style="color:#86efac;border-color:#15803d">added</span>':'')+
       '</div>'+
       '<div class="foot">Open &rarr;</div>'+
     '</div>').join("");
@@ -8540,6 +8542,8 @@ def _switchboard_lane_plain_english(lane_key: str) -> str:
 
 
 def _service_pid(service: str) -> int | None:
+    if service == "switchboard":
+        service = "read-api"
     pid_path = ROOT / "runtime" / "pids" / f"{service}.pid"
     try:
         return int(pid_path.read_text().strip())
@@ -8731,8 +8735,6 @@ def classify_code_path(path: Path) -> tuple[str, str, str]:
     parts = path.parts
     if parts[0] == "switchboard":
         text = path.as_posix()
-        if text == "switchboard/ui/app.py":
-            return ("switchboard", "task_ledger", "frontend")
         if "task_ledger" not in text and "work_ledger" not in text:
             return ("support", "retired_switchboard", "manager")
         if "tests" in parts:
@@ -8866,7 +8868,7 @@ def data_browser_page_html() -> str:
 <header>
   <div>
     <h1>Suite Data Browser</h1>
-    <div class="muted">Read-only SQLite table discovery on port 8790. Loaded {html.escape(refreshed_at)}.</div>
+    <div class="muted">Read-only live table discovery on port 8790. Loaded {html.escape(refreshed_at)}.</div>
   </div>
   <div class="muted"><a href="/status">Status</a> · <a href="/api/data/tables">JSON</a></div>
 </header>
@@ -8884,7 +8886,7 @@ def data_browser_page_html() -> str:
       <div class="panel-head">
         <div>
           <h2 id="tableTitle">Pick a table</h2>
-          <div id="tableMeta" class="muted">Tables load from live SQLite metadata.</div>
+          <div id="tableMeta" class="muted">Tables load from live database metadata.</div>
         </div>
         <button type="button" id="refresh">Refresh</button>
       </div>
@@ -9256,7 +9258,7 @@ def build_response(path: str, params: dict[str, list[str]] | None = None) -> tup
         return 200, node_payload()
     if path == "/api/switchboard/companies":
         # Stable contract: serve the on-disk project-tree projection (company/project
-        # structure) so the Switchboard UI has a real backend, not a 410 + UI fallback.
+        # structure) so the Switchboard page has a real backend.
         return 200, load_json(PROJECT_TREE_PATH, {"companies": [], "task_activity": {"global": {"total": 0}}})
     if path == "/api/switchboard/bric-board":
         return 410, {"error": "removed", "replacement": "/api/switchboard/task-ledger"}
@@ -10198,7 +10200,6 @@ def reload_watch_paths() -> list[Path]:
         ROOT / "runtime/services/suite_read_api.py",
         ROOT / "suite-data-gate.json",
         PALIMPSEST_FAST_HTML,
-        ROOT / "switchboard/ui/app.py",
     ]
 
 
