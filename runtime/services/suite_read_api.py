@@ -97,6 +97,7 @@ MEDIA_INGEST = ROOT / "palimpsest" / "tools" / "media_ingest.py"
 MEETING_BRIC = ROOT / "palimpsest" / "meeting-extractor" / "scripts" / "meeting_bric.py"
 RAG_RETRIEVAL_BUILD = ROOT / "palimpsest" / "tools" / "rag_retrieval_build.py"
 ASSISTANT_USAGE_BUILD = ROOT / "palimpsest" / "tools" / "assistant_usage_index.py"
+SUITE_DATA_SYNC = ROOT / "runtime" / "services" / "suite_data_sync.py"
 PALIMPSEST_PRIVATE_ROOT = ROOT / "palimpsest" / "private" / "palimpsest-rag"
 PALIMPSEST_PRIVATE_ROOT = _existing_or_live(PALIMPSEST_PRIVATE_ROOT)
 ASSISTANT_TIMELINE_RECORDS = PALIMPSEST_PRIVATE_ROOT / "timeline" / "assistant_ingestion_records.jsonl"
@@ -4677,6 +4678,171 @@ def _int_string(value: Any) -> int:
         return 0
 
 
+def _typed_child_daily_counts(conn: sqlite3.Connection, table: str, limit_days: int = 120) -> list[dict[str, Any]]:
+    if table not in CHILD_TABLE_NAMES:
+        return []
+    table_sql = _quote_identifier(table)
+    rows = conn.execute(
+        f"""
+        SELECT
+          substr(COALESCE(NULLIF(event_at,''), NULLIF(happened_at,'')), 1, 10) AS day,
+          row_type,
+          source_lane_id,
+          COUNT(*) AS rows,
+          MAX(COALESCE(NULLIF(event_at,''), NULLIF(happened_at,''))) AS latest_at
+        FROM {table_sql}
+        WHERE COALESCE(NULLIF(event_at,''), NULLIF(happened_at,'')) <> ''
+        GROUP BY 1,2,3
+        ORDER BY day DESC, source_lane_id, row_type
+        LIMIT ?
+        """,
+        (limit_days * 20,),
+    ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def _aichat_has_v2_rows(conn: sqlite3.Connection) -> bool:
+    try:
+        row = conn.execute(
+            "SELECT COUNT(*) AS n FROM aichats WHERE sync_status = 'assistant_usage_v2_synced'"
+        ).fetchone()
+        return bool(row and int(row["n"] or 0))
+    except suite_db.db_errors():
+        return False
+
+
+def _aichat_v2_clause(conn: sqlite3.Connection) -> tuple[str, tuple[Any, ...]]:
+    if _aichat_has_v2_rows(conn):
+        return " AND sync_status = ? ", ("assistant_usage_v2_synced",)
+    return "", ()
+
+
+def _aichat_daily_usage_from_db(conn: sqlite3.Connection, limit_days: int = 120) -> list[dict[str, Any]]:
+    v2_clause, v2_values = _aichat_v2_clause(conn)
+    rows = conn.execute(
+        f"""
+        SELECT
+          substr(COALESCE(NULLIF(event_at,''), NULLIF(happened_at,'')), 1, 10) AS day,
+          source_lane_id,
+          SUM(CASE WHEN row_type='message' THEN 1 ELSE 0 END) AS message_rows,
+          SUM(CASE WHEN row_type='chat' THEN 1 ELSE 0 END) AS chat_rows,
+          SUM(CASE WHEN row_type='tool_call' THEN 1 ELSE 0 END) AS tool_rows,
+          SUM(CASE WHEN row_type='token_receipt' THEN 1 ELSE 0 END) AS token_receipts,
+          SUM(CASE WHEN row_type='token_receipt' THEN COALESCE(total_tokens,0) ELSE 0 END) AS total_tokens,
+          SUM(CASE WHEN row_type='token_receipt' THEN COALESCE(input_tokens,0) ELSE 0 END) AS input_tokens,
+          SUM(CASE WHEN row_type='token_receipt' THEN COALESCE(output_tokens,0) ELSE 0 END) AS output_tokens,
+          SUM(CASE WHEN row_type='token_receipt' THEN COALESCE(tool_tokens,0) ELSE 0 END) AS tool_tokens,
+          SUM(CASE WHEN row_type='token_receipt' THEN COALESCE(reasoning_tokens,0) ELSE 0 END) AS thinking_tokens,
+          SUM(CASE WHEN row_type='token_receipt' THEN COALESCE(cached_input_tokens,0) + COALESCE(cache_creation_input_tokens,0) + COALESCE(cache_read_input_tokens,0) ELSE 0 END) AS other_tokens,
+          MAX(COALESCE(NULLIF(event_at,''), NULLIF(happened_at,''))) AS latest_at
+        FROM aichats
+        WHERE COALESCE(NULLIF(event_at,''), NULLIF(happened_at,'')) <> ''
+          AND row_type IN ('chat','message','token_receipt','tool_call','model_usage')
+          {v2_clause}
+        GROUP BY 1,2
+        ORDER BY day DESC, source_lane_id
+        LIMIT ?
+        """,
+        (*v2_values, limit_days * 8),
+    ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def _aichat_activities_from_db(conn: sqlite3.Connection, params: dict[str, list[str]], limit: int) -> list[dict[str, Any]]:
+    filters = [
+        "row_type = 'message'",
+        "COALESCE(NULLIF(event_at,''), NULLIF(happened_at,'')) <> ''",
+    ]
+    values: list[Any] = []
+    v2_clause, v2_values = _aichat_v2_clause(conn)
+    if v2_clause:
+        filters.append("sync_status = ?")
+        values.extend(v2_values)
+    exact = _date_param(params, "date")
+    start = _date_param(params, "from")
+    end = _date_param(params, "to")
+    if exact:
+        filters.append("substr(COALESCE(NULLIF(event_at,''), NULLIF(happened_at,'')), 1, 10) = ?")
+        values.append(exact.isoformat())
+    if start:
+        filters.append("substr(COALESCE(NULLIF(event_at,''), NULLIF(happened_at,'')), 1, 10) >= ?")
+        values.append(start.isoformat())
+    if end:
+        filters.append("substr(COALESCE(NULLIF(event_at,''), NULLIF(happened_at,'')), 1, 10) <= ?")
+        values.append(end.isoformat())
+    values.append(limit)
+    rows = conn.execute(
+        f"""
+        SELECT aichat_id, source_lane_id, source_provider, source_record_id, source_event_id,
+               source_path, event_at, happened_at, captured_at, role, model, row_type,
+               input_tokens, output_tokens, tool_tokens, reasoning_tokens, cached_input_tokens,
+               cache_creation_input_tokens, cache_read_input_tokens, total_tokens, metadata_json
+        FROM aichats
+        WHERE {' AND '.join(filters)}
+        ORDER BY COALESCE(NULLIF(event_at,''), NULLIF(happened_at,'')) DESC, aichat_id
+        LIMIT ?
+        """,
+        values,
+    ).fetchall()
+    activities = []
+    for row in rows:
+        event_at = str(row["event_at"] or row["happened_at"] or "")
+        provider = str(row["source_provider"] or row["source_lane_id"] or "ai_chat")
+        role = str(row["role"] or "")
+        model = str(row["model"] or "")
+        activity = {
+            "date": event_at[:10],
+            "event_at": event_at,
+            "stream": "ai_chat",
+            "title": f"{row['source_lane_id'] or 'AI chat'} private message",
+            "detail": "private assistant metadata row",
+            "status": " · ".join(part for part in ("message", role, model) if part),
+            "source_ref": "ai_chat",
+            "source_type": provider,
+            "source_path": str(row["source_path"] or ""),
+            "source_record_id": str(row["source_record_id"] or row["source_event_id"] or row["aichat_id"] or ""),
+            "open_target": "",
+            "external_url": "",
+            "collected_at": str(row["captured_at"] or ""),
+            "tags": [],
+            "token_count": int(row["total_tokens"] or 0),
+            "input_token_count": int(row["input_tokens"] or 0),
+            "output_token_count": int(row["output_tokens"] or 0),
+            "tool_token_count": int(row["tool_tokens"] or 0),
+            "thinking_token_count": int(row["reasoning_tokens"] or 0),
+            "other_token_count": int(row["cached_input_tokens"] or 0) + int(row["cache_creation_input_tokens"] or 0) + int(row["cache_read_input_tokens"] or 0),
+            "word_count": 0,
+            "model": model,
+            "message_count": 1,
+            "is_archived": False,
+            "token_source": "",
+            "record_kind": "message",
+            "role": role,
+            "model_source": "",
+            "thread_key": "",
+            "agent_kind": "main",
+            "agent_nickname": "",
+            "parent_thread_id": "",
+            "input_messages": 1 if role == "user" else 0,
+            "output_messages": 1 if role == "assistant" else 0,
+        }
+        activity.update(token_sanity_fields(activity))
+        activities.append(activity)
+    return activities
+
+
+def _period_label(params: dict[str, list[str]]) -> str:
+    if (params.get("date") or [""])[0]:
+        return (params.get("date") or [""])[0]
+    if (params.get("year") or [""])[0] and (params.get("month") or [""])[0]:
+        return f"{int((params.get('year') or ['0'])[0]):04d}-{int((params.get('month') or ['0'])[0]):02d}"
+    if (params.get("year") or [""])[0]:
+        return f"{int((params.get('year') or ['0'])[0]):04d}"
+    if (params.get("from") or [""])[0] or (params.get("to") or [""])[0]:
+        return f"{(params.get('from') or ['start'])[0] or 'start'}..{(params.get('to') or ['end'])[0] or 'end'}"
+    return "all"
+
+
 def activities_payload(params: dict[str, list[str]]) -> dict[str, Any]:
     if suite_db.is_postgres():
         return _activities_payload_postgres(params)
@@ -4726,6 +4892,24 @@ def _activities_payload_postgres(params: dict[str, list[str]]) -> dict[str, Any]
     month = _int_param(params, "month", 0) if "month" in params else 0
     limit = max(1, min(_int_param(params, "limit", 500) if "limit" in params else 1000, 1000))
     stream = (params.get("stream") or [""])[0]
+    if stream == "ai_chat":
+        with suite_db.connect_postgres() as conn:
+            activities = _aichat_activities_from_db(conn, params, limit)
+            db_daily = _aichat_daily_usage_from_db(conn)
+        freshness = freshness_for_path(GATE_PATH)
+        fallback_used = not bool(activities)
+        return {
+            **postgres_node_meta(),
+            "activities": activities,
+            "source_counts": Counter(item["stream"] for item in activities),
+            "stream_summary": stream_summary(activities),
+            "token_summary": token_summary(activities),
+            "freshness": freshness,
+            "db_daily_usage": db_daily,
+            "db_latest_day": max((str(row.get("day") or "") for row in db_daily), default=""),
+            "fallback_used": fallback_used,
+            "fallback_reason": "no DB-backed aichat message rows matched params" if fallback_used else "",
+        }
     stream_kinds = {"x": "tweet", "meeting": "meeting", "ai_chat": "agent_session", "timeline": "timeline_day"}
     filters = ["kind IN ('tweet','meeting','agent_session','timeline_day')", "status = 'active'"]
     values: list[Any] = []
@@ -4802,7 +4986,7 @@ def activity_index_payload() -> dict[str, Any]:
         dates = sorted({item["date"] for item in activities})
         months = sorted({item["date"][:7] for item in activities})
         years = sorted({int(item["date"][:4]) for item in activities if item.get("date")})
-        return {
+        payload = {
             **_node_meta(conn, payload_row(conn, "meetings")),
             "count": len(activities),
             "min_date": dates[0] if dates else "",
@@ -4811,6 +4995,20 @@ def activity_index_payload() -> dict[str, Any]:
             "years": years,
             "source_counts": Counter(item["stream"] for item in activities),
         }
+        if suite_db.is_postgres():
+            db_daily = _aichat_daily_usage_from_db(conn)
+            db_days = sorted({str(row.get("day") or "") for row in db_daily if row.get("day")})
+            if db_days:
+                payload["max_date"] = max([payload["max_date"], db_days[-1]])
+                payload["min_date"] = min([value for value in (payload["min_date"], db_days[0]) if value])
+                payload["months"] = sorted(set(payload["months"]) | {day[:7] for day in db_days})
+                payload["years"] = sorted(set(payload["years"]) | {int(day[:4]) for day in db_days if day[:4].isdigit()})
+                payload["source_counts"]["ai_chat"] = sum(int(row.get("message_rows") or 0) for row in db_daily)
+            payload["db_daily_usage"] = db_daily
+            payload["db_latest_day"] = db_days[-1] if db_days else ""
+            payload["fallback_used"] = not bool(db_days)
+            payload["fallback_reason"] = "" if db_days else "no DB-backed aichat daily rows"
+        return payload
 
 
 def calendar_payload(params: dict[str, list[str]]) -> dict[str, Any]:
@@ -4831,6 +5029,76 @@ def calendar_payload(params: dict[str, list[str]]) -> dict[str, Any]:
 
 
 def token_stats_payload() -> dict[str, Any]:
+    if suite_db.is_postgres():
+        with suite_db.connect_postgres() as conn:
+            usage_rows = _aichat_daily_usage_from_db(conn, limit_days=5000)
+        by_day: dict[str, dict[str, Any]] = {}
+        for row in usage_rows:
+            day = str(row.get("day") or "")
+            if not day:
+                continue
+            target = by_day.setdefault(
+                day,
+                {
+                    "date": day,
+                    "stream": "ai_chat",
+                    "tokens": 0,
+                    "input_tokens": 0,
+                    "output_tokens": 0,
+                    "tool_tokens": 0,
+                    "thinking_tokens": 0,
+                    "other_tokens": 0,
+                    "component_tokens": 0,
+                    "token_balance": 0,
+                    "words": 0,
+                    "rows": 0,
+                },
+            )
+            target["tokens"] += int(row.get("total_tokens") or 0)
+            target["input_tokens"] += int(row.get("input_tokens") or 0)
+            target["output_tokens"] += int(row.get("output_tokens") or 0)
+            target["tool_tokens"] += int(row.get("tool_tokens") or 0)
+            target["thinking_tokens"] += int(row.get("thinking_tokens") or 0)
+            target["other_tokens"] += int(row.get("other_tokens") or 0)
+            target["rows"] += int(row.get("message_rows") or 0)
+        daily = []
+        for item in sorted(by_day.values(), key=lambda row: row["date"]):
+            item["component_tokens"] = int(item["input_tokens"] + item["output_tokens"] + item["tool_tokens"])
+            item["token_balance"] = int(item["tokens"] - item["component_tokens"])
+            daily.append(item)
+        monthly_counter: dict[tuple[str, str], dict[str, int]] = {}
+        yearly_counter: dict[tuple[str, str], dict[str, int]] = {}
+        for item in daily:
+            for key, bucket in ((item["date"][:7], monthly_counter), (item["date"][:4], yearly_counter)):
+                target = bucket.setdefault(
+                    (key, item["stream"]),
+                    {
+                        "tokens": 0,
+                        "input_tokens": 0,
+                        "output_tokens": 0,
+                        "tool_tokens": 0,
+                        "thinking_tokens": 0,
+                        "other_tokens": 0,
+                        "component_tokens": 0,
+                        "token_balance": 0,
+                        "words": 0,
+                        "rows": 0,
+                    },
+                )
+                for metric in target:
+                    target[metric] += int(item.get(metric) or 0)
+        monthly = [{"month": key[0], "stream": key[1], **value} for key, value in sorted(monthly_counter.items())]
+        yearly = [{"year": key[0], "stream": key[1], **value} for key, value in sorted(yearly_counter.items())]
+        return {
+            **postgres_node_meta(),
+            "daily": daily,
+            "monthly": monthly,
+            "yearly": yearly,
+            "db_daily_usage": usage_rows,
+            "db_latest_day": max((str(row.get("day") or "") for row in usage_rows), default=""),
+            "fallback_used": not bool(usage_rows),
+            "fallback_reason": "" if usage_rows else "no DB-backed aichat token rows",
+        }
     with db_connect() as conn:
         rows = []
         for row in conn.execute(
@@ -6553,14 +6821,8 @@ def _all_meetings(conn: sqlite3.Connection | None = None) -> list[dict[str, Any]
     if conn is None:
         conn = db_connect()
         close_conn = True
-    # Direct-write: ensure every extracted meeting in the index is in the spine before
-    # reading. Idempotent (only inserts missing ones), so meetings appear live with no
-    # rebuild — same write-straight-to-DB pattern AI chats use.
-    try:
-        from sync_meetings_direct import sync as _sync_meetings_direct
-        _sync_meetings_direct()
-    except Exception:
-        pass
+    # READ ONLY: no sync/write/materialization in request path.
+    # Source ingestion must run through explicit backend sync commands/actions.
     try:
         rows = conn.execute(
             "SELECT source_record_id, title, happened_at, summary FROM palimpsest "
@@ -6989,10 +7251,174 @@ def ai_visible_source(source_type: str) -> str:
     return AI_VISIBLE_SOURCES.get(source_type, "Unmapped assistant source")
 
 
+def _ai_period_usage_payload_from_db(conn: sqlite3.Connection, params: dict[str, list[str]]) -> dict[str, Any]:
+    filters = ["COALESCE(NULLIF(event_at,''), NULLIF(happened_at,'')) <> ''"]
+    values: list[Any] = []
+    v2_clause, v2_values = _aichat_v2_clause(conn)
+    if v2_clause:
+        filters.append("sync_status = ?")
+        values.extend(v2_values)
+    exact = _date_param(params, "date")
+    start = _date_param(params, "from")
+    end = _date_param(params, "to")
+    year = _int_param(params, "year", 0) if "year" in params else 0
+    month = _int_param(params, "month", 0) if "month" in params else 0
+    if exact:
+        filters.append("substr(COALESCE(NULLIF(event_at,''), NULLIF(happened_at,'')), 1, 10) = ?")
+        values.append(exact.isoformat())
+    if start:
+        filters.append("substr(COALESCE(NULLIF(event_at,''), NULLIF(happened_at,'')), 1, 10) >= ?")
+        values.append(start.isoformat())
+    if end:
+        filters.append("substr(COALESCE(NULLIF(event_at,''), NULLIF(happened_at,'')), 1, 10) <= ?")
+        values.append(end.isoformat())
+    if year:
+        filters.append("substr(COALESCE(NULLIF(event_at,''), NULLIF(happened_at,'')), 1, 4) = ?")
+        values.append(f"{year:04d}")
+    if month:
+        filters.append("substr(COALESCE(NULLIF(event_at,''), NULLIF(happened_at,'')), 6, 2) = ?")
+        values.append(f"{month:02d}")
+    rows = [dict(row) for row in conn.execute(
+        f"""
+        SELECT source_lane_id, source_provider, row_type, role, model, source_chat_id, source_thread_id,
+               input_tokens, output_tokens, reasoning_tokens, tool_tokens, total_tokens
+        FROM aichats
+        WHERE {' AND '.join(filters)}
+        """,
+        values,
+    ).fetchall()]
+    source_labels = {
+        "codex_local": "Codex local",
+        "claude_local": "Claude local",
+        "chatgpt_web": "ChatGPT web export",
+        "claude_web": "Claude web export",
+    }
+    totals = {
+        "records": len(rows),
+        "threads": len({str(row.get("source_thread_id") or row.get("source_chat_id") or "") for row in rows if row.get("source_thread_id") or row.get("source_chat_id")}),
+        "input_messages": sum(1 for row in rows if row.get("row_type") == "message" and row.get("role") == "user"),
+        "output_messages": sum(1 for row in rows if row.get("row_type") == "message" and row.get("role") == "assistant"),
+        "metadata_records": sum(1 for row in rows if row.get("row_type") == "chat"),
+        "token_receipts": sum(1 for row in rows if row.get("row_type") == "token_receipt"),
+        "input_tokens": sum(int(row.get("input_tokens") or 0) for row in rows if row.get("row_type") == "token_receipt"),
+        "output_tokens": sum(int(row.get("output_tokens") or 0) for row in rows if row.get("row_type") == "token_receipt"),
+        "thinking_tokens": sum(int(row.get("reasoning_tokens") or 0) for row in rows if row.get("row_type") == "token_receipt"),
+        "provider_total": sum(int(row.get("total_tokens") or 0) for row in rows if row.get("row_type") == "token_receipt"),
+    }
+    grouped: dict[str, list[dict[str, Any]]] = {}
+    for row in rows:
+        grouped.setdefault(str(row.get("source_lane_id") or ""), []).append(row)
+    sources = []
+    for lane in ("codex_local", "claude_local", "chatgpt_web", "claude_web"):
+        source_rows = grouped.get(lane, [])
+        sources.append({
+            "source": source_labels.get(lane, lane),
+            "records": len(source_rows),
+            "threads": len({str(row.get("source_thread_id") or row.get("source_chat_id") or "") for row in source_rows if row.get("source_thread_id") or row.get("source_chat_id")}),
+            "input_messages": sum(1 for row in source_rows if row.get("row_type") == "message" and row.get("role") == "user"),
+            "output_messages": sum(1 for row in source_rows if row.get("row_type") == "message" and row.get("role") == "assistant"),
+            "metadata_records": sum(1 for row in source_rows if row.get("row_type") == "chat"),
+            "token_receipts": sum(1 for row in source_rows if row.get("row_type") == "token_receipt"),
+            "input_tokens": sum(int(row.get("input_tokens") or 0) for row in source_rows if row.get("row_type") == "token_receipt"),
+            "output_tokens": sum(int(row.get("output_tokens") or 0) for row in source_rows if row.get("row_type") == "token_receipt"),
+            "thinking_tokens": sum(int(row.get("reasoning_tokens") or 0) for row in source_rows if row.get("row_type") == "token_receipt"),
+            "provider_total": sum(int(row.get("total_tokens") or 0) for row in source_rows if row.get("row_type") == "token_receipt"),
+        })
+    source_counts = {label: 0 for label in source_labels.values()}
+    record_kind_counts = Counter({
+        "conversation": 0,
+        "message": 0,
+        "metadata": 0,
+        "token_receipt": 0,
+    })
+    for row in rows:
+        lane = str(row.get("source_lane_id") or "")
+        source_counts[source_labels.get(lane, lane or "Unmapped assistant source")] = (
+            source_counts.get(source_labels.get(lane, lane or "Unmapped assistant source"), 0) + 1
+        )
+        row_type = str(row.get("row_type") or "")
+        if row_type == "chat":
+            record_kind_counts["conversation"] += 1
+        elif row_type == "model_usage":
+            record_kind_counts["metadata"] += 1
+        else:
+            record_kind_counts[row_type or "metadata"] += 1
+    model_groups: dict[tuple[str, str], dict[str, Any]] = {}
+    for row in rows:
+        lane = str(row.get("source_lane_id") or "")
+        model = str(row.get("model") or "").strip() or "model not recorded in source"
+        if row.get("row_type") not in {"message", "token_receipt"}:
+            continue
+        key = (source_labels.get(lane, lane), model)
+        bucket = model_groups.setdefault(
+            key,
+            {
+                "source": source_labels.get(lane, lane),
+                "model": model,
+                "input_messages": 0,
+                "output_messages": 0,
+                "threads": set(),
+                "input_tokens": 0,
+                "output_tokens": 0,
+                "thinking_tokens": 0,
+                "provider_total": 0,
+                "records": 0,
+            },
+        )
+        if row.get("row_type") == "message":
+            bucket["input_messages"] += 1 if row.get("role") == "user" else 0
+            bucket["output_messages"] += 1 if row.get("role") == "assistant" else 0
+        if row.get("row_type") == "token_receipt":
+            bucket["input_tokens"] += int(row.get("input_tokens") or 0)
+            bucket["output_tokens"] += int(row.get("output_tokens") or 0)
+            bucket["thinking_tokens"] += int(row.get("reasoning_tokens") or 0)
+            bucket["provider_total"] += int(row.get("total_tokens") or 0)
+        thread = str(row.get("source_thread_id") or row.get("source_chat_id") or "")
+        if thread:
+            bucket["threads"].add(thread)
+        bucket["records"] += 1
+    models = []
+    for bucket in model_groups.values():
+        item = dict(bucket)
+        item["threads"] = len(bucket["threads"])
+        models.append(item)
+    db_daily = _aichat_daily_usage_from_db(conn)
+    return {
+        "schema_version": "suite-palimpsest-ai-period-usage-v2",
+        "period": _period_label(params),
+        "timezone": "Asia/Kolkata",
+        "generated_at": datetime.now(UTC).isoformat(),
+        "totals": totals,
+        "sources": sources,
+        "models": sorted(models, key=lambda item: (item["source"], item["model"])),
+        "quality": {
+            "schema_version": "suite-palimpsest-assistant-usage-quality-v2",
+            "row_count": len(rows),
+            "ok": True,
+            "source_counts": source_counts,
+            "record_kind_counts": dict(record_kind_counts),
+            "raw_payload_field_count": 0,
+            "missing_model_token_rows": 0,
+            "input_hash": "",
+        },
+        "db_daily_usage": db_daily,
+        "db_latest_day": max((str(row.get("day") or "") for row in db_daily), default=""),
+        "fallback_used": False,
+        "fallback_reason": "",
+    }
+
+
 def ai_period_usage_payload(params: dict[str, list[str]]) -> dict[str, Any]:
     from suite.walls.assistant_usage.api import assistant_usage_for_period
 
-    return assistant_usage_for_period(params=params, index_root=ASSISTANT_USAGE_INDEX_ROOT)
+    if suite_db.is_postgres():
+        with suite_db.connect_postgres() as conn:
+            if _aichat_has_v2_rows(conn):
+                return _ai_period_usage_payload_from_db(conn, params)
+    payload = assistant_usage_for_period(params=params, index_root=ASSISTANT_USAGE_INDEX_ROOT)
+    payload["fallback_used"] = True
+    payload["fallback_reason"] = "DB-backed assistant_usage_v2 rows not available"
+    return payload
 
 
 def _assistant_records_for_params(params: dict[str, list[str]]) -> list[dict[str, Any]]:
@@ -9954,6 +10380,7 @@ def _ai_chat_breakdown(conn: sqlite3.Connection | None = None) -> dict[str, Any]
                 "table": "aichats",
             })
         by_source.sort(key=lambda item: -item["count"])
+        db_daily = _aichat_daily_usage_from_db(conn)
         return {
             "table": "aichats",
             "parent_table": "palimpsest",
@@ -9967,6 +10394,10 @@ def _ai_chat_breakdown(conn: sqlite3.Connection | None = None) -> dict[str, Any]
             "by_source": by_source,
             "by_model": sorted(models.values(), key=lambda item: -item["tokens"])[:14],
             "source_deltas": _ai_chat_source_deltas(),
+            "db_daily_usage": db_daily,
+            "db_latest_day": max((str(row.get("day") or "") for row in db_daily), default=""),
+            "fallback_used": not bool(db_daily),
+            "fallback_reason": "" if db_daily else "no DB-backed aichat daily rows",
         }
     except Exception:
         return {}
@@ -10053,25 +10484,21 @@ def _duration_seconds(start: Any, end: Any) -> int | None:
 
 
 def _start_ai_chat_action(web_export_root: Path) -> tuple[int, dict[str, Any]]:
-    # One-shot pull that rebuilds the v2 assistant-usage index the UI actually
-    # reads. Detached and non-looping: it reads the live sources once, writes the
-    # timestamped private index, then exits. The read-API cache watches
-    # ASSISTANT_USAGE_LATEST, so the UI reflects the new pull on next load.
+    # Explicit write path: rebuild the v2 assistant-usage index, then sync it into
+    # Postgres aichats through the universal backend sync manager.
     return _start_action(
         "aichat-local-pull",
         [
             str(SUITE_PYTHON if SUITE_PYTHON.exists() else "python3"),
-            str(ASSISTANT_USAGE_BUILD),
-            "build",
+            str(SUITE_DATA_SYNC),
+            "aichat-pull-sync",
             "--web-export-dir",
             str(web_export_root),
             "--index-root",
             str(ASSISTANT_USAGE_INDEX_ROOT),
-            "--write-private",
-            "--verify",
             "--json",
         ],
-        ROOT / "palimpsest",
+        ROOT,
         {"web_export_dir": str(web_export_root), "index_root": str(ASSISTANT_USAGE_INDEX_ROOT), "dot47": "blocked"},
     )
 

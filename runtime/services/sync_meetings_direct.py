@@ -1,95 +1,54 @@
-"""Direct-write meetings into the live palimpsest spine.
+#!/usr/bin/env python3
+"""Compatibility shim for explicit meeting sync.
 
-Every extracted meeting in meetings_index.json is upserted straight into the
-palimpsest table the UI reads — no full rebuild, no frozen snapshot. Idempotent:
-meetings already in the spine are left untouched; only missing ones are inserted.
-This is the same "write straight to the DB" pattern AI chats already use.
+The old version of this script wrote directly through suite_read_api internals.
+Meeting ingestion now goes through suite_data_sync.py so no read route or
+one-off script can invent its own parent/child ID scheme.
 """
+
 from __future__ import annotations
 
-import hashlib
+import argparse
+import json
 import sys
-from datetime import date
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import suite_db  # noqa: E402
-import suite_read_api as R  # noqa: E402
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT / "runtime" / "services") not in sys.path:
+    sys.path.insert(0, str(ROOT / "runtime" / "services"))
 
-
-def meeting_rows_from_index() -> list[dict]:
-    idx = R.load_json(R.MEETING_INDEX_PATH, {"meetings": []})
-    meetings = idx.get("meetings", []) if isinstance(idx, dict) else []
-    rows = []
-    for record in meetings:
-        meeting_id = str(record.get("meeting_id") or "")
-        if len(meeting_id) < 10:
-            continue
-        try:
-            event = date.fromisoformat(meeting_id[:10])
-        except ValueError:
-            continue
-        manifest = R.load_json(Path(str(record.get("manifest") or "")), {}) if record.get("manifest") else {}
-        counts = (manifest.get("counts") or manifest.get("manifest_summary", {}).get("counts") or {}) if isinstance(manifest, dict) else {}
-        tc = int(counts.get("transcript_chars") or 0)
-        ss = int(counts.get("screenshots") or 0)
-        fr = int(counts.get("frames_10s") or counts.get("frames") or 0)
-        summary = (f"transcript {tc:,} chars · " if tc else "no transcript · ") + f"{ss} screenshots · {fr} frames"
-        title = meeting_id[11:].replace("-", " ").strip() or meeting_id
-        lib = R.MEETING_EXTRACTOR_ROOT / "library" / meeting_id
-        rows.append({
-            "meeting_id": meeting_id,
-            "item": {
-                "item_type": "meeting",
-                "item_title": title[:240],
-                "item_summary": summary[:1000],
-                "item_status": "active",
-                "source_name": "meetings",
-                "source_table": "meeting_index_direct",
-                "source_id": meeting_id,
-                "source_path": str(lib),
-                "happened_at": f"{event.isoformat()}T00:00:00+00:00",
-                "captured_at": f"{event.isoformat()}T00:00:00+00:00",
-                "privacy_level": "private",
-                "node_id": "suite-v1.5-local-manager",
-                "content_hash": hashlib.md5(("meeting:" + meeting_id).encode()).hexdigest()[:24],
-                "metadata_json": "{}",
-            },
-        })
-    return rows
+import suite_data_sync
 
 
 def sync(insert_only_missing: bool = True) -> dict:
-    conn = suite_db.connect_postgres() if suite_db.is_postgres() else None
-    if conn is None:
-        import sqlite3
-        conn = sqlite3.connect(R.ROOT / "runtime" / "suite-v1.5.sqlite3")
-        conn.row_factory = sqlite3.Row
-    inserted, skipped, errors = [], [], []
-    for row in meeting_rows_from_index():
-        mid = row["meeting_id"]
-        existing = conn.execute(
-            "SELECT palimpsest_id FROM palimpsest WHERE kind = 'meeting' AND source_record_id = ?",
-            (mid,),
-        ).fetchone()
-        if existing and insert_only_missing:
-            skipped.append(mid)
-            continue
-        pid = (existing["palimpsest_id"] if existing else "item:" + hashlib.md5(("meeting:" + mid).encode()).hexdigest())
-        try:
-            R._insert_item_core(conn, {"item_id": pid, **row["item"]})
-            inserted.append(mid)
-        except Exception as exc:  # noqa: BLE001
-            errors.append(f"{mid}: {exc}")
-    try:
-        conn.commit()
-    except Exception:  # noqa: BLE001
-        pass
-    return {"inserted": inserted, "skipped": skipped, "errors": errors}
+    """Backward-compatible write entrypoint.
+
+    Existing callers should move to suite_data_sync.py. This function is kept so a
+    deliberate CLI --upsert can still perform the meeting sync through the manager.
+    """
+    return suite_data_sync.sync_table("meetings", dry_run=False)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--status", action="store_true", help="Read-only manager status")
+    parser.add_argument("--dry-run", action="store_true", help="Read-only meeting sync preview")
+    parser.add_argument("--upsert", action="store_true", help="Write meetings via suite_data_sync.py")
+    parser.add_argument("--json", action="store_true")
+    args = parser.parse_args(argv)
+
+    if args.upsert:
+        result = suite_data_sync.sync_table("meetings", dry_run=False)
+    elif args.dry_run:
+        result = suite_data_sync.sync_table("meetings", dry_run=True)
+    else:
+        result = suite_data_sync.status()
+        result["shim"] = "sync_meetings_direct"
+        result["writes"] = False
+
+    print(json.dumps(result, indent=2, sort_keys=True) if args.json else result)
+    return 0
 
 
 if __name__ == "__main__":
-    result = sync()
-    print("inserted:", result["inserted"])
-    print("skipped (already in spine):", result["skipped"])
-    print("errors:", result["errors"])
+    raise SystemExit(main())
