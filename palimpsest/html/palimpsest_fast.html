@@ -24,10 +24,10 @@
     .app{min-height:100%;display:grid;grid-template-columns:300px minmax(0,1fr)}
     .app.nav-collapsed{grid-template-columns:56px minmax(0,1fr)}
     aside{min-height:100vh;border-right:1px solid var(--line);background:#080d0a;display:flex;flex-direction:column}
-    .nav-collapsed aside{overflow:hidden}.nav-collapsed .side-head input,.nav-collapsed .gate,.nav-collapsed .side-section,.nav-collapsed .nav-label{display:none}.nav-collapsed h1{font-size:0}.nav-collapsed h1:before{content:"P";font-size:20px}.nav-collapsed .nav{padding:8px}.nav-collapsed .nav button{justify-content:center;padding:0}.nav-collapsed .brand{justify-content:center}
-    .side-head{padding:14px;border-bottom:1px solid var(--line);display:grid;gap:12px}
-    .brand{display:flex;justify-content:space-between;align-items:center;gap:12px}
-    h1{font-size:20px;margin:0}.gate{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.side-toggle{width:34px;padding:0}
+    .nav-collapsed aside{overflow:hidden}.nav-collapsed .side-search,.nav-collapsed .side-section,.nav-collapsed .nav-label{display:none}.nav-collapsed h1{font-size:0}.nav-collapsed h1:before{content:"📜";font-size:20px}.nav-collapsed .nav{padding:8px}.nav-collapsed .nav button{justify-content:center;padding:0}.nav-collapsed .brand{justify-content:center}
+    .side-head{padding:0 14px;border-bottom:1px solid var(--line);display:flex;align-items:center;min-height:60px}
+    .brand{display:flex;align-items:center;gap:10px;width:100%}
+    h1{font-size:20px;margin:0;white-space:nowrap}.side-search{padding:10px 14px}.side-search input{width:100%}.side-toggle{width:34px;padding:0;flex:none}
     .pill{display:inline-flex;align-items:center;height:22px;border-radius:999px;border:1px solid currentColor;padding:0 8px;font-size:11px;font-weight:700}
     .green{color:var(--green)}.yellow{color:var(--yellow)}.muted{color:var(--muted)}
     .nav{display:grid;gap:7px;padding:10px}
@@ -35,7 +35,7 @@
     .side-section{padding:12px;border-top:1px solid var(--line);display:grid;gap:8px}
     .stream{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;color:var(--muted)}
     main{min-width:0;min-height:100vh;display:grid;grid-template-rows:auto minmax(0,1fr)}
-    .topbar{border-bottom:1px solid var(--line);background:rgba(11,15,13,.92);backdrop-filter:blur(10px);padding:12px 16px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center}
+    .topbar{border-bottom:1px solid var(--line);background:rgba(11,15,13,.92);backdrop-filter:blur(10px);padding:0 16px;min-height:60px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center}
     h2{margin:0;font-size:20px;line-height:1.2}.sub{font-size:12px;color:var(--muted);margin-top:3px}
     .actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:end}
     .content{min-height:0;overflow:auto;padding:16px;display:grid;gap:14px}
@@ -43,6 +43,7 @@
     .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
     .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
     .layout{display:grid;grid-template-columns:minmax(360px,1.2fr) minmax(320px,.8fr);gap:14px;align-items:start}
+    .layout.meeting{grid-template-columns:minmax(240px,.72fr) minmax(0,1.28fr)}.layout.meeting.mlist-collapsed{grid-template-columns:40px minmax(0,1fr)}.layout.meeting.mlist-collapsed>.card>.card-pad{display:none}.layout.meeting.mlist-collapsed>.card>.card-head strong,.layout.meeting.mlist-collapsed>.card>.card-head span{display:none}.mlist-toggle{width:30px;height:30px;padding:0}
     .card{background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow);overflow:hidden}
     .card-pad{padding:14px}.card-head{padding:12px 14px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;align-items:center;background:var(--panel2)}
     .metric{padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
@@ -52,13 +53,15 @@
     .row.active{border-color:rgba(34,197,94,.7);background:rgba(34,197,94,.08)}
     .row-title{font-weight:720;overflow-wrap:anywhere}.row-meta{font-size:12px;color:var(--muted);display:flex;gap:8px;flex-wrap:wrap}
     .split{display:grid;grid-template-columns:280px minmax(0,1fr);gap:14px;align-items:start}.split [data-tool]{height:42px}.split>.list{align-self:start;position:sticky;top:0}
+    .tools-toggle{width:34px;padding:0;justify-self:start}.split.tools-collapsed{grid-template-columns:52px minmax(0,1fr)}.split.tools-collapsed>.list{padding:8px}.split.tools-collapsed .tool-label{display:none}.split.tools-collapsed [data-tool]{padding:0;justify-content:center}
+    .brk{display:grid;gap:9px}.brkrow{display:grid;grid-template-columns:170px minmax(0,1fr) 168px;gap:12px;align-items:center}.brkrow .lab{overflow:hidden}.brkrow .lab b{font-weight:720;display:block;overflow-wrap:anywhere}.prov{font:11px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--muted)}.track{position:relative;height:20px;background:#0d130f;border:1px solid var(--line);border-radius:5px;overflow:hidden}.track .fill{position:absolute;left:0;top:0;bottom:0;background:rgba(34,197,94,.28)}.brkrow .stat{text-align:right;font-variant-numeric:tabular-nums}.brkrow .stat b{font-weight:720}.delta{color:#4ade80;font-weight:800}.brkrow .web-path{margin-top:6px;width:100%;height:28px;font-size:12px;padding:0 8px}.brkrow .lab b[title]{cursor:help;border-bottom:1px dotted var(--line)}
     .scroll{max-height:62vh;overflow:auto}.reader{white-space:pre-wrap;font:12px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
     .spk{display:block;padding:2px 0}.spk b{font-weight:700}.spk1 b{color:#60a5fa}.spk2 b{color:#34d399}.spk3 b{color:#fbbf24}
     video{width:100%;aspect-ratio:16/10;background:#020403;display:block}audio{width:100%}
     .tabs{display:flex;gap:6px;padding:10px;border-bottom:1px solid var(--line);background:var(--panel2)}
     .path{font-size:11px;color:var(--muted);overflow-wrap:anywhere}.empty{border:1px dashed var(--line);border-radius:8px;min-height:160px;display:grid;place-items:center;color:var(--muted)}
     table{width:100%;border-collapse:collapse;font-size:12px}th,td{border-bottom:1px solid var(--line);padding:8px;text-align:left;vertical-align:top}th{color:var(--muted);font-weight:700}
-    .calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px}.day{min-height:74px;border:1px solid var(--line);border-radius:7px;background:#0d130f;padding:8px;text-align:left}.day.has{border-color:rgba(34,197,94,.55);background:rgba(34,197,94,.08)}
+    .calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px}.day{min-height:74px;border:1px solid var(--line);border-radius:7px;background:#0d130f;padding:8px;text-align:left}.day.has{border-color:rgba(34,197,94,.55);background:rgba(34,197,94,.08)}.day:not(.has):not(.active){background:transparent;border-color:transparent;box-shadow:none}.day.out{visibility:hidden}
     .hours{display:grid;gap:8px;margin-top:12px}.hour-row{display:grid;grid-template-columns:72px minmax(0,1fr);gap:10px;align-items:start}.hour-label{color:#76a0ff;font-weight:800}.hour-items{display:grid;grid-template-columns:repeat(3,minmax(180px,1fr));gap:8px}
     .kanban{display:grid;grid-template-columns:repeat(4,minmax(220px,1fr));gap:10px;align-items:start}.lane{background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:260px}.lane h3{font-size:13px;text-transform:uppercase;color:var(--muted);margin:0;padding:11px;border-bottom:1px solid var(--line)}.lane-body{padding:10px;display:grid;gap:8px}.source-card{border:1px solid var(--line);background:#0d130f;border-radius:7px;padding:9px;display:grid;gap:5px}.source-card b{overflow-wrap:anywhere}.source-card .tag{font-size:11px;color:var(--yellow)}
     .day-summary{display:flex;gap:8px;flex-wrap:wrap;padding:4px 0 12px}.summary-tab{border:1px solid var(--line);border-radius:7px;background:#0d130f;padding:8px 10px}.summary-tab b{font-size:16px}.summary-tab span{color:var(--muted);font-size:12px;margin-left:6px}
@@ -75,8 +78,9 @@
       <div class="brand">
         <button id="sideToggle" class="side-toggle">☰</button>
         <h1>📜 Palimpsest</h1>
-        <div class="gate"><span class="pill green">Private</span><span id="gatePill" class="pill yellow">Hold</span></div>
       </div>
+    </div>
+    <div class="side-search">
       <input id="globalSearch" placeholder="Filter activity">
     </div>
     <div class="nav">
@@ -104,12 +108,13 @@
 
 <script>
 const API = location.port === "8790" ? location.origin : `${location.protocol}//${location.hostname}:8790`;
-const st = {page:"today", todayView:"wiki", grain:"Day", focusDate:"", tool:"aichat", drill:null, activities:[], activitiesLoaded:false, streams:[], refs:[], sourceInventory:[], actions:[], health:null, selectedMeeting:"", detail:null, reader:"transcript", newspaper:null, article:null};
+const st = {page:"today", todayView:"wiki", grain:"Day", focusDate:"", tool:"aichat", toolsCollapsed:false, drill:null, activities:[], activitiesLoaded:false, streams:[], refs:[], sourceInventory:[], actions:[], health:null, selectedMeeting:"", detail:null, reader:"transcript", newspaper:null, article:null};
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
 const bytes = n => {n=Number(n||0); if(!n)return "-"; const u=["B","KB","MB","GB"]; let i=0; while(n>=1024&&i<u.length-1){n/=1024;i++} return `${n>=10?n.toFixed(0):n.toFixed(1)} ${u[i]}`};
 const dur = s => {s=Math.round(Number(s||0)); if(!s)return "-"; const h=Math.floor(s/3600), m=Math.floor((s%3600)/60), x=s%60; return h?`${h}:${String(m).padStart(2,"0")}:${String(x).padStart(2,"0")}`:`${m}:${String(x).padStart(2,"0")}`};
 const media = p => `${API}/api/palimpsest/media?path=${encodeURIComponent(p)}`;
+const ddmmyy = v => {const t=String(v||"").slice(0,10); const m=t.match(/^(\d{4})-(\d{2})-(\d{2})$/); return m?`${m[3]}-${m[2]}-${m[1].slice(2)}`:t;};
 async function json(path, opts){const r=await fetch(`${API}${path}`, opts); if(!r.ok) throw new Error(`${r.status} ${r.statusText}`); return r.json()}
 async function post(path, payload){return json(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload||{})})}
 async function openTarget(path){ if(path) await post("/api/palimpsest/actions/open-target",{target:path}); }
@@ -165,10 +170,15 @@ function actionsRunning(){return (st.actions||[]).some(a=>String(a.status)==="ru
 function startActionPoll(){if(_actionPollTimer)return; _actionPollTimer=setInterval(pollActionsOnce,3000);}
 function stopActionPoll(){if(_actionPollTimer){clearInterval(_actionPollTimer);_actionPollTimer=null;}}
 async function pollActionsOnce(){
+  const wasRunning=actionsRunning();
   try{const p=await json("/api/palimpsest/actions"); st.actions=p.actions||[];}catch(e){}
   const el=$("actionHistory");
   if(el){ el.outerHTML = actionHistory(_lastActionFilter); }
-  if(!actionsRunning()) stopActionPoll();
+  if(!actionsRunning()){
+    stopActionPoll();
+    // a pull just finished -> pull fresh data and re-render the current view (auto-refresh)
+    if(wasRunning){ loadFastHome().then(render).catch(()=>render()); }
+  }
 }
 async function loadNewspaper(){st.newspaper=await json(`/api/search/newspaper?limit=8&t=${Date.now()}`)}
 function renderStreams(){
@@ -387,7 +397,7 @@ function renderCalendar(rows){
   const first = new Date(year,month,1), start = new Date(first); start.setDate(1-((first.getDay()+6)%7));
   const counts = {}; scoped.forEach(r=>counts[r.date]=(counts[r.date]||0)+1);
   let html = `<div class="calendar">`;
-  for(let i=0;i<42;i++){const d=new Date(start); d.setDate(start.getDate()+i); const iso=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; const inMonth=d.getMonth()===month; const n=counts[iso]||0; html += `<button class="day ${n?"has":""} ${iso===selected?"active":""}" data-date="${iso}" ${inMonth?"":"style='opacity:.35'"}><b>${d.getDate()}</b><br><span class="muted">${n} activity</span></button>`}
+  for(let i=0;i<42;i++){const d=new Date(start); d.setDate(start.getDate()+i); const iso=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; const inMonth=d.getMonth()===month; const n=counts[iso]||0; html += `<button class="day ${n?"has":""} ${iso===selected?"active":""} ${inMonth?"":"out"}" data-date="${iso}"><b>${d.getDate()}</b><br><span class="muted">${n} activity</span></button>`}
   html += `</div><div id="dayRows" class="hours"></div>`;
   $("todayBody").innerHTML = html;
   document.querySelectorAll(".day").forEach(b=>b.onclick=()=>{st.focusDate=b.dataset.date; const day=rows.filter(r=>r.date===b.dataset.date); $("dayRows").innerHTML=hourBreakdown(day,b.dataset.date); bindTypeCards();});
@@ -423,10 +433,11 @@ function bindActivityRows(){document.querySelectorAll(".row[data-meeting]").forE
 
 function renderTools(){
   setTitle("Tools", "Same Palimpsest tool slots as Streamlit: AI Chat, Meeting, X, Switchboard, Agent Ops.");
-  setContent(`<div class="split"><div class="card card-pad list">${[
-    ["aichat","💬","AI Chat Sync"],["meeting","🎬","Meeting Extractor"],["x","𝕏","X Scraper"],["notes","🖊️","Notes"],["media","🖼️","Media"],["switchboard","🔀","Switchboard Sync"],["agentops","🛠️","Agent Ops Sync"]
-  ].map(t=>`<button data-tool="${t[0]}" class="${st.tool===t[0]?"active":""}">${t[1]} ${t[2]}</button>`).join("")}</div><div id="toolBody"></div></div>`);
-  document.querySelectorAll("[data-tool]").forEach(b=>b.onclick=()=>{st.tool=b.dataset.tool;renderTools()});
+  setContent(`<div class="split${st.toolsCollapsed?" tools-collapsed":""}"><div class="card card-pad list"><button id="toolsToggle" class="tools-toggle" title="${st.toolsCollapsed?"Expand tools":"Collapse tools"}">☰</button>${[
+    ["aichat","💬","AI chats"],["meeting","🎬","Meeting Extractor"],["x","𝕏","X Scraper"],["notes","🖊️","Notes"],["media","🖼️","Media"],["switchboard","🔀","Switchboard Sync"],["agentops","🛠️","Agent Ops Sync"]
+  ].map(t=>`<button data-tool="${t[0]}" class="${st.tool===t[0]?"active":""}" title="${esc(t[2])}">${t[1]} <span class="tool-label">${t[2]}</span></button>`).join("")}</div><div id="toolBody"></div></div>`);
+  $("toolsToggle").onclick=()=>{st.toolsCollapsed=!st.toolsCollapsed;const s=document.querySelector(".split");s.classList.toggle("tools-collapsed",st.toolsCollapsed);$("toolsToggle").title=st.toolsCollapsed?"Expand tools":"Collapse tools"};
+  document.querySelectorAll("[data-tool]").forEach(b=>b.onclick=()=>{st.tool=b.dataset.tool;st.drill=null;renderTools()});
   if(st.tool==="meeting") return renderToolMeeting();
   if(st.tool==="x") return renderToolX();
   if(st.tool==="notes") return renderToolNotes();
@@ -437,13 +448,89 @@ function renderTools(){
 }
 async function toolPayload(t){try{return await json(`/api/palimpsest/tool/${t}`)}catch{return {metrics:[]}}}
 function metricGrid(metrics){return `<div class="grid4">${(metrics||[]).map(m=>`<div class="metric"><b>${esc(m.value)}</b><span>${esc(m.label)}</span></div>`).join("")}</div>`}
-async function renderToolAi(){
-  const p=await toolPayload("aichat");
-  $("toolBody").innerHTML=`<div class="card card-pad"><h2>💬 AI Chat Sync</h2><p class="muted">ChatGPT / Claude content stays private. Pull stats show what the sync actually found and wrote.</p>${metricGrid(p.metrics)}${aiPullStats(p.pull_stats)}<div class="seg" style="margin-top:12px"><button id="localPull" class="primary">Local pull</button><button disabled>.47 pull 🔒</button></div><div style="margin-top:12px"><input id="exportRoot" placeholder="/path/to/specific ChatGPT or Claude export" style="width:70%"><button id="pullExport">Pull source root</button></div></div>${actionHistory("aichat")}`;
-  $("localPull").onclick=()=>post("/api/palimpsest/actions/aichat/local-pull",{}).then(loadActions).then(renderToolAi);
-  $("pullExport").onclick=()=>{const path=$("exportRoot").value.trim(); if(path) post("/api/palimpsest/actions/aichat/add-export-root",{path}).then(loadActions).then(renderToolAi)};
+const kmTok=n=>{n=Number(n||0);return n>=1e9?(n/1e9).toFixed(2)+"B":n>=1e6?(n/1e6).toFixed(2)+"M":n>=1e3?(n/1e3).toFixed(1)+"K":n.toLocaleString()};
+function aiChatShell(){
+  return `<div class="card card-pad">
+    <h2>💬 AI chats</h2>
+    <p class="muted">ChatGPT · Claude · Codex lanes. Raw messages stay private — counts, tokens and models only.</p>
+    <div id="aichatBreakdown"><div class="empty" style="min-height:130px">Loading live breakdown…</div></div>
+    <div class="seg" style="margin-top:16px"><button id="localPull" class="primary">Local pull</button><button disabled>.47 pull 🔒</button></div>
+  </div>${actionHistory("aichat")}`;
 }
-async function renderToolX(){const p=await toolPayload("x"); $("toolBody").innerHTML=`<div class="card card-pad"><h2>𝕏 X Scraper</h2><p class="muted">One local X/Twit collector: fresh posts, comments, Palimpsest export, and dated events.</p>${metricGrid(p.metrics)}<button class="primary" id="xSync">Collect fresh X</button></div>${drillViewer("x")}${actionHistory("x")}`; $("xSync").onclick=()=>post("/api/palimpsest/actions/x/sync",{}).then(loadActions).then(renderToolX)}
+function aiChatBreakdown(b){
+  const t=b.totals; if(!t) return `<div class="empty">Breakdown unavailable.</div>`;
+  const deltas=b.source_deltas||{}, tbl=esc(b.table||"aichats"), parent=esc(b.parent_table||"palimpsest");
+  const srcs=b.by_source||[], maxI=Math.max(1,...srcs.map(s=>Number(s.count||0)));
+  const models=b.by_model||[], maxT=Math.max(1,...models.map(m=>Number(m.tokens||0)));
+  const head=[
+    ["Conversations",Number(t.conversations||0).toLocaleString()],
+    ["Responses",Number(t.responses||0).toLocaleString()],
+    ["Provider tokens",kmTok(t.provider_tokens)],
+    ["Tool calls",Number(t.tool_calls||0).toLocaleString()],
+    ["Models",Number(t.models||0)],
+  ];
+  const srcRows=srcs.map(s=>{
+    const w=Math.round((Number(s.count||0)/maxI)*100), d=Number(deltas[s.family]||0);
+    const tip=`${s.family} · ${s.company||""}\n${s.captures||""}\nsource: ${s.provider||""} → ${s.table||"aichats"} (${s.editable?"editable web folder":"fixed local path"})`;
+    const edit=s.editable?`<input class="web-path" data-lane="${esc(s.lane)}" value="${esc(s.default_path||"")}" placeholder="export folder" title="Web export folder for ${esc(s.family)} — edit, then Local pull">`:"";
+    return `<div class="brkrow">
+      <div class="lab"><b title="${esc(tip)}">${esc(s.family)}</b><div class="prov">${esc(s.provider||"")} · ${esc(s.table||tbl)}${s.company?" · "+esc(s.company):""}</div>${edit}</div>
+      <div class="track"><div class="fill" style="width:${w}%"></div></div>
+      <div class="stat"><b>${Number(s.count||0).toLocaleString()}</b>${d>0?` <span class="delta">+${Number(d).toLocaleString()} new</span>`:""}<div class="prov">${Number(s.responses||0).toLocaleString()} resp · ${kmTok(s.tokens)} tok</div></div>
+    </div>`;
+  }).join("");
+  const modelRows=models.map(m=>{
+    const w=Math.round((Number(m.tokens||0)/maxT)*100);
+    return `<div class="brkrow">
+      <div class="lab"><b>${esc(m.model)}</b></div>
+      <div class="track"><div class="fill" style="width:${w}%"></div></div>
+      <div class="stat"><b>${kmTok(m.tokens)} tok</b><div class="prov">${Number(m.chats||0).toLocaleString()} chats</div></div>
+    </div>`;
+  }).join("");
+  return `<div class="grid4" style="grid-template-columns:repeat(5,minmax(0,1fr))">${head.map(x=>`<div class="metric"><b>${x[1]}</b><span>${x[0]}</span></div>`).join("")}</div>
+    <div class="card-head" style="margin:18px -14px 10px"><strong>Per source</strong><span class="prov">${tbl} ← ${parent}</span></div>
+    <div class="brk">${srcRows||`<div class="muted">No sources.</div>`}</div>
+    <div class="card-head" style="margin:18px -14px 10px"><strong>Per model</strong><span class="prov">${tbl} · row_type=model_usage</span></div>
+    <div class="brk">${modelRows||`<div class="muted">No model token data.</div>`}</div>`;
+}
+async function renderToolAi(){
+  $("toolBody").innerHTML=aiChatShell();
+  $("localPull").onclick=()=>{
+    const web=document.querySelector("#aichatBreakdown .web-path");
+    const path=web?web.value.trim():"";
+    post("/api/palimpsest/actions/aichat/local-pull", path?{path}:{}).then(loadActions).then(renderToolAi);
+  };
+  const p=await toolPayload("aichat");
+  const el=$("aichatBreakdown"); if(el) el.innerHTML=aiChatBreakdown(p.breakdown||{});
+}
+function xPostsViewer(b, drilled){
+  let title, posts;
+  if(drilled){
+    title=`Posts · ${esc(st.drill.year)}${st.drill.md?" · "+esc(st.drill.md):""}`;
+    posts=drillRows("x").slice(0,120).map(a=>({title:a.title,text:a.detail||"",date:a.event_at||a.date,open:a.open_target||a.external_url||a.source_path||""}));
+  } else {
+    title=`Latest posts${b.latest_date?" · captured "+esc(humanDate(b.latest_date)):""} · ${Number(b.new_count||0)}`;
+    posts=(b.latest_posts||[]).map(p=>({title:p.title,text:p.text,date:p.date,open:""}));
+  }
+  const hidden=st.xPostsCollapsed?"display:none":"";
+  return `<div class="card" style="margin-top:12px"><div class="card-head"><strong>${title}</strong><button id="xPostsToggle" class="mlist-toggle" title="${st.xPostsCollapsed?"Expand":"Collapse"}">☰</button></div>
+    <div id="xPostsBody" class="card-pad list scroll" style="${hidden}">${posts.map(p=>`<div class="row" ${p.open?`data-xopen="${esc(p.open)}"`:""}><div class="row-title">𝕏 ${esc(p.title)}</div>${p.text?`<div class="row-meta" style="white-space:normal">${esc(p.text)}</div>`:""}<div class="row-meta"><span>${esc(humanDate(p.date))}</span></div></div>`).join("")||`<div class="empty">No posts.</div>`}</div></div>`;
+}
+async function renderToolX(){
+  const p=await toolPayload("x"), b=p.breakdown||{};
+  const drilled=!!(st.drill && st.drill.stream==="x");
+  const total=Number(b.total||0), lpNew=Number(b.last_pull_new||0);
+  $("toolBody").innerHTML=`<div class="card card-pad"><h2>𝕏 X Scraper</h2><p class="muted">One local X/Twit collector: fresh posts, comments, Palimpsest export, and dated events.</p>
+    <div class="grid4" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+      <div class="metric"><b>${total.toLocaleString()}</b><span>Total posts · palimpsest</span></div>
+      <div class="metric"><b>${lpNew?`+${lpNew.toLocaleString()} <span class="delta">new</span>`:"0 new"}</b><span>Last pull${b.last_pull_date?" · "+esc(humanDate(b.last_pull_date)):""}</span></div>
+      <div class="metric"><b>${b.latest_date?esc(humanDate(b.latest_date)):"-"}</b><span>Latest post captured</span></div>
+    </div>
+    <button class="primary" id="xSync" style="margin-top:12px">Collect fresh X</button></div>${xPostsViewer(b, drilled)}${actionHistory("x")}`;
+  $("xSync").onclick=()=>post("/api/palimpsest/actions/x/sync",{}).then(loadActions).then(renderToolX);
+  const tog=$("xPostsToggle"); if(tog) tog.onclick=()=>{st.xPostsCollapsed=!st.xPostsCollapsed; const bd=$("xPostsBody"); if(bd)bd.style.display=st.xPostsCollapsed?"none":""; tog.title=st.xPostsCollapsed?"Expand":"Collapse"};
+  document.querySelectorAll("[data-xopen]").forEach(c=>c.onclick=()=>openTarget(c.dataset.xopen));
+}
 async function renderToolSwitchboard(){const p=await toolPayload("switchboard"); $("toolBody").innerHTML=`<div class="card card-pad"><h2>🔀 Switchboard Sync</h2><p class="muted">Companies, projects and finished tasks become timeline material.</p>${metricGrid(p.metrics)}<button disabled>Sync Switchboard</button></div>`}
 function renderToolMedia(){
   const items=st.activities.filter(a=>a.stream==="media"||a.record_kind==="media");
@@ -469,8 +556,10 @@ async function renderToolNotes(){
   </div>`;
 }
 function renderToolAgentOps(){$("toolBody").innerHTML=`<div class="card card-pad"><h2>🛠️ Agent Ops Sync <span class="pill yellow">not built</span></h2><p class="muted">Agent Ops is a reserved tool slot. This mirrors the Streamlit placeholder.</p><button disabled>Sync Agent Ops</button></div>`}
-function renderToolMeeting(){
-  const all=st.activities.filter(a=>a.stream==="meeting" && (!st.drill || st.drill.stream!=="meeting" || String(a.date||"").slice(0,4)===st.drill.year));
+async function renderToolMeeting(){
+  const mp=await toolPayload("meeting");
+  const meetingSrc=(mp.meetings&&mp.meetings.length)?mp.meetings:st.activities.filter(a=>a.stream==="meeting");
+  const all=meetingSrc.filter(a=>(!st.drill || st.drill.stream!=="meeting" || String(a.date||"").slice(0,4)===st.drill.year));
   // One physical recording shows up twice: the extracted meeting + a "raw archive/deletion"
   // ledger sibling. Fold the raw status into a badge on its meeting, matched by timestamp digits.
   const isRaw=t=>/\braw\s+(archive|deletion)\b/i.test(t||"");
@@ -480,8 +569,9 @@ function renderToolMeeting(){
   const meetings=all.filter(a=>!isRaw(a.title)).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
   const orphanRaw=all.filter(a=>isRaw(a.title) && !meetings.some(m=>dk(m.title)===dk(a.title))).length;
   const badge=m=>{const s=rawByKey[dk(m.title)]; if(!s)return ""; const col=s==="raw deleted"?"#22c55e":"#eab308"; return `<span style="display:inline-block;border:1px solid ${col}66;color:${col};border-radius:999px;padding:1px 7px;font-size:11px;vertical-align:middle">${s}</span>`;};
-  $("toolBody").innerHTML=`<div class="layout"><div class="card"><div class="card-head"><strong>🎬 Meeting Extractor</strong><span>${meetings.length} meetings</span></div><div class="card-pad"><p class="muted">Screen-recorded meetings, turned into audio, transcript and screenshots.</p>${drillNotice("meeting")}<div class="grid2"><div class="metric"><b>${meetings.length}</b><span>Extracted meetings</span></div><div class="metric"><b>Desktop</b><span>Scan newest screen recording</span></div></div><div style="margin-top:12px" class="seg"><button id="scanDesktop" class="primary">Scan Desktop</button><input id="meetingPath" placeholder="/Users/p/Desktop/recording.mov" style="min-width:280px;flex:1"><button id="startMeeting">Start from path</button></div><div class="list scroll" style="margin-top:12px">${meetings.map(m=>`<button class="row ${m.source_record_id===st.selectedMeeting?"active":""}" data-mid="${esc(m.source_record_id)}"><div class="row-title">${esc(m.title)} ${badge(m)}</div><div class="row-meta">${esc(humanDate(m.date))} · ${esc(m.detail)}</div></button>`).join("")}</div>${orphanRaw?`<div class="muted" style="margin-top:8px;font-size:12px">+ ${orphanRaw} raw-ledger entr${orphanRaw===1?"y":"ies"} with no matching meeting</div>`:""}</div></div><div id="meetingDetail">${meetingEmpty()}</div></div>${actionHistory("meeting")}`;
+  $("toolBody").innerHTML=`<div class="layout meeting${st.mlistCollapsed?" mlist-collapsed":""}"><div class="card"><div class="card-head"><strong>🎬 Meeting Extractor</strong><span>${meetings.length} meetings</span><button id="mlistToggle" class="mlist-toggle" title="${st.mlistCollapsed?"Expand list":"Collapse list"}">☰</button></div><div class="card-pad"><p class="muted">Screen-recorded meetings, turned into audio, transcript and screenshots.</p>${drillNotice("meeting")}<div class="grid2"><div class="metric"><b>${meetings.length}</b><span>Extracted meetings</span></div><div class="metric"><b>Desktop</b><span>Scan newest screen recording</span></div></div><div style="margin-top:12px" class="seg"><button id="scanDesktop" class="primary">Scan Desktop</button><input id="meetingPath" placeholder="/Users/p/Desktop/recording.mov" style="min-width:280px;flex:1"><button id="startMeeting">Start from path</button></div><div class="list scroll" style="margin-top:12px">${meetings.map(m=>`<button class="row ${m.source_record_id===st.selectedMeeting?"active":""}" data-mid="${esc(m.source_record_id)}"><div class="row-title"><b style="color:var(--blue)">${esc(ddmmyy(m.date))}</b> · ${esc(m.title)} ${badge(m)}</div><div class="row-meta">${esc(m.detail)}</div></button>`).join("")}</div>${orphanRaw?`<div class="muted" style="margin-top:8px;font-size:12px">+ ${orphanRaw} raw-ledger entr${orphanRaw===1?"y":"ies"} with no matching meeting</div>`:""}</div></div><div id="meetingDetail">${meetingEmpty()}</div></div>${actionHistory("meeting")}`;
   document.querySelectorAll("[data-mid]").forEach(b=>b.onclick=()=>selectMeeting(b.dataset.mid));
+  $("mlistToggle").onclick=()=>{st.mlistCollapsed=!st.mlistCollapsed;const L=document.querySelector(".layout.meeting");if(L)L.classList.toggle("mlist-collapsed",st.mlistCollapsed);$("mlistToggle").title=st.mlistCollapsed?"Expand list":"Collapse list"};
   $("scanDesktop").onclick=()=>post("/api/palimpsest/actions/meeting/scan-desktop",{}).then(loadActions).then(renderToolMeeting);
   $("startMeeting").onclick=()=>post("/api/palimpsest/actions/meeting/start",{path:$("meetingPath").value}).then(loadActions).then(renderToolMeeting);
   if(st.selectedMeeting) selectMeeting(st.selectedMeeting);

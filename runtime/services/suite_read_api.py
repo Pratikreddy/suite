@@ -4998,12 +4998,14 @@ def tool_payload(tool: str) -> dict[str, Any]:
                     {"label": "Each", "value": "audio / transcript / shots"},
                     *_whisperx_tool_metrics(),
                 ],
+                "meetings": _all_meetings(conn),
                 "actions": _actions(["scan_desktop", "start_extraction", "add_path"]),
             },
             "whisperx": _whisperx_tool_payload(),
             "x": lambda: {
                 "plain_what": "One X/Twit collector: fresh posts, comments, Palimpsest export, and timeline rows.",
                 "metrics": _twit_metrics(conn),
+                "breakdown": _x_breakdown(conn),
                 "actions": _actions(["x_collect_fresh"]),
             },
             "switchboard": lambda: {
@@ -5023,8 +5025,7 @@ def tool_payload(tool: str) -> dict[str, Any]:
             },
             "aichat": lambda: {
                 "plain_what": "ChatGPT and Claude conversation lanes. Raw messages stay private.",
-                "metrics": _ai_chat_metrics(conn),
-                "pull_stats": _ai_chat_pull_stats(conn),
+                "breakdown": _ai_chat_breakdown(conn),
                 "actions": _actions(["local_pull", "add_export_root"]) + _held_actions(["dot47_pull"]),
             },
             "notes": lambda: {
@@ -5055,12 +5056,14 @@ def _tool_payload_postgres(tool: str, requested_tool: str | None = None) -> dict
                     {"label": "Each", "value": "audio / transcript / shots"},
                     *_whisperx_tool_metrics(),
                 ],
+                "meetings": _all_meetings(conn),
                 "actions": _actions(["scan_desktop", "start_extraction", "add_path"]),
             },
             "whisperx": _whisperx_tool_payload(),
             "x": lambda: {
                 "plain_what": "One local X/Twit collector: fresh posts, comments, Palimpsest export, and dated events.",
                 "metrics": _twit_metrics(conn),
+                "breakdown": _x_breakdown(conn),
                 "actions": _actions(["x_collect_fresh"]),
             },
             "switchboard": lambda: {
@@ -5080,8 +5083,7 @@ def _tool_payload_postgres(tool: str, requested_tool: str | None = None) -> dict
             },
             "aichat": lambda: {
                 "plain_what": "ChatGPT and Claude conversation lanes. Raw messages stay private.",
-                "metrics": _ai_chat_metrics(conn),
-                "pull_stats": _ai_chat_pull_stats(conn),
+                "breakdown": _ai_chat_breakdown(conn),
                 "actions": _actions(["local_pull", "add_export_root"]) + _held_actions(["dot47_pull"]),
             },
             "notes": lambda: {
@@ -6542,6 +6544,40 @@ def palimpsest_code_lines(conn: sqlite3.Connection) -> int:
     if count:
         return count
     return sum(int(item["code_lines"] or 0) for item in iter_code_metric_rows() if item.get("product") == "palimpsest")
+
+
+def _all_meetings(conn: sqlite3.Connection | None = None) -> list[dict[str, Any]]:
+    """Every extracted meeting straight from `palimpsest` (engine-agnostic, uncapped).
+    The meeting tool list reads this so it isn't limited by the fast-home activity window."""
+    close_conn = False
+    if conn is None:
+        conn = db_connect()
+        close_conn = True
+    # Direct-write: ensure every extracted meeting in the index is in the spine before
+    # reading. Idempotent (only inserts missing ones), so meetings appear live with no
+    # rebuild — same write-straight-to-DB pattern AI chats use.
+    try:
+        from sync_meetings_direct import sync as _sync_meetings_direct
+        _sync_meetings_direct()
+    except Exception:
+        pass
+    try:
+        rows = conn.execute(
+            "SELECT source_record_id, title, happened_at, summary FROM palimpsest "
+            "WHERE kind = 'meeting' AND status = 'active' ORDER BY happened_at DESC"
+        ).fetchall()
+        return [{
+            "source_record_id": str(row["source_record_id"] or ""),
+            "title": str(row["title"] or ""),
+            "date": str(row["happened_at"] or "")[:10],
+            "detail": str(row["summary"] or ""),
+            "stream": "meeting",
+        } for row in rows]
+    except Exception:
+        return []
+    finally:
+        if close_conn:
+            conn.close()
 
 
 def meeting_activities_from_db(conn: sqlite3.Connection) -> list[dict[str, Any]]:
@@ -9752,6 +9788,191 @@ def _ai_chat_source_family(source_type: str) -> str:
     if source_type in {"codex_session_jsonl", "codex_session", "codex_usage_event"}:
         return "Codex local"
     return source_type
+
+
+# Lane registry — the one place lanes are defined. Add a lane (or a new model company)
+# by adding a row here; the API and UI both read from it. Numbers are still read live
+# from the DB; this only carries the lane's identity, owning company, and how it is fed.
+#   kind=local  -> fixed on-disk source, not user-editable
+#   kind=web    -> account export folder, user-editable in the UI
+AI_CHAT_LANES = {
+    "codex_local":  {"family": "Codex local",        "company": "OpenAI",    "kind": "local", "default_path": "~/.codex/sessions",  "captures": "Codex CLI local sessions — conversations, messages, tool calls and token receipts."},
+    "claude_local": {"family": "Claude local",       "company": "Anthropic", "kind": "local", "default_path": "~/.claude/projects", "captures": "Claude Code local sessions — conversations, messages, tool calls and token receipts."},
+    "chatgpt_web":  {"family": "ChatGPT web export", "company": "OpenAI",    "kind": "web",   "default_path": "~/Downloads",        "captures": "ChatGPT account export folder — conversations and messages (export carries no token usage)."},
+    "claude_web":   {"family": "Claude web export",  "company": "Anthropic", "kind": "web",   "default_path": "~/Downloads",        "captures": "Claude account export folder — conversations and messages (export carries no token usage)."},
+}
+
+
+def _ai_chat_source_deltas() -> dict[str, int]:
+    """Per-source rows added by the last pull = newest pull source_counts minus the
+    one before it. Real, from the pull snapshots already on disk; never raises."""
+    try:
+        latest = _latest_ai_chat_pull_output()
+        prev = _previous_ai_chat_pull_output(exclude_action_id=str(latest.get("action_id") or ""))
+        cur = _parse_ai_chat_pull_output(latest.get("stdout_tail") or "").get("source_counts") or {}
+        old = _parse_ai_chat_pull_output(prev.get("stdout_tail") or "").get("source_counts") or {}
+        return {key: int(cur.get(key, 0) or 0) - int(old.get(key, 0) or 0) for key in cur}
+    except Exception:
+        return {}
+
+
+def _x_breakdown(conn: sqlite3.Connection | None = None) -> dict[str, Any]:
+    """X/Twitter view: total posts, how many the latest collection pulled (the green
+    'new' number, parallel to AI chats), and that latest-collection batch of posts for
+    the 'last pulled only' viewer. Pull batch = the most recent captured_at date. All live
+    from `palimpsest` tweet rows; returns {} on any error so the view falls back cleanly."""
+    close_conn = False
+    if conn is None:
+        conn = db_connect()
+        close_conn = True
+    try:
+        total = int(conn.execute("SELECT COUNT(*) AS c FROM palimpsest WHERE kind = 'tweet'").fetchone()["c"] or 0)
+        latest = conn.execute(
+            "SELECT substr(captured_at,1,10) AS d, COUNT(*) AS c FROM palimpsest WHERE kind = 'tweet' "
+            "GROUP BY substr(captured_at,1,10) ORDER BY d DESC LIMIT 1"
+        ).fetchone()
+        latest_date = str(latest["d"]) if latest and latest["d"] else ""
+        new_count = int(latest["c"] or 0) if latest else 0
+        posts = []
+        if latest_date:
+            for row in conn.execute(
+                "SELECT title, body_text, happened_at, source_record_id FROM palimpsest "
+                "WHERE kind = 'tweet' AND substr(captured_at,1,10) = ? ORDER BY happened_at DESC LIMIT 120",
+                (latest_date,),
+            ).fetchall():
+                posts.append({
+                    "title": str(row["title"] or ""),
+                    "text": str(row["body_text"] or "")[:400],
+                    "date": str(row["happened_at"] or ""),
+                    "id": str(row["source_record_id"] or ""),
+                })
+        # The actual last pull (action), separate from when the latest content was captured.
+        # last_pull_new = posts captured after the previous pull = what this pull actually added.
+        pulls = sorted(
+            (_action_status(path) for path in ACTIONS_DIR.glob("x-collect-fresh-*.json")),
+            key=lambda a: str(a.get("updated_at") or ""),
+            reverse=True,
+        )
+        last_pull_date = str(pulls[0].get("updated_at") or "")[:10] if pulls else ""
+        prev_ts = str(pulls[1].get("updated_at") or "") if len(pulls) > 1 else ""
+        last_pull_new = 0
+        if prev_ts:
+            last_pull_new = int(conn.execute(
+                "SELECT COUNT(*) AS c FROM palimpsest WHERE kind = 'tweet' AND captured_at > ?",
+                (prev_ts,),
+            ).fetchone()["c"] or 0)
+        return {
+            "table": "palimpsest",
+            "total": total,
+            "latest_date": latest_date,
+            "new_count": new_count,
+            "last_pull_date": last_pull_date,
+            "last_pull_new": last_pull_new,
+            "latest_posts": posts,
+        }
+    except Exception:
+        return {}
+    finally:
+        if close_conn:
+            conn.close()
+
+
+def _ai_chat_breakdown(conn: sqlite3.Connection | None = None) -> dict[str, Any]:
+    """Father-grain composition for the AI chats view: totals, per-source, per-model — all
+    read live from the `aichats` child table. Uses only plain GROUP BY scans (the FILTER
+    form planned into multi-second seq-scans); token authority is the `model_usage` rollup —
+    one row per chat — so receipts are never double-counted. Provenance (the upstream source
+    provider) and the table name come straight from the rows, nothing hardcoded. Returns {}
+    if the typed columns are absent (e.g. a stale sqlite snapshot) and the view falls back."""
+    close_conn = False
+    if conn is None:
+        conn = db_connect()
+        close_conn = True
+    try:
+        kind_counts = {
+            str(row["row_type"] or ""): int(row["c"] or 0)
+            for row in conn.execute(
+                "SELECT row_type, COUNT(*) AS c FROM aichats GROUP BY row_type"
+            ).fetchall()
+        }
+        # per source: counts by row_type (pivoted in Python) — one cheap grouped scan.
+        sources: dict[str, dict[str, Any]] = {}
+        for row in conn.execute(
+            "SELECT source_lane_id AS lane, row_type, COUNT(*) AS c FROM aichats GROUP BY source_lane_id, row_type"
+        ).fetchall():
+            lane = str(row["lane"] or "")
+            rt = str(row["row_type"] or "")
+            count = int(row["c"] or 0)
+            entry = sources.setdefault(lane, {"lane": lane, "chats": 0, "responses": 0, "count": 0, "tokens": 0})
+            entry["count"] += count
+            if rt == "chat":
+                entry["chats"] += count
+            elif rt == "message":
+                entry["responses"] += count
+        # per-source tokens (indexed model_usage scan) + total.
+        provider_tokens = 0
+        for row in conn.execute(
+            "SELECT source_lane_id AS lane, COALESCE(SUM(total_tokens), 0) AS tok FROM aichats WHERE row_type = 'model_usage' GROUP BY source_lane_id"
+        ).fetchall():
+            tok = int(row["tok"] or 0)
+            provider_tokens += tok
+            sources.setdefault(str(row["lane"] or ""), {"lane": str(row["lane"] or ""), "chats": 0, "responses": 0, "count": 0})["tokens"] = tok
+        # dominant upstream provider per lane — live, the real source_provider on the rows.
+        # Read from the 'chat' rows only (a few thousand) so it stays fast.
+        provider_by_lane: dict[str, str] = {}
+        for row in conn.execute(
+            "SELECT source_lane_id AS lane, source_provider AS prov, COUNT(*) AS c FROM aichats WHERE row_type = 'chat' GROUP BY source_lane_id, source_provider ORDER BY c DESC"
+        ).fetchall():
+            lane = str(row["lane"] or "")
+            if lane not in provider_by_lane and row["prov"]:
+                provider_by_lane[lane] = str(row["prov"])
+        # per model (indexed model_usage scan).
+        models: dict[str, dict[str, int]] = {}
+        for row in conn.execute(
+            "SELECT model, COALESCE(SUM(total_tokens), 0) AS tokens, COUNT(*) AS chats FROM aichats WHERE row_type = 'model_usage' AND COALESCE(total_tokens, 0) > 0 GROUP BY model"
+        ).fetchall():
+            name = (str(row["model"] or "").split(",")[0].strip()) or "(unknown)"
+            slot = models.setdefault(name, {"model": name, "tokens": 0, "chats": 0})
+            slot["tokens"] += int(row["tokens"] or 0)
+            slot["chats"] += int(row["chats"] or 0)
+        by_source = []
+        for lane, entry in sources.items():
+            meta = AI_CHAT_LANES.get(lane, {})
+            by_source.append({
+                "family": meta.get("family", lane or "other"),
+                "lane": lane,
+                "company": meta.get("company", ""),
+                "kind": meta.get("kind", "local"),
+                "editable": meta.get("kind") == "web",
+                "default_path": meta.get("default_path", ""),
+                "captures": meta.get("captures", ""),
+                "chats": int(entry.get("chats", 0)),
+                "responses": int(entry.get("responses", 0)),
+                "tokens": int(entry.get("tokens", 0)),
+                "count": int(entry.get("count", 0)),
+                "provider": provider_by_lane.get(lane, ""),
+                "table": "aichats",
+            })
+        by_source.sort(key=lambda item: -item["count"])
+        return {
+            "table": "aichats",
+            "parent_table": "palimpsest",
+            "totals": {
+                "conversations": kind_counts.get("chat", 0),
+                "responses": kind_counts.get("message", 0),
+                "tool_calls": kind_counts.get("tool_call", 0),
+                "provider_tokens": provider_tokens,
+                "models": len(models),
+            },
+            "by_source": by_source,
+            "by_model": sorted(models.values(), key=lambda item: -item["tokens"])[:14],
+            "source_deltas": _ai_chat_source_deltas(),
+        }
+    except Exception:
+        return {}
+    finally:
+        if close_conn:
+            conn.close()
 
 
 def _ai_chat_pull_stats(conn: sqlite3.Connection | None = None) -> dict[str, Any]:
