@@ -59,6 +59,7 @@
     .mrow-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .srctag{float:right;font:11px/1.7 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--muted);font-weight:400}.srctag.ext{color:var(--yellow)}
     .scroll{max-height:62vh;overflow:auto}.reader{white-space:pre-wrap;font:12px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+    .lane-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.lane-card{border:1px solid var(--line);border-radius:7px;background:#0d130f;padding:10px;display:grid;gap:6px}.lane-card b{overflow-wrap:anywhere}.chat-msg{border:1px solid var(--line);border-radius:7px;background:#0d130f;padding:10px;display:grid;gap:6px}.chat-msg .body{white-space:pre-wrap;overflow-wrap:anywhere}.chat-msg.user{border-color:rgba(96,165,250,.45)}.chat-msg.assistant{border-color:rgba(34,197,94,.45)}
     .spk{display:block;padding:2px 0}.spk b{font-weight:700}.spk1 b{color:#60a5fa}.spk2 b{color:#34d399}.spk3 b{color:#fbbf24}
     video{width:100%;aspect-ratio:16/10;background:#020403;display:block}audio{width:100%}
     .tabs{display:flex;gap:6px;padding:10px;border-bottom:1px solid var(--line);background:var(--panel2)}
@@ -112,7 +113,7 @@
 
 <script>
 const API = location.port === "8790" ? location.origin : `${location.protocol}//${location.hostname}:8790`;
-const st = {page:"today", todayView:"wiki", grain:"Day", focusDate:"", tool:"aichat", toolsCollapsed:false, aiSrcCollapsed:false, aiModelCollapsed:false, drill:null, activities:[], activitiesLoaded:false, streams:[], refs:[], sourceInventory:[], actions:[], health:null, selectedMeeting:"", detail:null, reader:"transcript", newspaper:null, article:null};
+const st = {page:"today", todayView:"wiki", grain:"Day", focusDate:"", tool:"aichat", toolsCollapsed:false, aiSrcCollapsed:false, aiModelCollapsed:false, selectedAiThread:"", drill:null, activities:[], activitiesLoaded:false, streams:[], refs:[], sourceInventory:[], actions:[], health:null, toolsRegistry:null, selectedMeeting:"", detail:null, reader:"transcript", newspaper:null, article:null};
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
 const bytes = n => {n=Number(n||0); if(!n)return "-"; const u=["B","KB","MB","GB"]; let i=0; while(n>=1024&&i<u.length-1){n/=1024;i++} return `${n>=10?n.toFixed(0):n.toFixed(1)} ${u[i]}`};
@@ -437,15 +438,28 @@ function activityRow(a){
 }
 function bindActivityRows(){document.querySelectorAll(".row[data-meeting]").forEach(r=>{r.onclick=()=>{if(r.dataset.meeting){st.page="tools";st.tool="meeting";renderTools();selectMeeting(r.dataset.meeting)}else if(r.dataset.open)openTarget(r.dataset.open)}})}
 
-function renderTools(){
-  setTitle("Tools", "Same Palimpsest tool slots as Streamlit: AI Chat, Meeting, X, Switchboard, Agent Ops.");
-  setContent(`<div class="split${st.toolsCollapsed?" tools-collapsed":""}"><div class="card card-pad list"><button id="toolsToggle" class="tools-toggle" title="${st.toolsCollapsed?"Expand tools":"Collapse tools"}">☰</button>${[
-    ["aichat","💬","AI chats"],["meeting","🎬","Meeting Extractor"],["x","𝕏","X Scraper"],["notes","🖊️","Notes"],["media","🖼️","Media"],["switchboard","🔀","Switchboard Sync"],["agentops","🛠️","Agent Ops Sync"]
-  ].map(t=>`<button data-tool="${t[0]}" class="${st.tool===t[0]?"active":""}" title="${esc(t[2])}">${t[1]} <span class="tool-label">${t[2]}</span></button>`).join("")}</div><div id="toolBody"></div></div>`);
+const TOOL_PAGE={
+  aichats:["aichat","💬","AI chats"],
+  meetings:["meeting","🎬","Meeting Extractor"],
+  x:["x","𝕏","X Scraper"],
+  communications:["communications","✉️","Communications"],
+  notes:["notes","🖊️","Notes"],
+  media:["media","🖼️","Media"],
+  switchboard:["switchboard","🔀","Switchboard Sync"],
+  agentops:["agentops","🛠️","Agent Ops Sync"]
+};
+async function toolsRegistry(){if(st.toolsRegistry)return st.toolsRegistry;try{st.toolsRegistry=await json("/api/tools")}catch{st.toolsRegistry={children:[],tools:[]}}return st.toolsRegistry}
+async function renderTools(){
+  setTitle("Tools", "Registered Suite tools. Simple data adapters stay in Suite unless they need a button.");
+  const reg=await toolsRegistry();
+  const byTable=Object.fromEntries((reg.children||[]).map(c=>[c.table,c]));
+  const items=Object.entries(TOOL_PAGE).map(([table,def])=>({table,page:def[0],icon:def[1],label:def[2],status:(byTable[table]||{}).status||"active",lanes:(byTable[table]||{}).source_lane_count||0}));
+  setContent(`<div class="split${st.toolsCollapsed?" tools-collapsed":""}"><div class="card card-pad list"><button id="toolsToggle" class="tools-toggle" title="${st.toolsCollapsed?"Expand tools":"Collapse tools"}">☰</button>${items.map(t=>`<button data-tool="${t.page}" class="${st.tool===t.page?"active":""}" title="${esc(t.label)} · ${esc(t.status)} · ${Number(t.lanes||0)} lane(s)">${t.icon} <span class="tool-label">${esc(t.label)}</span></button>`).join("")}</div><div id="toolBody"></div></div>`);
   $("toolsToggle").onclick=()=>{st.toolsCollapsed=!st.toolsCollapsed;const s=document.querySelector(".split");s.classList.toggle("tools-collapsed",st.toolsCollapsed);$("toolsToggle").title=st.toolsCollapsed?"Expand tools":"Collapse tools"};
   document.querySelectorAll("[data-tool]").forEach(b=>b.onclick=()=>{st.tool=b.dataset.tool;st.drill=null;renderTools()});
   if(st.tool==="meeting") return renderToolMeeting();
   if(st.tool==="x") return renderToolX();
+  if(st.tool==="communications") return renderToolCommunications();
   if(st.tool==="notes") return renderToolNotes();
   if(st.tool==="media") return renderToolMedia();
   if(st.tool==="switchboard") return renderToolSwitchboard();
@@ -458,10 +472,10 @@ const kmTok=n=>{n=Number(n||0);return n>=1e9?(n/1e9).toFixed(2)+"B":n>=1e6?(n/1e
 function aiChatShell(){
   return `<div class="card card-pad">
     <h2>💬 AI chats<span class="srctag">aichats ← palimpsest</span></h2>
-    <p class="muted">ChatGPT · Claude · Codex lanes. Raw messages stay private — counts, tokens and models only.</p>
+    <p class="muted">ChatGPT · Claude · Codex lanes. Local rows stay private; this viewer reads the existing aichats table.</p>
     <div id="aichatBreakdown"><div class="empty" style="min-height:130px">Loading live breakdown…</div></div>
     <div class="seg" style="margin-top:16px"><button id="localPull" class="primary">Local pull</button><button disabled>.47 pull 🔒</button></div>
-  </div>${actionHistory("aichat")}`;
+  </div><div id="aiThreadShell" class="layout" style="margin-top:12px"><div class="empty">Loading recent threads…</div></div>${actionHistory("aichat")}`;
 }
 function aiChatBreakdown(b){
   const t=b.totals; if(!t) return `<div class="empty">Breakdown unavailable.</div>`;
@@ -512,6 +526,7 @@ async function renderToolAi(){
     const path=web?web.value.trim():"";
     post("/api/palimpsest/actions/aichat/local-pull", path?{path}:{}).then(loadActions).then(renderToolAi);
   };
+  renderAiThreadShell();
   const p=await toolPayload("aichat");
   const el=$("aichatBreakdown");
   if(el){
@@ -522,6 +537,27 @@ async function renderToolAi(){
       if(h.dataset.collapse==="src") st.aiSrcCollapsed=on; else st.aiModelCollapsed=on;
     });
   }
+}
+async function renderAiThreadShell(){
+  const shell=$("aiThreadShell"); if(!shell)return;
+  let p; try{p=await json("/api/palimpsest/aichat/recent-threads?limit=30")}catch(e){shell.innerHTML=`<div class="empty">Thread list unavailable.</div>`;return}
+  const threads=p.threads||[];
+  shell.innerHTML=`<div class="card"><div class="card-head"><strong>Recent thread IDs</strong><span>${threads.length} shown</span></div><div class="card-pad list scroll">${threads.map(t=>`<button class="row ${st.selectedAiThread===t.thread_id?"active":""}" data-ath="${esc(t.thread_id)}"><div class="row-title">${esc(t.thread_id)}</div><div class="row-meta"><span>${esc(humanDate(t.latest_at))}</span><span>${Number(t.messages||0).toLocaleString()} messages</span><span>${esc(t.source_lane_id||"")}</span><span>${t.has_text?"text":"metadata"}</span></div></button>`).join("")||`<div class="empty">No recent threads.</div>`}</div></div><div id="aiThreadReader" class="card card-pad"><div class="empty">Select a thread.</div></div>`;
+  document.querySelectorAll("[data-ath]").forEach(b=>b.onclick=()=>selectAiThread(b.dataset.ath));
+}
+async function selectAiThread(id){
+  st.selectedAiThread=id;
+  document.querySelectorAll("[data-ath]").forEach(b=>b.classList.toggle("active", b.dataset.ath===id));
+  const reader=$("aiThreadReader"); if(reader)reader.innerHTML=`<div class="empty">Loading thread…</div>`;
+  let p; try{p=await json(`/api/palimpsest/aichat/thread/${encodeURIComponent(id)}?limit=2500`)}catch(e){if(reader)reader.innerHTML=`<div class="empty">Thread unavailable.</div>`;return}
+  const messages=(p.messages||[]).filter(m=>m.content_text||m.role||m.row_type);
+  const html=messages.map(m=>{
+    const role=String(m.role||m.row_type||"row").toLowerCase();
+    const cls=role.includes("user")?"user":role.includes("assistant")?"assistant":"";
+    const meta=[m.row_type,m.role,m.model,humanDate(m.event_at),m.tokens&&m.tokens.total?`${Number(m.tokens.total).toLocaleString()} tok`:""].filter(Boolean).join(" · ");
+    return `<div class="chat-msg ${cls}"><div class="row-meta">${esc(meta)}</div><div class="body">${esc(m.content_text||m.tool_name||m.source_message_id||"")}</div></div>`;
+  }).join("");
+  const target=$("aiThreadReader"); if(target)target.innerHTML=`<div class="card-head" style="margin:-14px -14px 12px"><strong>${esc(p.thread_id)}</strong><span>${Number(p.row_count||0).toLocaleString()} rows · ${Number(p.message_count||0).toLocaleString()} messages</span></div><div class="list scroll">${html||`<div class="empty">No readable message text in this thread.</div>`}</div>`;
 }
 function xPostsViewer(b, drilled){
   let title, posts;
@@ -556,6 +592,21 @@ function renderToolSwitchboard(){
   // exactly as-is — nothing about switchboard changed. The full single-file merge + retiring
   // the standalone route is a backend-coordinated follow-up (agent-ops/plans/2026-06-22-plan-A).
   $("toolBody").innerHTML=`<div class="card card-pad" style="padding:10px 14px"><strong>🔀 Switchboard</strong><span class="srctag ext">switchboard_task_ledger · not palimpsest</span></div><div class="card" style="overflow:hidden;padding:0;margin-top:10px"><iframe src="${API}/switchboard" title="Switchboard" style="width:100%;height:76vh;border:0;display:block"></iframe></div>`;
+}
+async function renderToolCommunications(){
+  const reg=await json("/api/registry?table=communications").catch(()=>({children:[]}));
+  const c=(reg.children||[])[0]||{};
+  const lanes=c.source_lanes||[];
+  $("toolBody").innerHTML=`<div class="card card-pad"><h2>✉️ Communications<span class="srctag">communications ← palimpsest</span></h2>
+    <p class="muted">Matrix/Element messages are collected by a daemon. Synapse has a port; the collector itself is process/log tracked.</p>
+    <div class="grid4" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+      <div class="metric"><b>${Number(c.row_count||0).toLocaleString()}</b><span>Rows</span></div>
+      <div class="metric"><b>${Number(c.source_lane_count||lanes.length||0)}</b><span>Source lanes</span></div>
+      <div class="metric"><b>8008</b><span>Matrix/Synapse health port</span></div>
+    </div>
+    <div class="card-head" style="margin:16px -14px 10px"><strong>Registered lanes</strong><span class="prov">mother registry + child file</span></div>
+    ${laneCards(lanes)}
+  </div>${actionHistory("matrix")}`;
 }
 function renderToolMedia(){
   const items=st.activities.filter(a=>a.stream==="media"||a.record_kind==="media");
@@ -717,6 +768,16 @@ const SUITE_ICON={palimpsest:"🌳",aichats:"💬",meetings:"🎬",x:"𝕏",swit
 const suiteIcon=n=>SUITE_ICON[n]||"•";
 const sbz=n=>{n=Number(n||0);if(!n)return"-";const u=["B","KB","MB","GB","TB"];let i=0;while(n>=1024&&i<u.length-1){n/=1024;i++}return `${n>=10?n.toFixed(0):n.toFixed(1)} ${u[i]}`;};
 const COMMON_COLS=new Set(["palimpsest_id","kind","title","summary","source_system","source_record_id","source_path","happened_at","captured_at","privacy_level","metadata_json","annotation_json","label","created_at","updated_at","row_type","source_lane_id","source_family","source_provider","source_artifact_id","source_artifact_path","source_artifact_sha256","source_artifact_size_bytes","source_artifact_mtime","source_event_id","event_at","content_hash","sync_status","parse_status","error_summary","consumption_lane_id","machine_accessible"]);
+function laneCards(lanes){
+  return `<div class="lane-grid">${(lanes||[]).map(l=>`<div class="lane-card">
+    <b>${esc(l.label||l.lane_id)}</b>
+    <div class="row-meta"><span>${esc(l.lane_id||"")}</span><span>${esc(l.mechanism||l.consumer||"")}</span><span>${esc(l.status||"")}</span></div>
+    ${l.storage_structure?`<div class="prov">${esc(l.storage_structure)}</div>`:""}
+    ${l.current_path?`<div class="path">now: ${esc(l.current_path)}</div>`:""}
+    ${l.target_home?`<div class="path">target: ${esc(l.target_home)}</div>`:""}
+    ${l.move_status?`<div class="prov">${esc(l.move_status)}</div>`:""}
+  </div>`).join("")||`<div class="empty">No lanes registered.</div>`}</div>`;
+}
 async function renderSuite(){
   setTitle("Suite", "Spine · child tables · lanes · live uptime.");
   setContent(`<div id="suiteRoot"><div class="empty" style="min-height:140px">Loading suite…</div></div>`);
@@ -744,7 +805,7 @@ function renderSuiteOverview(s, parent, kids){
   const maxRows=Math.max(1,...kids.map(t=>Number(t.row_count||0)));
   const father=`<div class="card card-pad" style="margin-top:14px"><div class="brkrow"><div class="lab"><b style="font-size:16px">${suiteIcon("palimpsest")} ${esc(parent.name||"palimpsest")}</b><div class="prov">${esc(parent.role||"parent spine")} · mother: suite_data_registry</div></div><div class="track"><div class="fill" style="width:100%"></div></div><div class="stat"><b style="font-size:16px">${Number(parent.row_count||0).toLocaleString()}</b><div class="prov">${sbz(parent.size_bytes)} · spine rows</div></div></div></div>`;
   const kidRows=kids.map(t=>`<button class="brkrow" data-suite="${esc(t.name)}" style="text-align:left;background:none;border:0;border-bottom:1px solid var(--line);width:100%;height:auto;padding:9px 4px;cursor:pointer"><div class="lab"><b>${suiteIcon(t.name)} ${esc(t.name)}</b><div class="prov">${esc(t.role||"child")}</div></div><div class="track"><div class="fill" style="width:${Math.round(Number(t.row_count||0)/maxRows*100)}%"></div></div><div class="stat"><b>${Number(t.row_count||0).toLocaleString()}</b><div class="prov">${sbz(t.size_bytes)}</div></div></button>`).join("");
-  $("suiteBody").innerHTML=`${upStrip}${father}<div class="card-head" style="margin:16px 0 10px;padding:12px 14px"><strong>Child tables (${kids.length})</strong><span class="prov">click a table → its lanes + data</span></div><div class="brk">${kidRows}</div>`;
+  $("suiteBody").innerHTML=`${upStrip}${father}<div class="card-head" style="margin:16px 0 10px;padding:12px 14px"><strong>Child tables (${kids.length})</strong><span class="prov">click a table → structure + lanes + registered tools</span></div><div class="brk">${kidRows}</div>`;
   $("suiteBody").querySelectorAll("[data-suite]").forEach(b=>b.onclick=()=>{st.suiteTable=b.dataset.suite;renderSuite();});
 }
 async function renderSuiteTable(t){
@@ -756,8 +817,9 @@ async function renderSuiteTable(t){
       <div class="metric"><b>🌳 palimpsest</b><span>Consumed by (standard)</span></div>
     </div>
     <div id="suiteTableDetail"><div class="empty" style="min-height:80px">Loading data shape + rows…</div></div></div>`;
-  let dt; try{ dt=await json(`/api/data/table?table=${encodeURIComponent(name)}&limit=1`); }catch{ dt=null; }
+  let dt, reg; try{ [dt,reg]=await Promise.all([json(`/api/data/table?table=${encodeURIComponent(name)}&limit=1`),json(`/api/registry?table=${encodeURIComponent(name)}`)]); }catch{ dt=null; reg={children:[]}; }
   const el=$("suiteTableDetail"); if(!el) return;
+  const child=((reg&&reg.children)||[])[0]||{};
   const cols=((dt&&dt.columns)||[]).map(c=>typeof c==="string"?c:(c&&c.name)||"").filter(Boolean);
   const pk=cols[0]||"";
   const common=cols.filter(c=>c===pk||COMMON_COLS.has(c));
@@ -766,8 +828,10 @@ async function renderSuiteTable(t){
   el.innerHTML=`
     <div class="card-head" style="margin:16px -14px 10px"><strong>Common columns</strong><span class="prov">${common.length} · shared spine + lane schema</span></div>${chips(common)}
     <div class="card-head" style="margin:16px -14px 10px"><strong>Table-specific columns</strong><span class="prov">${specific.length} · ${esc(name)} only</span></div>${chips(specific)}
-    <div class="card-head" style="margin:16px -14px 10px"><strong>Lanes · ingestion → consumption</strong><span class="prov">suite_data_registry</span></div>
-    <div class="muted" style="font-size:12px;line-height:1.5">Per ingestion lane (e.g. <b>aichats</b> has 4 — codex_local, claude_local, chatgpt_web, claude_web): the <b>storage structure</b> and whether it's pulled by a <b>simple adapter</b> or a <b>full tool</b>, plus consumption lanes and mother relations — recorded in <code>suite_data_registry</code> but not yet exposed. Needs <code>/api/registry?table=${esc(name)}</code> (backend), then this fills in live.</div>`;
+    <div class="card-head" style="margin:16px -14px 10px"><strong>Source lanes</strong><span class="prov">${Number(child.source_lane_count||0)} · ingestion</span></div>${laneCards(child.source_lanes||[])}
+    <div class="card-head" style="margin:16px -14px 10px"><strong>Consumption lanes</strong><span class="prov">${Number(child.consumption_lane_count||0)} · readers/consumers</span></div>${laneCards(child.consumption_lanes||[])}
+    <div class="card-head" style="margin:16px -14px 10px"><strong>Registered tools</strong><span class="prov">${Number(child.tool_count||0)} · max 3 per child</span></div>${laneCards((child.tools||[]).map(t=>({label:t.label,lane_id:t.tool_id,mechanism:t.mechanism,status:t.status,storage_structure:t.notes,current_path:t.action_path,target_home:t.entrypoint})))}
+    ${(reg.violations||[]).length?`<div class="pill yellow" style="margin-top:12px">${esc((reg.violations||[]).join("; "))}</div>`:""}`;
 }
 function renderSources(){
   setTitle("Sources", "Live kanban — every card is a real captured event; lanes split by newness and annotation. · palimpsest");

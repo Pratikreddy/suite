@@ -7,7 +7,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
-HTML = ROOT / "palimpsest" / "html" / "palimpsest_fast.html"
+HTML = ROOT / "frontend" / "suite.html"
 
 
 class Handler(BaseHTTPRequestHandler):

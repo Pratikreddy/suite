@@ -24,7 +24,7 @@ MEDIA_ROOT = ROOT / "runtime" / "media"
 MEDIA_INDEX = MEDIA_ROOT / "media-index.jsonl"
 
 
-def ingest(path: Path, media_root: Path) -> dict:
+def ingest(path: Path, media_root: Path, *, description: str = "", tags: list[str] | None = None) -> dict:
     from PIL import Image, ImageOps
     raw = path.read_bytes()
     sha = hashlib.sha256(raw).hexdigest()
@@ -53,6 +53,10 @@ def ingest(path: Path, media_root: Path) -> dict:
         "happened_at": datetime.fromtimestamp(path.stat().st_mtime, tz=timezone.utc).isoformat(),
         "captured_at": datetime.now(timezone.utc).isoformat(),
     }
+    if description:
+        entry["description"] = description
+    if tags:
+        entry["tags"] = tags
     indexed = set()
     if MEDIA_INDEX.exists():
         for line in MEDIA_INDEX.read_text(encoding="utf-8").splitlines():
@@ -73,11 +77,13 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--path", required=True, type=Path)
     ap.add_argument("--media-root", type=Path, default=MEDIA_ROOT)
+    ap.add_argument("--description", default="")
+    ap.add_argument("--tag", action="append", default=[])
     args = ap.parse_args()
     if not args.path.exists():
         print(json.dumps({"error": "path not found", "path": str(args.path)}))
         return 2
-    entry = ingest(args.path, args.media_root)
+    entry = ingest(args.path, args.media_root, description=args.description, tags=args.tag)
     o, s = entry["original_size_bytes"], entry["stored_size_bytes"]
     entry["saved_pct"] = round(100 * (o - s) / o, 1) if o else 0.0
     print(json.dumps(entry, ensure_ascii=False, indent=2))

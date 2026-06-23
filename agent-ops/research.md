@@ -28646,3 +28646,20 @@ The old failed action was the killed full-rebuild run. A new UI/API-triggered ac
 ### GitHub Handoff Truth
 
 Pre-push checks passed: active `gh` account is `Pratikreddy`; origin is `https://github.com/Pratikreddy/suite.git`; local user email is `pratik@example.com`; local branch is `main`; remote heads list only `main`.
+
+## 2026-06-23 - Suite Clean Backend Build Closeout
+
+Timestamp: 2026-06-23T15:08:27+05:30
+Owner: Codex manager
+Repo: `/Users/p/Desktop/suite`
+Branch: `main`
+
+Built the clean Suite backend/frontend structure without moving or deleting protected stored data. The read API now lives in `backend/api/read_api.py` with `runtime/services/suite_read_api.py` as a shim. The sync manager now lives in `backend/sync/manager.py` with `runtime/services/suite_data_sync.py` as a shim. The active single UI now lives at `frontend/suite.html`.
+
+Per-child lane/tool specs now exist under `backend/children/<child>/lanes.py` and `tools.py` for AI chats, X, meetings, communications, media, switchboard, agentops, maps, charts, articles, youtube, and notes. `/api/registry` and `/api/tools` expose that structure live; Suite renders source lanes, consumption lanes, registered tools, common columns, and table-specific columns dynamically. AI chats has four source lanes and a readable thread viewer in Tools.
+
+Locked items preserved: `palimpsest` father table, `suite_data_registry` mother table, all existing child data, meeting behavior, meeting videos/transcripts, AI chat source/index files, X source DB, Matrix events/media, and Agent Ops chats/evidence. Storage moves were not performed; they remain explicit-approval work.
+
+Final live proof: stack restart green; read API `8790`, UI `8788`, Metabase `3030`, Postgres `5433`, Matrix/Synapse `8008`, matrix collector daemon, and portchecker alive. `/api/tools` returned 12 children and 14 registered tools/adapters. `/api/registry?table=aichats` returned 4 source lanes and 2 tools. AI thread reader returned a readable thread with `has_text=true` and 230 messages. Media proof screenshots were materialized as 3 `media` rows tagged `suite-cleanup` and `proof`.
+
+Final data proof: `palimpsest=9556`, `aichats=322232`, `x=1388`, `meetings=14`, `communications=5`, `media=39`, `agentops=141`, `switchboard=102`, `maps=169`, `charts=147`, `articles=44`, `youtube=8`, `notes=0`; every child proof check stayed clean with duplicate IDs `0`, missing required `0`, orphans `0`.

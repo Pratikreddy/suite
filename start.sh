@@ -9,7 +9,7 @@ LOG_DIR="${SUITE_LOG_DIR:-$ROOT/runtime/logs}"
 # Switchboard is now served by the read-api at /switchboard (plain HTML, no Streamlit).
 MANAGED_SERVICES=(read-api palimpsest-ui matrix-collector metabase portchecker)
 STATUS_SERVICES=(read-api switchboard palimpsest-ui matrix-collector metabase postgres matrix-synapse portchecker)
-MATRIX_COLLECTOR="$ROOT/palimpsest/tools/matrix_collect.py"
+MATRIX_COLLECTOR="$ROOT/backend/children/communications/tools.py"
 METABASE_ROOT="$ROOT/runtime/db-observability/metabase"
 METABASE_JAR="$METABASE_ROOT/metabase.jar"
 METABASE_PORT="${METABASE_PORT:-3030}"
