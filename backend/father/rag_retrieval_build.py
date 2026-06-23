@@ -26,8 +26,8 @@ except Exception:
     tiktoken = None
 
 
-ROOT = Path(__file__).resolve().parents[1]
-PRIVATE_ROOT = ROOT / "private" / "palimpsest-rag"
+ROOT = Path(__file__).resolve().parents[2]
+PRIVATE_ROOT = ROOT / "data" / "father" / "palimpsest" / "private" / "palimpsest-rag"
 HOOKS_DB = Path.home() / ".agent-ops" / "private" / "hooks" / "timeline.sqlite"
 CLAUDE_PROJECTS = Path.home() / ".claude" / "projects"
 CLAUDE_APP_SUPPORT = Path.home() / "Library" / "Application Support" / "Claude"

@@ -16,12 +16,12 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Iterable, Mapping
 
-ROOT = Path(__file__).resolve().parents[2]
-if str(ROOT / "runtime" / "services") not in sys.path:
-    sys.path.insert(0, str(ROOT / "runtime" / "services"))
+ROOT = Path(__file__).resolve().parents[3]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
-import suite_db
-from suite_palimpsest_schema import (
+from backend.api import db as suite_db
+from backend.mother.schema import (
     AICHATS_TYPED_COLUMNS,
     CHILD_TABLE_ID_COLUMNS,
     CHILD_TABLE_NAMES,
@@ -677,7 +677,7 @@ def backfill_child_typed_rows(conn: Any) -> dict[str, int]:
 
 def run_typed_ready() -> dict[str, Any]:
     started = now_iso()
-    with suite_db.connect_postgres() if suite_db.is_postgres() else sqlite3.connect(ROOT / "runtime" / "suite-v1.5.sqlite3") as conn:
+    with suite_db.connect_postgres() if suite_db.is_postgres() else sqlite3.connect(ROOT / "runtime" / "db" / "suite-v1.5.sqlite3") as conn:
         if not suite_db.is_postgres():
             conn.row_factory = sqlite3.Row
         before = table_snapshot(conn)
@@ -1226,7 +1226,7 @@ def parse_claude_web(conn: Any, chat_map: dict[tuple[str, str], dict[str, str]])
 def run_sync() -> dict[str, Any]:
     started = now_iso()
     before: dict[str, int] = {}
-    with suite_db.connect_postgres() if suite_db.is_postgres() else sqlite3.connect(ROOT / "runtime" / "suite-v1.5.sqlite3") as conn:
+    with suite_db.connect_postgres() if suite_db.is_postgres() else sqlite3.connect(ROOT / "runtime" / "db" / "suite-v1.5.sqlite3") as conn:
         if not suite_db.is_postgres():
             conn.row_factory = sqlite3.Row
         before["palimpsest"] = int(conn.execute("SELECT COUNT(*) FROM palimpsest").fetchone()[0])

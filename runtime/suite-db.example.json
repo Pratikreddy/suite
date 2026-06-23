@@ -1,7 +1,7 @@
 {
   "_comment": "Template for runtime/suite-db.json (the single engine switch). Copy this to runtime/suite-db.json and adjust if needed. No secrets belong here — local Postgres uses passwordless trust auth on 127.0.0.1. Flip 'engine' to 'sqlite' for an instant rollback to the SQLite file (which is always kept as a backup).",
   "engine": "postgres",
-  "sqlite_path": "runtime/suite-v1.5.sqlite3",
+  "sqlite_path": "runtime/db/suite-v1.5.sqlite3",
   "postgres": {
     "host": "127.0.0.1",
     "port": 5433,

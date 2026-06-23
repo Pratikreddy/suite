@@ -13,7 +13,7 @@ if str(ROOT) not in sys.path:
 
 from backend.children.shared import tool
 
-LEGACY_MATRIX_COLLECT = ROOT / "palimpsest" / "tools" / "matrix_collect.py"
+MATRIX_COLLECT = ROOT / "backend" / "children" / "communications" / "matrix_collect.py"
 
 TOOLS = [
     tool(
@@ -30,8 +30,8 @@ TOOLS = [
 
 
 def main() -> int:
-    sys.argv = [str(LEGACY_MATRIX_COLLECT), *sys.argv[1:]]
-    runpy.run_path(str(LEGACY_MATRIX_COLLECT), run_name="__main__")
+    sys.argv = [str(MATRIX_COLLECT), *sys.argv[1:]]
+    runpy.run_path(str(MATRIX_COLLECT), run_name="__main__")
     return 0
 
 

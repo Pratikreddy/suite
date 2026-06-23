@@ -14,8 +14,6 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[3]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
-if str(ROOT / "runtime" / "services") not in sys.path:
-    sys.path.insert(0, str(ROOT / "runtime" / "services"))
 
 from backend.children.shared import tool
 
@@ -43,7 +41,7 @@ def _json_or_tail(text: str) -> dict[str, Any]:
 
 def collect_and_sync(max_posts: int = 100) -> dict[str, Any]:
     from backend.sync import manager as suite_data_sync
-    import suite_read_api as R
+    from backend.api import read_api as R
 
     env = os.environ.copy()
     env.update(R._twit_env())

@@ -2,8 +2,8 @@
 """Collect Matrix/Element messages into the Suite communications source.
 
 Flow:
-  Matrix homeserver -> runtime/communications/matrix-events.jsonl
-  attachments -> runtime/communications/media + runtime/media/media-index.jsonl
+  Matrix homeserver -> data/children/communications/runtime/matrix-events.jsonl
+  attachments -> data/children/communications/runtime/media + data/children/media/runtime/media-index.jsonl
   targeted materialization -> palimpsest + communications/media satellites
 
 This intentionally does not read Synapse's private database. Matrix remains the
@@ -28,13 +28,13 @@ from pathlib import Path
 from typing import Any
 
 
-ROOT = Path(__file__).resolve().parents[2]
-MATRIX_ENV = ROOT / "runtime" / "matrix" / ".env"
-COMM_ROOT = ROOT / "runtime" / "communications"
+ROOT = Path(__file__).resolve().parents[3]
+MATRIX_ENV = ROOT / "data" / "children" / "communications" / "matrix" / ".env"
+COMM_ROOT = ROOT / "data" / "children" / "communications" / "runtime"
 EVENTS_INDEX = COMM_ROOT / "matrix-events.jsonl"
 STATE_PATH = COMM_ROOT / "matrix-collector-state.json"
 ATTACHMENT_ROOT = COMM_ROOT / "media"
-MEDIA_ROOT = ROOT / "runtime" / "media"
+MEDIA_ROOT = ROOT / "data" / "children" / "media" / "runtime"
 MEDIA_INDEX = MEDIA_ROOT / "media-index.jsonl"
 TRANSCRIPTS_ROOT = COMM_ROOT / "transcripts"
 WHISPER_CLI = Path("/Library/Frameworks/Python.framework/Versions/3.11/bin/whisper")
@@ -522,7 +522,7 @@ def sync_once(homeserver: str, token: str, *, ensure_room_name: str = "", limit:
 
 def materialize() -> dict[str, Any]:
     sys.path.insert(0, str(ROOT / "runtime" / "services"))
-    import suite_data_sync
+    from backend.sync import manager as suite_data_sync
 
     return {
         "materialized": True,
@@ -539,7 +539,7 @@ def credentials(args: argparse.Namespace) -> tuple[str, str, str]:
     username = args.username or os.environ.get("MATRIX_USERNAME") or "pratik"
     password = args.password or os.environ.get("MATRIX_PASSWORD") or env.get("ADMIN_PASSWORD") or ""
     if not password:
-        raise RuntimeError("Matrix password missing; set MATRIX_PASSWORD or keep ADMIN_PASSWORD in runtime/matrix/.env")
+        raise RuntimeError("Matrix password missing; set MATRIX_PASSWORD or keep ADMIN_PASSWORD in data/children/communications/matrix/.env")
     return homeserver, username, password
 
 

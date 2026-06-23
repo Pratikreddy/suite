@@ -14,7 +14,7 @@ SPEC = {
     "row_types": ("task", "project", "service", "pull_bundle", "branch", "commit", "agent_assignment", "status_event"),
     "locks": ("task ledger source locked",),
     "source_lanes": [
-        source_lane("switchboard_task_ledger", label="Task ledger", mechanism="simple_adapter", provider="tasks_completed_md", storage="tasks-completed.md sections -> switchboard rows", current_path="switchboard/switchboard/local/tasks-completed.md", target_home="data/children/switchboard"),
+        source_lane("switchboard_task_ledger", label="Task ledger", mechanism="simple_adapter", provider="tasks_completed_md", storage="tasks-completed.md sections -> switchboard rows", current_path="data/children/switchboard/source/local/tasks-completed.md", target_home="data/children/switchboard/source"),
     ],
     "consumption_lanes": [
         consumption_lane("task_ledger", label="Task ledger", consumer="tools_ui"),

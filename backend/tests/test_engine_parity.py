@@ -1,6 +1,6 @@
 """Engine + live data-contract tests for the Postgres cutover.
 
-Run:  runtime/venv/bin/python runtime/services/test_engine_parity.py
+Run:  runtime/venv/bin/python backend/tests/test_engine_parity.py
 
 Covers the builder-review gaps:
   1. Live Postgres exposes only approved product tables.
@@ -15,8 +15,9 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import suite_db  # noqa: E402
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+from backend.api import db as suite_db  # noqa: E402
 
 PASS, FAIL = 0, 0
 
@@ -92,7 +93,7 @@ def test_count_parity() -> None:
 # 3. Live endpoint sanity on the active engine                                #
 # --------------------------------------------------------------------------- #
 def test_endpoints() -> None:
-    import suite_read_api as m
+    from backend.api import read_api as m
     check("status_payload shape", "health" in m.status_payload())
     expected_tables = len(m.CHILD_TABLE_NAMES) + 1  # spine + satellites
     check(f"data_model has {expected_tables} tables", len(m.data_model_payload()["tables"]) == expected_tables)

@@ -33,15 +33,12 @@ from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
 
 ROOT = Path(__file__).resolve().parents[2]
-SERVICES = ROOT / "runtime" / "services"
-if str(SERVICES) not in sys.path:
-    sys.path.insert(0, str(SERVICES))
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-import suite_db
-from suite_bootstrap import agent_ops_file_status, ensure_install_layout
-from suite_palimpsest_schema import (
+from backend.api import db as suite_db
+from backend.api.bootstrap import agent_ops_file_status, ensure_install_layout
+from backend.mother.schema import (
     AICHATS_TYPED_COLUMNS,
     CHILD_TYPED_COLUMNS,
     CHILD_TABLE_ID_COLUMNS,
@@ -71,21 +68,22 @@ def _existing_or_live(path: Path) -> Path:
     return live_path if live_path.exists() else path
 
 
-for package_root in (ROOT / "palimpsest", ROOT / "switchboard"):
+for package_root in (ROOT / "backend" / "father",):
     if str(package_root) not in sys.path:
         sys.path.insert(0, str(package_root))
 GATE_PATH = ROOT / "suite-data-gate.json"
-PROJECT_TREE_PATH = ROOT / "switchboard" / "switchboard" / "evidence" / "project-tree-projection.json"
-BRIC_REGISTRY_PATH = ROOT / "switchboard" / "switchboard" / "evidence" / "brick-registry.json"
+DATA_ROOT = ROOT / "data"
+PROJECT_TREE_PATH = DATA_ROOT / "children" / "switchboard" / "source" / "evidence" / "project-tree-projection.json"
+BRIC_REGISTRY_PATH = DATA_ROOT / "children" / "switchboard" / "source" / "evidence" / "brick-registry.json"
 PRATIKR_FRONTEND_ROOT = Path(os.environ.get("SUITE_PRATIKR_FRONTEND_ROOT", "/Users/p/Desktop/main/pratikr/frontend"))
 PRATIKR_PUBLIC_DATA_ROOT = PRATIKR_FRONTEND_ROOT / "public" / "data"
 PRATIKR_ARTICLES_PATH = PRATIKR_FRONTEND_ROOT / "src" / "lib" / "articles.ts"
 DESKTOP_ROOT = Path("/Users/p/Desktop")
 SWITCHBOARD_TASK_LEDGER_ROOTS = (DESKTOP_ROOT / "main", DESKTOP_ROOT / "work")
 MEETINGS_PATH = ROOT / "documentation" / "2026-06-01-suite-v1-meeting-library-full-sweep.json"
-MEETING_EXTRACTOR_ROOT = ROOT / "palimpsest" / "meeting-extractor"
+MEETING_EXTRACTOR_ROOT = DATA_ROOT / "children" / "meetings"
 MEETING_EXTRACTOR_ROOT = _existing_or_live(MEETING_EXTRACTOR_ROOT)
-LIVE_MEETING_EXTRACTOR_ROOT = LIVE_DATA_ROOT / "palimpsest" / "meeting-extractor"
+LIVE_MEETING_EXTRACTOR_ROOT = LIVE_DATA_ROOT / "data" / "children" / "meetings"
 if (LIVE_MEETING_EXTRACTOR_ROOT / "library").exists():
     MEETING_EXTRACTOR_ROOT = LIVE_MEETING_EXTRACTOR_ROOT
 MEETING_RAW_ARCHIVE_LEDGER = MEETING_EXTRACTOR_ROOT / "state" / "raw_archive_ledger.jsonl"
@@ -93,22 +91,22 @@ MEETING_RAW_DELETION_LEDGER = MEETING_EXTRACTOR_ROOT / "state" / "raw_deletion_l
 PALIMPSEST_FAST_HTML = ROOT / "frontend" / "suite.html"
 MEETING_INDEX_PATH = MEETING_EXTRACTOR_ROOT / "state" / "meetings_index.json"
 SOURCE_REFS_PATH = ROOT / "documentation" / "2026-06-01-suite-v1-local-source-ref-index.json"
-SWITCHBOARD_TASKS_COMPLETED_MD = ROOT / "switchboard" / "switchboard" / "local" / "tasks-completed.md"
-ACTIONS_DIR = ROOT / "runtime" / "actions"
+SWITCHBOARD_TASKS_COMPLETED_MD = DATA_ROOT / "children" / "switchboard" / "source" / "local" / "tasks-completed.md"
+ACTIONS_DIR = DATA_ROOT / "children" / "meetings" / "actions"
 ACTIONS_DIR = _existing_or_live(ACTIONS_DIR)
-MEDIA_ROOT = ROOT / "runtime" / "media"
+MEDIA_ROOT = DATA_ROOT / "children" / "media" / "runtime"
 MEDIA_ROOT = _existing_or_live(MEDIA_ROOT)
 MEDIA_INDEX = MEDIA_ROOT / "media-index.jsonl"
-COMMUNICATIONS_ROOT = ROOT / "runtime" / "communications"
+COMMUNICATIONS_ROOT = DATA_ROOT / "children" / "communications" / "runtime"
 COMMUNICATIONS_ROOT = _existing_or_live(COMMUNICATIONS_ROOT)
 MATRIX_EVENTS_INDEX = COMMUNICATIONS_ROOT / "matrix-events.jsonl"
 MEDIA_INGEST = ROOT / "backend" / "children" / "media" / "tools.py"
 MEETING_BRIC = ROOT / "backend" / "children" / "meetings" / "tools.py"
-RAG_RETRIEVAL_BUILD = ROOT / "palimpsest" / "tools" / "rag_retrieval_build.py"
+RAG_RETRIEVAL_BUILD = ROOT / "backend" / "father" / "rag_retrieval_build.py"
 ASSISTANT_USAGE_BUILD = ROOT / "backend" / "children" / "aichats" / "tools.py"
 SUITE_DATA_SYNC = ROOT / "backend" / "sync" / "manager.py"
 SUITE_X_COLLECT_SYNC = ROOT / "backend" / "children" / "x" / "tools.py"
-PALIMPSEST_PRIVATE_ROOT = ROOT / "palimpsest" / "private" / "palimpsest-rag"
+PALIMPSEST_PRIVATE_ROOT = DATA_ROOT / "father" / "palimpsest" / "private" / "palimpsest-rag"
 PALIMPSEST_PRIVATE_ROOT = _existing_or_live(PALIMPSEST_PRIVATE_ROOT)
 ASSISTANT_TIMELINE_RECORDS = PALIMPSEST_PRIVATE_ROOT / "timeline" / "assistant_ingestion_records.jsonl"
 ASSISTANT_USAGE_INDEX_ROOT = PALIMPSEST_PRIVATE_ROOT / "index" / "assistant-usage" / "v2"
@@ -117,11 +115,11 @@ ASSISTANT_LATEST_MANIFEST = PALIMPSEST_PRIVATE_ROOT / "manifests" / "latest.json
 CLAUDE_PROJECTS_ROOT = Path.home() / ".claude" / "projects"
 SUITE_PYTHON = ROOT / "runtime" / "venv" / "bin" / "python"
 SUITE_PYTHON = _existing_or_live(SUITE_PYTHON)
-TWIT_ROOT = ROOT / "palimpsest" / "tools" / "twitter"
+TWIT_ROOT = ROOT / "backend" / "children" / "x" / "twitter"
 TWIT_PYTHON = Path("/Users/p/Desktop/main/twit/.venv/bin/python")
-TWIT_RUNTIME_DIR = ROOT / "runtime" / "twitter"
+TWIT_RUNTIME_DIR = DATA_ROOT / "children" / "x" / "runtime"
 TWIT_RUNTIME_DIR = _existing_or_live(TWIT_RUNTIME_DIR)
-TWIT_EXPORT_DIR = ROOT / "runtime" / "exports" / "palimpsest" / "twitter"
+TWIT_EXPORT_DIR = DATA_ROOT / "exports" / "palimpsest" / "twitter"
 TWIT_DB = TWIT_RUNTIME_DIR / "db" / "twit.db"
 XSCRAPIN_ROOT = Path("/Users/p/Desktop/main/xscrapin")
 XSCRAPIN_PYTHON = XSCRAPIN_ROOT / ".venv" / "bin" / "python"
@@ -133,7 +131,7 @@ DEFAULT_NODE_ID_TEMPLATE = "suite-v{suite_version}-local-manager"
 NODE_ID = "suite-v1.5-local-manager"
 NODE_TYPE = "manager"
 PRIVACY_DEFAULT = "private"
-DEFAULT_STORAGE = {"engine": "sqlite", "path_template": "runtime/suite-v{suite_version}.sqlite3"}
+DEFAULT_STORAGE = {"engine": "sqlite", "path_template": "runtime/db/suite-v{suite_version}.sqlite3"}
 CODE_EXTENSIONS = frozenset({".py", ".sh", ".html", ".css", ".js", ".jsx", ".ts", ".tsx"})
 LOC_EXCLUDED_PARTS = frozenset(
     {
@@ -155,12 +153,12 @@ LOC_EXCLUDED_PARTS = frozenset(
     }
 )
 LOC_EXCLUDED_PREFIXES = (
-    "palimpsest/private",
-    "runtime/archive",
+    "data/father/palimpsest/private",
+    "data/archive",
     "runtime/exports",
     "runtime/logs",
     "runtime/pids",
-    "runtime/twitter",
+    "data/children/x/runtime",
     "runtime/venv",
 )
 UPTIME_RETENTION_DAYS = 7
@@ -418,8 +416,8 @@ def _db_is_stale(db_path: Path, cfg: dict[str, Any]) -> bool:
         return True
     source_paths = {
         GATE_PATH,
-        ROOT / "runtime/services/suite_read_api.py",
-        ROOT / "runtime/services/suite_palimpsest_schema.py",
+        ROOT / "backend" / "api" / "read_api.py",
+        ROOT / "backend" / "mother" / "schema.py",
         PALIMPSEST_FAST_HTML,
         MEETING_INDEX_PATH,
         *PAYLOAD_SOURCES.values(),
@@ -1111,7 +1109,7 @@ def _insert_additional_palimpsest_items(conn: sqlite3.Connection) -> None:
 
 
 def _insert_media_items(conn: sqlite3.Connection) -> None:
-    """Materialize the compressed-media store (runtime/media/media-index.jsonl).
+    """Materialize the compressed-media store (data/children/media/runtime/media-index.jsonl).
 
     Source-only ingest: media_ingest.py compresses an image + appends an index
     line; this turns each line into a palimpsest `media` row (the satellite's typed
@@ -1157,7 +1155,7 @@ def _insert_media_items(conn: sqlite3.Connection) -> None:
 def _insert_communication_items(conn: sqlite3.Connection) -> None:
     """Materialize Matrix/Element message events from the Suite communications source.
 
-    The source of truth is runtime/communications/matrix-events.jsonl. A later
+    The source of truth is data/children/communications/runtime/matrix-events.jsonl. A later
     collector should append Matrix event JSON there; this function only turns those
     source rows into Palimpsest `communication` rows and the communications child
     table. Media attachments are linked to existing `media` rows via connections.
@@ -5828,7 +5826,7 @@ def code_lines_payload() -> dict[str, Any]:
         _add_line_count_aliases(global_totals)
         return {
             "schema_version": "suite-code-lines-v1",
-            "count_rule": "nonblank non-comment lines for active code/UI files; archives, logs, virtualenvs, vendor packages, model caches, sysdocs, and documentation are excluded; runtime/services is included",
+            "count_rule": "nonblank non-comment lines for active code/UI files; archives, logs, virtualenvs, vendor packages, model caches, sysdocs, and documentation are excluded; backend is included",
             "products": products,
             "lanes_by_product": lanes_by_product,
             "global": global_totals,
@@ -10147,7 +10145,7 @@ class SuiteReadApiHandler(BaseHTTPRequestHandler):
         try:
             path = Path(raw_path).expanduser().resolve()
             # Read-only serving roots: meeting library artifacts + the media-table store
-            # (runtime/media) so the media tool can render real thumbnails. No writes.
+            # (data/children/media/runtime) so the media tool can render real thumbnails. No writes.
             allowed_roots = [
                 (MEETING_EXTRACTOR_ROOT / "library").resolve(),
                 MEDIA_ROOT.resolve(),
@@ -11178,7 +11176,7 @@ def main() -> None:
 
 def reload_watch_paths() -> list[Path]:
     return [
-        ROOT / "runtime/services/suite_read_api.py",
+        ROOT / "backend" / "api" / "read_api.py",
         ROOT / "suite-data-gate.json",
         PALIMPSEST_FAST_HTML,
     ]
@@ -11228,7 +11226,7 @@ def run_reload_loop(host: str, port: int) -> None:
     while not stopping:
         if child is None or child.poll() is not None:
             child = subprocess.Popen(
-                [sys.executable, str(ROOT / "runtime/services/suite_read_api.py"), "--host", host, "--port", str(port)],
+                [sys.executable, str(ROOT / "backend" / "api" / "read_api.py"), "--host", host, "--port", str(port)],
                 cwd=str(ROOT),
                 env=os.environ.copy(),
             )

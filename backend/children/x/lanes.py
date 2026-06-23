@@ -14,7 +14,7 @@ SPEC = {
     "row_types": ("source", "sync_run", "post", "comment", "media_ref", "author", "metric"),
     "locks": ("existing X extractor behavior locked", "append/upsert only"),
     "source_lanes": [
-        source_lane("x_scraper", label="X scraper", mechanism="full_tool", provider="twit_db", storage="twit SQLite posts/comments -> x child rows", current_path="runtime/twitter/db/twit.db", target_home="data/children/x"),
+        source_lane("x_scraper", label="X scraper", mechanism="full_tool", provider="twit_db", storage="twit SQLite posts/comments -> x child rows", current_path="data/children/x/runtime/db/twit.db", target_home="data/children/x/runtime"),
     ],
     "consumption_lanes": [
         consumption_lane("palimpsest_timeline", label="Timeline", consumer="palimpsest"),

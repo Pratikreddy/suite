@@ -9,9 +9,9 @@ from pathlib import Path
 import sys
 
 
-SUITE_ROOT = Path(__file__).resolve().parents[2]
-PALIMPSEST_ROOT = Path(__file__).resolve().parents[1]
-for path in (PALIMPSEST_ROOT, SUITE_ROOT / "switchboard", SUITE_ROOT):
+SUITE_ROOT = Path(__file__).resolve().parents[3]
+FATHER_ROOT = SUITE_ROOT / "backend" / "father"
+for path in (FATHER_ROOT, SUITE_ROOT / "switchboard", SUITE_ROOT):
     text = str(path)
     if text not in sys.path:
         sys.path.insert(0, text)

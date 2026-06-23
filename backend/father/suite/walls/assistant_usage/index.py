@@ -22,7 +22,7 @@ from suite.walls.assistant_usage.records import (
 
 SCHEMA_VERSION = "suite-palimpsest-assistant-usage-index-v2"
 API_SCHEMA_VERSION = "suite-palimpsest-ai-period-usage-v2"
-DEFAULT_INDEX_ROOT = Path(__file__).resolve().parents[3] / "private" / "palimpsest-rag" / "index" / "assistant-usage" / "v2"
+DEFAULT_INDEX_ROOT = Path(__file__).resolve().parents[5] / "data" / "father" / "palimpsest" / "private" / "palimpsest-rag" / "index" / "assistant-usage" / "v2"
 
 
 def build_index_payload(

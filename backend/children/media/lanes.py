@@ -14,7 +14,7 @@ SPEC = {
     "row_types": ("media", "derivative", "compression_event", "source_artifact"),
     "locks": ("existing media index locked", "append-only screenshot/media ingest"),
     "source_lanes": [
-        source_lane("media_library", label="Media library", mechanism="full_tool", provider="media_ingest", storage="image/audio artifacts + media-index.jsonl -> media rows", current_path="runtime/media", target_home="data/children/media"),
+        source_lane("media_library", label="Media library", mechanism="full_tool", provider="media_ingest", storage="image/audio artifacts + media-index.jsonl -> media rows", current_path="data/children/media/runtime", target_home="data/children/media/runtime"),
     ],
     "consumption_lanes": [
         consumption_lane("media_browser", label="Media browser", consumer="tools_ui"),

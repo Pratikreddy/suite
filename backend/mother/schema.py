@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import sqlite3
 
-import suite_db
+from backend.api import db as suite_db
 
 
 # ============================ WRITE-POLICY GATE ============================

@@ -3,9 +3,9 @@ from __future__ import annotations
 from pathlib import Path
 
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[4]
 CONTRACT_DIRS = (
-    ROOT / "palimpsest" / "suite" / "core" / "contracts",
+    ROOT / "backend" / "father" / "suite" / "core" / "contracts",
     ROOT / "switchboard" / "suite" / "core" / "contracts",
 )
 

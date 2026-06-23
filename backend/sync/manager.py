@@ -20,14 +20,14 @@ from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping
 
 ROOT = Path(__file__).resolve().parents[2]
-if str(ROOT / "runtime" / "services") not in sys.path:
-    sys.path.insert(0, str(ROOT / "runtime" / "services"))
-if str(ROOT / "palimpsest") not in sys.path:
-    sys.path.insert(0, str(ROOT / "palimpsest"))
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+if str(ROOT / "backend" / "father") not in sys.path:
+    sys.path.insert(0, str(ROOT / "backend" / "father"))
 
-import suite_db
-import suite_read_api as R
-from suite_palimpsest_schema import CHILD_TABLE_ID_COLUMNS, CHILD_TABLE_NAMES
+from backend.api import db as suite_db
+from backend.api import read_api as R
+from backend.mother.schema import CHILD_TABLE_ID_COLUMNS, CHILD_TABLE_NAMES
 
 
 CHILD_TABLES = (
@@ -179,7 +179,7 @@ def utc_now() -> str:
 def db_connect():
     if suite_db.is_postgres():
         return suite_db.connect_postgres()
-    conn = sqlite3.connect(ROOT / "runtime" / "suite-v1.5.sqlite3")
+    conn = sqlite3.connect(ROOT / "runtime" / "db" / "suite-v1.5.sqlite3")
     conn.row_factory = sqlite3.Row
     return conn
 
@@ -1220,7 +1220,7 @@ def aichat_pull_sync(web_export_dir: str, index_root: str) -> dict[str, Any]:
         "--verify",
         "--json",
     ]
-    proc = subprocess.run(cmd, cwd=str(ROOT / "palimpsest"), capture_output=True, text=True)
+    proc = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True)
     try:
         index_payload = json.loads(proc.stdout or "{}")
     except json.JSONDecodeError:

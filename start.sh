@@ -3,15 +3,21 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PYTHON="${PYTHON:-$ROOT/runtime/venv/bin/python}"
-SERVICE_DIR="$ROOT/runtime/services"
+READ_API="$ROOT/backend/api/read_api.py"
+UI_SERVER="$ROOT/backend/api/ui_server.py"
+BOOTSTRAP="$ROOT/backend/api/bootstrap.py"
+PORTCHECKER="$ROOT/backend/api/portchecker.py"
 PID_DIR="${SUITE_PID_DIR:-$ROOT/runtime/pids}"
 LOG_DIR="${SUITE_LOG_DIR:-$ROOT/runtime/logs}"
 # Switchboard is now served by the read-api at /switchboard (plain HTML, no Streamlit).
 MANAGED_SERVICES=(read-api palimpsest-ui matrix-collector metabase portchecker)
 STATUS_SERVICES=(read-api switchboard palimpsest-ui matrix-collector metabase postgres matrix-synapse portchecker)
 MATRIX_COLLECTOR="$ROOT/backend/children/communications/tools.py"
-METABASE_ROOT="$ROOT/runtime/db-observability/metabase"
+MATRIX_COMPOSE_DIR="$ROOT/data/children/communications/matrix"
+MATRIX_COMPOSE="$MATRIX_COMPOSE_DIR/docker-compose.yml"
+METABASE_ROOT="$ROOT/runtime/metabase/metabase"
 METABASE_JAR="$METABASE_ROOT/metabase.jar"
+PORTCHECKER_OUTPUT="$ROOT/runtime/logs/portchecker.jsonl"
 METABASE_PORT="${METABASE_PORT:-3030}"
 POSTGRES_PORT="${SUITE_PG_PORT:-5433}"
 MATRIX_PORT="${SUITE_MATRIX_PORT:-8008}"
@@ -86,7 +92,7 @@ service_url() {
     metabase) printf 'http://%s:%s/api/health\n' "$SERVICE_HOST" "$METABASE_PORT" ;;
     postgres) printf 'postgresql://%s:%s/suite\n' "$SERVICE_HOST" "$POSTGRES_PORT" ;;
     matrix-synapse) printf 'http://%s:%s/health\n' "$MATRIX_HOST" "$MATRIX_PORT" ;;
-    portchecker) printf '%s/runtime/portchecker.jsonl\n' "$ROOT" ;;
+    portchecker) printf '%s\n' "$PORTCHECKER_OUTPUT" ;;
     *) return 1 ;;
   esac
 }
@@ -115,10 +121,10 @@ pid_matches_service() {
   cmd="$(ps -p "$pid" -o command= 2>/dev/null || true)"
   case "$service" in
     read-api)
-      [[ "$cmd" == *"$SERVICE_DIR/suite_read_api.py"* && "$cmd" == *"--port $API_PORT"* ]]
+      [[ "$cmd" == *"$READ_API"* && "$cmd" == *"--port $API_PORT"* ]]
       ;;
     palimpsest-ui)
-      [[ "$cmd" == *"$SERVICE_DIR/suite_palimpsest_fast_server.py"* && "$cmd" == *"--port $PALIMPSEST_PORT"* ]]
+      [[ "$cmd" == *"$UI_SERVER"* && "$cmd" == *"--port $PALIMPSEST_PORT"* ]]
       ;;
     matrix-collector)
       [[ "$cmd" == *"$MATRIX_COLLECTOR"* && "$cmd" == *" watch "* ]]
@@ -127,7 +133,7 @@ pid_matches_service() {
       [[ "$cmd" == *"metabase.jar"* ]]
       ;;
     portchecker)
-      [[ "$cmd" == *"$SERVICE_DIR/suite_portchecker.py"* ]]
+      [[ "$cmd" == *"$PORTCHECKER"* ]]
       ;;
     *)
       return 1
@@ -200,7 +206,7 @@ preflight_start() {
   local service port pid listeners listener tracked
   require_runtimes
   mkdir -p "$PID_DIR" "$LOG_DIR"
-  "$PYTHON" "$SERVICE_DIR/suite_bootstrap.py" ensure >/dev/null
+  "$PYTHON" "$BOOTSTRAP" ensure >/dev/null
   for service in "${MANAGED_SERVICES[@]}"; do
     port="$(service_port "$service")"
     if pid="$(tracked_pid "$service")"; then
@@ -229,10 +235,10 @@ start_service() {
   : > "$log"
   case "$service" in
     read-api)
-      nohup "$PYTHON" "$SERVICE_DIR/suite_read_api.py" --host "$SERVICE_HOST" --port "$API_PORT" >>"$log" 2>&1 &
+      nohup "$PYTHON" "$READ_API" --host "$SERVICE_HOST" --port "$API_PORT" >>"$log" 2>&1 &
       ;;
     palimpsest-ui)
-      nohup "$PYTHON" "$SERVICE_DIR/suite_palimpsest_fast_server.py" --host "$SERVICE_HOST" --port "$PALIMPSEST_PORT" >>"$log" 2>&1 &
+      nohup "$PYTHON" "$UI_SERVER" --host "$SERVICE_HOST" --port "$PALIMPSEST_PORT" >>"$log" 2>&1 &
       ;;
     matrix-collector)
       nohup "$PYTHON" "$MATRIX_COLLECTOR" watch --materialize --transcribe --interval "${MATRIX_COLLECT_INTERVAL:-10}" >>"$log" 2>&1 &
@@ -249,7 +255,7 @@ start_service() {
       (cd "$METABASE_ROOT" && MB_JETTY_PORT="$METABASE_PORT" exec "$JAVA_BIN" --add-modules jdk.zipfs -jar "$METABASE_JAR") >>"$log" 2>&1 &
       ;;
     portchecker)
-      nohup "$PYTHON" "$SERVICE_DIR/suite_portchecker.py" --host "$SERVICE_HOST" --matrix-host "$MATRIX_HOST" --interval 15 --timeout 30 --output "$ROOT/runtime/portchecker.jsonl" >>"$log" 2>&1 &
+      nohup "$PYTHON" "$PORTCHECKER" --host "$SERVICE_HOST" --matrix-host "$MATRIX_HOST" --interval 15 --timeout 30 --output "$PORTCHECKER_OUTPUT" >>"$log" 2>&1 &
       ;;
     *)
       return 1
@@ -301,8 +307,24 @@ start_tailscale_serve() {
   tailscale serve --bg --tcp="$PALIMPSEST_PORT" "127.0.0.1:$PALIMPSEST_PORT" >/dev/null
 }
 
+start_matrix_stack() {
+  [[ -f "$MATRIX_COMPOSE" ]] || return 0
+  command -v docker >/dev/null 2>&1 || {
+    printf 'Docker not found; Matrix/Synapse stack not started.\n' >&2
+    return 0
+  }
+  (cd "$MATRIX_COMPOSE_DIR" && docker compose up -d)
+}
+
+stop_matrix_stack() {
+  [[ -f "$MATRIX_COMPOSE" ]] || return 0
+  command -v docker >/dev/null 2>&1 || return 0
+  (cd "$MATRIX_COMPOSE_DIR" && docker compose down)
+}
+
 cmd_start() {
   preflight_start
+  start_matrix_stack
   start_service read-api
   start_service palimpsest-ui
   start_service matrix-collector
@@ -363,6 +385,7 @@ cmd_stop() {
   stop_service matrix-collector
   stop_service metabase
   stop_service portchecker
+  stop_matrix_stack
 }
 
 cmd_reload() {
@@ -434,13 +457,14 @@ foreground() {
     done
   }
   trap cleanup EXIT INT TERM
-  "$PYTHON" "$SERVICE_DIR/suite_read_api.py" --host "$SERVICE_HOST" --port "$API_PORT" &
+  start_matrix_stack
+  "$PYTHON" "$READ_API" --host "$SERVICE_HOST" --port "$API_PORT" &
   pids+=("$!")
-  "$PYTHON" "$SERVICE_DIR/suite_palimpsest_fast_server.py" --host "$SERVICE_HOST" --port "$PALIMPSEST_PORT" &
+  "$PYTHON" "$UI_SERVER" --host "$SERVICE_HOST" --port "$PALIMPSEST_PORT" &
   pids+=("$!")
   "$PYTHON" "$MATRIX_COLLECTOR" watch --materialize --transcribe --interval "${MATRIX_COLLECT_INTERVAL:-10}" &
   pids+=("$!")
-  "$PYTHON" "$SERVICE_DIR/suite_portchecker.py" --host "$SERVICE_HOST" --matrix-host "$MATRIX_HOST" --interval 15 --timeout 30 --output "$ROOT/runtime/portchecker.jsonl" &
+  "$PYTHON" "$PORTCHECKER" --host "$SERVICE_HOST" --matrix-host "$MATRIX_HOST" --interval 15 --timeout 30 --output "$PORTCHECKER_OUTPUT" &
   pids+=("$!")
   printf 'Suite v%s foreground services requested:\n' "$SUITE_VERSION"
   printf '  read-api:       %s\n' "$(service_url read-api)"

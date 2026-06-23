@@ -14,7 +14,7 @@ from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parents[2]
 GATE_PATH = ROOT / "suite-data-gate.json"
-DEFAULT_OUTPUT = ROOT / "runtime" / "portchecker.jsonl"
+DEFAULT_OUTPUT = ROOT / "runtime" / "logs" / "portchecker.jsonl"
 
 
 def gate_ports() -> dict[str, int]:

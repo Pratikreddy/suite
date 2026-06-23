@@ -2,8 +2,8 @@
 """Media ingest — compress one image into a single media store + append a source index.
 
 The palimpsest spine is materialization-only (gate). This tool only writes a SOURCE:
-it compresses the image into runtime/media/ and appends an entry to
-runtime/media/media-index.jsonl. The read API materializes that index into the
+it compresses the image into data/children/media/runtime/ and appends an entry to
+data/children/media/runtime/media-index.jsonl. The read API materializes that index into the
 palimpsest spine and the `media` satellite. Distinct from meetings — media is the
 general compressed-image store (screenshots, photos, etc.).
 
@@ -19,8 +19,8 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-MEDIA_ROOT = ROOT / "runtime" / "media"
+ROOT = Path(__file__).resolve().parents[3]
+MEDIA_ROOT = ROOT / "data" / "children" / "media" / "runtime"
 MEDIA_INDEX = MEDIA_ROOT / "media-index.jsonl"
 
 

@@ -13,11 +13,11 @@ import json
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-if str(ROOT / "runtime" / "services") not in sys.path:
-    sys.path.insert(0, str(ROOT / "runtime" / "services"))
+ROOT = Path(__file__).resolve().parents[3]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
-import suite_data_sync
+from backend.sync import manager as suite_data_sync
 
 
 def sync(insert_only_missing: bool = True) -> dict:

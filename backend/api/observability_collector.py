@@ -15,7 +15,7 @@ from typing import Any
 from urllib.parse import urlparse
 
 try:
-    from suite_palimpsest_schema import CHILD_TABLE_NAMES
+    from backend.mother.schema import CHILD_TABLE_NAMES
 except Exception:
     CHILD_TABLE_NAMES = ("aichats", "communications", "x", "maps", "charts", "switchboard", "agentops", "articles", "meetings", "youtube", "media", "notes")
 
@@ -91,7 +91,7 @@ def route_latency(source_root: Path) -> dict[str, Any]:
 
 
 def db_config(source_root: Path) -> dict[str, Any]:
-    return load_json(source_root / "runtime" / "suite-db.json", {"engine": "sqlite", "sqlite_path": "runtime/suite-v1.5.sqlite3"})
+    return load_json(source_root / "runtime" / "suite-db.json", {"engine": "sqlite", "sqlite_path": "runtime/db/suite-v1.5.sqlite3"})
 
 
 def psql_rows(pg: dict[str, Any], sql: str, columns: list[str]) -> tuple[list[dict[str, Any]], str]:
@@ -130,7 +130,7 @@ def pg_snap(source_root: Path) -> tuple[dict[str, Any], list[dict[str, Any]], li
 
 def sqlite_tables(source_root: Path) -> list[dict[str, Any]]:
     cfg = db_config(source_root)
-    db_path = source_root / str(cfg.get("sqlite_path") or "runtime/suite-v1.5.sqlite3")
+    db_path = source_root / str(cfg.get("sqlite_path") or "runtime/db/suite-v1.5.sqlite3")
     if not db_path.exists():
         return [{"table": "_sqlite", "error": f"missing {rel(db_path, source_root)}", "rows": 0, "bytes": 0}]
     with sqlite3.connect(f"file:{db_path}?mode=ro", uri=True) as conn:
@@ -160,7 +160,7 @@ def orphan_counts(source_root: Path, tables: list[str]) -> list[dict[str, Any]]:
                 data, error = psql_rows(pg, f'SELECT COUNT(*) FROM "{table}" c LEFT JOIN palimpsest p ON p.palimpsest_id=c.palimpsest_id WHERE p.palimpsest_id IS NULL', ["orphans"])
                 rows.append({"table": table, "orphan_count": int(data[0]["orphans"] or 0) if data else None, "error": error})
         return rows
-    db_path = source_root / str(cfg.get("sqlite_path") or "runtime/suite-v1.5.sqlite3")
+    db_path = source_root / str(cfg.get("sqlite_path") or "runtime/db/suite-v1.5.sqlite3")
     if not db_path.exists():
         return []
     with sqlite3.connect(f"file:{db_path}?mode=ro", uri=True) as conn:

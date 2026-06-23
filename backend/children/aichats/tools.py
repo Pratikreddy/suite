@@ -13,7 +13,7 @@ if str(ROOT) not in sys.path:
 
 from backend.children.shared import tool
 
-LEGACY_ASSISTANT_USAGE_INDEX = ROOT / "palimpsest" / "tools" / "assistant_usage_index.py"
+ASSISTANT_USAGE_INDEX = ROOT / "backend" / "children" / "aichats" / "assistant_usage_index.py"
 
 TOOLS = [
     tool(
@@ -40,8 +40,8 @@ TOOLS = [
 
 
 def main() -> int:
-    sys.argv = [str(LEGACY_ASSISTANT_USAGE_INDEX), *sys.argv[1:]]
-    runpy.run_path(str(LEGACY_ASSISTANT_USAGE_INDEX), run_name="__main__")
+    sys.argv = [str(ASSISTANT_USAGE_INDEX), *sys.argv[1:]]
+    runpy.run_path(str(ASSISTANT_USAGE_INDEX), run_name="__main__")
     return 0
 
 

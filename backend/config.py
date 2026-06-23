@@ -23,7 +23,7 @@ PORTS = {
 def runtime_db_config() -> dict[str, Any]:
     path = RUNTIME / "suite-db.json"
     if not path.exists():
-        return {"engine": "sqlite", "path": "runtime/suite-v1.5.sqlite3"}
+        return {"engine": "sqlite", "path": "runtime/db/suite-v1.5.sqlite3"}
     return json.loads(path.read_text(encoding="utf-8"))
 
 

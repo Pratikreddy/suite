@@ -13,7 +13,7 @@ if str(ROOT) not in sys.path:
 
 from backend.children.shared import tool
 
-LEGACY_MEETING_BRIC = ROOT / "palimpsest" / "meeting-extractor" / "scripts" / "meeting_bric.py"
+MEETING_BRIC = ROOT / "backend" / "children" / "meetings" / "meeting_bric.py"
 
 TOOLS = [
     tool(
@@ -40,8 +40,8 @@ TOOLS = [
 
 
 def main() -> int:
-    sys.argv = [str(LEGACY_MEETING_BRIC), *sys.argv[1:]]
-    runpy.run_path(str(LEGACY_MEETING_BRIC), run_name="__main__")
+    sys.argv = [str(MEETING_BRIC), *sys.argv[1:]]
+    runpy.run_path(str(MEETING_BRIC), run_name="__main__")
     return 0
 
 

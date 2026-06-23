@@ -15,9 +15,10 @@ services:
       - "8790:8790"
       - "8788:8788"
     volumes:
+      - ./backend:/app/backend
+      - ./frontend:/app/frontend
+      - ./data:/app/data
       - ./runtime:/app/runtime
-      - ./palimpsest:/app/palimpsest:ro
-      - ./switchboard:/app/switchboard:ro
       - ./documentation:/app/documentation:ro
       - ./agent-ops:/app/agent-ops
     extra_hosts:

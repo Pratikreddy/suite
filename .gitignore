@@ -11,12 +11,10 @@ build/
 archive/
 logs/
 runtime/*
-!runtime/services/
-!runtime/services/*.py
 # Engine switch + its template must be tracked/reviewable (no secrets: local trust auth).
 !runtime/suite-db.json
 !runtime/suite-db.example.json
-palimpsest/private/
+data/**
 **/.local-runtime/
 **/.ssh/
 *.mp4
@@ -40,7 +38,5 @@ agent-ops/football extraction/
 *.cert
 # Large local-only artifacts (kept on disk, never tracked)
 .restore-run-*/
-palimpsest/meeting-extractor/models/
-palimpsest/meeting-extractor/urgent_transcripts/
 agent-ops/plugins/
 worktrees/

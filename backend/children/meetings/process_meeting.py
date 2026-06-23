@@ -1275,7 +1275,7 @@ def diarize_existing_meeting(
         result = {
             "available": False,
             "reason": f"missing tinydiarize model: {model}",
-            "model_hint": "download ggml-small.en-tdrz.bin into palimpsest/meeting-extractor/models/",
+            "model_hint": "download ggml-small.en-tdrz.bin into data/children/meetings/models/",
         }
         mark_stage(manifest, "speaker_diarization", "blocked", result, manifest_path)
         write_status_markdown(meeting_dir, manifest)

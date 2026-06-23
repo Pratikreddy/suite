@@ -28663,3 +28663,22 @@ Locked items preserved: `palimpsest` father table, `suite_data_registry` mother 
 Final live proof: stack restart green; read API `8790`, UI `8788`, Metabase `3030`, Postgres `5433`, Matrix/Synapse `8008`, matrix collector daemon, and portchecker alive. `/api/tools` returned 12 children and 14 registered tools/adapters. `/api/registry?table=aichats` returned 4 source lanes and 2 tools. AI thread reader returned a readable thread with `has_text=true` and 230 messages. Media proof screenshots were materialized as 3 `media` rows tagged `suite-cleanup` and `proof`.
 
 Final data proof: `palimpsest=9556`, `aichats=322232`, `x=1388`, `meetings=14`, `communications=5`, `media=39`, `agentops=141`, `switchboard=102`, `maps=169`, `charts=147`, `articles=44`, `youtube=8`, `notes=0`; every child proof check stayed clean with duplicate IDs `0`, missing required `0`, orphans `0`.
+
+## 2026-06-23 - Suite Full Reformat Move Closeout
+
+Timestamp: 2026-06-23T15:34:18+05:30
+Owner: Codex manager
+Repo: `/Users/p/Desktop/suite`
+Branch: `main`
+
+Moved the remaining Suite code and local storage into the new one-project format. Active code is now under `backend/`; the single UI is under `frontend/`; local child/father payloads are under `data/`; generic runtime stays under `runtime/`; Agent Ops remains the record trail. The old top-level `palimpsest/`, `switchboard/`, root `logs/`, and `runtime/services/` code folders are gone from the live tree.
+
+One Suite venv remains: `runtime/venv`. The fallen football project, including its separate `.venv`, was moved out of Suite to `/Users/p/Desktop/suite-backups/fallen-projects-20260623/football-extraction`.
+
+`./start.sh restart` now owns the stack from the new paths: read API `backend/api/read_api.py`, UI server `backend/api/ui_server.py`, Matrix collector `backend/children/communications/tools.py`, Matrix compose `data/children/communications/matrix/docker-compose.yml`, Metabase under `runtime/metabase`, and portchecker `backend/api/portchecker.py`.
+
+Verification passed: backend py_compile, `bash -n start.sh`, engine parity `37 passed`, full restart green, `/api/tools` returned 12 children and 14 tools, moved registry paths render from `data/children/...`, AI chat thread reader still returns readable content, and all child-table proof checks stayed at duplicate `0`, missing `0`, orphan `0`.
+
+Final post-move counts: `palimpsest=9556`, `aichats=322232`, `x=1388`, `meetings=14`, `communications=5`, `media=41`, `agentops=141`, `switchboard=102`, `maps=169`, `charts=147`, `articles=44`, `youtube=8`, `notes=0`.
+
+Proof screenshots were captured under `data/children/media/evidence/suite-reformat-20260623/` and materialized into the `media` table with `suite-reformat`/`proof` tags.
