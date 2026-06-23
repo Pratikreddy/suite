@@ -28441,3 +28441,26 @@ Purpose: Record the current instruction that insult/frustration detection should
 | Lane rule | Must be isolated from raw sync and from UI reads; slow web-chat lanes cannot block local AI Chat or Palimpsest loading. |
 
 Exploratory count summary: `3297` Suite-relevant user messages scanned; `1339` messages had exact/fuzzy insult-pattern hits; `mother_mom_family` had `129` occurrences across `86` messages. Fuzzy typo count is high-noise and must not be treated as a final metric.
+
+## 2026-06-23 - Universal Sync Manager Closeout And Operator Feedback
+
+Timestamp: 2026-06-23T12:58:01+05:30
+Purpose: Record the completed universal explicit sync manager closeout, live 8790 reload, and the Suite operational friction found while trying to keep Agent Ops, Switchboard, changelog, and Postgres aligned.
+
+| Area | Recorded outcome |
+| --- | --- |
+| Universal sync manager | Commit `287b539f73124ecd0cafe8ea5555340947f46923` added one explicit backend manager at `runtime/services/suite_data_sync.py` for all 12 child tables. |
+| Read API | Live port `8790` was restarted with current code; AI-chat activity, token stats, AI usage, and activity index now return DB-backed June 21/22 rows with `fallback_used=false`. |
+| Meeting direct script | `sync_meetings_direct.py` is now a compatibility shim delegating to the manager instead of writing its own Palimpsest-only IDs. |
+| DB proof | Second `sync --all` inserted zero rows; duplicate IDs, missing required fields, and orphan child rows were zero for all 12 children. |
+| Switchboard | `switchboard/switchboard/local/tasks-completed.md` now records the closeout and follow-up tasks. |
+| Changelog | `documentation/2026-06-16-suite-cleanup-and-polling-changelog.md` now records the manager closeout and operational feedback. |
+
+| Broken edge | Why it matters | Follow-up |
+| --- | --- | --- |
+| Canonical Agent Ops writer is not full schema intake | It allowlists target files and rejects secret-looking values, but does not enforce required record fields by kind. | Add schema-gated Agent Ops intake records before treating it as the full manager source of truth. |
+| Agent Ops/Switchboard file writes do not auto-project into DB | Canonical file edits and task markdown edits are durable, but Postgres stays stale until explicit sync. | Add a clear explicit sync/action after manager closeout writes, or build a safe action wrapper. |
+| Switchboard task closeout is still markdown-first | Agents can append tasks, but there is no Suite-local structured append/verify command exposed here. | Add `switchboard task append`/`verify` style command for Suite-local ledgers. |
+| Live read-api process ownership was brittle | `start.sh status` did not own the old 8790 process until it was restarted with the expected absolute command and PID file. | Harden `start.sh` to repair or clearly report untracked listeners. |
+| Health mixes stale gate with fresh DB | `/api/health` reports stale when `suite-data-gate.json` is old even though Postgres is fresh. | Split gate-file freshness from DB/data freshness in the health payload. |
+| Notes adapter blocked | Notes has no real OCR/source rows, so it should not be reported as synced. | Locate or approve the notes OCR/source lane before enabling active sync. |

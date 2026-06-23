@@ -24,7 +24,7 @@
     .app{min-height:100%;display:grid;grid-template-columns:300px minmax(0,1fr)}
     .app.nav-collapsed{grid-template-columns:56px minmax(0,1fr)}
     aside{min-height:100vh;border-right:1px solid var(--line);background:#080d0a;display:flex;flex-direction:column}
-    .nav-collapsed aside{overflow:hidden}.nav-collapsed .side-search,.nav-collapsed .side-section,.nav-collapsed .nav-label{display:none}.nav-collapsed h1{font-size:0}.nav-collapsed h1:before{content:"📜";font-size:20px}.nav-collapsed .nav{padding:8px}.nav-collapsed .nav button{justify-content:center;padding:0}.nav-collapsed .brand{justify-content:center}
+    .nav-collapsed aside{overflow:hidden}.nav-collapsed .side-search,.nav-collapsed .side-section,.nav-collapsed .nav-label{display:none}.nav-collapsed h1{display:none}.nav-collapsed .nav{padding:8px}.nav-collapsed .nav button{justify-content:center;padding:0}.nav-collapsed .brand{justify-content:center}
     .side-head{padding:0 14px;border-bottom:1px solid var(--line);display:flex;align-items:center;min-height:60px}
     .brand{display:flex;align-items:center;gap:10px;width:100%}
     h1{font-size:20px;margin:0;white-space:nowrap}.side-search{padding:10px 14px}.side-search input{width:100%}.side-toggle{width:34px;padding:0;flex:none}
@@ -53,8 +53,11 @@
     .row.active{border-color:rgba(34,197,94,.7);background:rgba(34,197,94,.08)}
     .row-title{font-weight:720;overflow-wrap:anywhere}.row-meta{font-size:12px;color:var(--muted);display:flex;gap:8px;flex-wrap:wrap}
     .split{display:grid;grid-template-columns:280px minmax(0,1fr);gap:14px;align-items:start}.split [data-tool]{height:42px}.split>.list{align-self:start;position:sticky;top:0}
-    .tools-toggle{width:34px;padding:0;justify-self:start}.split.tools-collapsed{grid-template-columns:52px minmax(0,1fr)}.split.tools-collapsed>.list{padding:8px}.split.tools-collapsed .tool-label{display:none}.split.tools-collapsed [data-tool]{padding:0;justify-content:center}
+    .tools-toggle{width:34px;padding:0;justify-self:start}.split.tools-collapsed{grid-template-columns:52px minmax(0,1fr)}.split.tools-collapsed>.list{padding:8px}.split.tools-collapsed .tool-label{display:none}.split.tools-collapsed [data-tool],.split.tools-collapsed [data-suite]{padding:0;justify-content:center}
     .brk{display:grid;gap:9px}.brkrow{display:grid;grid-template-columns:170px minmax(0,1fr) 168px;gap:12px;align-items:center}.brkrow .lab{overflow:hidden}.brkrow .lab b{font-weight:720;display:block;overflow-wrap:anywhere}.prov{font:11px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--muted)}.track{position:relative;height:20px;background:#0d130f;border:1px solid var(--line);border-radius:5px;overflow:hidden}.track .fill{position:absolute;left:0;top:0;bottom:0;background:rgba(34,197,94,.28)}.brkrow .stat{text-align:right;font-variant-numeric:tabular-nums}.brkrow .stat b{font-weight:720}.delta{color:#4ade80;font-weight:800}.brkrow .web-path{margin-top:6px;width:100%;height:28px;font-size:12px;padding:0 8px}.brkrow .lab b[title]{cursor:help;border-bottom:1px dotted var(--line)}
+    .collsec .card-head{cursor:pointer;user-select:none}.collsec .caret{display:inline-block;transition:transform .15s;color:var(--muted);font-size:11px}.collsec.collapsed .caret{transform:rotate(-90deg)}.collsec.collapsed .secbody{display:none}.collsec .brkrow{grid-template-columns:130px minmax(0,1fr) 116px;gap:8px}
+    .mrow-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .srctag{float:right;font:11px/1.7 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--muted);font-weight:400}.srctag.ext{color:var(--yellow)}
     .scroll{max-height:62vh;overflow:auto}.reader{white-space:pre-wrap;font:12px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
     .spk{display:block;padding:2px 0}.spk b{font-weight:700}.spk1 b{color:#60a5fa}.spk2 b{color:#34d399}.spk3 b{color:#fbbf24}
     video{width:100%;aspect-ratio:16/10;background:#020403;display:block}audio{width:100%}
@@ -86,6 +89,7 @@
     <div class="nav">
       <button data-page="today" class="active">🕰️ <span class="nav-label">On This Day</span></button>
       <button data-page="tools">🧰 <span class="nav-label">Tools</span></button>
+      <button data-page="suite">🗂️ <span class="nav-label">Suite</span></button>
       <button data-page="sources">📚 <span class="nav-label">Sources</span></button>
       <button data-page="newspaper">🗞️ <span class="nav-label">Newspaper</span></button>
     </div>
@@ -108,13 +112,14 @@
 
 <script>
 const API = location.port === "8790" ? location.origin : `${location.protocol}//${location.hostname}:8790`;
-const st = {page:"today", todayView:"wiki", grain:"Day", focusDate:"", tool:"aichat", toolsCollapsed:false, drill:null, activities:[], activitiesLoaded:false, streams:[], refs:[], sourceInventory:[], actions:[], health:null, selectedMeeting:"", detail:null, reader:"transcript", newspaper:null, article:null};
+const st = {page:"today", todayView:"wiki", grain:"Day", focusDate:"", tool:"aichat", toolsCollapsed:false, aiSrcCollapsed:false, aiModelCollapsed:false, drill:null, activities:[], activitiesLoaded:false, streams:[], refs:[], sourceInventory:[], actions:[], health:null, selectedMeeting:"", detail:null, reader:"transcript", newspaper:null, article:null};
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
 const bytes = n => {n=Number(n||0); if(!n)return "-"; const u=["B","KB","MB","GB"]; let i=0; while(n>=1024&&i<u.length-1){n/=1024;i++} return `${n>=10?n.toFixed(0):n.toFixed(1)} ${u[i]}`};
 const dur = s => {s=Math.round(Number(s||0)); if(!s)return "-"; const h=Math.floor(s/3600), m=Math.floor((s%3600)/60), x=s%60; return h?`${h}:${String(m).padStart(2,"0")}:${String(x).padStart(2,"0")}`:`${m}:${String(x).padStart(2,"0")}`};
 const media = p => `${API}/api/palimpsest/media?path=${encodeURIComponent(p)}`;
 const ddmmyy = v => {const t=String(v||"").slice(0,10); const m=t.match(/^(\d{4})-(\d{2})-(\d{2})$/); return m?`${m[3]}-${m[2]}-${m[1].slice(2)}`:t;};
+const mtime = t => {const m=String(t||"").match(/at\s+(\d{1,2})\s+(\d{2})\s+\d{2}\s+([ap]m)/i); return m?`${m[1]}:${m[2]} ${m[3].toLowerCase()}`:"";};
 async function json(path, opts){const r=await fetch(`${API}${path}`, opts); if(!r.ok) throw new Error(`${r.status} ${r.statusText}`); return r.json()}
 async function post(path, payload){return json(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload||{})})}
 async function openTarget(path){ if(path) await post("/api/palimpsest/actions/open-target",{target:path}); }
@@ -203,6 +208,7 @@ function render(){
   if(st.page==="today") return renderToday();
   if(st.page==="tools") return renderTools();
   if(st.page==="newspaper") return renderNewspaper();
+  if(st.page==="suite") return renderSuite();
   return renderSources();
 }
 
@@ -220,7 +226,7 @@ function streamMetrics(){
 }
 
 function renderToday(){
-  setTitle("", "");
+  setTitle("", "palimpsest timeline");
   const rows = filtered(st.activities,["title","detail","status","date","stream","source_type","record_kind","role","model"]);
   setContent(`
     <div class="card">
@@ -451,7 +457,7 @@ function metricGrid(metrics){return `<div class="grid4">${(metrics||[]).map(m=>`
 const kmTok=n=>{n=Number(n||0);return n>=1e9?(n/1e9).toFixed(2)+"B":n>=1e6?(n/1e6).toFixed(2)+"M":n>=1e3?(n/1e3).toFixed(1)+"K":n.toLocaleString()};
 function aiChatShell(){
   return `<div class="card card-pad">
-    <h2>💬 AI chats</h2>
+    <h2>💬 AI chats<span class="srctag">aichats ← palimpsest</span></h2>
     <p class="muted">ChatGPT · Claude · Codex lanes. Raw messages stay private — counts, tokens and models only.</p>
     <div id="aichatBreakdown"><div class="empty" style="min-height:130px">Loading live breakdown…</div></div>
     <div class="seg" style="margin-top:16px"><button id="localPull" class="primary">Local pull</button><button disabled>.47 pull 🔒</button></div>
@@ -488,10 +494,16 @@ function aiChatBreakdown(b){
     </div>`;
   }).join("");
   return `<div class="grid4" style="grid-template-columns:repeat(5,minmax(0,1fr))">${head.map(x=>`<div class="metric"><b>${x[1]}</b><span>${x[0]}</span></div>`).join("")}</div>
-    <div class="card-head" style="margin:18px -14px 10px"><strong>Per source</strong><span class="prov">${tbl} ← ${parent}</span></div>
-    <div class="brk">${srcRows||`<div class="muted">No sources.</div>`}</div>
-    <div class="card-head" style="margin:18px -14px 10px"><strong>Per model</strong><span class="prov">${tbl} · row_type=model_usage</span></div>
-    <div class="brk">${modelRows||`<div class="muted">No model token data.</div>`}</div>`;
+    <div class="grid2" style="margin-top:16px;align-items:start">
+      <section class="collsec card${st.aiSrcCollapsed?" collapsed":""}">
+        <div class="card-head" data-collapse="src"><strong><span class="caret">▾</span> Per source</strong><span class="prov">${tbl} ← ${parent}</span></div>
+        <div class="secbody card-pad"><div class="brk">${srcRows||`<div class="muted">No sources.</div>`}</div></div>
+      </section>
+      <section class="collsec card${st.aiModelCollapsed?" collapsed":""}">
+        <div class="card-head" data-collapse="model"><strong><span class="caret">▾</span> Per model</strong><span class="prov">${tbl} · model_usage</span></div>
+        <div class="secbody card-pad"><div class="brk">${modelRows||`<div class="muted">No model token data.</div>`}</div></div>
+      </section>
+    </div>`;
 }
 async function renderToolAi(){
   $("toolBody").innerHTML=aiChatShell();
@@ -501,7 +513,15 @@ async function renderToolAi(){
     post("/api/palimpsest/actions/aichat/local-pull", path?{path}:{}).then(loadActions).then(renderToolAi);
   };
   const p=await toolPayload("aichat");
-  const el=$("aichatBreakdown"); if(el) el.innerHTML=aiChatBreakdown(p.breakdown||{});
+  const el=$("aichatBreakdown");
+  if(el){
+    el.innerHTML=aiChatBreakdown(p.breakdown||{});
+    el.querySelectorAll("[data-collapse]").forEach(h=>h.onclick=()=>{
+      const sec=h.closest(".collsec"); sec.classList.toggle("collapsed");
+      const on=sec.classList.contains("collapsed");
+      if(h.dataset.collapse==="src") st.aiSrcCollapsed=on; else st.aiModelCollapsed=on;
+    });
+  }
 }
 function xPostsViewer(b, drilled){
   let title, posts;
@@ -520,7 +540,7 @@ async function renderToolX(){
   const p=await toolPayload("x"), b=p.breakdown||{};
   const drilled=!!(st.drill && st.drill.stream==="x");
   const total=Number(b.total||0), lpNew=Number(b.last_pull_new||0);
-  $("toolBody").innerHTML=`<div class="card card-pad"><h2>𝕏 X Scraper</h2><p class="muted">One local X/Twit collector: fresh posts, comments, Palimpsest export, and dated events.</p>
+  $("toolBody").innerHTML=`<div class="card card-pad"><h2>𝕏 X Scraper<span class="srctag">palimpsest · kind=tweet</span></h2><p class="muted">One local X/Twit collector: fresh posts, comments, Palimpsest export, and dated events.</p>
     <div class="grid4" style="grid-template-columns:repeat(3,minmax(0,1fr))">
       <div class="metric"><b>${total.toLocaleString()}</b><span>Total posts · palimpsest</span></div>
       <div class="metric"><b>${lpNew?`+${lpNew.toLocaleString()} <span class="delta">new</span>`:"0 new"}</b><span>Last pull${b.last_pull_date?" · "+esc(humanDate(b.last_pull_date)):""}</span></div>
@@ -531,10 +551,15 @@ async function renderToolX(){
   const tog=$("xPostsToggle"); if(tog) tog.onclick=()=>{st.xPostsCollapsed=!st.xPostsCollapsed; const bd=$("xPostsBody"); if(bd)bd.style.display=st.xPostsCollapsed?"none":""; tog.title=st.xPostsCollapsed?"Expand":"Collapse"};
   document.querySelectorAll("[data-xopen]").forEach(c=>c.onclick=()=>openTarget(c.dataset.xopen));
 }
-async function renderToolSwitchboard(){const p=await toolPayload("switchboard"); $("toolBody").innerHTML=`<div class="card card-pad"><h2>🔀 Switchboard Sync</h2><p class="muted">Companies, projects and finished tasks become timeline material.</p>${metricGrid(p.metrics)}<button disabled>Sync Switchboard</button></div>`}
+function renderToolSwitchboard(){
+  // Import the ORIGINAL Switchboard page (served at :8790/switchboard) into the singular UI
+  // exactly as-is — nothing about switchboard changed. The full single-file merge + retiring
+  // the standalone route is a backend-coordinated follow-up (agent-ops/plans/2026-06-22-plan-A).
+  $("toolBody").innerHTML=`<div class="card card-pad" style="padding:10px 14px"><strong>🔀 Switchboard</strong><span class="srctag ext">switchboard_task_ledger · not palimpsest</span></div><div class="card" style="overflow:hidden;padding:0;margin-top:10px"><iframe src="${API}/switchboard" title="Switchboard" style="width:100%;height:76vh;border:0;display:block"></iframe></div>`;
+}
 function renderToolMedia(){
   const items=st.activities.filter(a=>a.stream==="media"||a.record_kind==="media");
-  $("toolBody").innerHTML=`<div class="card card-pad"><h2>🖼️ Media</h2>
+  $("toolBody").innerHTML=`<div class="card card-pad"><h2>🖼️ Media<span class="srctag">media ← palimpsest</span></h2>
     <p class="muted">Compress any image / screenshot into the single media store. The compressed copy and its metadata land in the <code>media</code> table — separate from meetings.</p>
     <div class="seg" style="margin-top:10px"><input id="mediaPath" placeholder="/Users/p/Desktop/Screenshot ....png" style="min-width:340px;flex:1"><button id="mediaIngest" class="primary">Compress &amp; store</button></div>
     <div id="mediaResult" class="muted" style="margin-top:12px"></div></div>${actionHistory("media")}`;
@@ -549,13 +574,13 @@ function renderToolMedia(){
 }
 async function renderToolNotes(){
   const p=await toolPayload("notes");
-  $("toolBody").innerHTML=`<div class="card card-pad"><h2>🖊️ Notes</h2>
+  $("toolBody").innerHTML=`<div class="card card-pad"><h2>🖊️ Notes<span class="srctag">notes ← palimpsest</span></h2>
     <p class="muted">Scanned handwritten notes become searchable text in the live notes table. Extraction is <b>local only</b> — nothing leaves this Mac.</p>
     ${metricGrid(p.metrics)}
     <p class="muted" style="margin-top:12px">Preview files are not counted as ingested notes. A note appears here only after a row exists in the <code>notes</code> table and its father row exists in <code>palimpsest</code>.</p>
   </div>`;
 }
-function renderToolAgentOps(){$("toolBody").innerHTML=`<div class="card card-pad"><h2>🛠️ Agent Ops Sync <span class="pill yellow">not built</span></h2><p class="muted">Agent Ops is a reserved tool slot. This mirrors the Streamlit placeholder.</p><button disabled>Sync Agent Ops</button></div>`}
+function renderToolAgentOps(){$("toolBody").innerHTML=`<div class="card card-pad"><h2>🛠️ Agent Ops Sync <span class="pill yellow">not built</span><span class="srctag">agentops ← palimpsest</span></h2><p class="muted">Agent Ops is a reserved tool slot. This mirrors the Streamlit placeholder.</p><button disabled>Sync Agent Ops</button></div>`}
 async function renderToolMeeting(){
   const mp=await toolPayload("meeting");
   const meetingSrc=(mp.meetings&&mp.meetings.length)?mp.meetings:st.activities.filter(a=>a.stream==="meeting");
@@ -569,7 +594,7 @@ async function renderToolMeeting(){
   const meetings=all.filter(a=>!isRaw(a.title)).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
   const orphanRaw=all.filter(a=>isRaw(a.title) && !meetings.some(m=>dk(m.title)===dk(a.title))).length;
   const badge=m=>{const s=rawByKey[dk(m.title)]; if(!s)return ""; const col=s==="raw deleted"?"#22c55e":"#eab308"; return `<span style="display:inline-block;border:1px solid ${col}66;color:${col};border-radius:999px;padding:1px 7px;font-size:11px;vertical-align:middle">${s}</span>`;};
-  $("toolBody").innerHTML=`<div class="layout meeting${st.mlistCollapsed?" mlist-collapsed":""}"><div class="card"><div class="card-head"><strong>🎬 Meeting Extractor</strong><span>${meetings.length} meetings</span><button id="mlistToggle" class="mlist-toggle" title="${st.mlistCollapsed?"Expand list":"Collapse list"}">☰</button></div><div class="card-pad"><p class="muted">Screen-recorded meetings, turned into audio, transcript and screenshots.</p>${drillNotice("meeting")}<div class="grid2"><div class="metric"><b>${meetings.length}</b><span>Extracted meetings</span></div><div class="metric"><b>Desktop</b><span>Scan newest screen recording</span></div></div><div style="margin-top:12px" class="seg"><button id="scanDesktop" class="primary">Scan Desktop</button><input id="meetingPath" placeholder="/Users/p/Desktop/recording.mov" style="min-width:280px;flex:1"><button id="startMeeting">Start from path</button></div><div class="list scroll" style="margin-top:12px">${meetings.map(m=>`<button class="row ${m.source_record_id===st.selectedMeeting?"active":""}" data-mid="${esc(m.source_record_id)}"><div class="row-title"><b style="color:var(--blue)">${esc(ddmmyy(m.date))}</b> · ${esc(m.title)} ${badge(m)}</div><div class="row-meta">${esc(m.detail)}</div></button>`).join("")}</div>${orphanRaw?`<div class="muted" style="margin-top:8px;font-size:12px">+ ${orphanRaw} raw-ledger entr${orphanRaw===1?"y":"ies"} with no matching meeting</div>`:""}</div></div><div id="meetingDetail">${meetingEmpty()}</div></div>${actionHistory("meeting")}`;
+  $("toolBody").innerHTML=`<div class="layout meeting${st.mlistCollapsed?" mlist-collapsed":""}"><div class="card"><div class="card-head"><strong>🎬 Meeting Extractor</strong><span>${meetings.length} meetings · palimpsest</span><button id="mlistToggle" class="mlist-toggle" title="${st.mlistCollapsed?"Expand list":"Collapse list"}">☰</button></div><div class="card-pad"><p class="muted">Screen-recorded meetings, turned into audio, transcript and screenshots.</p>${drillNotice("meeting")}<div class="grid2"><div class="metric"><b>${meetings.length}</b><span>Extracted meetings</span></div><div class="metric"><b>Desktop</b><span>Scan newest screen recording</span></div></div><div style="margin-top:12px" class="seg"><button id="scanDesktop" class="primary">Scan Desktop</button><input id="meetingPath" placeholder="/Users/p/Desktop/recording.mov" style="min-width:280px;flex:1"><button id="startMeeting">Start from path</button></div><div class="list scroll" style="margin-top:12px">${meetings.map(m=>`<button class="row ${m.source_record_id===st.selectedMeeting?"active":""}" data-mid="${esc(m.source_record_id)}"><div class="row-title mrow-title"><b style="color:var(--blue)">${esc(ddmmyy(m.date))}</b> · ${esc(mtime(m.title)||"recording")} ${badge(m)}</div><div class="row-meta">${esc(m.detail)}</div></button>`).join("")}</div>${orphanRaw?`<div class="muted" style="margin-top:8px;font-size:12px">+ ${orphanRaw} raw-ledger entr${orphanRaw===1?"y":"ies"} with no matching meeting</div>`:""}</div></div><div id="meetingDetail">${meetingEmpty()}</div></div>${actionHistory("meeting")}`;
   document.querySelectorAll("[data-mid]").forEach(b=>b.onclick=()=>selectMeeting(b.dataset.mid));
   $("mlistToggle").onclick=()=>{st.mlistCollapsed=!st.mlistCollapsed;const L=document.querySelector(".layout.meeting");if(L)L.classList.toggle("mlist-collapsed",st.mlistCollapsed);$("mlistToggle").title=st.mlistCollapsed?"Expand list":"Collapse list"};
   $("scanDesktop").onclick=()=>post("/api/palimpsest/actions/meeting/scan-desktop",{}).then(loadActions).then(renderToolMeeting);
@@ -681,8 +706,64 @@ function aiPullStats(s){
   </div>`;
 }
 
+const SUITE_ICON={palimpsest:"🌳",aichats:"💬",meetings:"🎬",x:"𝕏",switchboard:"🔀",agentops:"🛠️",notes:"🖊️",media:"🖼️",maps:"🗺️",charts:"📊",articles:"📰",youtube:"▶️",communications:"✉️",money:"💰"};
+const suiteIcon=n=>SUITE_ICON[n]||"•";
+const sbz=n=>{n=Number(n||0);if(!n)return"-";const u=["B","KB","MB","GB","TB"];let i=0;while(n>=1024&&i<u.length-1){n/=1024;i++}return `${n>=10?n.toFixed(0):n.toFixed(1)} ${u[i]}`;};
+const COMMON_COLS=new Set(["palimpsest_id","kind","title","summary","source_system","source_record_id","source_path","happened_at","captured_at","privacy_level","metadata_json","annotation_json","label","created_at","updated_at","row_type","source_lane_id","source_family","source_provider","source_artifact_id","source_artifact_path","source_artifact_sha256","source_artifact_size_bytes","source_artifact_mtime","source_event_id","event_at","content_hash","sync_status","parse_status","error_summary","consumption_lane_id","machine_accessible"]);
+async function renderSuite(){
+  setTitle("Suite", "Spine · child tables · lanes · live uptime.");
+  setContent(`<div id="suiteRoot"><div class="empty" style="min-height:140px">Loading suite…</div></div>`);
+  let s; try{ s=await json("/api/status"); }catch{ const r=$("suiteRoot"); if(r)r.innerHTML=`<div class="empty">Status unavailable.</div>`; return; }
+  const tables=(s.data_model||{}).tables||[];
+  const parent=tables.find(t=>/parent/i.test(t.role||""))||{};
+  const kids=tables.filter(t=>t!==parent);
+  const root=$("suiteRoot"); if(!root) return;
+  root.innerHTML=`<div class="split${st.suiteMenuCollapsed?" tools-collapsed":""}">
+    <div class="card card-pad list">
+      <button id="suiteMenuToggle" class="tools-toggle" title="${st.suiteMenuCollapsed?"Expand":"Collapse"}">☰</button>
+      <button data-suite="" class="${!st.suiteTable?"active":""}">🗂️ <span class="tool-label">Overview</span></button>
+      ${kids.map(t=>`<button data-suite="${esc(t.name)}" class="${st.suiteTable===t.name?"active":""}" title="${esc(t.name)}">${suiteIcon(t.name)} <span class="tool-label">${esc(t.name)}</span></button>`).join("")}
+    </div>
+    <div id="suiteBody"></div>
+  </div>`;
+  root.querySelectorAll("[data-suite]").forEach(b=>b.onclick=()=>{st.suiteTable=b.dataset.suite;renderSuite();});
+  $("suiteMenuToggle").onclick=()=>{st.suiteMenuCollapsed=!st.suiteMenuCollapsed;root.querySelector(".split").classList.toggle("tools-collapsed",st.suiteMenuCollapsed);$("suiteMenuToggle").title=st.suiteMenuCollapsed?"Expand":"Collapse";};
+  const sel=kids.find(t=>t.name===st.suiteTable);
+  return sel ? renderSuiteTable(sel) : renderSuiteOverview(s, parent, kids);
+}
+function renderSuiteOverview(s, parent, kids){
+  const svc=s.services||[];
+  const upStrip=`<div class="grid4" style="grid-template-columns:repeat(${Math.max(svc.length,1)},minmax(0,1fr))">${svc.map(x=>`<div class="metric"><b class="${x.alive?"green":"yellow"}">${esc(x.uptime||"-")}</b><span>${esc(x.service)} · :${esc(x.port)} · ${x.alive?"live":"down"}</span></div>`).join("")||'<div class="metric"><b>-</b><span>no services</span></div>'}</div>`;
+  const maxRows=Math.max(1,...kids.map(t=>Number(t.row_count||0)));
+  const father=`<div class="card card-pad" style="margin-top:14px"><div class="brkrow"><div class="lab"><b style="font-size:16px">${suiteIcon("palimpsest")} ${esc(parent.name||"palimpsest")}</b><div class="prov">${esc(parent.role||"parent spine")} · mother: suite_data_registry</div></div><div class="track"><div class="fill" style="width:100%"></div></div><div class="stat"><b style="font-size:16px">${Number(parent.row_count||0).toLocaleString()}</b><div class="prov">${sbz(parent.size_bytes)} · spine rows</div></div></div></div>`;
+  const kidRows=kids.map(t=>`<button class="brkrow" data-suite="${esc(t.name)}" style="text-align:left;background:none;border:0;border-bottom:1px solid var(--line);width:100%;height:auto;padding:9px 4px;cursor:pointer"><div class="lab"><b>${suiteIcon(t.name)} ${esc(t.name)}</b><div class="prov">${esc(t.role||"child")}</div></div><div class="track"><div class="fill" style="width:${Math.round(Number(t.row_count||0)/maxRows*100)}%"></div></div><div class="stat"><b>${Number(t.row_count||0).toLocaleString()}</b><div class="prov">${sbz(t.size_bytes)}</div></div></button>`).join("");
+  $("suiteBody").innerHTML=`${upStrip}${father}<div class="card-head" style="margin:16px 0 10px;padding:12px 14px"><strong>Child tables (${kids.length})</strong><span class="prov">click a table → its lanes + data</span></div><div class="brk">${kidRows}</div>`;
+  $("suiteBody").querySelectorAll("[data-suite]").forEach(b=>b.onclick=()=>{st.suiteTable=b.dataset.suite;renderSuite();});
+}
+async function renderSuiteTable(t){
+  const name=t.name;
+  $("suiteBody").innerHTML=`<div class="card card-pad"><h2>${suiteIcon(name)} ${esc(name)}</h2><p class="muted">${esc(t.role||"child table")} · joins to ${esc(t.joins_to||"palimpsest")} on <code>${esc(t.join_column||"palimpsest_id")}</code></p>
+    <div class="grid4" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+      <div class="metric"><b>${Number(t.row_count||0).toLocaleString()}</b><span>Rows (live)</span></div>
+      <div class="metric"><b>${sbz(t.size_bytes)}</b><span>On disk</span></div>
+      <div class="metric"><b>🌳 palimpsest</b><span>Consumed by (standard)</span></div>
+    </div>
+    <div id="suiteTableDetail"><div class="empty" style="min-height:80px">Loading data shape + rows…</div></div></div>`;
+  let dt; try{ dt=await json(`/api/data/table?table=${encodeURIComponent(name)}&limit=1`); }catch{ dt=null; }
+  const el=$("suiteTableDetail"); if(!el) return;
+  const cols=((dt&&dt.columns)||[]).map(c=>typeof c==="string"?c:(c&&c.name)||"").filter(Boolean);
+  const pk=cols[0]||"";
+  const common=cols.filter(c=>c===pk||COMMON_COLS.has(c));
+  const specific=cols.filter(c=>!(c===pk||COMMON_COLS.has(c)));
+  const chips=arr=>arr.length?`<div style="line-height:1.9">${arr.map(c=>`<span class="prov" style="display:inline-block;background:#0d130f;border:1px solid var(--line);border-radius:5px;padding:2px 7px;margin:2px">${esc(c)}</span>`).join("")}</div>`:`<div class="muted">none</div>`;
+  el.innerHTML=`
+    <div class="card-head" style="margin:16px -14px 10px"><strong>Common columns</strong><span class="prov">${common.length} · shared spine + lane schema</span></div>${chips(common)}
+    <div class="card-head" style="margin:16px -14px 10px"><strong>Table-specific columns</strong><span class="prov">${specific.length} · ${esc(name)} only</span></div>${chips(specific)}
+    <div class="card-head" style="margin:16px -14px 10px"><strong>Lanes · ingestion → consumption</strong><span class="prov">suite_data_registry</span></div>
+    <div class="muted" style="font-size:12px;line-height:1.5">Per ingestion lane (e.g. <b>aichats</b> has 4 — codex_local, claude_local, chatgpt_web, claude_web): the <b>storage structure</b> and whether it's pulled by a <b>simple adapter</b> or a <b>full tool</b>, plus consumption lanes and mother relations — recorded in <code>suite_data_registry</code> but not yet exposed. Needs <code>/api/registry?table=${esc(name)}</code> (backend), then this fills in live.</div>`;
+}
 function renderSources(){
-  setTitle("Sources", "Live kanban — every card is a real captured event; lanes split by newness and annotation.");
+  setTitle("Sources", "Live kanban — every card is a real captured event; lanes split by newness and annotation. · palimpsest");
   const acts=filtered(st.activities,["title","detail","stream","status","date","record_kind","role","model"]);
   const lanes = eventKanban(acts);
   setContent(`${streamMetrics()}<div class="kanban">${Object.entries(lanes).map(([name,items])=>`
@@ -713,7 +794,7 @@ function eventCard(a){
 function bindSourceCards(){document.querySelectorAll(".source-card[data-open]").forEach(c=>{if(c.dataset.open)c.onclick=()=>openTarget(c.dataset.open)})}
 
 async function renderNewspaper(){
-  setTitle("Newspaper", "Private daily newspaper: tweet text, meeting summaries, AI usage, and Agent Ops.");
+  setTitle("Newspaper", "Private daily newspaper: tweet text, meeting summaries, AI usage, and Agent Ops. · palimpsest");
   if(!st.article){
     setContent(`<div class="empty">Loading newspaper...</div>`);
     await loadNewspaper();

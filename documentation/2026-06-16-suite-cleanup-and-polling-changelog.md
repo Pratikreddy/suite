@@ -71,3 +71,25 @@ both `suite` trees are namespace packages so `suite.walls.assistant_usage` still
    satellites.
 3. **`maps.happened_at = 2074-01-01`**: date-parse bug in the maps-annotations ingestion (likely a
    placeholder/format issue).
+
+## 2026-06-23 - Universal explicit data sync manager closeout
+
+- Commit: `287b539f73124ecd0cafe8ea5555340947f46923`
+- Summary: Added one explicit backend sync manager for all 12 typed child tables, removed the meeting read-path write, converted the meeting direct script into a manager shim, synced fresh AI-chat source/index rows into Postgres, and reloaded live read API port `8790`.
+- Changed paths:
+  - `runtime/services/suite_data_sync.py`
+  - `runtime/services/suite_read_api.py`
+  - `runtime/services/sync_meetings_direct.py`
+- Verification:
+  - DB backup was taken before writes: `/Users/p/Desktop/suite-backups/suite-before-universal-sync-manager-20260622T153151Z.dump`.
+  - `sync --all` ran twice; the second run inserted `0` rows.
+  - Final `aichats` max event is `2026-06-22T05:37:24.390000+00:00`.
+  - June 21/22 AI-chat rows are visible through DB-backed `/api/palimpsest/activities`, `/api/palimpsest/token-stats`, `/api/palimpsest/ai-usage`, and `/api/palimpsest/activity-index`.
+  - Duplicate primary-key groups, missing required fields, and orphan child rows were `0` across all 12 child tables.
+  - GET route checks did not mutate `palimpsest`, `aichats`, `meetings`, `x`, or `suite_data_registry` counts.
+- Operator feedback / broken edges found while doing this:
+  - Agent Ops canonical writer works as an allowlisted write boundary, but it still does not enforce a per-record schema or auto-project Agent Ops writes into Postgres; explicit sync remains a separate step.
+  - Live `8790` had an untracked read-api process, so `start.sh status` could not own it until the process was restarted with the absolute service path and PID file.
+  - `suite-data-gate.json` still reports stale in `/api/health` even when Postgres itself is fresh.
+  - `notes` adapter is correctly blocked because no real OCR/source rows exist.
+  - Switchboard still relies on manual `tasks-completed.md` edits for task closeout; there is no Suite-local structured task append/verify command exposed here yet.
