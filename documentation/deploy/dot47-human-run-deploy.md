@@ -35,16 +35,14 @@ cd ~/suite-v1
 python3 -m venv runtime/venv
 . runtime/venv/bin/activate
 python -m pip install --upgrade pip
-python -m pip install streamlit==1.58.0
 
 chmod +x ./start.sh
 ./start.sh reload
 ```
 
-The runtime has one local SQLite backend at `runtime/suite-v1.5.sqlite3`. JSON
-files in the package are bootstrap/import source material. The read API is
-stdlib Python HTTP and serves the Suite status page; the two product frontends
-are Streamlit.
+The runtime uses the configured Suite database backend. JSON files in the
+package are bootstrap/import source material. The read API is stdlib Python HTTP
+and the Palimpsest product frontend is the single HTML UI served on `8788`.
 
 ## Verify On .47
 
@@ -66,7 +64,7 @@ curl -sS http://127.0.0.1:8790/api/palimpsest/source-refs
 curl -sS 'http://127.0.0.1:8790/api/palimpsest/activities?from=2026-01-01&to=2026-12-31'
 curl -sS 'http://127.0.0.1:8790/api/palimpsest/calendar?year=2026&month=6'
 curl -sS http://127.0.0.1:8790/api/palimpsest/tool/meeting
-lsof -nP -iTCP:8787 -iTCP:8788 -iTCP:8790 -sTCP:LISTEN
+lsof -nP -iTCP:8788 -iTCP:8790 -sTCP:LISTEN
 ./start.sh status
 ./start.sh logs
 ```
@@ -74,17 +72,16 @@ lsof -nP -iTCP:8787 -iTCP:8788 -iTCP:8790 -sTCP:LISTEN
 Expected local ports:
 
 - Read API and Suite Status: `127.0.0.1:8790`
-- Switchboard UI: `8787`
 - Palimpsest UI: `8788`
 
 ## Notes
 
 - The read API is stdlib Python and serves redacted/materialized Suite v1 data.
-- One local SQLite DB is the backend: `runtime/suite-v1.5.sqlite3`.
+- The configured Suite database backend is the source of truth.
 - JSON files are import/bootstrap sources only.
-- Streamlit is the only external Python runtime dependency for the two product UIs.
-- Runtime logs are under `runtime/logs/`: `read-api.log`, `switchboard-ui.log`,
-  `palimpsest-ui.log`.
+- Streamlit is not required for the packaged Suite UI.
+- Runtime logs are under `runtime/logs/`: `read-api.log`, `palimpsest-ui.log`,
+  `portchecker.log`.
 - Runtime commands: `./start.sh start`, `./start.sh stop`,
   `./start.sh reload`, `./start.sh restart`, `./start.sh status`,
   `./start.sh logs`, `./start.sh tail`.

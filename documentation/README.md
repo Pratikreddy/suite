@@ -34,13 +34,12 @@ Run from the repository root:
 python3 -m venv runtime/venv
 . runtime/venv/bin/activate
 python -m pip install --upgrade pip
-python -m pip install streamlit==1.58.0
 chmod +x ./start.sh
 ./start.sh reload
 ```
 
-`streamlit` is the only required external Python package for the packaged
-runtime. The read API itself uses only the Python standard library.
+The packaged UI/runtime path does not require Streamlit. The read API and the
+Palimpsest HTML server use Python standard-library HTTP code.
 
 ## Runtime Commands
 
@@ -55,8 +54,8 @@ runtime. The read API itself uses only the Python standard library.
 ```
 
 `reload` and `restart` are equivalent: stop tracked Suite services, then start
-the read API and all Streamlit UIs. Running `./start.sh` with no argument starts
-all services in the foreground.
+the read API, Palimpsest HTML UI, and portchecker. Running `./start.sh` with no
+argument starts all services in the foreground.
 
 ## Logs And PIDs
 
