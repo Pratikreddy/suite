@@ -38,6 +38,57 @@ def build_index_payload(
         web_export_dir=web_export_dir,
         timezone_name=timezone_name,
     )
+    return _payload_from_rows(rows, timezone_name=timezone_name)
+
+
+def build_incremental_index_payload(
+    *,
+    codex_sessions: Path,
+    claude_projects: Path,
+    web_export_dir: Path,
+    index_root: Path = DEFAULT_INDEX_ROOT,
+    timezone_name: str = DEFAULT_TIMEZONE,
+) -> dict[str, Any]:
+    existing = load_index(index_root)
+    existing_rows = list(existing.get("rows") or [])
+    if not existing_rows:
+        payload = build_index_payload(
+            codex_sessions=codex_sessions,
+            claude_projects=claude_projects,
+            web_export_dir=web_export_dir,
+            timezone_name=timezone_name,
+        )
+        payload["incremental"] = {"mode": "bootstrap_full_build", "changed_files": 0}
+        return payload
+
+    cutoff = _parse_generated_at(existing.get("generated_at")) or _index_mtime(index_root)
+    codex_paths = _changed_files(codex_sessions, cutoff, suffixes=(".jsonl",))
+    claude_paths = _changed_files(claude_projects, cutoff, suffixes=(".jsonl",))
+    web_paths = _changed_web_exports(web_export_dir, cutoff)
+    changed_rows = build_all_rows(
+        codex_sessions=codex_sessions,
+        claude_projects=claude_projects,
+        web_export_dir=web_export_dir,
+        timezone_name=timezone_name,
+        codex_paths=codex_paths,
+        claude_paths=claude_paths,
+        web_paths=web_paths,
+    )
+    changed_source_hashes = {str(row.get("source_path_hash") or "") for row in changed_rows if row.get("source_path_hash")}
+    kept_rows = [row for row in existing_rows if str(row.get("source_path_hash") or "") not in changed_source_hashes]
+    payload = _payload_from_rows([*kept_rows, *changed_rows], timezone_name=timezone_name)
+    payload["incremental"] = {
+        "mode": "append_changed_sources",
+        "previous_row_count": len(existing_rows),
+        "changed_files": len(codex_paths) + len(claude_paths) + len(web_paths),
+        "changed_rows": len(changed_rows),
+        "replaced_source_files": len(changed_source_hashes),
+        "net_new_rows": int(payload["row_count"]) - len(existing_rows),
+    }
+    return payload
+
+
+def _payload_from_rows(rows: list[Mapping[str, Any]], *, timezone_name: str) -> dict[str, Any]:
     rows = _dedup_rows(rows)
     rows = sorted(rows, key=lambda row: (row["event_at_utc"], row["source"], row["event_id"]))
     quality = quality_report(rows)
@@ -52,6 +103,61 @@ def build_index_payload(
         "quality": quality,
         "rows": rows,
     }
+
+
+def _parse_generated_at(value: Any) -> datetime | None:
+    text = str(value or "").strip()
+    if not text:
+        return None
+    try:
+        parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=UTC)
+    return parsed.astimezone(UTC)
+
+
+def _index_mtime(index_root: Path) -> datetime:
+    path = index_root / "latest.json"
+    if path.exists():
+        return datetime.fromtimestamp(path.stat().st_mtime, UTC)
+    return datetime.fromtimestamp(0, UTC)
+
+
+def _changed_files(root: Path, cutoff: datetime, *, suffixes: tuple[str, ...]) -> list[Path]:
+    if not root.exists():
+        return []
+    cutoff_ts = cutoff.timestamp() - 2
+    out = []
+    for path in root.rglob("*"):
+        if not path.is_file() or path.suffix.lower() not in suffixes:
+            continue
+        try:
+            if path.stat().st_mtime >= cutoff_ts:
+                out.append(path)
+        except OSError:
+            continue
+    return sorted(out)
+
+
+def _changed_web_exports(root: Path, cutoff: datetime) -> list[Path]:
+    if not root.exists():
+        return []
+    cutoff_ts = cutoff.timestamp() - 2
+    out = []
+    for path in root.rglob("*"):
+        if not path.is_file():
+            continue
+        name = path.name.lower()
+        if "conversation" not in name or path.suffix.lower() not in {".json", ".zip"}:
+            continue
+        try:
+            if path.stat().st_mtime >= cutoff_ts:
+                out.append(path)
+        except OSError:
+            continue
+    return sorted(out)
 
 
 def materialize_index(payload: Mapping[str, Any], index_root: Path = DEFAULT_INDEX_ROOT) -> None:

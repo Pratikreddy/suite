@@ -28480,3 +28480,169 @@ Purpose: Record the cleanup that made the local Suite runtime behave as one proj
 | Verification | `./start.sh restart` green; HTTP 200 for read-api health, switchboard, Palimpsest UI, Metabase health, and Matrix/Synapse health; communications sync idempotent with 0 duplicates, 0 missing required, 0 orphans. |
 
 Open backend cleanup: Matrix/Synapse and Postgres are still external runtimes, but they are now tracked by the Suite status surface. A future Docker compose consolidation can bring those containers under the same launch command if needed.
+
+## 2026-06-23 - Pro Agent Packet: Suite Singularization, Pull Sync, And Branch Lock
+
+Timestamp: 2026-06-23T13:52:12+05:30
+Owner: Codex manager
+Repo: `/Users/p/Desktop/suite`
+Branch policy: `main` only
+Origin: `https://github.com/Pratikreddy/suite.git`
+GitHub account authority: origin owner is `Pratikreddy`; `gh auth status` active account is `Pratikreddy`; local user email is `pratik@example.com`.
+
+### One Branch Truth
+
+| Check | Result |
+| --- | --- |
+| Current local branch | `main` |
+| Local branches | `main` only |
+| Remote-tracking branches | `origin/main` only |
+| Remote heads from `git ls-remote --heads origin` | `refs/heads/main` only |
+| Branch archive | `/Users/p/Desktop/suite-backups/suite-branch-state-20260623T082129Z.tar.gz` |
+| Non-main branch deletion | Not required; no non-main branches existed locally or remotely. |
+
+### Live Runtime Truth After This Round
+
+| Surface | Current state |
+| --- | --- |
+| Suite services | `./start.sh status` green for read-api `8790`, Suite UI `8788`, matrix collector, Metabase `3030`, Postgres `5433`, Matrix/Synapse `8008`, and portchecker. |
+| DB engine | Postgres |
+| Palimpsest father rows | `9553` |
+| Mother registry rows | `suite_data_registry = 208` |
+| AI chats child rows | `322195`; max event `2026-06-23T08:17:59.876000+00:00`; proof: duplicate IDs `0`, missing required `0`, orphans `0`. |
+| X child rows | `1388`; max event `2026-06-23T03:42:12+00:00`; proof clean. |
+| Communications child rows | `5`; proof clean. |
+| Meetings child rows | `14`. |
+
+### What Was Fixed In This Closeout
+
+| Area | Truth |
+| --- | --- |
+| X pull mismatch | The X extractor had completed and saved data, but Suite did not materialize it into the `x` child table/UI automatically. Manual sync inserted the missing `9` posts. |
+| X action false failure | The old action parser treated successful JSON containing words like `failed_items`/`failures` as a failure. The parser now reads structured JSON and treats `status=completed`, `failures=0` as `ok`. |
+| X UI freshness | `/api/palimpsest/tool/x` now reports total `1388`, latest date `2026-06-23`, latest pull `+9`, latest posts `9`. |
+| X wrapper | Added `runtime/services/suite_x_collect_sync.py`, so the X button runs collector plus Suite sync as one backend action. |
+| AI local pull design bug | The local pull was wired as full index rebuild + full DB materialization. The indexer now has an `append` command that merges changed source files into the existing assistant usage index. |
+| AI materialization rewrite bug | `suite_data_sync.py` used to upsert every row. It now skips unchanged child rows by content hash before parent upsert, so unchanged rows no longer rewrite the DB. |
+| AI pull performance proof | Final `aichat-pull-sync` used `assistant_usage_index.py append`, wrote `52884` index rows, then inserted `10`, updated `1`, skipped `52873`; total wall time about `71s`. This is not perfect yet, but it is no longer the previous opaque multi-minute full rewrite path. |
+| Stuck action truth | A killed AI pull could look alive because zombie PIDs passed `os.kill(pid, 0)`. PID liveness now rejects zombie state. An AI pull with no stats is marked `failed: terminated before assistant pull completed`. |
+| UI action history | Tools action output now shows X stats as `+N posts · M replies`; failed actions show failed instead of blank done rows. |
+
+### Architecture Truth For The Next Pro Agent
+
+Current interpretation to verify before edits:
+
+| Name user uses | Current code/data object |
+| --- | --- |
+| Father | `palimpsest` spine/timeline table. |
+| Mother | `suite_data_registry` registry for lanes, schemas, relations, source/consumption concepts. |
+| Children | typed child tables: `aichats`, `x`, `meetings`, `communications`, `media`, `switchboard`, `agentops`, etc. |
+
+Locked intent:
+
+1. Father and mother are locked as concepts. Do not casually rename, split, or bypass them.
+2. Mother should become the single authority for IDs, names, indexes, lane definitions, source mechanisms, consumption lanes, and relations.
+3. Child tables should store their table-specific payload while referring back through mother/father IDs.
+4. There should be one father-level tool/read path that can pull across all child tables through mother-controlled IDs and registry metadata.
+5. Palimpsest, Switchboard, and Agent Ops are no longer separate product silos. They are Suite surfaces/tables under one UI and one project.
+6. Existing Agent Ops/Codex chat records are critical evidence and must not be lost, dropped, deduped away, or archived without a verified replacement path.
+
+Important gap: mother exists but does not yet fully control every tool/child. A lot of behavior is still hardcoded in `runtime/services/suite_read_api.py`, `runtime/services/suite_data_sync.py`, `palimpsest/tools/*`, and scattered helper folders.
+
+### Folder/Layout Truth For The Next Rebuild
+
+Current top-level layout still shows legacy separation and bloat:
+
+- `palimpsest/` still contains UI, suite modules, tools, meeting extractor, and private index files.
+- `switchboard/` still exists as its own tree even though it is now intended as a Suite table/surface.
+- `agent-ops/` still contains Agent Ops records and also unrelated/fallen material.
+- `agent-ops/football extraction/` exists and appears to be a project that fell into Suite. Do not delete it blindly; plan a clean archive/move with evidence.
+- `palimpsest/ui/` still exists as old UI residue even though active UI is the singular HTML at `palimpsest/html/palimpsest_fast.html` served on `8788`.
+- `runtime/venv/` remains in repo working tree/runtime surface; Streamlit was already removed from it in the previous cleanup, but the future rebuild should decide what runtime dependencies are truly needed.
+
+Target layout requested for the next pass:
+
+```text
+suite/
+  backend/
+    config.(one canonical file)
+    father/
+    mother/
+    children/
+      aichats/
+      x/
+      meetings/
+      communications/
+      switchboard/
+      agentops/
+      ...
+  frontend/
+    one singular HTML/app surface
+  runtime/
+  documentation/
+  start.sh
+  build/ or scripts/ only if needed for launch variants
+```
+
+Backend design requested:
+
+- one singular backend config file;
+- each father/mother/child folder owns its tools, adapters, registry entries, and tests;
+- every child table should have a real registered tool or adapter with a recorded distinction: `tool` for full operational tools like X extractor, `adapter` for lightweight ingestion lanes;
+- AI chats currently has multiple adapters/lanes (`codex_local`, `claude_local`, `chatgpt_web`, `claude_web`) and should be elevated into a proper AI chats tool folder without changing the data contract;
+- X is already closest to a full tool model, but Suite must own the collect+sync wrapper as the canonical action;
+- all source ingestion must append/sync incrementally and must not rebuild multi-GB inputs when only new local chats/posts are being pulled.
+
+### Pro Agent Rules
+
+1. Start from `main`; there are no other branches to use.
+2. Verify this packet against live code and DB before changing files.
+3. Do not delete Agent Ops chat/history data.
+4. Do not move fallen projects until a named archive/move plan exists and the destination is clear.
+5. Do not reintroduce Streamlit or old UI routes as active surfaces.
+6. First planning task should be a dense file/folder map and proposed move matrix, not a blind refactor.
+7. Use one commit per coherent phase. Keep commits dense: include changed files, live state, DB proof, services proof, and known residual risks.
+
+### Residual Risks
+
+| Risk | Why it matters |
+| --- | --- |
+| AI pull still takes about 71 seconds | Better than full rebuild, but the sync still scans a 52k-row index and proof checks. Next improvement should sync changed source rows directly instead of re-reading the whole latest index. |
+| X old action JSONs had stale `failed` results | Read-time correction is now in code; old files may still carry stale fields until read/persisted by the API. |
+| Mother registry is underused | The UI and backend still rely on hardcoded metadata. Next phase should make registry read endpoints and registry-owned tool definitions real. |
+| Folder bloat remains | This pass recorded the state but did not perform the requested backend singularization. |
+| Agent Ops data preservation | Critical chats/records are in Agent Ops paths/tables; any archive/move must have row-count and path-count proof before and after. |
+
+## 2026-06-23 - Final GitHub Handoff Addendum: Matrix And AI Pull Truth
+
+Timestamp: 2026-06-23T14:14:00+05:30
+Owner: Codex manager
+Repo: `/Users/p/Desktop/suite`
+Branch: `main`
+
+### Matrix Truth
+
+| Service | Truth |
+| --- | --- |
+| Matrix/Synapse | Running and reachable at `http://100.81.48.106:8008/health`; health returned `OK`. |
+| Suite matrix collector | Running as background daemon PID `85395`; no listening port by design; log path is `runtime/logs/matrix-collector.log`. |
+| Suite status surface | `/api/status` reports both `matrix-collector` and `matrix-synapse` alive/listening where applicable. |
+| Important distinction | The collector having no port does not mean Matrix chat is down. Synapse is the Matrix HTTP service on port `8008`; collector is the Suite bridge process. |
+
+### AI Chat Pull Truth
+
+The old failed action was the killed full-rebuild run. A new UI/API-triggered action was run after the append-sync fix:
+
+| Field | Value |
+| --- | --- |
+| action_id | `aichat-local-pull-7eab19a76e` |
+| status/result | `finished` / `ok` |
+| index rows | `52921` |
+| sync inserted | `37` |
+| sync updated | `1` |
+| sync skipped | `52883` |
+| DB table | `aichats` now has `322232` rows, max event `2026-06-23T08:26:04.390000+00:00`, proof clean. |
+
+### GitHub Handoff Truth
+
+Pre-push checks passed: active `gh` account is `Pratikreddy`; origin is `https://github.com/Pratikreddy/suite.git`; local user email is `pratik@example.com`; local branch is `main`; remote heads list only `main`.

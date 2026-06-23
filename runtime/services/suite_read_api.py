@@ -98,6 +98,7 @@ MEETING_BRIC = ROOT / "palimpsest" / "meeting-extractor" / "scripts" / "meeting_
 RAG_RETRIEVAL_BUILD = ROOT / "palimpsest" / "tools" / "rag_retrieval_build.py"
 ASSISTANT_USAGE_BUILD = ROOT / "palimpsest" / "tools" / "assistant_usage_index.py"
 SUITE_DATA_SYNC = ROOT / "runtime" / "services" / "suite_data_sync.py"
+SUITE_X_COLLECT_SYNC = ROOT / "runtime" / "services" / "suite_x_collect_sync.py"
 PALIMPSEST_PRIVATE_ROOT = ROOT / "palimpsest" / "private" / "palimpsest-rag"
 PALIMPSEST_PRIVATE_ROOT = _existing_or_live(PALIMPSEST_PRIVATE_ROOT)
 ASSISTANT_TIMELINE_RECORDS = PALIMPSEST_PRIVATE_ROOT / "timeline" / "assistant_ingestion_records.jsonl"
@@ -5694,10 +5695,9 @@ def action_post_payload(path: str, body: dict[str, Any]) -> tuple[int, dict[str,
     if path == "/api/palimpsest/actions/x/sync":
         return _start_action(
             "x-collect-fresh",
-            [str(TWIT_PYTHON), "-m", "twit", "collect", "fresh", "--max-posts", "100"],
-            TWIT_ROOT,
+            [str(SUITE_PYTHON if SUITE_PYTHON.exists() else "python3"), str(SUITE_X_COLLECT_SYNC), "--max-posts", "100"],
+            ROOT,
             {"source": "twit", "tool_root": str(TWIT_ROOT)},
-            env=_twit_env(),
         )
     if path == "/api/palimpsest/actions/aichat/local-pull":
         root = Path(str(body.get("path") or Path.home() / "Downloads")).expanduser()
@@ -8908,8 +8908,42 @@ def _canonical_dt(value: Any) -> str:
     return parsed.isoformat() if 2000 <= parsed.year <= max_year else ""
 
 
+def _json_tail_object(text: str) -> dict[str, Any]:
+    stripped = str(text or "").strip()
+    if not stripped:
+        return {}
+    try:
+        payload = json.loads(stripped)
+    except json.JSONDecodeError:
+        match = re.search(r"(\{.*\})\s*$", stripped, re.DOTALL)
+        if not match:
+            return {}
+        try:
+            payload = json.loads(match.group(1))
+        except json.JSONDecodeError:
+            return {}
+    return payload if isinstance(payload, dict) else {}
+
+
+def _intish(value: Any) -> int:
+    try:
+        return int(value or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
 def _detect_action_failure(stderr_tail: str, stdout_tail: str) -> str:
     """Best-effort failure reason for any finished action (terminal state)."""
+    payload = _json_tail_object(stdout_tail)
+    if payload:
+        collect = payload.get("collect") if isinstance(payload.get("collect"), dict) else payload
+        status = str(payload.get("status") or collect.get("status") or "").lower()
+        failures = _intish(collect.get("failures") or collect.get("failed_items") or payload.get("failed_items"))
+        error = str(payload.get("error") or collect.get("error") or "").strip()
+        if status in {"ok", "completed", "complete", "success", "done"} and not failures and not error:
+            return ""
+        if status in {"failed", "error", "collect_failed", "index_failed"} or failures or error:
+            return (error or str(collect.get("message") or status or "action failed"))[:200]
     blob = f"{stderr_tail}\n{stdout_tail}".lower()
     markers = ("traceback (most recent call", "error:", "exception", "failed",
                "fatal", "exit code 1", "no such file", "not found", "refused")
@@ -9088,10 +9122,18 @@ def _pid_alive(pid: int | None) -> bool:
     if not pid:
         return False
     try:
-        os.kill(pid, 0)
+        stat = subprocess.check_output(["ps", "-o", "stat=", "-p", str(pid)], text=True, timeout=0.5).strip()
+        if not stat or stat.startswith("Z"):
+            return False
         return True
     except OSError:
         return False
+    except (subprocess.SubprocessError, FileNotFoundError):
+        try:
+            os.kill(pid, 0)
+            return True
+        except OSError:
+            return False
 
 
 def _port_listening(port: int, host: str = "127.0.0.1") -> bool:
@@ -10313,6 +10355,29 @@ def _ai_chat_source_deltas() -> dict[str, int]:
         return {}
 
 
+def _parse_x_pull_output(text: str) -> dict[str, Any]:
+    payload = _json_tail_object(text)
+    if not payload:
+        return {}
+    collect = payload.get("collect") if isinstance(payload.get("collect"), dict) else payload
+    sync = payload.get("sync") if isinstance(payload.get("sync"), dict) else {}
+    run = collect.get("run") if isinstance(collect.get("run"), dict) else {}
+    stats = collect.get("stats") if isinstance(collect.get("stats"), dict) else {}
+    inserted = sync.get("inserted")
+    return {
+        "status": str(payload.get("status") or collect.get("status") or run.get("status") or ""),
+        "posts_saved": _intish(collect.get("posts_saved") or run.get("completed_items")),
+        "duplicates": _intish(collect.get("duplicates") or run.get("duplicate_items")),
+        "failures": _intish(collect.get("failures") or run.get("failed_items")),
+        "replies_saved": _intish(collect.get("replies_saved") or run.get("comments_saved")),
+        "latest_post_timestamp": str(stats.get("latest_post_timestamp") or ""),
+        "sync_inserted": _intish(inserted) if inserted is not None else None,
+        "sync_updated": _intish(sync.get("updated")),
+        "sync_skipped": _intish(sync.get("skipped")),
+        "db_rows_after": _intish(sync.get("db_rows_after")),
+    }
+
+
 def _x_breakdown(conn: sqlite3.Connection | None = None) -> dict[str, Any]:
     """X/Twitter view: total posts, how many the latest collection pulled (the green
     'new' number, parallel to AI chats), and that latest-collection batch of posts for
@@ -10351,9 +10416,14 @@ def _x_breakdown(conn: sqlite3.Connection | None = None) -> dict[str, Any]:
             reverse=True,
         )
         last_pull_date = str(pulls[0].get("updated_at") or "")[:10] if pulls else ""
+        latest_pull_stats = pulls[0].get("x_pull_stats") if pulls and isinstance(pulls[0].get("x_pull_stats"), dict) else {}
         prev_ts = str(pulls[1].get("updated_at") or "") if len(pulls) > 1 else ""
         last_pull_new = 0
-        if prev_ts:
+        if latest_pull_stats.get("sync_inserted") is not None:
+            last_pull_new = int(latest_pull_stats.get("sync_inserted") or 0)
+        elif latest_pull_stats.get("posts_saved"):
+            last_pull_new = int(latest_pull_stats.get("posts_saved") or 0)
+        elif prev_ts:
             last_pull_new = int(conn.execute(
                 "SELECT COUNT(*) AS c FROM palimpsest WHERE kind = 'tweet' AND captured_at > ?",
                 (prev_ts,),
@@ -10365,6 +10435,7 @@ def _x_breakdown(conn: sqlite3.Connection | None = None) -> dict[str, Any]:
             "new_count": new_count,
             "last_pull_date": last_pull_date,
             "last_pull_new": last_pull_new,
+            "last_pull": latest_pull_stats,
             "latest_posts": posts,
         }
     except Exception:
@@ -10533,16 +10604,21 @@ def _parse_ai_chat_pull_output(text: str) -> dict[str, Any]:
             payload = json.loads(match.group(1))
         except json.JSONDecodeError:
             return {}
-    quality = payload.get("quality") if isinstance(payload.get("quality"), dict) else {}
+    index_payload = payload.get("index") if isinstance(payload.get("index"), dict) else payload
+    sync_payload = payload.get("sync") if isinstance(payload.get("sync"), dict) else {}
+    quality = index_payload.get("quality") if isinstance(index_payload.get("quality"), dict) else {}
     return {
-        "ok": bool(payload.get("ok") and quality.get("ok", True)),
-        "written": bool(payload.get("written")),
-        "row_count": int(payload.get("row_count") or quality.get("row_count") or 0),
-        "source_counts": quality.get("source_counts") or {item.get("source"): item.get("records") for item in payload.get("sources", []) or [] if isinstance(item, dict)},
+        "ok": bool((payload.get("status") == "ok" or index_payload.get("ok")) and quality.get("ok", True)),
+        "written": bool(index_payload.get("written")),
+        "row_count": int(index_payload.get("row_count") or quality.get("row_count") or 0),
+        "source_counts": quality.get("source_counts") or {item.get("source"): item.get("records") for item in index_payload.get("sources", []) or [] if isinstance(item, dict)},
         "record_kind_counts": quality.get("record_kind_counts") or {},
         "raw_payload_field_count": int(quality.get("raw_payload_field_count") or 0),
         "missing_model_token_rows": int(quality.get("missing_model_token_rows") or 0),
         "input_hash": str(quality.get("input_hash") or ""),
+        "sync_inserted": int(sync_payload.get("inserted") or 0),
+        "sync_updated": int(sync_payload.get("updated") or 0),
+        "sync_skipped": int(sync_payload.get("skipped") or 0),
     }
 
 
@@ -10670,6 +10746,16 @@ def _action_status(path: Path) -> dict[str, Any]:
         stats = _parse_ai_chat_pull_output(payload.get("stdout_tail") or "")
         if stats:
             payload["pull_stats"] = stats
+        elif payload.get("status") == "finished" and payload.get("result") in (None, "", "ok"):
+            payload["result"] = "failed"
+            payload["result_detail"] = "terminated before assistant pull completed"
+    if action_type == "x-collect-fresh":
+        stats = _parse_x_pull_output(payload.get("stdout_tail") or "")
+        if stats:
+            payload["x_pull_stats"] = stats
+            if stats.get("status") in {"completed", "ok", "success", "done"} and not int(stats.get("failures") or 0):
+                payload["result"] = "ok"
+                payload["result_detail"] = ""
     # --- generic enrichment for EVERY action type (not just meeting) ---
     # Non-stagnant activity timestamp: logs keep moving while the JSON updated_at is
     # frozen, so surface the freshest of {updated_at, stdout/stderr mtime}.
@@ -10700,7 +10786,7 @@ def _action_status(path: Path) -> dict[str, Any]:
     if payload.get("status") == "finished":
         _persist_action_durable(str(payload.get("action_id") or path.stem), {
             key: payload[key]
-            for key in ("result", "result_detail", "progress", "meeting_id", "output_video", "pull_stats")
+            for key in ("result", "result_detail", "progress", "meeting_id", "output_video", "pull_stats", "x_pull_stats")
             if key in payload
         })
     return payload

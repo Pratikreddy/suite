@@ -17,11 +17,19 @@ from suite.walls.assistant_usage.records import (
 )
 
 
-def codex_local_rows(root: Path, *, timezone_name: str = DEFAULT_TIMEZONE) -> list[dict[str, Any]]:
+def codex_local_rows(
+    root: Path,
+    *,
+    timezone_name: str = DEFAULT_TIMEZONE,
+    paths: Iterable[Path] | None = None,
+) -> list[dict[str, Any]]:
     if not root.exists():
         raise AssistantUsageError(f"missing Codex sessions root: {root}")
     rows: list[dict[str, Any]] = []
-    for path in sorted(root.rglob("*.jsonl")):
+    file_paths = sorted(Path(path) for path in paths) if paths is not None else sorted(root.rglob("*.jsonl"))
+    for path in file_paths:
+        if not path.is_file():
+            continue
         file_rows = list(_iter_jsonl(path))
         session_meta = _codex_session_meta(file_rows)
         current_model = ""
@@ -133,11 +141,19 @@ def codex_local_rows(root: Path, *, timezone_name: str = DEFAULT_TIMEZONE) -> li
     return rows
 
 
-def claude_local_rows(root: Path, *, timezone_name: str = DEFAULT_TIMEZONE) -> list[dict[str, Any]]:
+def claude_local_rows(
+    root: Path,
+    *,
+    timezone_name: str = DEFAULT_TIMEZONE,
+    paths: Iterable[Path] | None = None,
+) -> list[dict[str, Any]]:
     if not root.exists():
         raise AssistantUsageError(f"missing Claude projects root: {root}")
     rows: list[dict[str, Any]] = []
-    for path in sorted(root.rglob("*.jsonl")):
+    file_paths = sorted(Path(path) for path in paths) if paths is not None else sorted(root.rglob("*.jsonl"))
+    for path in file_paths:
+        if not path.is_file():
+            continue
         file_rows = list(_iter_jsonl(path))
         file_meta = _claude_file_agent_meta(path, file_rows)
         for index, row in enumerate(file_rows):
@@ -174,9 +190,14 @@ def claude_local_rows(root: Path, *, timezone_name: str = DEFAULT_TIMEZONE) -> l
     return rows
 
 
-def chatgpt_web_export_rows(root: Path, *, timezone_name: str = DEFAULT_TIMEZONE) -> list[dict[str, Any]]:
+def chatgpt_web_export_rows(
+    root: Path,
+    *,
+    timezone_name: str = DEFAULT_TIMEZONE,
+    paths: Iterable[Path] | None = None,
+) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
-    for source_path, payload in _conversation_payloads(root, provider="gpt"):
+    for source_path, payload in _conversation_payloads(root, provider="gpt", paths=paths):
         for index, conversation in enumerate(_conversation_candidates(payload)):
             if not isinstance(conversation, Mapping) or "mapping" not in conversation:
                 continue
@@ -211,9 +232,14 @@ def chatgpt_web_export_rows(root: Path, *, timezone_name: str = DEFAULT_TIMEZONE
     return rows
 
 
-def claude_web_export_rows(root: Path, *, timezone_name: str = DEFAULT_TIMEZONE) -> list[dict[str, Any]]:
+def claude_web_export_rows(
+    root: Path,
+    *,
+    timezone_name: str = DEFAULT_TIMEZONE,
+    paths: Iterable[Path] | None = None,
+) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
-    for source_path, payload in _conversation_payloads(root, provider="claude"):
+    for source_path, payload in _conversation_payloads(root, provider="claude", paths=paths):
         for index, conversation in enumerate(_conversation_candidates(payload)):
             if not isinstance(conversation, Mapping) or not (conversation.get("uuid") or conversation.get("chat_messages") is not None):
                 continue
@@ -250,19 +276,23 @@ def build_all_rows(
     claude_projects: Path,
     web_export_dir: Path,
     timezone_name: str = DEFAULT_TIMEZONE,
+    codex_paths: Iterable[Path] | None = None,
+    claude_paths: Iterable[Path] | None = None,
+    web_paths: Iterable[Path] | None = None,
 ) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
-    rows.extend(codex_local_rows(codex_sessions, timezone_name=timezone_name))
-    rows.extend(claude_local_rows(claude_projects, timezone_name=timezone_name))
-    rows.extend(chatgpt_web_export_rows(web_export_dir, timezone_name=timezone_name))
-    rows.extend(claude_web_export_rows(web_export_dir, timezone_name=timezone_name))
+    rows.extend(codex_local_rows(codex_sessions, timezone_name=timezone_name, paths=codex_paths))
+    rows.extend(claude_local_rows(claude_projects, timezone_name=timezone_name, paths=claude_paths))
+    rows.extend(chatgpt_web_export_rows(web_export_dir, timezone_name=timezone_name, paths=web_paths))
+    rows.extend(claude_web_export_rows(web_export_dir, timezone_name=timezone_name, paths=web_paths))
     return rows
 
 
-def _conversation_payloads(root: Path, *, provider: str) -> Iterable[tuple[str, Any]]:
+def _conversation_payloads(root: Path, *, provider: str, paths: Iterable[Path] | None = None) -> Iterable[tuple[str, Any]]:
     if not root.exists():
         return
-    for path in sorted(root.rglob("*")):
+    file_paths = sorted(Path(path) for path in paths) if paths is not None else sorted(root.rglob("*"))
+    for path in file_paths:
         if path.is_dir():
             continue
         if path.suffix.lower() == ".json":

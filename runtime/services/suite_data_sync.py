@@ -464,6 +464,28 @@ def resolve_child_id(conn: Any, record: Mapping[str, Any], palimpsest_id: str) -
     return child_id_for(table, palimpsest_id, record["row_type"], record["source_record_id"])
 
 
+def child_unchanged(conn: Any, record: Mapping[str, Any]) -> bool:
+    table = str(record["table"])
+    pk = CHILD_TABLE_ID_COLUMNS[table]
+    if record.get("child_id"):
+        row = conn.execute(
+            f'SELECT content_hash FROM {quote_ident(table)} WHERE "{pk}" = ? LIMIT 1',
+            (str(record["child_id"]),),
+        ).fetchone()
+    else:
+        row = conn.execute(
+            f"""
+            SELECT content_hash
+            FROM {quote_ident(table)}
+            WHERE source_record_id = ? AND row_type = ?
+            ORDER BY updated_at DESC
+            LIMIT 1
+            """,
+            (record["source_record_id"], record["row_type"]),
+        ).fetchone()
+    return bool(row and str(row["content_hash"] or "") == str(record.get("content_hash") or ""))
+
+
 def upsert_parent(conn: Any, record: dict[str, Any], palimpsest_id: str) -> None:
     R._insert_item_core(
         conn,
@@ -487,16 +509,18 @@ def upsert_parent(conn: Any, record: dict[str, Any], palimpsest_id: str) -> None
     )
 
 
-def upsert_child(conn: Any, record: dict[str, Any], palimpsest_id: str, child_id: str) -> bool:
+def upsert_child(conn: Any, record: dict[str, Any], palimpsest_id: str, child_id: str) -> str:
     table = record["table"]
     pk = CHILD_TABLE_ID_COLUMNS[table]
     existing = conn.execute(
-        f'SELECT 1 FROM {quote_ident(table)} WHERE "{pk}" = ? LIMIT 1',
+        f'SELECT content_hash FROM {quote_ident(table)} WHERE "{pk}" = ? LIMIT 1',
         (child_id,),
     ).fetchone()
     row = dict(record)
     row["palimpsest_id"] = palimpsest_id
     row[pk] = child_id
+    if existing and str(existing["content_hash"] or "") == str(row.get("content_hash") or ""):
+        return "skipped"
     cols = table_columns(conn, table)
     insert_cols = [pk]
     for column in (
@@ -590,7 +614,7 @@ def upsert_child(conn: Any, record: dict[str, Any], palimpsest_id: str, child_id
         """,
         values,
     )
-    return not bool(existing)
+    return "updated" if existing else "inserted"
 
 
 def sync_table(table: str, *, dry_run: bool = False) -> dict[str, Any]:
@@ -609,13 +633,19 @@ def sync_table(table: str, *, dry_run: bool = False) -> dict[str, Any]:
         if not dry_run:
             for record in records:
                 try:
+                    if child_unchanged(conn, record):
+                        skipped += 1
+                        continue
                     palimpsest_id = existing_parent_id(conn, record) or fallback_parent_id(record)
                     upsert_parent(conn, record, palimpsest_id)
                     child_id = resolve_child_id(conn, record, palimpsest_id)
-                    if upsert_child(conn, record, palimpsest_id, child_id):
+                    outcome = upsert_child(conn, record, palimpsest_id, child_id)
+                    if outcome == "inserted":
                         inserted += 1
-                    else:
+                    elif outcome == "updated":
                         updated += 1
+                    else:
+                        skipped += 1
                 except SyncBlocked:
                     raise
                 except Exception as exc:  # noqa: BLE001
@@ -1181,7 +1211,7 @@ def aichat_pull_sync(web_export_dir: str, index_root: str) -> dict[str, Any]:
     cmd = [
         str(python if python.exists() else sys.executable),
         str(R.ASSISTANT_USAGE_BUILD),
-        "build",
+            "append",
         "--web-export-dir",
         web_export_dir,
         "--index-root",
