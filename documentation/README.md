@@ -19,12 +19,18 @@ for another node.
 - Read API and Suite Status: `http://127.0.0.1:8790`
 - Switchboard: `http://127.0.0.1:8790/switchboard`
 - Palimpsest UI: `http://127.0.0.1:8788`
+- Metabase table viewer: `http://127.0.0.1:3030`
+- Suite Postgres: `127.0.0.1:5433`
+- Matrix/Synapse: `http://100.81.48.106:8008/health`
 
 The read API is implemented with Python standard-library HTTP code in
 `runtime/services/suite_read_api.py`. Switchboard is now a read-API HTML page,
 not a separate Streamlit service.
 Palimpsest is the fast HTML UI at `palimpsest/html/palimpsest_fast.html`,
 served by `runtime/services/suite_palimpsest_fast_server.py`.
+`start.sh` owns the local app layer together: read API, Palimpsest UI, Matrix
+collector, Metabase, and portchecker. Postgres and Matrix/Synapse are probed in
+the same status surface.
 
 ## Install
 

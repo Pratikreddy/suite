@@ -7,7 +7,14 @@ SERVICE_DIR="$ROOT/runtime/services"
 PID_DIR="${SUITE_PID_DIR:-$ROOT/runtime/pids}"
 LOG_DIR="${SUITE_LOG_DIR:-$ROOT/runtime/logs}"
 # Switchboard is now served by the read-api at /switchboard (plain HTML, no Streamlit).
-SERVICES=(read-api palimpsest-ui portchecker)
+MANAGED_SERVICES=(read-api palimpsest-ui matrix-collector metabase portchecker)
+STATUS_SERVICES=(read-api switchboard palimpsest-ui matrix-collector metabase postgres matrix-synapse portchecker)
+MATRIX_COLLECTOR="$ROOT/palimpsest/tools/matrix_collect.py"
+METABASE_ROOT="$ROOT/runtime/db-observability/metabase"
+METABASE_JAR="$METABASE_ROOT/metabase.jar"
+METABASE_PORT="${METABASE_PORT:-3030}"
+POSTGRES_PORT="${SUITE_PG_PORT:-5433}"
+MATRIX_PORT="${SUITE_MATRIX_PORT:-8008}"
 
 cd "$ROOT"
 
@@ -39,6 +46,8 @@ resolve_host() {
 
 SERVICE_HOST="$(resolve_host)"
 TAILSCALE_HOST="$(tailscale ip -4 2>/dev/null | head -n 1 || true)"
+MATRIX_HOST="${SUITE_MATRIX_HOST:-${TAILSCALE_HOST:-100.81.48.106}}"
+JAVA_BIN="${JAVA:-/opt/homebrew/opt/openjdk/bin/java}"
 
 require_runtimes() {
   if ! command -v "$PYTHON" >/dev/null 2>&1; then
@@ -50,22 +59,43 @@ require_runtimes() {
 service_port() {
   case "$1" in
     read-api) printf '%s\n' "$API_PORT" ;;
+    switchboard) printf '%s\n' "$API_PORT" ;;
     palimpsest-ui) printf '%s\n' "$PALIMPSEST_PORT" ;;
+    matrix-collector) printf '%s\n' "-" ;;
+    metabase) printf '%s\n' "$METABASE_PORT" ;;
+    postgres) printf '%s\n' "$POSTGRES_PORT" ;;
+    matrix-synapse) printf '%s\n' "$MATRIX_PORT" ;;
     portchecker) printf '%s\n' "-" ;;
     *) return 1 ;;
+  esac
+}
+
+service_host() {
+  case "$1" in
+    matrix-synapse) printf '%s\n' "$MATRIX_HOST" ;;
+    *) printf '%s\n' "$SERVICE_HOST" ;;
   esac
 }
 
 service_url() {
   case "$1" in
     read-api) printf 'http://%s:%s/api/health\n' "$SERVICE_HOST" "$API_PORT" ;;
+    switchboard) printf 'http://%s:%s/switchboard\n' "$SERVICE_HOST" "$API_PORT" ;;
     palimpsest-ui) printf 'http://%s:%s\n' "$SERVICE_HOST" "$PALIMPSEST_PORT" ;;
+    matrix-collector) printf '%s/runtime/logs/matrix-collector.log\n' "$ROOT" ;;
+    metabase) printf 'http://%s:%s/api/health\n' "$SERVICE_HOST" "$METABASE_PORT" ;;
+    postgres) printf 'postgresql://%s:%s/suite\n' "$SERVICE_HOST" "$POSTGRES_PORT" ;;
+    matrix-synapse) printf 'http://%s:%s/health\n' "$MATRIX_HOST" "$MATRIX_PORT" ;;
     portchecker) printf '%s/runtime/portchecker.jsonl\n' "$ROOT" ;;
     *) return 1 ;;
   esac
 }
 
 pid_file() {
+  if [[ "$1" == "switchboard" ]]; then
+    printf '%s/read-api.pid\n' "$PID_DIR"
+    return
+  fi
   printf '%s/%s.pid\n' "$PID_DIR" "$1"
 }
 
@@ -79,6 +109,9 @@ pid_alive() {
 
 pid_matches_service() {
   local service="$1" pid="$2" cmd
+  if [[ "$service" == "switchboard" ]]; then
+    service="read-api"
+  fi
   cmd="$(ps -p "$pid" -o command= 2>/dev/null || true)"
   case "$service" in
     read-api)
@@ -86,6 +119,12 @@ pid_matches_service() {
       ;;
     palimpsest-ui)
       [[ "$cmd" == *"$SERVICE_DIR/suite_palimpsest_fast_server.py"* && "$cmd" == *"--port $PALIMPSEST_PORT"* ]]
+      ;;
+    matrix-collector)
+      [[ "$cmd" == *"$MATRIX_COLLECTOR"* && "$cmd" == *" watch "* ]]
+      ;;
+    metabase)
+      [[ "$cmd" == *"metabase.jar"* ]]
       ;;
     portchecker)
       [[ "$cmd" == *"$SERVICE_DIR/suite_portchecker.py"* ]]
@@ -97,15 +136,38 @@ pid_matches_service() {
 }
 
 tracked_pid() {
-  local service="$1" file pid
+  local service="$1" file pid listener
   file="$(pid_file "$service")"
-  [[ -f "$file" ]] || return 1
-  pid="$(tr -d '[:space:]' < "$file")"
-  if pid_alive "$pid" && pid_matches_service "$service" "$pid"; then
-    printf '%s\n' "$pid"
-    return 0
+  if [[ -f "$file" ]]; then
+    pid="$(tr -d '[:space:]' < "$file")"
+    if pid_alive "$pid" && pid_matches_service "$service" "$pid"; then
+      printf '%s\n' "$pid"
+      return 0
+    fi
+    rm -f "$file"
   fi
-  rm -f "$file"
+  case "$service" in
+    read-api|switchboard|palimpsest-ui|metabase)
+      for listener in $(listening_pids "$(service_port "$service")"); do
+        if pid_alive "$listener" && pid_matches_service "$service" "$listener"; then
+          printf '%s\n' "$listener" > "$file"
+          printf '%s\n' "$listener"
+          return 0
+        fi
+      done
+      ;;
+    *)
+      ;;
+  esac
+  if [[ "$service" == "metabase" ]]; then
+    for listener in $(listening_pids "$METABASE_PORT"); do
+      if pid_alive "$listener" && pid_matches_service "$service" "$listener"; then
+        printf '%s\n' "$listener" > "$file"
+        printf '%s\n' "$listener"
+        return 0
+      fi
+    done
+  fi
   return 1
 }
 
@@ -118,19 +180,35 @@ is_port_listening() {
   [[ -n "$(listening_pids "$1")" ]]
 }
 
+tcp_listening() {
+  local host="$1" port="$2"
+  "$PYTHON" - "$host" "$port" <<'PY'
+import socket
+import sys
+
+host = sys.argv[1]
+port = int(sys.argv[2])
+try:
+    with socket.create_connection((host, port), timeout=1.0):
+        pass
+except OSError:
+    raise SystemExit(1)
+PY
+}
+
 preflight_start() {
   local service port pid listeners listener tracked
   require_runtimes
   mkdir -p "$PID_DIR" "$LOG_DIR"
   "$PYTHON" "$SERVICE_DIR/suite_bootstrap.py" ensure >/dev/null
-  for service in "${SERVICES[@]}"; do
+  for service in "${MANAGED_SERVICES[@]}"; do
     port="$(service_port "$service")"
     if pid="$(tracked_pid "$service")"; then
       printf '%s already tracked and alive: PID %s on port %s. Use ./start.sh reload.\n' "$service" "$pid" "$port" >&2
       exit 1
     fi
   done
-  for service in read-api palimpsest-ui; do
+  for service in read-api palimpsest-ui metabase; do
     port="$(service_port "$service")"
     listeners="$(listening_pids "$port")"
     [[ -n "$listeners" ]] || continue
@@ -156,8 +234,22 @@ start_service() {
     palimpsest-ui)
       nohup "$PYTHON" "$SERVICE_DIR/suite_palimpsest_fast_server.py" --host "$SERVICE_HOST" --port "$PALIMPSEST_PORT" >>"$log" 2>&1 &
       ;;
+    matrix-collector)
+      nohup "$PYTHON" "$MATRIX_COLLECTOR" watch --materialize --transcribe --interval "${MATRIX_COLLECT_INTERVAL:-10}" >>"$log" 2>&1 &
+      ;;
+    metabase)
+      if [[ ! -f "$METABASE_JAR" ]]; then
+        printf 'Missing Metabase jar: %s\n' "$METABASE_JAR" >&2
+        return 1
+      fi
+      if [[ ! -x "$JAVA_BIN" ]] && ! command -v "$JAVA_BIN" >/dev/null 2>&1; then
+        printf 'Missing Java runtime for Metabase: %s\n' "$JAVA_BIN" >&2
+        return 1
+      fi
+      (cd "$METABASE_ROOT" && MB_JETTY_PORT="$METABASE_PORT" exec "$JAVA_BIN" --add-modules jdk.zipfs -jar "$METABASE_JAR") >>"$log" 2>&1 &
+      ;;
     portchecker)
-      nohup "$PYTHON" "$SERVICE_DIR/suite_portchecker.py" --host "$SERVICE_HOST" --interval 15 --timeout 30 --output "$ROOT/runtime/portchecker.jsonl" >>"$log" 2>&1 &
+      nohup "$PYTHON" "$SERVICE_DIR/suite_portchecker.py" --host "$SERVICE_HOST" --matrix-host "$MATRIX_HOST" --interval 15 --timeout 30 --output "$ROOT/runtime/portchecker.jsonl" >>"$log" 2>&1 &
       ;;
     *)
       return 1
@@ -173,6 +265,9 @@ wait_for_service() {
   for i in {1..240}; do
     pid="$(tracked_pid "$service" || true)"
     if [[ "$service" == "portchecker" && -n "$pid" ]]; then
+      return 0
+    fi
+    if [[ "$service" == "matrix-collector" && -n "$pid" ]]; then
       return 0
     fi
     if [[ -n "$pid" ]] && is_port_listening "$port"; then
@@ -193,6 +288,8 @@ wait_for_service() {
 wait_for_all() {
   wait_for_service read-api
   wait_for_service palimpsest-ui
+  wait_for_service matrix-collector
+  wait_for_service metabase
   wait_for_service portchecker
 }
 
@@ -208,6 +305,8 @@ cmd_start() {
   preflight_start
   start_service read-api
   start_service palimpsest-ui
+  start_service matrix-collector
+  start_service metabase
   start_service portchecker
   wait_for_all
   start_tailscale_serve
@@ -226,10 +325,13 @@ stop_service() {
   local service="$1" file pid i
   file="$(pid_file "$service")"
   if [[ ! -f "$file" ]]; then
-    printf '%s: no PID file\n' "$service"
-    return 0
+    if ! pid="$(tracked_pid "$service" || true)"; then
+      printf '%s: no PID file\n' "$service"
+      return 0
+    fi
+  else
+    pid="$(tr -d '[:space:]' < "$file")"
   fi
-  pid="$(tr -d '[:space:]' < "$file")"
   if ! pid_alive "$pid"; then
     rm -f "$file"
     printf '%s: stale PID file removed\n' "$service"
@@ -258,6 +360,8 @@ cmd_stop() {
   mkdir -p "$PID_DIR"
   stop_service read-api
   stop_service palimpsest-ui
+  stop_service matrix-collector
+  stop_service metabase
   stop_service portchecker
 }
 
@@ -267,8 +371,9 @@ cmd_reload() {
 }
 
 status_row() {
-  local service="$1" port pid alive listening url
+  local service="$1" host port pid alive listening url
   port="$(service_port "$service")"
+  host="$(service_host "$service")"
   url="$(service_url "$service")"
   pid="$(tracked_pid "$service" || true)"
   if [[ -n "$pid" ]]; then
@@ -277,27 +382,32 @@ status_row() {
     pid="-"
     alive="no"
   fi
-  if [[ "$service" == "portchecker" ]]; then
+  if [[ "$service" == "portchecker" || "$service" == "matrix-collector" ]]; then
     listening="n/a"
+  elif [[ "$service" == "matrix-synapse" ]] && tcp_listening "$host" "$port"; then
+    listening="yes"
   elif is_port_listening "$port"; then
     listening="yes"
   else
     listening="no"
   fi
-  printf '%-15s %-15s %-6s %-8s %-7s %-10s %s\n' "$service" "$SERVICE_HOST" "$port" "$pid" "$alive" "$listening" "$url"
+  if [[ "$service" == "postgres" || "$service" == "matrix-synapse" ]]; then
+    if [[ "$listening" == "yes" ]]; then alive="yes"; else alive="no"; fi
+  fi
+  printf '%-17s %-15s %-6s %-8s %-7s %-10s %s\n' "$service" "$host" "$port" "$pid" "$alive" "$listening" "$url"
 }
 
 cmd_status() {
-  printf '%-15s %-15s %-6s %-8s %-7s %-10s %s\n' service host port pid alive listening url
-  status_row read-api
-  status_row palimpsest-ui
-  status_row portchecker
+  printf '%-17s %-15s %-6s %-8s %-7s %-10s %s\n' service host port pid alive listening url
+  for service in "${STATUS_SERVICES[@]}"; do
+    status_row "$service"
+  done
 }
 
 cmd_logs() {
   local service log
   mkdir -p "$LOG_DIR"
-  for service in "${SERVICES[@]}"; do
+  for service in "${MANAGED_SERVICES[@]}"; do
     log="$(log_file "$service")"
     touch "$log"
     printf '\n== %s ==\n%s\n' "$service" "$log"
@@ -307,13 +417,15 @@ cmd_logs() {
 
 cmd_tail() {
   mkdir -p "$LOG_DIR"
-  touch "$(log_file read-api)" "$(log_file palimpsest-ui)" "$(log_file portchecker)"
-  tail -F "$(log_file read-api)" "$(log_file palimpsest-ui)" "$(log_file portchecker)"
+  for service in "${MANAGED_SERVICES[@]}"; do
+    touch "$(log_file "$service")"
+  done
+  tail -F "$(log_file read-api)" "$(log_file palimpsest-ui)" "$(log_file matrix-collector)" "$(log_file metabase)" "$(log_file portchecker)"
 }
 
 foreground() {
   require_runtimes
-  printf 'No command supplied. Starting Suite v%s in foreground; Ctrl-C stops all three services.\n' "$SUITE_VERSION"
+  printf 'No command supplied. Starting Suite v%s in foreground; Ctrl-C stops managed app services.\n' "$SUITE_VERSION"
   printf 'For nohup/background control use: ./start.sh start|stop|reload|restart|status|logs|tail\n'
   pids=()
   cleanup() {
@@ -326,12 +438,15 @@ foreground() {
   pids+=("$!")
   "$PYTHON" "$SERVICE_DIR/suite_palimpsest_fast_server.py" --host "$SERVICE_HOST" --port "$PALIMPSEST_PORT" &
   pids+=("$!")
-  "$PYTHON" "$SERVICE_DIR/suite_portchecker.py" --host "$SERVICE_HOST" --interval 15 --timeout 30 --output "$ROOT/runtime/portchecker.jsonl" &
+  "$PYTHON" "$MATRIX_COLLECTOR" watch --materialize --transcribe --interval "${MATRIX_COLLECT_INTERVAL:-10}" &
+  pids+=("$!")
+  "$PYTHON" "$SERVICE_DIR/suite_portchecker.py" --host "$SERVICE_HOST" --matrix-host "$MATRIX_HOST" --interval 15 --timeout 30 --output "$ROOT/runtime/portchecker.jsonl" &
   pids+=("$!")
   printf 'Suite v%s foreground services requested:\n' "$SUITE_VERSION"
   printf '  read-api:       %s\n' "$(service_url read-api)"
   printf '  switchboard:    http://%s:%s/switchboard\n' "$SERVICE_HOST" "$API_PORT"
   printf '  palimpsest-ui:  %s\n' "$(service_url palimpsest-ui)"
+  printf '  matrix-collector: %s\n' "$(service_url matrix-collector)"
   printf '  portchecker:    %s\n' "$(service_url portchecker)"
   wait
 }

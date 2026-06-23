@@ -7925,29 +7925,26 @@ def _pg_stat_statement_summary(conn: sqlite3.Connection) -> list[dict[str, Any]]
 
 def service_uptime_rows() -> list[dict[str, Any]]:
     window = uptime_window_payload()
-    ports = gate_source().get("ports", {}) or {}
-    read_api_port = int(ports.get("read_api", 8790))
-    services = [
-        ("read-api", read_api_port, "/api/health"),
-        ("switchboard", read_api_port, "/switchboard"),
-        ("palimpsest-ui", int(ports.get("palimpsest_ui", 8788)), ""),
-    ]
     rows = []
-    for name, port, suffix in services:
-        pid = _service_pid(name)
-        alive = _pid_alive(pid)
-        listening = _port_listening(port)
+    for service in _service_definitions():
+        name = service["service"]
+        port = service["port"]
+        pid = _service_pid(str(service.get("pid_service") or name)) if service.get("pid_service") else None
+        port_listening = _port_listening(port, str(service.get("host") or "127.0.0.1")) if port else False
+        alive = _pid_alive(pid) if service.get("managed") else port_listening
+        listening = port_listening if port else alive
         uptime_seconds = _pid_uptime_seconds(pid) if alive else 0
         rows.append(
             {
                 "service": name,
                 "port": port,
+                "host": service.get("host") or "127.0.0.1",
                 "pid": pid,
                 "alive": alive,
                 "listening": listening,
                 "uptime_seconds": uptime_seconds,
                 "uptime": _format_duration(uptime_seconds),
-                "url": f"http://127.0.0.1:{port}{suffix}",
+                "url": service.get("url") or "",
                 "seven_day_uptime_percent": window.get("services", {}).get(name, {}).get("uptime_percent", 0.0),
                 "seven_day_samples": window.get("services", {}).get(name, {}).get("samples", 0),
             }
@@ -8016,18 +8013,14 @@ def uptime_window_payload() -> dict[str, Any]:
 
 
 def _service_probe_rows() -> list[dict[str, Any]]:
-    ports = gate_source().get("ports", {}) or {}
-    read_api_port = int(ports.get("read_api", 8790))
-    services = [
-        ("read-api", read_api_port),
-        ("switchboard", read_api_port),
-        ("palimpsest-ui", int(ports.get("palimpsest_ui", 8788))),
-    ]
     rows = []
-    for name, port in services:
-        pid = _service_pid(name)
-        alive = _pid_alive(pid)
-        listening = _port_listening(port)
+    for service in _service_definitions():
+        name = service["service"]
+        port = service["port"]
+        pid = _service_pid(str(service.get("pid_service") or name)) if service.get("pid_service") else None
+        port_listening = _port_listening(port, str(service.get("host") or "127.0.0.1")) if port else False
+        alive = _pid_alive(pid) if service.get("managed") else port_listening
+        listening = port_listening if port else alive
         rows.append(
             {
                 "service": name,
@@ -9013,6 +9006,84 @@ def _service_pid(service: str) -> int | None:
         return None
 
 
+def _matrix_host_value() -> str:
+    return os.environ.get("SUITE_MATRIX_HOST") or "100.81.48.106"
+
+
+def _service_definitions() -> list[dict[str, Any]]:
+    ports = gate_source().get("ports", {}) or {}
+    read_api_port = int(ports.get("read_api", 8790))
+    palimpsest_port = int(ports.get("palimpsest_ui", 8788))
+    metabase_port = int(os.environ.get("METABASE_PORT") or 3030)
+    postgres_port = int(os.environ.get("SUITE_PG_PORT") or 5433)
+    matrix_port = int(os.environ.get("SUITE_MATRIX_PORT") or 8008)
+    matrix_host = _matrix_host_value()
+    return [
+        {
+            "service": "read-api",
+            "host": "127.0.0.1",
+            "port": read_api_port,
+            "url": f"http://127.0.0.1:{read_api_port}/api/health",
+            "pid_service": "read-api",
+            "managed": True,
+        },
+        {
+            "service": "switchboard",
+            "host": "127.0.0.1",
+            "port": read_api_port,
+            "url": f"http://127.0.0.1:{read_api_port}/switchboard",
+            "pid_service": "read-api",
+            "managed": True,
+        },
+        {
+            "service": "palimpsest-ui",
+            "host": "127.0.0.1",
+            "port": palimpsest_port,
+            "url": f"http://127.0.0.1:{palimpsest_port}",
+            "pid_service": "palimpsest-ui",
+            "managed": True,
+        },
+        {
+            "service": "matrix-collector",
+            "host": "127.0.0.1",
+            "port": 0,
+            "url": str(ROOT / "runtime" / "logs" / "matrix-collector.log"),
+            "pid_service": "matrix-collector",
+            "managed": True,
+        },
+        {
+            "service": "metabase",
+            "host": "127.0.0.1",
+            "port": metabase_port,
+            "url": f"http://127.0.0.1:{metabase_port}/api/health",
+            "pid_service": "metabase",
+            "managed": True,
+        },
+        {
+            "service": "postgres",
+            "host": "127.0.0.1",
+            "port": postgres_port,
+            "url": f"postgresql://127.0.0.1:{postgres_port}/suite",
+            "managed": False,
+        },
+        {
+            "service": "matrix-synapse",
+            "host": matrix_host,
+            "port": matrix_port,
+            "url": f"http://{matrix_host}:{matrix_port}/health",
+            "managed": False,
+        },
+        {
+            "service": "portchecker",
+            "host": "127.0.0.1",
+            "port": 0,
+            "url": str(ROOT / "runtime" / "portchecker.jsonl"),
+            "pid_service": "portchecker",
+            "managed": True,
+        },
+    ]
+
+
 def _pid_alive(pid: int | None) -> bool:
     if not pid:
         return False
@@ -9023,9 +9094,9 @@ def _pid_alive(pid: int | None) -> bool:
         return False
 
 
-def _port_listening(port: int) -> bool:
+def _port_listening(port: int, host: str = "127.0.0.1") -> bool:
     try:
-        with socket.create_connection(("127.0.0.1", port), timeout=0.2):
+        with socket.create_connection((host, port), timeout=0.2):
             return True
     except OSError:
         return False

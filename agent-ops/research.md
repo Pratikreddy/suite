@@ -28464,3 +28464,19 @@ Purpose: Record the completed universal explicit sync manager closeout, live 879
 | Live read-api process ownership was brittle | `start.sh status` did not own the old 8790 process until it was restarted with the expected absolute command and PID file. | Harden `start.sh` to repair or clearly report untracked listeners. |
 | Health mixes stale gate with fresh DB | `/api/health` reports stale when `suite-data-gate.json` is old even though Postgres is fresh. | Split gate-file freshness from DB/data freshness in the health payload. |
 | Notes adapter blocked | Notes has no real OCR/source rows, so it should not be reported as synced. | Locate or approve the notes OCR/source lane before enabling active sync. |
+
+## 2026-06-23 - One-Project Suite Runtime Launch Surface
+
+Timestamp: 2026-06-23T13:25:00+05:30
+Purpose: Record the cleanup that made the local Suite runtime behave as one project surface instead of scattered side processes.
+
+| Area | Outcome |
+| --- | --- |
+| Startup ownership | `start.sh` now manages read-api, Palimpsest UI, Matrix collector, Metabase, and portchecker together. |
+| Runtime probes | `start.sh status` and `/api/status` now show read-api, switchboard route, Palimpsest UI, Matrix collector, Metabase, Postgres, Matrix/Synapse, and portchecker. |
+| Portchecker | `runtime/services/suite_portchecker.py` now probes the real ports: `8790`, `8788`, `5433`, `3030`, and Matrix/Synapse `8008`. |
+| Communications fix | Matrix collector now materializes through `suite_data_sync.sync_table('media')` and `suite_data_sync.sync_table('communications')`, not the old read-api private materializer. |
+| Backfill proof | Collector backfilled three June 22 Matrix text events into `runtime/communications/matrix-events.jsonl`; `communications` and Palimpsest `communication` now both have 5 rows. |
+| Verification | `./start.sh restart` green; HTTP 200 for read-api health, switchboard, Palimpsest UI, Metabase health, and Matrix/Synapse health; communications sync idempotent with 0 duplicates, 0 missing required, 0 orphans. |
+
+Open backend cleanup: Matrix/Synapse and Postgres are still external runtimes, but they are now tracked by the Suite status surface. A future Docker compose consolidation can bring those containers under the same launch command if needed.

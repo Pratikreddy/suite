@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import socket
 import time
 from datetime import UTC, datetime
@@ -24,6 +25,9 @@ def gate_ports() -> dict[str, int]:
         "read-api": read_api,
         "switchboard": read_api,
         "palimpsest-ui": int(ports.get("palimpsest_ui", 8788)),
+        "postgres": int(os.environ.get("SUITE_PG_PORT") or 5433),
+        "metabase": int(os.environ.get("METABASE_PORT") or 3030),
+        "matrix-synapse": int(os.environ.get("SUITE_MATRIX_PORT") or 8008),
     }
 
 
@@ -43,23 +47,32 @@ def http_ok(url: str, timeout: float) -> bool:
         return False
 
 
-def sample(host: str, timeout: float) -> dict[str, object]:
+def sample(host: str, matrix_host: str, timeout: float) -> dict[str, object]:
     ports = gate_ports()
     services: list[dict[str, object]] = []
     for service, port in ports.items():
-        listening = tcp_listening(host, port, timeout)
+        service_host = matrix_host if service == "matrix-synapse" else host
+        listening = tcp_listening(service_host, port, timeout)
         row: dict[str, object] = {
             "service": service,
-            "host": host,
+            "host": service_host,
             "port": port,
             "tcp_listening": listening,
         }
         if service == "read-api":
-            url = f"http://{host}:{port}/api/health"
+            url = f"http://{service_host}:{port}/api/health"
             row["health_url"] = url
             row["http_ok"] = http_ok(url, timeout)
         elif service == "switchboard":
-            url = f"http://{host}:{port}/switchboard"
+            url = f"http://{service_host}:{port}/switchboard"
+            row["health_url"] = url
+            row["http_ok"] = http_ok(url, timeout)
+        elif service == "metabase":
+            url = f"http://{service_host}:{port}/api/health"
+            row["health_url"] = url
+            row["http_ok"] = http_ok(url, timeout)
+        elif service == "matrix-synapse":
+            url = f"http://{service_host}:{port}/health"
             row["health_url"] = url
             row["http_ok"] = http_ok(url, timeout)
         services.append(row)
@@ -73,6 +86,7 @@ def sample(host: str, timeout: float) -> dict[str, object]:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Poll Suite service ports")
     parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--matrix-host", default=os.environ.get("SUITE_MATRIX_HOST") or "100.81.48.106")
     parser.add_argument("--interval", type=float, default=15.0)
     parser.add_argument("--timeout", type=float, default=1.0)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
@@ -81,7 +95,7 @@ def main() -> None:
     args.output.parent.mkdir(parents=True, exist_ok=True)
     print(f"Suite portchecker writing samples to {args.output}", flush=True)
     while True:
-        payload = sample(args.host, args.timeout)
+        payload = sample(args.host, args.matrix_host, args.timeout)
         with args.output.open("a", encoding="utf-8") as handle:
             handle.write(json.dumps(payload, sort_keys=True) + "\n")
         parts = []

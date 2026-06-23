@@ -522,29 +522,15 @@ def sync_once(homeserver: str, token: str, *, ensure_room_name: str = "", limit:
 
 def materialize() -> dict[str, Any]:
     sys.path.insert(0, str(ROOT / "runtime" / "services"))
-    import suite_db
-    import suite_read_api
+    import suite_data_sync
 
-    sqlite_path = ROOT / "runtime" / "suite-v1.5.sqlite3"
-    with sqlite3.connect(sqlite_path, timeout=30, factory=suite_read_api.ClosingConnection) as conn:
-        conn.row_factory = sqlite3.Row
-        conn.execute("PRAGMA busy_timeout = 30000")
-        suite_read_api._create_schema(conn, reset_palimpsest=False)
-        suite_read_api._insert_media_items(conn)
-        suite_read_api._insert_communication_items(conn)
-        suite_read_api._sync_child_tables_from_palimpsest(conn, clear_first=False)
-    result = {"materialized": True, "sqlite_path": str(sqlite_path)}
-    try:
-        with suite_db.connect_postgres() as conn:
-            suite_read_api._create_schema(conn, reset_palimpsest=False)
-            suite_read_api._insert_media_items(conn)
-            suite_read_api._insert_communication_items(conn)
-            suite_read_api._sync_child_tables_from_palimpsest(conn, clear_first=False)
-        result["postgres_materialized"] = True
-    except Exception as exc:
-        result["postgres_materialized"] = False
-        result["postgres_error"] = str(exc)
-    return result
+    return {
+        "materialized": True,
+        "sync": {
+            "media": suite_data_sync.sync_table("media", dry_run=False),
+            "communications": suite_data_sync.sync_table("communications", dry_run=False),
+        },
+    }
 
 
 def credentials(args: argparse.Namespace) -> tuple[str, str, str]:
