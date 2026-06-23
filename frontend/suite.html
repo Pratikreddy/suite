@@ -173,6 +173,11 @@ async function loadScopeActivities(){
   }
   await loadActivities(q);
 }
+function reloadTodayScope(){
+  st.activitiesLoaded=false;
+  renderToday();
+  loadScopeActivities().then(renderToday).catch(()=>renderToday());
+}
 async function loadRefs(){const p=await json("/api/palimpsest/source-refs"); st.refs=p.refs||[]}
 async function loadActions(){const p=await json("/api/palimpsest/actions"); st.actions=p.actions||[]; if(actionsRunning())startActionPoll();}
 let _actionPollTimer=null;
@@ -253,9 +258,9 @@ function renderToday(){
       <div class="card-pad" id="todayBody"></div>
     </div>
   `);
-  document.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>{st.todayView=b.dataset.view;loadScopeActivities().then(renderToday)});
-  document.querySelectorAll("[data-grain]").forEach(b=>b.onclick=()=>{st.grain=b.dataset.grain;loadScopeActivities().then(renderToday)});
-  const picker=$("dateScope"); if(picker) picker.onchange=()=>{st.focusDate=normalizeFocusDate(picker.value);loadScopeActivities().then(renderToday)};
+  document.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>{st.todayView=b.dataset.view;reloadTodayScope()});
+  document.querySelectorAll("[data-grain]").forEach(b=>b.onclick=()=>{st.grain=b.dataset.grain;reloadTodayScope()});
+  const picker=$("dateScope"); if(picker) picker.onchange=()=>{st.focusDate=normalizeFocusDate(picker.value);reloadTodayScope()};
   st.todayView==="calendar" ? renderCalendar(rows) : renderWiki(rows);
 }
 
@@ -405,7 +410,7 @@ function renderCalendar(rows){
   }
   if(st.grain==="Year"){
     $("todayBody").innerHTML = yearCalendar(scoped);
-    document.querySelectorAll("[data-month]").forEach(b=>b.onclick=()=>{st.grain="Month";st.focusDate=`${b.dataset.month}-01`;loadScopeActivities().then(renderToday)});
+    document.querySelectorAll("[data-month]").forEach(b=>b.onclick=()=>{st.grain="Month";st.focusDate=`${b.dataset.month}-01`;reloadTodayScope()});
     return;
   }
   const base = new Date(`${selected}T00:00:00`);

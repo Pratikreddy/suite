@@ -31,6 +31,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
+from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
@@ -53,9 +54,52 @@ from backend.mother.schema import (
 
 
 LIVE_DATA_ROOT = Path(os.environ.get("SUITE_LIVE_DATA_ROOT", "/Users/p/Desktop/suite"))
+LOCAL_TZ = ZoneInfo("Asia/Kolkata")
 
 from backend.mother.registry import registry_payload as suite_registry_payload
 from backend.mother.registry import tools_payload as suite_tools_payload
+
+
+def _local_day(value: Any) -> str:
+    text = str(value or "").strip()
+    if not text:
+        return ""
+    try:
+        stamp = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return text[:10] if re.match(r"^\d{4}-\d{2}-\d{2}", text) else ""
+    if stamp.tzinfo is None:
+        stamp = stamp.replace(tzinfo=UTC)
+    return stamp.astimezone(LOCAL_TZ).date().isoformat()
+
+
+def _utc_range_for_local_day(day: date) -> tuple[str, str]:
+    start_local = datetime(day.year, day.month, day.day, tzinfo=LOCAL_TZ)
+    end_local = start_local + timedelta(days=1)
+    return start_local.astimezone(UTC).isoformat(), end_local.astimezone(UTC).isoformat()
+
+
+def _utc_range_for_local_month(year: int, month: int) -> tuple[str, str]:
+    start_local = datetime(year, month, 1, tzinfo=LOCAL_TZ)
+    if month == 12:
+        end_local = datetime(year + 1, 1, 1, tzinfo=LOCAL_TZ)
+    else:
+        end_local = datetime(year, month + 1, 1, tzinfo=LOCAL_TZ)
+    return start_local.astimezone(UTC).isoformat(), end_local.astimezone(UTC).isoformat()
+
+
+def _utc_range_for_local_year(year: int) -> tuple[str, str]:
+    start_local = datetime(year, 1, 1, tzinfo=LOCAL_TZ)
+    end_local = datetime(year + 1, 1, 1, tzinfo=LOCAL_TZ)
+    return start_local.astimezone(UTC).isoformat(), end_local.astimezone(UTC).isoformat()
+
+
+def _previous_month_day(month_day: str) -> str:
+    try:
+        month, day = [int(part) for part in month_day.split("-", 1)]
+        return (date(2024, month, day) - timedelta(days=1)).strftime("%m-%d")
+    except (TypeError, ValueError):
+        return ""
 
 
 def _existing_or_live(path: Path) -> Path:
@@ -4642,7 +4686,7 @@ def _fast_activity_from_row(row: sqlite3.Row) -> dict[str, Any]:
                 links[str(link.get("link_kind") or "")] = str(link.get("target") or "")
     happened = str(item.get("happened_at") or "")
     activity = {
-        "date": happened[:10] if happened else "",
+        "date": _local_day(happened) if happened else "",
         "stream": stream,
         "title": item["item_title"],
         "detail": item["item_summary"] or item.get("body_preview") or "",
@@ -4760,6 +4804,7 @@ def _aichat_daily_usage_from_db(conn: sqlite3.Connection, limit_days: int = 120)
 
 def _aichat_activities_from_db(conn: sqlite3.Connection, params: dict[str, list[str]], limit: int) -> list[dict[str, Any]]:
     event_expr = "COALESCE(NULLIF(event_at,''), NULLIF(happened_at,''), NULLIF(created_at,''))"
+    range_expr = "event_at"
     filters = [
         "row_type IN ('chat','message','tool_call','token_receipt','model_usage')",
         f"{event_expr} <> ''",
@@ -4772,23 +4817,36 @@ def _aichat_activities_from_db(conn: sqlite3.Connection, params: dict[str, list[
     year = _int_param(params, "year", 0) if "year" in params else 0
     month = _int_param(params, "month", 0) if "month" in params else 0
     if exact:
-        filters.append(f"substr({event_expr}, 1, 10) = ?")
-        values.append(exact.isoformat())
+        start_utc, end_utc = _utc_range_for_local_day(exact)
+        filters.append(f"{range_expr} >= ? AND {range_expr} < ?")
+        values.extend([start_utc, end_utc])
     if month_day:
-        filters.append(f"substr({event_expr}, 6, 5) = ?")
-        values.append(month_day)
-    if year:
-        filters.append(f"substr({event_expr}, 1, 4) = ?")
-        values.append(f"{year:04d}")
-    if month:
+        prev_month_day = _previous_month_day(month_day)
+        if prev_month_day:
+            filters.append(f"(substr({event_expr}, 6, 5) = ? OR substr({event_expr}, 6, 5) = ?)")
+            values.extend([month_day, prev_month_day])
+        else:
+            filters.append(f"substr({event_expr}, 6, 5) = ?")
+            values.append(month_day)
+    if year and month:
+        start_utc, end_utc = _utc_range_for_local_month(year, month)
+        filters.append(f"{range_expr} >= ? AND {range_expr} < ?")
+        values.extend([start_utc, end_utc])
+    elif year:
+        start_utc, end_utc = _utc_range_for_local_year(year)
+        filters.append(f"{range_expr} >= ? AND {range_expr} < ?")
+        values.extend([start_utc, end_utc])
+    elif month:
         filters.append(f"substr({event_expr}, 6, 2) = ?")
         values.append(f"{month:02d}")
     if start:
-        filters.append(f"substr({event_expr}, 1, 10) >= ?")
-        values.append(start.isoformat())
+        start_utc, _ = _utc_range_for_local_day(start)
+        filters.append(f"{range_expr} >= ?")
+        values.append(start_utc)
     if end:
-        filters.append(f"substr({event_expr}, 1, 10) <= ?")
-        values.append(end.isoformat())
+        _, end_utc = _utc_range_for_local_day(end)
+        filters.append(f"{range_expr} < ?")
+        values.append(end_utc)
     sample = min(50000, max(5000, limit * 200))
     values.append(sample)
     rows = conn.execute(
@@ -4802,7 +4860,7 @@ def _aichat_activities_from_db(conn: sqlite3.Connection, params: dict[str, list[
                cache_creation_input_tokens, cache_read_input_tokens, total_tokens, metadata_json
         FROM aichats
         WHERE {' AND '.join(filters)}
-        ORDER BY {event_expr} DESC, source_row_number DESC, aichat_id
+        ORDER BY event_at DESC, source_row_number DESC, aichat_id
         LIMIT ?
         """,
         values,
@@ -4814,13 +4872,14 @@ def _aichat_activities_from_db(conn: sqlite3.Connection, params: dict[str, list[
         if not thread_key:
             continue
         event_at = str(row["event_at"] or row["happened_at"] or row["created_at"] or "")
+        local_date = _local_day(event_at) or event_at[:10]
         row_type = str(row["row_type"] or "")
         role = str(row["role"] or "").lower()
         model = str(row["model"] or "")
         group = groups.setdefault(
             thread_key,
             {
-                "date": event_at[:10],
+                "date": local_date,
                 "event_at": event_at,
                 "stream": "ai_chat",
                 "title": _aichat_title_candidate(item) or f"{row['source_lane_id'] or 'AI chat'} private conversation",
@@ -4863,7 +4922,7 @@ def _aichat_activities_from_db(conn: sqlite3.Connection, params: dict[str, list[
         )
         group["_rows"] += 1
         if event_at > str(group.get("event_at") or ""):
-            group["date"] = event_at[:10]
+            group["date"] = local_date
             group["event_at"] = event_at
         if row["captured_at"] and str(row["captured_at"]) > str(group.get("collected_at") or ""):
             group["collected_at"] = str(row["captured_at"])
@@ -4898,6 +4957,19 @@ def _aichat_activities_from_db(conn: sqlite3.Connection, params: dict[str, list[
     activities = []
     for group in groups.values():
         if int(group.get("message_count") or 0) <= 0:
+            continue
+        local_group_date = str(group.get("date") or "")
+        if exact and local_group_date != exact.isoformat():
+            continue
+        if month_day and local_group_date[5:10] != month_day:
+            continue
+        if year and local_group_date[:4] != f"{year:04d}":
+            continue
+        if month and local_group_date[5:7] != f"{month:02d}":
+            continue
+        if start and local_group_date < start.isoformat():
+            continue
+        if end and local_group_date > end.isoformat():
             continue
         models = sorted(group.pop("_models", set()))
         text_rows = int(group.pop("_text_rows", 0) or 0)
@@ -5009,32 +5081,44 @@ def _activities_payload_postgres(params: dict[str, list[str]]) -> dict[str, Any]
             "fallback_reason": "no DB-backed aichat message rows matched params" if fallback_used else "",
         }
     stream_kinds = {"x": "tweet", "meeting": "meeting", "ai_chat": "agent_session", "timeline": "timeline_day"}
-    visible_kinds = "('tweet','meeting','timeline_day')" if not stream else "('tweet','meeting','agent_session','timeline_day')"
+    visible_kinds = "('tweet','meeting','agent_session','timeline_day')"
     filters = [f"kind IN {visible_kinds}", "status = 'active'"]
     values: list[Any] = []
     if stream in stream_kinds:
         filters.append("kind = ?")
         values.append(stream_kinds[stream])
     if exact:
-        filters.append("substr(happened_at, 1, 10) = ?")
-        values.append(exact.isoformat())
+        start_utc, end_utc = _utc_range_for_local_day(exact)
+        filters.append("happened_at >= ? AND happened_at < ?")
+        values.extend([start_utc, end_utc])
     if month_day:
-        filters.append("substr(happened_at, 6, 5) = ?")
-        values.append(month_day)
-    if year:
-        filters.append("substr(happened_at, 1, 4) = ?")
-        values.append(f"{year:04d}")
-    if month:
+        prev_month_day = _previous_month_day(month_day)
+        if prev_month_day:
+            filters.append("(substr(happened_at, 6, 5) = ? OR substr(happened_at, 6, 5) = ?)")
+            values.extend([month_day, prev_month_day])
+        else:
+            filters.append("substr(happened_at, 6, 5) = ?")
+            values.append(month_day)
+    if year and month:
+        start_utc, end_utc = _utc_range_for_local_month(year, month)
+        filters.append("happened_at >= ? AND happened_at < ?")
+        values.extend([start_utc, end_utc])
+    elif year:
+        start_utc, end_utc = _utc_range_for_local_year(year)
+        filters.append("happened_at >= ? AND happened_at < ?")
+        values.extend([start_utc, end_utc])
+    elif month:
         filters.append("substr(happened_at, 6, 2) = ?")
         values.append(f"{month:02d}")
     if start:
-        filters.append("substr(happened_at, 1, 10) >= ?")
-        values.append(start.isoformat())
+        start_utc, _ = _utc_range_for_local_day(start)
+        filters.append("happened_at >= ?")
+        values.append(start_utc)
     if end:
-        filters.append("substr(happened_at, 1, 10) <= ?")
-        values.append(end.isoformat())
+        _, end_utc = _utc_range_for_local_day(end)
+        filters.append("happened_at < ?")
+        values.append(end_utc)
     values.append(limit)
-    ai_activities: list[dict[str, Any]] = []
     with suite_db.connect_postgres() as conn:
         rows = conn.execute(
             f"""
@@ -5060,13 +5144,19 @@ def _activities_payload_postgres(params: dict[str, list[str]]) -> dict[str, Any]
             """,
             values,
         ).fetchall()
-        if not stream:
-            ai_activities = _aichat_activities_from_db(conn, params, limit)
     activities = [_fast_activity_from_row(row) for row in rows]
-    if ai_activities:
-        activities.extend(ai_activities)
-        activities.sort(key=lambda item: str(item.get("event_at") or item.get("date") or ""), reverse=True)
-        activities = activities[:limit]
+    if exact:
+        activities = [item for item in activities if str(item.get("date") or "") == exact.isoformat()]
+    if month_day:
+        activities = [item for item in activities if str(item.get("date") or "")[5:10] == month_day]
+    if year:
+        activities = [item for item in activities if str(item.get("date") or "")[:4] == f"{year:04d}"]
+    if month:
+        activities = [item for item in activities if str(item.get("date") or "")[5:7] == f"{month:02d}"]
+    if start:
+        activities = [item for item in activities if str(item.get("date") or "") >= start.isoformat()]
+    if end:
+        activities = [item for item in activities if str(item.get("date") or "") <= end.isoformat()]
     freshness = freshness_for_path(GATE_PATH)
     return {
         **postgres_node_meta(),
@@ -8168,19 +8258,25 @@ def aichat_recent_threads_payload(params: dict[str, list[str]]) -> dict[str, Any
     date_filter = str((params.get("date") or [""])[0] or "").strip()
     year_filter = str((params.get("year") or [""])[0] or "").strip()
     month_day_filter = str((params.get("month_day") or [""])[0] or "").strip()
+    event_expr = "COALESCE(NULLIF(event_at,''), NULLIF(happened_at,''), NULLIF(created_at,''))"
+    range_expr = "event_at"
     if re.match(r"^\d{4}-\d{2}-\d{2}$", date_filter):
-        next_date = (datetime.fromisoformat(date_filter).date() + timedelta(days=1)).isoformat()
-        filters.append("event_at >= ? AND event_at < ?")
-        values.append(date_filter)
-        values.append(next_date)
+        start_utc, end_utc = _utc_range_for_local_day(date.fromisoformat(date_filter))
+        filters.append(f"{range_expr} >= ? AND {range_expr} < ?")
+        values.extend([start_utc, end_utc])
     else:
-        event_expr = "COALESCE(NULLIF(event_at,''), NULLIF(happened_at,''), NULLIF(created_at,''))"
         if re.match(r"^\d{4}$", year_filter):
-            filters.append(f"substr({event_expr}, 1, 4) = ?")
-            values.append(year_filter)
+            start_utc, end_utc = _utc_range_for_local_year(int(year_filter))
+            filters.append(f"{range_expr} >= ? AND {range_expr} < ?")
+            values.extend([start_utc, end_utc])
         if re.match(r"^\d{2}-\d{2}$", month_day_filter):
-            filters.append(f"substr({event_expr}, 6, 5) = ?")
-            values.append(month_day_filter)
+            prev_month_day = _previous_month_day(month_day_filter)
+            if prev_month_day:
+                filters.append(f"(substr({event_expr}, 6, 5) = ? OR substr({event_expr}, 6, 5) = ?)")
+                values.extend([month_day_filter, prev_month_day])
+            else:
+                filters.append(f"substr({event_expr}, 6, 5) = ?")
+                values.append(month_day_filter)
     where = f"WHERE {' AND '.join(filters)}" if filters else ""
     sql = f"""
         SELECT aichat_id, palimpsest_id, title, source_record_id, event_at, happened_at, created_at,
@@ -8189,8 +8285,7 @@ def aichat_recent_threads_payload(params: dict[str, list[str]]) -> dict[str, Any
                total_tokens, content_text, conversation_text
         FROM aichats
         {where}
-        ORDER BY COALESCE(NULLIF(event_at,''), NULLIF(happened_at,''), NULLIF(created_at,'')) DESC,
-                 source_row_number DESC
+        ORDER BY event_at DESC, source_row_number DESC
         LIMIT ?
     """
     groups: dict[str, dict[str, Any]] = {}
@@ -8243,7 +8338,15 @@ def aichat_recent_threads_payload(params: dict[str, list[str]]) -> dict[str, Any
         latest = str(row.get("event_at") or row.get("happened_at") or row.get("created_at") or "")
         if latest > str(item["latest_at"] or ""):
             item["latest_at"] = latest
+    filtered_threads = []
     for item in groups.values():
+        local_latest_date = _local_day(item.get("latest_at"))
+        if date_filter and local_latest_date != date_filter:
+            continue
+        if year_filter and local_latest_date[:4] != year_filter:
+            continue
+        if month_day_filter and local_latest_date[5:10] != month_day_filter:
+            continue
         models = sorted(item.pop("_models", set()))
         item["models"] = models[:6]
         item["model_count"] = len(models)
@@ -8258,7 +8361,8 @@ def aichat_recent_threads_payload(params: dict[str, list[str]]) -> dict[str, Any
                 item["preview"] = source_preview
                 item["has_text"] = True
         item.pop("_user_title_seen", None)
-    threads = sorted(groups.values(), key=lambda item: str(item.get("latest_at") or ""), reverse=True)[:limit]
+        filtered_threads.append(item)
+    threads = sorted(filtered_threads, key=lambda item: str(item.get("latest_at") or ""), reverse=True)[:limit]
     return {
         "schema_version": "suite-aichat-recent-threads-v1",
         "generated_at": datetime.now(UTC).isoformat(),
