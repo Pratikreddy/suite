@@ -133,10 +133,13 @@ function focusDate(){return st.focusDate || todayLocalISO()}
 
 async function boot(){
   render();
-  loadFastHome().then(render).catch(async()=> {
+  loadFastHome().then(async()=>{
+    if(st.page==="today") await loadScopeActivities();
+    render();
+  }).catch(async()=> {
     loadHealth().then(render).catch(()=>{});
     loadStreams().then(()=>{renderStreams();render()}).catch(()=>renderStreams());
-    loadActivities().then(render).catch(()=>render());
+    loadScopeActivities().then(render).catch(()=>loadActivities().then(render).catch(()=>render()));
     loadRefs().then(()=>{if(st.page==="sources")renderSources()}).catch(()=>{});
     loadActions().then(()=>{if(st.page==="tools")renderTools()}).catch(()=>{});
     loadNewspaper().then(()=>{if(st.page==="newspaper")renderNewspaper()}).catch(()=>{});
@@ -184,7 +187,12 @@ async function pollActionsOnce(){
   if(!actionsRunning()){
     stopActionPoll();
     // a pull just finished -> pull fresh data and re-render the current view (auto-refresh)
-    if(wasRunning){ loadFastHome().then(render).catch(()=>render()); }
+    if(wasRunning){
+      loadFastHome()
+        .then(async()=>{ if(st.page==="today") await loadScopeActivities(); })
+        .then(render)
+        .catch(()=>render());
+    }
   }
 }
 async function loadNewspaper(){st.newspaper=await json(`/api/search/newspaper?limit=8&t=${Date.now()}`)}

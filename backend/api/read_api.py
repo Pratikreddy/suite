@@ -6916,7 +6916,11 @@ def palimpsest_code_lines(conn: sqlite3.Connection) -> int:
         count = int(row[0] or 0) if row else 0
     if count:
         return count
-    return sum(int(item["code_lines"] or 0) for item in iter_code_metric_rows() if item.get("product") == "palimpsest")
+    rows = iter_code_metric_rows()
+    palimpsest_lines = sum(int(item["code_lines"] or 0) for item in rows if item.get("product") == "palimpsest")
+    if palimpsest_lines:
+        return palimpsest_lines
+    return sum(int(item["code_lines"] or 0) for item in rows if item.get("product") == "suite_core")
 
 
 def _all_meetings(conn: sqlite3.Connection | None = None) -> list[dict[str, Any]]:
