@@ -10,9 +10,11 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import sqlite3
 import subprocess
 import sys
+import time
 import uuid
 from collections import Counter
 from datetime import UTC, datetime
@@ -174,6 +176,22 @@ def stable_item_id(*parts: object) -> str:
 
 def utc_now() -> str:
     return datetime.now(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+
+def action_progress(stage: str, percent: int, **extra: Any) -> None:
+    path = os.environ.get("SUITE_ACTION_PROGRESS", "")
+    if not path:
+        return
+    payload = {
+        "stage": stage,
+        "percent": max(0, min(100, int(percent))),
+        "updated_at": utc_now(),
+        **extra,
+    }
+    try:
+        Path(path).write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    except OSError:
+        pass
 
 
 def db_connect():
@@ -1207,6 +1225,7 @@ ADAPTERS: dict[str, Callable[[], list[dict[str, Any]]]] = {
 
 
 def aichat_pull_sync(web_export_dir: str, index_root: str) -> dict[str, Any]:
+    started = time.perf_counter()
     python = ROOT / "runtime" / "venv" / "bin" / "python"
     cmd = [
         str(python if python.exists() else sys.executable),
@@ -1220,7 +1239,10 @@ def aichat_pull_sync(web_export_dir: str, index_root: str) -> dict[str, Any]:
         "--verify",
         "--json",
     ]
+    action_progress("index append", 15, lane="aichats", tool="aichats_pull")
+    index_started = time.perf_counter()
     proc = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True)
+    index_seconds = round(time.perf_counter() - index_started, 3)
     try:
         index_payload = json.loads(proc.stdout or "{}")
     except json.JSONDecodeError:
@@ -1237,15 +1259,38 @@ def aichat_pull_sync(web_export_dir: str, index_root: str) -> dict[str, Any]:
             "raw_payload_field_count": int(quality.get("raw_payload_field_count") or 0),
             "input_hash": str(quality.get("input_hash") or ""),
         }
+    action_progress("index complete", 55, lane="aichats", tool="aichats_pull", index_seconds=index_seconds)
     result = {
         "status": "ok" if proc.returncode == 0 else "index_failed",
         "index_command": cmd,
         "index_returncode": proc.returncode,
         "index": index_payload,
+        "latency": {
+            "index_append_seconds": index_seconds,
+            "sync_seconds": 0,
+            "total_seconds": 0,
+        },
         "stderr_tail": proc.stderr[-2000:],
     }
     if proc.returncode == 0:
+        action_progress("sync aichats", 72, lane="aichats", tool="aichats_pull", index_seconds=index_seconds)
+        sync_started = time.perf_counter()
         result["sync"] = sync_table("aichats", dry_run=False)
+        sync_seconds = round(time.perf_counter() - sync_started, 3)
+        result["latency"]["sync_seconds"] = sync_seconds
+        action_progress(
+            "sync complete",
+            96,
+            lane="aichats",
+            tool="aichats_pull",
+            index_seconds=index_seconds,
+            sync_seconds=sync_seconds,
+            inserted=int(result["sync"].get("inserted") or 0),
+            updated=int(result["sync"].get("updated") or 0),
+            skipped=int(result["sync"].get("skipped") or 0),
+        )
+    result["latency"]["total_seconds"] = round(time.perf_counter() - started, 3)
+    action_progress("complete" if proc.returncode == 0 else "index failed", 100 if proc.returncode == 0 else 35, lane="aichats", tool="aichats_pull", **result["latency"])
     return result
 
 

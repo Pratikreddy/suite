@@ -38,8 +38,22 @@ def registry_payload(
     violations = []
     for spec in specs:
         model = table_model.get(spec["table"], {})
+        tools = spec.get("tools", [])
+        tools_by_id = {str(tool.get("tool_id") or ""): tool for tool in tools}
+        source_lanes = []
+        for lane in spec.get("source_lanes", []):
+            lane_copy = dict(lane)
+            lane_tools = [
+                tools_by_id[tool_id]
+                for tool_id in lane_copy.get("tool_ids", [])
+                if tool_id in tools_by_id
+            ]
+            if lane_tools:
+                lane_copy["tools"] = lane_tools
+            source_lanes.append(lane_copy)
         child = {
             **spec,
+            "source_lanes": source_lanes,
             "row_count": int(model.get("row_count") or 0),
             "size_bytes": int(model.get("size_bytes") or 0),
             "joins_to": model.get("joins_to") or "palimpsest.palimpsest_id",

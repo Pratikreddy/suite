@@ -20,6 +20,8 @@ def source_lane(
     target_home: str,
     status: str = "active",
     notes: str = "",
+    data_points: list[str] | tuple[str, ...] | None = None,
+    tool_ids: list[str] | tuple[str, ...] | None = None,
 ) -> dict[str, Any]:
     return {
         "lane_id": lane_id,
@@ -33,6 +35,8 @@ def source_lane(
         "move_status": "current_path_kept_until_explicit_move_approval",
         "status": status,
         "notes": notes,
+        "data_points": list(data_points or ()),
+        "tool_ids": list(tool_ids or ()),
     }
 
 
@@ -78,8 +82,10 @@ def child_module(child: str, kind: str):
 def child_spec(child: str) -> dict[str, Any]:
     lanes_mod = child_module(child, "lanes")
     tools_mod = child_module(child, "tools")
+    latency_mod = child_module(child, "latency")
     spec = deepcopy(lanes_mod.SPEC)
     spec["tools"] = deepcopy(tools_mod.TOOLS)
+    spec["latency"] = deepcopy(getattr(latency_mod, "LATENCY", {}))
     spec["tool_count"] = len(spec["tools"])
     spec["source_lane_count"] = len(spec.get("source_lanes", []))
     spec["consumption_lane_count"] = len(spec.get("consumption_lanes", []))

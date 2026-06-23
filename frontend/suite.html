@@ -43,23 +43,24 @@
     .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
     .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
     .layout{display:grid;grid-template-columns:minmax(360px,1.2fr) minmax(320px,.8fr);gap:14px;align-items:start}
+    .layout.ai-chat-layout{grid-template-columns:minmax(220px,320px) minmax(0,1fr)}
     .layout.meeting{grid-template-columns:minmax(240px,.72fr) minmax(0,1.28fr)}.layout.meeting.mlist-collapsed{grid-template-columns:40px minmax(0,1fr)}.layout.meeting.mlist-collapsed>.card>.card-pad{display:none}.layout.meeting.mlist-collapsed>.card>.card-head strong,.layout.meeting.mlist-collapsed>.card>.card-head span{display:none}.mlist-toggle{width:30px;height:30px;padding:0}
     .card{background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow);overflow:hidden}
     .card-pad{padding:14px}.card-head{padding:12px 14px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;align-items:center;background:var(--panel2)}
     .metric{padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
     .metric b{display:block;font-size:18px}.metric span{font-size:12px;color:var(--muted)}
     .seg{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.seg button{height:32px}.seg input{height:32px;max-width:160px}
-    .list{display:grid;gap:8px}.row{border:1px solid var(--line);border-radius:7px;background:#0d130f;padding:10px;display:grid;gap:6px}
+    .list{display:grid;gap:8px}.row{height:auto;min-height:42px;width:100%;min-width:0;text-align:left;border:1px solid var(--line);border-radius:7px;background:#0d130f;padding:10px;display:grid;gap:6px}
     .row.active{border-color:rgba(34,197,94,.7);background:rgba(34,197,94,.08)}
     .row-title{font-weight:720;overflow-wrap:anywhere}.row-meta{font-size:12px;color:var(--muted);display:flex;gap:8px;flex-wrap:wrap}
     .split{display:grid;grid-template-columns:280px minmax(0,1fr);gap:14px;align-items:start}.split [data-tool]{height:42px}.split>.list{align-self:start;position:sticky;top:0}
     .tools-toggle{width:34px;padding:0;justify-self:start}.split.tools-collapsed{grid-template-columns:52px minmax(0,1fr)}.split.tools-collapsed>.list{padding:8px}.split.tools-collapsed .tool-label{display:none}.split.tools-collapsed [data-tool],.split.tools-collapsed [data-suite]{padding:0;justify-content:center}
-    .brk{display:grid;gap:9px}.brkrow{display:grid;grid-template-columns:170px minmax(0,1fr) 168px;gap:12px;align-items:center}.brkrow .lab{overflow:hidden}.brkrow .lab b{font-weight:720;display:block;overflow-wrap:anywhere}.prov{font:11px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--muted)}.track{position:relative;height:20px;background:#0d130f;border:1px solid var(--line);border-radius:5px;overflow:hidden}.track .fill{position:absolute;left:0;top:0;bottom:0;background:rgba(34,197,94,.28)}.brkrow .stat{text-align:right;font-variant-numeric:tabular-nums}.brkrow .stat b{font-weight:720}.delta{color:#4ade80;font-weight:800}.brkrow .web-path{margin-top:6px;width:100%;height:28px;font-size:12px;padding:0 8px}.brkrow .lab b[title]{cursor:help;border-bottom:1px dotted var(--line)}
+    .brk{display:grid;gap:9px}.brkrow{display:grid;grid-template-columns:170px minmax(0,1fr) 168px;gap:12px;align-items:center}.brkrow .lab{overflow:hidden}.brkrow .lab b{font-weight:720;display:block;overflow-wrap:anywhere}.prov{font:11px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--muted)}.track{position:relative;height:20px;background:#0d130f;border:1px solid var(--line);border-radius:5px;overflow:hidden}.track .fill{position:absolute;left:0;top:0;bottom:0;background:rgba(34,197,94,.28)}.brkrow .stat{text-align:right;font-variant-numeric:tabular-nums;min-width:0;overflow-wrap:anywhere}.brkrow .stat b{font-weight:720;display:block}.delta{color:#4ade80;font-weight:800}.brkrow .web-path{margin-top:6px;width:100%;height:28px;font-size:12px;padding:0 8px}.brkrow .lab b[title]{cursor:help;border-bottom:1px dotted var(--line)}
     .collsec .card-head{cursor:pointer;user-select:none}.collsec .caret{display:inline-block;transition:transform .15s;color:var(--muted);font-size:11px}.collsec.collapsed .caret{transform:rotate(-90deg)}.collsec.collapsed .secbody{display:none}.collsec .brkrow{grid-template-columns:130px minmax(0,1fr) 116px;gap:8px}
     .mrow-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .srctag{float:right;font:11px/1.7 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--muted);font-weight:400}.srctag.ext{color:var(--yellow)}
     .scroll{max-height:62vh;overflow:auto}.reader{white-space:pre-wrap;font:12px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
-    .lane-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.lane-card{border:1px solid var(--line);border-radius:7px;background:#0d130f;padding:10px;display:grid;gap:6px}.lane-card b{overflow-wrap:anywhere}.chat-msg{border:1px solid var(--line);border-radius:7px;background:#0d130f;padding:10px;display:grid;gap:6px}.chat-msg .body{white-space:pre-wrap;overflow-wrap:anywhere}.chat-msg.user{border-color:rgba(96,165,250,.45)}.chat-msg.assistant{border-color:rgba(34,197,94,.45)}
+    .lane-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.lane-card{border:1px solid var(--line);border-radius:7px;background:#0d130f;padding:10px;display:grid;gap:8px}.lane-card b{overflow-wrap:anywhere}.data-points{display:flex;gap:6px;flex-wrap:wrap}.data-point,.tool-chip{font-size:11px;line-height:1.35;border:1px solid rgba(56,189,248,.35);background:rgba(56,189,248,.08);border-radius:5px;padding:4px 6px;color:#cdeefe}.tool-chip{border-color:rgba(234,179,8,.45);background:rgba(234,179,8,.08);color:#f8e7a1}.pull-stats{margin-top:12px;border:1px solid rgba(56,189,248,.3);background:rgba(56,189,248,.06);border-radius:8px;padding:12px;display:grid;gap:10px}.thread-card{padding:9px}.thread-card .row-title{font-size:13px;line-height:1.25}.thread-id{font:11px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--muted);overflow-wrap:anywhere}.chat-stream{display:grid;gap:10px;max-height:68vh;overflow:auto;padding:4px}.chat-bubble{max-width:82%;border:1px solid var(--line);border-radius:8px;background:#0d130f;padding:10px 11px;display:grid;gap:6px;overflow-wrap:anywhere}.chat-bubble .body{white-space:pre-wrap}.chat-bubble.collapsed .body{max-height:220px;overflow:hidden}.chat-bubble.context.collapsed .body{max-height:84px}.read-more{height:28px;justify-self:start;font-size:12px}.chat-bubble.user .read-more{justify-self:end}.chat-bubble.user{justify-self:end;background:rgba(56,189,248,.12);border-color:rgba(56,189,248,.45)}.chat-bubble.assistant{justify-self:start;background:rgba(34,197,94,.10);border-color:rgba(34,197,94,.45)}.chat-bubble.tool{justify-self:start;background:rgba(234,179,8,.10);border-color:rgba(234,179,8,.45)}.chat-bubble.usage{justify-self:center;background:rgba(168,85,247,.09);border-color:rgba(168,85,247,.36);max-width:74%}.chat-bubble.system{justify-self:center;background:rgba(148,163,184,.08);border-color:rgba(148,163,184,.35);max-width:74%}
     .spk{display:block;padding:2px 0}.spk b{font-weight:700}.spk1 b{color:#60a5fa}.spk2 b{color:#34d399}.spk3 b{color:#fbbf24}
     video{width:100%;aspect-ratio:16/10;background:#020403;display:block}audio{width:100%}
     .tabs{display:flex;gap:6px;padding:10px;border-bottom:1px solid var(--line);background:var(--panel2)}
@@ -475,11 +476,11 @@ function aiChatShell(){
     <p class="muted">ChatGPT · Claude · Codex lanes. Local rows stay private; this viewer reads the existing aichats table.</p>
     <div id="aichatBreakdown"><div class="empty" style="min-height:130px">Loading live breakdown…</div></div>
     <div class="seg" style="margin-top:16px"><button id="localPull" class="primary">Local pull</button><button disabled>.47 pull 🔒</button></div>
-  </div><div id="aiThreadShell" class="layout" style="margin-top:12px"><div class="empty">Loading recent threads…</div></div>${actionHistory("aichat")}`;
+  </div><div id="aiThreadShell" class="layout ai-chat-layout" style="margin-top:12px"><div class="empty">Loading recent threads…</div></div>${actionHistory("aichat")}`;
 }
 function aiChatBreakdown(b){
   const t=b.totals; if(!t) return `<div class="empty">Breakdown unavailable.</div>`;
-  const deltas=b.source_deltas||{}, tbl=esc(b.table||"aichats"), parent=esc(b.parent_table||"palimpsest");
+  const deltas=(b.last_pull&&b.last_pull.source_deltas)||b.source_deltas||{}, modelDeltas=(b.last_pull&&b.last_pull.model_deltas)||{}, tbl=esc(b.table||"aichats"), parent=esc(b.parent_table||"palimpsest");
   const srcs=b.by_source||[], maxI=Math.max(1,...srcs.map(s=>Number(s.count||0)));
   const models=b.by_model||[], maxT=Math.max(1,...models.map(m=>Number(m.tokens||0)));
   const head=[
@@ -500,14 +501,16 @@ function aiChatBreakdown(b){
     </div>`;
   }).join("");
   const modelRows=models.map(m=>{
-    const w=Math.round((Number(m.tokens||0)/maxT)*100);
+    const w=Math.round((Number(m.tokens||0)/maxT)*100), d=modelDeltas[m.model]||{};
+    const delta=Number(d.tokens||0)>0?` <span class="delta">+${kmTok(d.tokens)} tok</span>`:Number(d.records||0)>0?` <span class="delta">+${Number(d.records).toLocaleString()} new</span>`:"";
     return `<div class="brkrow">
       <div class="lab"><b>${esc(m.model)}</b></div>
       <div class="track"><div class="fill" style="width:${w}%"></div></div>
-      <div class="stat"><b>${kmTok(m.tokens)} tok</b><div class="prov">${Number(m.chats||0).toLocaleString()} chats</div></div>
+      <div class="stat"><b>${kmTok(m.tokens)} tok</b>${delta}<div class="prov">${Number(m.chats||0).toLocaleString()} chats</div></div>
     </div>`;
   }).join("");
   return `<div class="grid4" style="grid-template-columns:repeat(5,minmax(0,1fr))">${head.map(x=>`<div class="metric"><b>${x[1]}</b><span>${x[0]}</span></div>`).join("")}</div>
+    ${aiPullStats(b.last_pull)}
     <div class="grid2" style="margin-top:16px;align-items:start">
       <section class="collsec card${st.aiSrcCollapsed?" collapsed":""}">
         <div class="card-head" data-collapse="src"><strong><span class="caret">▾</span> Per source</strong><span class="prov">${tbl} ← ${parent}</span></div>
@@ -540,10 +543,40 @@ async function renderToolAi(){
 }
 async function renderAiThreadShell(){
   const shell=$("aiThreadShell"); if(!shell)return;
-  let p; try{p=await json("/api/palimpsest/aichat/recent-threads?limit=30")}catch(e){shell.innerHTML=`<div class="empty">Thread list unavailable.</div>`;return}
+  const drilled=st.drill && st.drill.stream==="ai_chat";
+  const drillDate=drilled && st.drill.year && st.drill.md ? `${st.drill.year}-${st.drill.md}` : "";
+  const qs=drillDate ? `limit=100&date=${encodeURIComponent(drillDate)}` : "limit=60";
+  let p; try{p=await json(`/api/palimpsest/aichat/recent-threads?${qs}`)}catch(e){shell.innerHTML=`<div class="empty">Thread list unavailable.</div>`;return}
   const threads=p.threads||[];
-  shell.innerHTML=`<div class="card"><div class="card-head"><strong>Recent thread IDs</strong><span>${threads.length} shown</span></div><div class="card-pad list scroll">${threads.map(t=>`<button class="row ${st.selectedAiThread===t.thread_id?"active":""}" data-ath="${esc(t.thread_id)}"><div class="row-title">${esc(t.thread_id)}</div><div class="row-meta"><span>${esc(humanDate(t.latest_at))}</span><span>${Number(t.messages||0).toLocaleString()} messages</span><span>${esc(t.source_lane_id||"")}</span><span>${t.has_text?"text":"metadata"}</span></div></button>`).join("")||`<div class="empty">No recent threads.</div>`}</div></div><div id="aiThreadReader" class="card card-pad"><div class="empty">Select a thread.</div></div>`;
+  const scope=drilled?`<div class="pill yellow" style="margin:0 0 10px">Viewing AI chats for ${esc(st.drill.year)}${st.drill.md ? ` · ${esc(st.drill.md)}` : ""}</div>`:"";
+  shell.innerHTML=`<div class="card"><div class="card-head"><strong>${drilled?"Scoped threads":"Recently updated threads"}</strong><span>${threads.length} shown</span></div><div class="card-pad list scroll">${scope}${threads.map(t=>`<button class="row thread-card ${st.selectedAiThread===t.thread_id?"active":""}" data-ath="${esc(t.thread_id)}"><div class="row-title">${esc(t.title||t.thread_id)}</div><div class="thread-id">${esc(t.thread_id)}</div><div class="row-meta"><span>${esc(humanDate(t.latest_at))}</span><span>${Number(t.messages||0).toLocaleString()} messages</span><span>${t.has_text?(Number(t.text_rows||0)?`${Number(t.text_rows||0).toLocaleString()} table text`:"local text"):"metadata only"}</span><span>${esc(t.source_lane_id||"")}</span>${Number(t.model_count||0)>1?`<span>${Number(t.model_count||0)} models seen</span>`:t.model?`<span>${esc(t.model)}</span>`:""}${Number(t.tokens||0)?`<span>${kmTok(t.tokens)} tok</span>`:""}</div>${t.preview?`<div class="muted" style="font-size:12px;line-height:1.35">${esc(t.preview)}</div>`:""}</button>`).join("")||`<div class="empty">No matching threads.</div>`}</div></div><div id="aiThreadReader" class="card card-pad"><div class="empty">Select a thread.</div></div>`;
   document.querySelectorAll("[data-ath]").forEach(b=>b.onclick=()=>selectAiThread(b.dataset.ath));
+  if(st.selectedAiThread && threads.some(t=>t.thread_id===st.selectedAiThread)) selectAiThread(st.selectedAiThread);
+}
+
+function aiMsgClass(m){
+  const row=String(m.row_type||"").toLowerCase(), role=String(m.role||"").toLowerCase();
+  if(m.context_noise) return "system";
+  if(row==="tool_call" || role==="tool") return "tool";
+  if(row==="model_usage" || row==="token_receipt") return "usage";
+  if(role.includes("user") || role==="human") return "user";
+  if(role.includes("assistant") || role==="agent") return "assistant";
+  if(role==="system") return "system";
+  return row==="message" ? "assistant" : "system";
+}
+function aiMsgBody(m){
+  const row=String(m.row_type||"").toLowerCase();
+  if(m.content_text) return m.content_text;
+  if(row==="tool_call") return m.tool_name || m.summary || m.title || "tool call";
+  if(row==="model_usage" || row==="token_receipt"){
+    const t=m.tokens||{};
+    return [`model: ${m.model||"unknown"}`, `input: ${Number(t.input||0).toLocaleString()}`, `output: ${Number(t.output||0).toLocaleString()}`, `reasoning: ${Number(t.reasoning||0).toLocaleString()}`, `tool: ${Number(t.tool||0).toLocaleString()}`, `total: ${Number(t.total||0).toLocaleString()}`].join(" · ");
+  }
+  return m.summary || m.title || m.tool_name || m.source_message_id || "metadata row";
+}
+function aiMsgMeta(m){
+  const t=m.tokens||{};
+  return [m.row_type,m.role,m.model,humanDate(m.event_at),Number(t.total||0)?`${Number(t.total||0).toLocaleString()} tok`:"",m.source_lane_id,m.content_source==="local_source"?"local text":m.content_source==="metadata_only"?"metadata only":""].filter(Boolean).join(" · ");
 }
 async function selectAiThread(id){
   st.selectedAiThread=id;
@@ -552,12 +585,14 @@ async function selectAiThread(id){
   let p; try{p=await json(`/api/palimpsest/aichat/thread/${encodeURIComponent(id)}?limit=2500`)}catch(e){if(reader)reader.innerHTML=`<div class="empty">Thread unavailable.</div>`;return}
   const messages=(p.messages||[]).filter(m=>m.content_text||m.role||m.row_type);
   const html=messages.map(m=>{
-    const role=String(m.role||m.row_type||"row").toLowerCase();
-    const cls=role.includes("user")?"user":role.includes("assistant")?"assistant":"";
-    const meta=[m.row_type,m.role,m.model,humanDate(m.event_at),m.tokens&&m.tokens.total?`${Number(m.tokens.total).toLocaleString()} tok`:""].filter(Boolean).join(" · ");
-    return `<div class="chat-msg ${cls}"><div class="row-meta">${esc(meta)}</div><div class="body">${esc(m.content_text||m.tool_name||m.source_message_id||"")}</div></div>`;
+    const cls=aiMsgClass(m), meta=aiMsgMeta(m), body=aiMsgBody(m);
+    const shouldCollapse=Boolean(m.context_noise)||body.length>1200;
+    return `<div class="chat-bubble ${cls}${shouldCollapse?" collapsed":""}${m.context_noise?" context":""}"><div class="row-meta">${esc(meta)}</div><div class="body">${esc(body)}</div>${shouldCollapse?`<button class="read-more" data-expand-msg>Read more</button>`:""}</div>`;
   }).join("");
-  const target=$("aiThreadReader"); if(target)target.innerHTML=`<div class="card-head" style="margin:-14px -14px 12px"><strong>${esc(p.thread_id)}</strong><span>${Number(p.row_count||0).toLocaleString()} rows · ${Number(p.message_count||0).toLocaleString()} messages</span></div><div class="list scroll">${html||`<div class="empty">No readable message text in this thread.</div>`}</div>`;
+  const target=$("aiThreadReader"); if(target){
+    target.innerHTML=`<div class="card-head" style="margin:-14px -14px 12px"><div><strong>${esc(p.title||p.thread_id)}</strong><div class="thread-id">${esc(p.thread_id)}</div></div><span>${Number(p.row_count||0).toLocaleString()} rows · ${Number(p.message_count||0).toLocaleString()} messages · ${Number(p.readable_message_count||0).toLocaleString()} readable</span></div><div class="row-meta" style="margin-bottom:10px"><span>${esc(humanDate(p.latest_at))}</span><span>${esc(p.source_lane_id||"")}</span><span>${esc(p.source_provider||"")}</span>${Number(p.model_count||0)>1?`<span>${Number(p.model_count||0)} models seen</span>`:p.model?`<span>${esc(p.model)}</span>`:""}</div><div class="chat-stream">${html||`<div class="empty">No readable message text in this thread.</div>`}</div>`;
+    target.querySelectorAll("[data-expand-msg]").forEach(btn=>btn.onclick=()=>{const bubble=btn.closest(".chat-bubble"); const collapsed=bubble.classList.toggle("collapsed"); btn.textContent=collapsed?"Read more":"Collapse";});
+  }
 }
 function xPostsViewer(b, drilled){
   let title, posts;
@@ -715,6 +750,10 @@ function actionStatusCell(a){
 function actionProgressCell(a){
   const p=a.progress;
   if(!p) return String(a.status)==="running" ? `<span class="muted">working…</span>` : "";
+  if(p.percent===null || p.percent===undefined || p.percent===""){
+    const last=p.last_log_line?` · ${esc(p.last_log_line)}`:"";
+    return `<div class="muted" style="font-size:11px;min-width:130px">${esc(p.stage||"running")}${last}</div>`;
+  }
   const pct=Math.max(0,Math.min(100,Number(p.percent||0)));
   const warned=(p.blocked_stages||[]).length;
   const color=warned?"#eab308":"#22c55e";
@@ -725,9 +764,9 @@ function actionProgressCell(a){
 function actionOutput(a){
   if(a.pull_stats){
     const s=a.pull_stats;
-    const delta=s.new_rows_since_previous_pull;
-    const deltaText=delta===null||delta===undefined ? "" : ` · ${delta>=0?"+":""}${Number(delta).toLocaleString()} vs previous`;
-    return `${Number(s.row_count||0).toLocaleString()} rows${deltaText}`;
+    const changed=Number(s.sync_inserted||0)+Number(s.sync_updated||0);
+    const dur=s.latency&&s.latency.total_seconds?` · ${Number(s.latency.total_seconds).toLocaleString()}s`:(a.age_seconds?``:"");
+    return `+${Number(s.sync_inserted||0).toLocaleString()} inserted · ${Number(s.sync_updated||0).toLocaleString()} updated · ${Number(s.sync_skipped||0).toLocaleString()} unchanged · ${Number(s.row_count||0).toLocaleString()} indexed${changed?` · ${changed.toLocaleString()} changed`:""}${dur}`;
   }
   if(a.x_pull_stats){
     const s=a.x_pull_stats;
@@ -741,25 +780,35 @@ function actionOutput(a){
     const noTx=(p.blocked_stages||[]).some(s=>String(s).includes("transcription"));
     return `${Number(p.frame_count||0)} frames · ${noTx?"no transcript":"transcript ok"}`;
   }
-  if(a.progress) return `${Number(a.progress.percent||0)}% · ${esc(a.progress.stage||"working")}`;
+  if(a.progress){
+    const pct=a.progress.percent;
+    if(pct===null || pct===undefined || pct==="") return `${esc(a.progress.stage||"working")}${a.progress.last_log_line?` · ${esc(a.progress.last_log_line)}`:""}`;
+    return `${Number(pct||0)}% · ${esc(a.progress.stage||"working")}`;
+  }
   return a.output_video||"";
 }
 
 function aiPullStats(s){
-  if(!s || !Number(s.row_count||0)) return "";
-  const sources = Object.entries(s.source_counts||{}).filter(([,v])=>Number(v||0)).sort((a,b)=>Number(b[1]||0)-Number(a[1]||0));
+  if(!s || !s.action_id) return "";
+  const sources = Object.entries(s.source_deltas||{}).filter(([,v])=>Number(v||0)).sort((a,b)=>Number(b[1]||0)-Number(a[1]||0));
+  const sourceTotals = Object.entries(s.source_counts||{}).filter(([,v])=>Number(v||0)).sort((a,b)=>Number(b[1]||0)-Number(a[1]||0));
   const kinds = Object.entries(s.record_kind_counts||{}).filter(([,v])=>Number(v||0)).sort((a,b)=>Number(b[1]||0)-Number(a[1]||0));
   const delta=s.new_rows_since_previous_pull;
-  const deltaLabel=delta===null||delta===undefined ? "first comparable pull" : `${delta>=0?"+":""}${Number(delta).toLocaleString()} rows vs previous pull`;
+  const deltaLabel=delta===null||delta===undefined ? "first comparable pull" : `${delta>=0?"+":""}${Number(delta).toLocaleString()} indexed vs previous`;
+  const inserted=Number(s.sync_inserted||0), updated=Number(s.sync_updated||0), skipped=Number(s.sync_skipped||0);
+  const changed=inserted+updated;
+  const duration=s.duration_seconds||((s.latency||{}).total_seconds)||0;
   return `<div class="pull-stats">
+    <div class="card-head" style="margin:-12px -12px 0"><strong>Latest local pull</strong><span class="prov">${esc(s.action_id)} · ${esc(humanDate(s.updated_at))}</span></div>
     <div class="grid4">
-      <div class="metric"><b>${Number(s.row_count||0).toLocaleString()}</b><span>Rows written</span></div>
-      <div class="metric"><b>${esc(deltaLabel)}</b><span>Change</span></div>
-      <div class="metric"><b>${Number(s.token_receipts||0).toLocaleString()}</b><span>Token receipts</span></div>
-      <div class="metric"><b>${Number(s.provider_tokens||0).toLocaleString()}</b><span>Provider tokens</span></div>
+      <div class="metric"><b class="green">+${inserted.toLocaleString()}</b><span>Inserted into aichats</span></div>
+      <div class="metric"><b>${updated.toLocaleString()}</b><span>Updated</span></div>
+      <div class="metric"><b>${skipped.toLocaleString()}</b><span>Already unchanged</span></div>
+      <div class="metric"><b>${duration?Number(duration).toLocaleString()+"s":"-"}</b><span>Latency</span></div>
     </div>
-    <div class="row-meta" style="margin-top:10px"><span>${esc(s.status||"")}</span><span>${Number(s.duration_seconds||0).toLocaleString()} sec</span><span>raw fields ${Number(s.raw_payload_field_count||0).toLocaleString()}</span><span>missing model-token rows ${Number(s.missing_model_token_rows||0).toLocaleString()}</span></div>
-    <div class="row-meta">${sources.map(([k,v])=>`<span>${esc(k)} ${Number(v||0).toLocaleString()}</span>`).join("")}</div>
+    <div class="row-meta"><span>${esc(s.result||s.status||"")}</span><span>${changed.toLocaleString()} changed rows</span><span>${Number(s.row_count||0).toLocaleString()} indexed rows</span><span>${esc(deltaLabel)}</span><span>DB ${Number(s.sync_db_rows_before||0).toLocaleString()} → ${Number(s.sync_db_rows_after||0).toLocaleString()}</span></div>
+    <div class="row-meta">${sources.length?sources.map(([k,v])=>`<span>${esc(k)} ${Number(v||0)>=0?"+":""}${Number(v||0).toLocaleString()}</span>`).join(""):`<span>No per-lane change vs previous pull</span>`}</div>
+    <div class="row-meta">${sourceTotals.map(([k,v])=>`<span>${esc(k)} total ${Number(v||0).toLocaleString()}</span>`).join("")}</div>
     <div class="row-meta">${kinds.map(([k,v])=>`<span>${esc(k)} ${Number(v||0).toLocaleString()}</span>`).join("")}</div>
   </div>`;
 }
@@ -768,15 +817,52 @@ const SUITE_ICON={palimpsest:"🌳",aichats:"💬",meetings:"🎬",x:"𝕏",swit
 const suiteIcon=n=>SUITE_ICON[n]||"•";
 const sbz=n=>{n=Number(n||0);if(!n)return"-";const u=["B","KB","MB","GB","TB"];let i=0;while(n>=1024&&i<u.length-1){n/=1024;i++}return `${n>=10?n.toFixed(0):n.toFixed(1)} ${u[i]}`;};
 const COMMON_COLS=new Set(["palimpsest_id","kind","title","summary","source_system","source_record_id","source_path","happened_at","captured_at","privacy_level","metadata_json","annotation_json","label","created_at","updated_at","row_type","source_lane_id","source_family","source_provider","source_artifact_id","source_artifact_path","source_artifact_sha256","source_artifact_size_bytes","source_artifact_mtime","source_event_id","event_at","content_hash","sync_status","parse_status","error_summary","consumption_lane_id","machine_accessible"]);
+function chipList(arr, cls="prov"){
+  return arr&&arr.length?`<div style="line-height:1.9">${arr.map(c=>`<span class="${cls}" style="display:inline-block;background:#0d130f;border:1px solid var(--line);border-radius:5px;padding:2px 7px;margin:2px">${esc(c)}</span>`).join("")}</div>`:`<div class="muted">none</div>`;
+}
 function laneCards(lanes){
   return `<div class="lane-grid">${(lanes||[]).map(l=>`<div class="lane-card">
     <b>${esc(l.label||l.lane_id)}</b>
     <div class="row-meta"><span>${esc(l.lane_id||"")}</span><span>${esc(l.mechanism||l.consumer||"")}</span><span>${esc(l.status||"")}</span></div>
     ${l.storage_structure?`<div class="prov">${esc(l.storage_structure)}</div>`:""}
+    ${(l.tools||[]).length?`<div class="data-points">${(l.tools||[]).map(t=>`<span class="tool-chip">${esc(t.label||t.tool_id)} · ${esc(t.mechanism||"tool")}</span>`).join("")}</div>`:""}
+    ${(l.data_points||[]).length?`<div class="data-points">${(l.data_points||[]).map(d=>`<span class="data-point">${esc(d)}</span>`).join("")}</div>`:""}
     ${l.current_path?`<div class="path">now: ${esc(l.current_path)}</div>`:""}
     ${l.target_home?`<div class="path">target: ${esc(l.target_home)}</div>`:""}
     ${l.move_status?`<div class="prov">${esc(l.move_status)}</div>`:""}
   </div>`).join("")||`<div class="empty">No lanes registered.</div>`}</div>`;
+}
+function suiteIdContract(child, reg){
+  const counts=child.mother_registry_counts||{};
+  return `<div class="lane-grid">
+    <div class="lane-card"><b>Mother registry</b><div class="prov">${esc(reg.mother_table||"suite_data_registry")}</div><div class="row-meta"><span>${Number(counts.table||0)} table</span><span>${Number(counts.row_type||0)} row types</span><span>${Number(counts.source_lane||0)} source lanes</span><span>${Number(counts.consumption_lane||0)} consumption lanes</span><span>${Number(counts.id_rule||0)} ID rules</span></div></div>
+    <div class="lane-card"><b>Father join</b><div class="prov">${esc(child.parent_table||"palimpsest")} · ${esc(child.parent_kind||"kind")}</div><div class="data-points"><span class="data-point">${esc(child.join_column||"palimpsest_id")} joins every child row to father</span><span class="data-point">${esc(child.joins_to||"palimpsest.palimpsest_id")}</span></div></div>
+    <div class="lane-card"><b>Child IDs</b><div class="prov">${esc(child.table)} owns ${esc(child.child_id_column||"child_id")}</div><div class="data-points"><span class="data-point">default row type: ${esc(child.default_row_type||"")}</span><span class="data-point">row types: ${(child.row_types||[]).map(esc).join(", ")}</span></div></div>
+  </div>`;
+}
+function suiteColumnGroups(cols, child){
+  const defs=[
+    ["IDs + joins",c=>/_id$/.test(c)||c.includes("_chat_id")||c.includes("_thread_id")||c.includes("_session_id")||c==="palimpsest_id"],
+    ["Source proof",c=>c.startsWith("source_")||c.includes("artifact")||c==="content_hash"],
+    ["Time + ordering",c=>c.endsWith("_at")||c.includes("mtime")||c.includes("row_number")],
+    ["Content",c=>c.includes("text")||c.includes("summary")||c.includes("title")||c.includes("body")||c.includes("transcript")],
+    ["Model, tools, tokens",c=>c.includes("model")||c.includes("token")||c.includes("tool")||c.includes("cost")],
+    ["Status + privacy",c=>c.includes("status")||c.includes("privacy")||c.includes("error")||c.includes("machine")||c.includes("parse")],
+    ["JSON + annotations",c=>c.includes("json")||c.includes("metadata")||c.includes("annotation")||c.includes("tag")],
+  ];
+  const used=new Set();
+  const cards=defs.map(([label,test])=>{
+    const items=cols.filter(c=>!used.has(c)&&test(c)); items.forEach(c=>used.add(c));
+    return {label,items};
+  });
+  const other=cols.filter(c=>!used.has(c));
+  if(other.length) cards.push({label:`${child.table} specific`,items:other});
+  return `<div class="lane-grid">${cards.filter(g=>g.items.length).map(g=>`<div class="lane-card"><b>${esc(g.label)}</b>${chipList(g.items)}</div>`).join("")}</div>`;
+}
+function suiteFieldGroups(child){
+  const groups=child.field_groups||[];
+  if(!groups.length) return "";
+  return `<div class="lane-grid">${groups.map(g=>`<div class="lane-card"><b>${esc(g.label)}</b><div class="muted">${esc(g.meaning||"")}</div>${chipList(g.columns||[])}</div>`).join("")}</div>`;
 }
 async function renderSuite(){
   setTitle("Suite", "Spine · child tables · lanes · live uptime.");
@@ -801,11 +887,11 @@ async function renderSuite(){
 }
 function renderSuiteOverview(s, parent, kids){
   const svc=s.services||[];
-  const upStrip=`<div class="grid4" style="grid-template-columns:repeat(${Math.max(svc.length,1)},minmax(0,1fr))">${svc.map(x=>`<div class="metric"><b class="${x.alive?"green":"yellow"}">${esc(x.uptime||"-")}</b><span>${esc(x.service)} · :${esc(x.port)} · ${x.alive?"live":"down"}</span></div>`).join("")||'<div class="metric"><b>-</b><span>no services</span></div>'}</div>`;
+  const upStrip=`<div class="grid4" style="grid-template-columns:repeat(${Math.max(svc.length,1)},minmax(0,1fr))">${svc.map(x=>`<div class="metric"><b class="${x.alive?"green":"yellow"}">${esc(x.uptime||"-")}</b><span>${esc(x.service)} · :${esc(x.port||"-")} · ${x.alive?"live":"down"}${x.uptime_source?` · ${esc(x.uptime_source)}`:""}</span></div>`).join("")||'<div class="metric"><b>-</b><span>no services</span></div>'}</div>`;
   const maxRows=Math.max(1,...kids.map(t=>Number(t.row_count||0)));
-  const father=`<div class="card card-pad" style="margin-top:14px"><div class="brkrow"><div class="lab"><b style="font-size:16px">${suiteIcon("palimpsest")} ${esc(parent.name||"palimpsest")}</b><div class="prov">${esc(parent.role||"parent spine")} · mother: suite_data_registry</div></div><div class="track"><div class="fill" style="width:100%"></div></div><div class="stat"><b style="font-size:16px">${Number(parent.row_count||0).toLocaleString()}</b><div class="prov">${sbz(parent.size_bytes)} · spine rows</div></div></div></div>`;
-  const kidRows=kids.map(t=>`<button class="brkrow" data-suite="${esc(t.name)}" style="text-align:left;background:none;border:0;border-bottom:1px solid var(--line);width:100%;height:auto;padding:9px 4px;cursor:pointer"><div class="lab"><b>${suiteIcon(t.name)} ${esc(t.name)}</b><div class="prov">${esc(t.role||"child")}</div></div><div class="track"><div class="fill" style="width:${Math.round(Number(t.row_count||0)/maxRows*100)}%"></div></div><div class="stat"><b>${Number(t.row_count||0).toLocaleString()}</b><div class="prov">${sbz(t.size_bytes)}</div></div></button>`).join("");
-  $("suiteBody").innerHTML=`${upStrip}${father}<div class="card-head" style="margin:16px 0 10px;padding:12px 14px"><strong>Child tables (${kids.length})</strong><span class="prov">click a table → structure + lanes + registered tools</span></div><div class="brk">${kidRows}</div>`;
+  const father=`<div class="card card-pad" style="margin-top:14px"><div class="brkrow"><div class="lab"><b style="font-size:16px">${suiteIcon("palimpsest")} ${esc(parent.name||"palimpsest")}</b><div class="prov">${esc(parent.role||"parent spine")} · mother: suite_data_registry · ${Number(parent.column_count||0)} live columns</div></div><div class="track"><div class="fill" style="width:100%"></div></div><div class="stat"><b style="font-size:16px">${Number(parent.row_count||0).toLocaleString()}</b><div class="prov">${sbz(parent.size_bytes)} · spine rows</div></div></div></div>`;
+  const kidRows=kids.map(t=>{const rel=(t.relations||[]).map(r=>r.from&&r.to?`${r.from} → ${r.to}`:"").filter(Boolean).join(" · ") || t.joins_to || "no live join column";return `<button class="brkrow" data-suite="${esc(t.name)}" style="text-align:left;background:none;border:0;border-bottom:1px solid var(--line);width:100%;height:auto;padding:9px 4px;cursor:pointer"><div class="lab"><b>${suiteIcon(t.name)} ${esc(t.name)}</b><div class="prov">${esc(t.role||"child")} · ${Number(t.column_count||0)} live cols</div><div class="prov">${esc(rel)}</div></div><div class="track"><div class="fill" style="width:${Math.round(Number(t.row_count||0)/maxRows*100)}%"></div></div><div class="stat"><b>${Number(t.row_count||0).toLocaleString()}</b><div class="prov">${sbz(t.size_bytes)}</div></div></button>`}).join("");
+  $("suiteBody").innerHTML=`${upStrip}${father}<div class="card-head" style="margin:16px 0 10px;padding:12px 14px"><strong>Child tables (${kids.length})</strong><span class="prov">live rows + live columns + detected joins</span></div><div class="brk">${kidRows}</div>`;
   $("suiteBody").querySelectorAll("[data-suite]").forEach(b=>b.onclick=()=>{st.suiteTable=b.dataset.suite;renderSuite();});
 }
 async function renderSuiteTable(t){
@@ -824,13 +910,15 @@ async function renderSuiteTable(t){
   const pk=cols[0]||"";
   const common=cols.filter(c=>c===pk||COMMON_COLS.has(c));
   const specific=cols.filter(c=>!(c===pk||COMMON_COLS.has(c)));
-  const chips=arr=>arr.length?`<div style="line-height:1.9">${arr.map(c=>`<span class="prov" style="display:inline-block;background:#0d130f;border:1px solid var(--line);border-radius:5px;padding:2px 7px;margin:2px">${esc(c)}</span>`).join("")}</div>`:`<div class="muted">none</div>`;
   el.innerHTML=`
-    <div class="card-head" style="margin:16px -14px 10px"><strong>Common columns</strong><span class="prov">${common.length} · shared spine + lane schema</span></div>${chips(common)}
-    <div class="card-head" style="margin:16px -14px 10px"><strong>Table-specific columns</strong><span class="prov">${specific.length} · ${esc(name)} only</span></div>${chips(specific)}
-    <div class="card-head" style="margin:16px -14px 10px"><strong>Source lanes</strong><span class="prov">${Number(child.source_lane_count||0)} · ingestion</span></div>${laneCards(child.source_lanes||[])}
+    <div class="card-head" style="margin:16px -14px 10px"><strong>Mother / father / child contract</strong><span class="prov">IDs + registry + locked joins</span></div>${suiteIdContract(child,reg)}
+    <div class="card-head" style="margin:16px -14px 10px"><strong>Column meaning</strong><span class="prov">${cols.length} columns grouped by data type</span></div>${suiteColumnGroups(cols,child)}
+    ${suiteFieldGroups(child)?`<div class="card-head" style="margin:16px -14px 10px"><strong>${esc(name)} data points</strong><span class="prov">declared by child lanes.py</span></div>${suiteFieldGroups(child)}`:""}
+    <div class="card-head" style="margin:16px -14px 10px"><strong>Shared spine columns</strong><span class="prov">${common.length} · common child/father lane fields</span></div>${chipList(common)}
+    <div class="card-head" style="margin:16px -14px 10px"><strong>${esc(name)}-specific columns</strong><span class="prov">${specific.length} · child-owned fields</span></div>${chipList(specific)}
+    <div class="card-head" style="margin:16px -14px 10px"><strong>Source lanes</strong><span class="prov">${Number(child.source_lane_count||0)} · ingestion with tool + data points</span></div>${laneCards(child.source_lanes||[])}
     <div class="card-head" style="margin:16px -14px 10px"><strong>Consumption lanes</strong><span class="prov">${Number(child.consumption_lane_count||0)} · readers/consumers</span></div>${laneCards(child.consumption_lanes||[])}
-    <div class="card-head" style="margin:16px -14px 10px"><strong>Registered tools</strong><span class="prov">${Number(child.tool_count||0)} · max 3 per child</span></div>${laneCards((child.tools||[]).map(t=>({label:t.label,lane_id:t.tool_id,mechanism:t.mechanism,status:t.status,storage_structure:t.notes,current_path:t.action_path,target_home:t.entrypoint})))}
+    <div class="card-head" style="margin:16px -14px 10px"><strong>Latency registration</strong><span class="prov">${esc((child.latency||{}).status||"")}</span></div>${laneCards(((child.latency||{}).trackers||[]).map(t=>({label:t.lane_id,lane_id:t.lane_id,mechanism:"latency.py",status:(child.latency||{}).status,storage_structure:t.source,data_points:t.metrics||[]})))}
     ${(reg.violations||[]).length?`<div class="pill yellow" style="margin-top:12px">${esc((reg.violations||[]).join("; "))}</div>`:""}`;
 }
 function renderSources(){

@@ -4,6 +4,25 @@ from backend.children.shared import consumption_lane, source_lane
 
 TABLE = "aichats"
 
+LOCAL_DATA_POINTS = (
+    "thread_key / aichat_chat_id identifies the full conversation",
+    "event_at + source_row_number preserve turn order",
+    "role + content_text store user, assistant, system, and tool text",
+    "model stores the model name when the source provides it",
+    "input_tokens, output_tokens, reasoning_tokens, cached_input_tokens, tool_tokens, total_tokens store token accounting",
+    "tool_name + tool_provider store tool calls and tool outputs",
+    "source_artifact_path + source_artifact_sha256 point back to the local session file",
+)
+
+WEB_DATA_POINTS = (
+    "thread_key / source_chat_id identifies the exported conversation",
+    "event_at + source_row_number preserve turn order",
+    "role + content_text store user and assistant turns",
+    "model is stored when the export contains it",
+    "token columns remain zero when the web export does not provide token accounting",
+    "source_artifact_path + source_artifact_sha256 point back to the export file",
+)
+
 SPEC = {
     "table": TABLE,
     "label": "AI chats",
@@ -13,11 +32,33 @@ SPEC = {
     "default_row_type": "chat",
     "row_types": ("source", "sync_run", "artifact", "chat", "message", "token_receipt", "tool_call", "model_usage"),
     "locks": ("existing chat rows locked", "append/upsert only", "no full rebuild for local pull"),
+    "field_groups": [
+        {
+            "label": "Mother + father IDs",
+            "columns": ("aichat_id", "palimpsest_id", "aichat_chat_id", "source_chat_id", "source_thread_id", "source_session_id"),
+            "meaning": "Mother registers the child table, row types, lanes, and ID rules. Father owns palimpsest_id. AI chats owns aichat_id and aichat_chat_id.",
+        },
+        {
+            "label": "Turn content",
+            "columns": ("row_type", "role", "content_text", "conversation_text", "source_message_id", "source_parent_message_id", "source_turn_id"),
+            "meaning": "These columns make the chat reader possible: ordered user, assistant, system, and tool rows.",
+        },
+        {
+            "label": "Model + token accounting",
+            "columns": ("model", "input_tokens", "output_tokens", "reasoning_tokens", "cached_input_tokens", "cache_creation_tokens", "cache_read_tokens", "tool_tokens", "total_tokens"),
+            "meaning": "Provider usage is stored here when the lane exposes it. Web exports can have message text with no tokens.",
+        },
+        {
+            "label": "Source proof",
+            "columns": ("source_lane_id", "source_provider", "source_artifact_path", "source_artifact_sha256", "content_hash", "metadata_json"),
+            "meaning": "These columns say exactly which lane/file produced the row and keep the source proof locked to the row.",
+        },
+    ],
     "source_lanes": [
-        source_lane("codex_local", label="Codex local", mechanism="simple_adapter", provider="codex_session_jsonl", storage="session JSONL -> assistant usage v2 rows -> aichats", current_path="~/.codex/sessions", target_home="data/children/aichats/codex-local"),
-        source_lane("claude_local", label="Claude local", mechanism="simple_adapter", provider="claude_code_jsonl", storage="project JSONL -> assistant usage v2 rows -> aichats", current_path="~/.claude/projects", target_home="data/children/aichats/claude-local"),
-        source_lane("chatgpt_web", label="ChatGPT web export", mechanism="simple_adapter", provider="chatgpt_web_export", storage="web export files -> assistant usage v2 rows -> aichats", current_path="~/Downloads", target_home="data/children/aichats/chatgpt-web"),
-        source_lane("claude_web", label="Claude web export", mechanism="simple_adapter", provider="claude_web_export", storage="web export files -> assistant usage v2 rows -> aichats", current_path="~/Downloads", target_home="data/children/aichats/claude-web"),
+        source_lane("codex_local", label="Codex local", mechanism="simple_adapter", provider="codex_session_jsonl", storage="session JSONL -> assistant usage v2 rows -> aichats", current_path="~/.codex/sessions", target_home="data/children/aichats/codex-local", data_points=LOCAL_DATA_POINTS, tool_ids=("aichats_pull",)),
+        source_lane("claude_local", label="Claude local", mechanism="simple_adapter", provider="claude_code_jsonl", storage="project JSONL -> assistant usage v2 rows -> aichats", current_path="~/.claude/projects", target_home="data/children/aichats/claude-local", data_points=LOCAL_DATA_POINTS, tool_ids=("aichats_pull",)),
+        source_lane("chatgpt_web", label="ChatGPT web export", mechanism="simple_adapter", provider="chatgpt_web_export", storage="web export files -> assistant usage v2 rows -> aichats", current_path="~/Downloads", target_home="data/children/aichats/chatgpt-web", data_points=WEB_DATA_POINTS, tool_ids=("aichats_pull",)),
+        source_lane("claude_web", label="Claude web export", mechanism="simple_adapter", provider="claude_web_export", storage="web export files -> assistant usage v2 rows -> aichats", current_path="~/Downloads", target_home="data/children/aichats/claude-web", data_points=WEB_DATA_POINTS, tool_ids=("aichats_pull",)),
     ],
     "consumption_lanes": [
         consumption_lane("palimpsest_timeline", label="Timeline", consumer="palimpsest"),

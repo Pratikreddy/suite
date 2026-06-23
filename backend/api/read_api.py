@@ -26,7 +26,7 @@ import threading
 import time
 import uuid
 from collections import Counter
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
@@ -128,6 +128,8 @@ SCHEMA_VERSION = "suite-node-read-api-v1"
 LANE_SCHEMA_VERSION = "suite-lane-status-v1"
 DEFAULT_SUITE_VERSION = "1.5"
 DEFAULT_NODE_ID_TEMPLATE = "suite-v{suite_version}-local-manager"
+
+_AICHAT_SOURCE_PATH_CACHE: dict[str, Any] = {"built_at": 0.0, "paths": {}}
 NODE_ID = "suite-v1.5-local-manager"
 NODE_TYPE = "manager"
 PRIVACY_DEFAULT = "private"
@@ -4757,86 +4759,174 @@ def _aichat_daily_usage_from_db(conn: sqlite3.Connection, limit_days: int = 120)
 
 
 def _aichat_activities_from_db(conn: sqlite3.Connection, params: dict[str, list[str]], limit: int) -> list[dict[str, Any]]:
+    event_expr = "COALESCE(NULLIF(event_at,''), NULLIF(happened_at,''), NULLIF(created_at,''))"
     filters = [
-        "row_type = 'message'",
-        "COALESCE(NULLIF(event_at,''), NULLIF(happened_at,'')) <> ''",
+        "row_type IN ('chat','message','tool_call','token_receipt','model_usage')",
+        f"{event_expr} <> ''",
     ]
     values: list[Any] = []
-    v2_clause, v2_values = _aichat_v2_clause(conn)
-    if v2_clause:
-        filters.append("sync_status = ?")
-        values.extend(v2_values)
     exact = _date_param(params, "date")
     start = _date_param(params, "from")
     end = _date_param(params, "to")
+    month_day = (params.get("month_day") or [""])[0]
+    year = _int_param(params, "year", 0) if "year" in params else 0
+    month = _int_param(params, "month", 0) if "month" in params else 0
     if exact:
-        filters.append("substr(COALESCE(NULLIF(event_at,''), NULLIF(happened_at,'')), 1, 10) = ?")
+        filters.append(f"substr({event_expr}, 1, 10) = ?")
         values.append(exact.isoformat())
+    if month_day:
+        filters.append(f"substr({event_expr}, 6, 5) = ?")
+        values.append(month_day)
+    if year:
+        filters.append(f"substr({event_expr}, 1, 4) = ?")
+        values.append(f"{year:04d}")
+    if month:
+        filters.append(f"substr({event_expr}, 6, 2) = ?")
+        values.append(f"{month:02d}")
     if start:
-        filters.append("substr(COALESCE(NULLIF(event_at,''), NULLIF(happened_at,'')), 1, 10) >= ?")
+        filters.append(f"substr({event_expr}, 1, 10) >= ?")
         values.append(start.isoformat())
     if end:
-        filters.append("substr(COALESCE(NULLIF(event_at,''), NULLIF(happened_at,'')), 1, 10) <= ?")
+        filters.append(f"substr({event_expr}, 1, 10) <= ?")
         values.append(end.isoformat())
-    values.append(limit)
+    sample = min(50000, max(5000, limit * 200))
+    values.append(sample)
     rows = conn.execute(
         f"""
-        SELECT aichat_id, source_lane_id, source_provider, source_record_id, source_event_id,
-               source_path, event_at, happened_at, captured_at, role, model, row_type,
+        SELECT aichat_id, palimpsest_id, title, source_lane_id, source_provider,
+               source_record_id, source_event_id, source_path, event_at, happened_at,
+               captured_at, created_at, role, model, row_type, aichat_chat_id,
+               source_chat_id, source_conversation_id, source_session_id, source_thread_id,
+               content_text, conversation_text,
                input_tokens, output_tokens, tool_tokens, reasoning_tokens, cached_input_tokens,
                cache_creation_input_tokens, cache_read_input_tokens, total_tokens, metadata_json
         FROM aichats
         WHERE {' AND '.join(filters)}
-        ORDER BY COALESCE(NULLIF(event_at,''), NULLIF(happened_at,'')) DESC, aichat_id
+        ORDER BY {event_expr} DESC, source_row_number DESC, aichat_id
         LIMIT ?
         """,
         values,
     ).fetchall()
-    activities = []
+    groups: dict[str, dict[str, Any]] = {}
     for row in rows:
-        event_at = str(row["event_at"] or row["happened_at"] or "")
-        provider = str(row["source_provider"] or row["source_lane_id"] or "ai_chat")
-        role = str(row["role"] or "")
+        item = dict(row)
+        thread_key = _aichat_thread_key(item)
+        if not thread_key:
+            continue
+        event_at = str(row["event_at"] or row["happened_at"] or row["created_at"] or "")
+        row_type = str(row["row_type"] or "")
+        role = str(row["role"] or "").lower()
         model = str(row["model"] or "")
-        activity = {
-            "date": event_at[:10],
-            "event_at": event_at,
-            "stream": "ai_chat",
-            "title": f"{row['source_lane_id'] or 'AI chat'} private message",
-            "detail": "private assistant metadata row",
-            "status": " · ".join(part for part in ("message", role, model) if part),
-            "source_ref": "ai_chat",
-            "source_type": provider,
-            "source_path": str(row["source_path"] or ""),
-            "source_record_id": str(row["source_record_id"] or row["source_event_id"] or row["aichat_id"] or ""),
-            "open_target": "",
-            "external_url": "",
-            "collected_at": str(row["captured_at"] or ""),
-            "tags": [],
-            "token_count": int(row["total_tokens"] or 0),
-            "input_token_count": int(row["input_tokens"] or 0),
-            "output_token_count": int(row["output_tokens"] or 0),
-            "tool_token_count": int(row["tool_tokens"] or 0),
-            "thinking_token_count": int(row["reasoning_tokens"] or 0),
-            "other_token_count": int(row["cached_input_tokens"] or 0) + int(row["cache_creation_input_tokens"] or 0) + int(row["cache_read_input_tokens"] or 0),
-            "word_count": 0,
-            "model": model,
-            "message_count": 1,
-            "is_archived": False,
-            "token_source": "",
-            "record_kind": "message",
-            "role": role,
-            "model_source": "",
-            "thread_key": "",
-            "agent_kind": "main",
-            "agent_nickname": "",
-            "parent_thread_id": "",
-            "input_messages": 1 if role == "user" else 0,
-            "output_messages": 1 if role == "assistant" else 0,
-        }
-        activity.update(token_sanity_fields(activity))
-        activities.append(activity)
-    return activities
+        group = groups.setdefault(
+            thread_key,
+            {
+                "date": event_at[:10],
+                "event_at": event_at,
+                "stream": "ai_chat",
+                "title": _aichat_title_candidate(item) or f"{row['source_lane_id'] or 'AI chat'} private conversation",
+                "detail": "private assistant thread",
+                "status": "",
+                "source_ref": "ai_chat",
+                "source_type": str(row["source_provider"] or row["source_lane_id"] or "ai_chat"),
+                "source_path": str(row["source_path"] or ""),
+                "source_record_id": thread_key,
+                "open_target": "",
+                "external_url": "",
+                "collected_at": str(row["captured_at"] or ""),
+                "tags": [],
+                "token_count": 0,
+                "input_token_count": 0,
+                "output_token_count": 0,
+                "tool_token_count": 0,
+                "thinking_token_count": 0,
+                "other_token_count": 0,
+                "word_count": 0,
+                "model": "",
+                "message_count": 0,
+                "is_archived": False,
+                "token_source": "model_usage",
+                "source_lane_id": str(row["source_lane_id"] or ""),
+                "record_kind": "thread",
+                "role": "",
+                "model_source": "",
+                "thread_key": thread_key,
+                "agent_kind": "main",
+                "agent_nickname": "",
+                "parent_thread_id": "",
+                "input_messages": 0,
+                "output_messages": 0,
+                "_models": set(),
+                "_text_rows": 0,
+                "_rows": 0,
+                "_user_title_seen": False,
+            },
+        )
+        group["_rows"] += 1
+        if event_at > str(group.get("event_at") or ""):
+            group["date"] = event_at[:10]
+            group["event_at"] = event_at
+        if row["captured_at"] and str(row["captured_at"]) > str(group.get("collected_at") or ""):
+            group["collected_at"] = str(row["captured_at"])
+        if row_type == "message":
+            group["message_count"] += 1
+            if role == "user":
+                group["input_messages"] += 1
+            elif role == "assistant":
+                group["output_messages"] += 1
+        text = str(row["content_text"] or row["conversation_text"] or "").strip()
+        if text:
+            group["_text_rows"] += 1
+            group["word_count"] += len(text.split())
+        candidate = _aichat_title_candidate(item)
+        if candidate and not _aichat_context_noise(candidate):
+            if _aichat_generic_title(str(group.get("title") or "")):
+                group["title"] = candidate
+            elif role == "user" and not group.get("_user_title_seen"):
+                group["title"] = candidate
+                group["_user_title_seen"] = True
+        if model:
+            group["_models"].add(model)
+            if not group.get("model"):
+                group["model"] = model
+        if row_type == "model_usage":
+            group["token_count"] += int(row["total_tokens"] or 0)
+            group["input_token_count"] += int(row["input_tokens"] or 0)
+            group["output_token_count"] += int(row["output_tokens"] or 0)
+            group["tool_token_count"] += int(row["tool_tokens"] or 0)
+            group["thinking_token_count"] += int(row["reasoning_tokens"] or 0)
+            group["other_token_count"] += int(row["cached_input_tokens"] or 0) + int(row["cache_creation_input_tokens"] or 0) + int(row["cache_read_input_tokens"] or 0)
+    activities = []
+    for group in groups.values():
+        if int(group.get("message_count") or 0) <= 0:
+            continue
+        models = sorted(group.pop("_models", set()))
+        text_rows = int(group.pop("_text_rows", 0) or 0)
+        rows_seen = int(group.pop("_rows", 0) or 0)
+        group.pop("_user_title_seen", None)
+        if (
+            text_rows <= 0
+            or _aichat_generic_title(str(group.get("title") or ""))
+            or _aichat_context_noise(str(group.get("title") or ""))
+        ):
+            source_preview = _aichat_source_preview(str(group.get("thread_key") or ""), str(group.get("source_lane_id") or ""))
+            if source_preview:
+                group["title"] = source_preview
+        group["status"] = " · ".join(
+            part
+            for part in (
+                f"{int(group.get('message_count') or 0)} messages",
+                f"{text_rows} readable" if text_rows else "metadata only",
+                group.get("source_lane_id") or "",
+            )
+            if part
+        )
+        group["detail"] = f"{rows_seen} aichats rows · {len(models)} model{'' if len(models) == 1 else 's'}"
+        if len(models) == 1:
+            group["model"] = models[0]
+        group.update(token_sanity_fields(group))
+        activities.append(group)
+    activities.sort(key=lambda item: str(item.get("event_at") or ""), reverse=True)
+    return activities[:limit]
 
 
 def _period_label(params: dict[str, list[str]]) -> str:
@@ -4919,7 +5009,8 @@ def _activities_payload_postgres(params: dict[str, list[str]]) -> dict[str, Any]
             "fallback_reason": "no DB-backed aichat message rows matched params" if fallback_used else "",
         }
     stream_kinds = {"x": "tweet", "meeting": "meeting", "ai_chat": "agent_session", "timeline": "timeline_day"}
-    filters = ["kind IN ('tweet','meeting','agent_session','timeline_day')", "status = 'active'"]
+    visible_kinds = "('tweet','meeting','timeline_day')" if not stream else "('tweet','meeting','agent_session','timeline_day')"
+    filters = [f"kind IN {visible_kinds}", "status = 'active'"]
     values: list[Any] = []
     if stream in stream_kinds:
         filters.append("kind = ?")
@@ -4943,6 +5034,7 @@ def _activities_payload_postgres(params: dict[str, list[str]]) -> dict[str, Any]
         filters.append("substr(happened_at, 1, 10) <= ?")
         values.append(end.isoformat())
     values.append(limit)
+    ai_activities: list[dict[str, Any]] = []
     with suite_db.connect_postgres() as conn:
         rows = conn.execute(
             f"""
@@ -4968,7 +5060,13 @@ def _activities_payload_postgres(params: dict[str, list[str]]) -> dict[str, Any]
             """,
             values,
         ).fetchall()
+        if not stream:
+            ai_activities = _aichat_activities_from_db(conn, params, limit)
     activities = [_fast_activity_from_row(row) for row in rows]
+    if ai_activities:
+        activities.extend(ai_activities)
+        activities.sort(key=lambda item: str(item.get("event_at") or item.get("date") or ""), reverse=True)
+        activities = activities[:limit]
     freshness = freshness_for_path(GATE_PATH)
     return {
         **postgres_node_meta(),
@@ -5551,7 +5649,7 @@ def _read_text_limited(path: Path, limit: int) -> str:
 def action_status_payload() -> dict[str, Any]:
     return {
         "schema_version": "suite-palimpsest-actions-v1",
-        "actions": sorted((_action_status(path) for path in ACTIONS_DIR.glob("*.json")), key=lambda item: item["updated_at"], reverse=True),
+        "actions": sorted((_action_status(path) for path in ACTIONS_DIR.glob("*.json") if not path.name.endswith(".progress.json")), key=lambda item: item["updated_at"], reverse=True),
     }
 
 
@@ -7706,12 +7804,45 @@ def data_model_payload() -> dict[str, Any]:
                     size_by_table[str(row["name"])] = int(row["bytes"] or 0)
         except suite_db.db_errors():
             size_by_table = {}
+        def table_columns(table_name: str) -> list[str]:
+            try:
+                if pg:
+                    rows = conn.execute(
+                        "SELECT column_name FROM information_schema.columns "
+                        "WHERE table_schema='public' AND table_name = ? "
+                        "ORDER BY ordinal_position",
+                        (table_name,),
+                    ).fetchall()
+                    return [str(row["column_name"] if hasattr(row, "keys") else row[0]) for row in rows]
+                return [str(row["name"]) for row in conn.execute(f"PRAGMA table_info({_quote_identifier(table_name)})").fetchall()]
+            except suite_db.db_errors():
+                return []
+
         tables = []
         for table_name in approved_tables:
             try:
                 row_count = int(conn.execute(f"SELECT COUNT(*) FROM {_quote_identifier(table_name)}").fetchone()[0] or 0)
             except suite_db.db_errors():
                 row_count = 0
+            columns = table_columns(table_name)
+            child_id_column = CHILD_TABLE_ID_COLUMNS.get(table_name, "")
+            relations = []
+            if table_name != "palimpsest" and "palimpsest_id" in columns:
+                relations.append(
+                    {
+                        "from": f"{table_name}.palimpsest_id",
+                        "to": "palimpsest.palimpsest_id",
+                        "status": "live column present",
+                    }
+                )
+            if table_name != "palimpsest" and child_id_column and child_id_column in columns:
+                relations.append(
+                    {
+                        "from": f"{table_name}.{child_id_column}",
+                        "to": f"{table_name} primary child id",
+                        "status": "live column present",
+                    }
+                )
             tables.append(
                 {
                     "name": table_name,
@@ -7719,7 +7850,11 @@ def data_model_payload() -> dict[str, Any]:
                     "row_count": row_count,
                     "size_bytes": size_by_table.get(table_name, 0),
                     "joins_to": "" if table_name == "palimpsest" else "palimpsest.palimpsest_id",
-                    "join_column": "palimpsest_id",
+                    "join_column": "palimpsest_id" if "palimpsest_id" in columns or table_name != "palimpsest" else "",
+                    "child_id_column": child_id_column,
+                    "column_count": len(columns),
+                    "columns": columns,
+                    "relations": relations,
                 }
             )
     return {
@@ -7771,12 +7906,23 @@ def tools_registry_api_payload() -> dict[str, Any]:
 
 
 def _aichat_thread_key(row: dict[str, Any]) -> str:
+    row_type = str(row.get("row_type") or "")
+    lane = str(row.get("source_lane_id") or "")
+    source_record_id = str(row.get("source_record_id") or "").strip()
+    source_chat_id = str(row.get("source_chat_id") or "").strip()
+    # Web-export conversation metadata stores the raw conversation id as the
+    # record id, while message rows store that same id in source_chat_id.
+    # Use the shared source id so the metadata row does not become a blank
+    # duplicate thread card.
+    if row_type == "chat" and lane in {"chatgpt_web", "claude_web"} and source_record_id:
+        return source_record_id
+    if source_chat_id:
+        return source_chat_id
     for key in (
         "aichat_chat_id",
         "source_thread_id",
         "source_conversation_id",
         "source_session_id",
-        "source_chat_id",
         "palimpsest_id",
         "source_record_id",
     ):
@@ -7786,24 +7932,266 @@ def _aichat_thread_key(row: dict[str, Any]) -> str:
     return ""
 
 
+def _aichat_generic_title(value: str) -> bool:
+    text = str(value or "").strip().lower()
+    if not text:
+        return True
+    return any(
+        marker in text
+        for marker in (
+            " tool call",
+            " assistant message",
+            " user message",
+            " system message",
+            " local message",
+            " token receipt",
+            " model usage",
+        )
+    )
+
+
+def _aichat_snippet(value: Any, limit: int = 110) -> str:
+    text = re.sub(r"\s+", " ", str(value or "")).strip()
+    text = re.sub(r"<[^>]{1,40}>", "", text).strip()
+    if len(text) <= limit:
+        return text
+    return text[: limit - 1].rstrip() + "…"
+
+
+def _aichat_title_candidate(row: dict[str, Any]) -> str:
+    title = _aichat_snippet(row.get("title") or "", 90)
+    if title and not _aichat_generic_title(title):
+        return title
+    role = str(row.get("role") or "").lower()
+    row_type = str(row.get("row_type") or "").lower()
+    text = _aichat_snippet(row.get("content_text") or row.get("conversation_text") or "", 110)
+    if text and (row_type == "message" or role in {"user", "assistant", "system", "tool"}):
+        return text
+    return title
+
+
+def _aichat_thread_hash(path: Path) -> str:
+    return "thread:" + hashlib.sha256(str(path).encode("utf-8")).hexdigest()[:24]
+
+
+def _aichat_source_paths() -> dict[str, str]:
+    now = time.time()
+    cached = _AICHAT_SOURCE_PATH_CACHE.get("paths")
+    if isinstance(cached, dict) and now - float(_AICHAT_SOURCE_PATH_CACHE.get("built_at") or 0) < 90:
+        return cached
+    paths: dict[str, str] = {}
+    for root in (Path.home() / ".codex" / "sessions", CLAUDE_PROJECTS_ROOT):
+        if not root.exists():
+            continue
+        for dirpath, _, filenames in os.walk(root, onerror=lambda _: None):
+            for filename in filenames:
+                if not filename.endswith(".jsonl"):
+                    continue
+                path = Path(dirpath) / filename
+                paths[_aichat_thread_hash(path)] = str(path)
+    _AICHAT_SOURCE_PATH_CACHE["built_at"] = now
+    _AICHAT_SOURCE_PATH_CACHE["paths"] = paths
+    return paths
+
+
+def _aichat_source_path(thread_key: str) -> Path | None:
+    raw = str(thread_key or "").strip()
+    if not raw.startswith("thread:"):
+        return None
+    value = _aichat_source_paths().get(raw)
+    return Path(value) if value else None
+
+
+def _message_content_text(value: Any) -> str:
+    if value is None:
+        return ""
+    if isinstance(value, str):
+        return value
+    if isinstance(value, list):
+        return "\n".join(part for part in (_message_content_text(item) for item in value) if part)
+    if isinstance(value, dict):
+        if value.get("type") in {"input_text", "output_text", "text"} and value.get("text") is not None:
+            return _message_content_text(value.get("text"))
+        for key in ("text", "content", "value", "result", "output"):
+            if key in value:
+                text = _message_content_text(value.get(key))
+                if text:
+                    return text
+    return ""
+
+
+def _codex_source_message_text(path: Path, source_record_id: str) -> str:
+    try:
+        index = int(str(source_record_id).rsplit(":", 1)[-1])
+    except ValueError:
+        return ""
+    try:
+        with path.open(encoding="utf-8") as handle:
+            for row_index, line in enumerate(handle):
+                if row_index != index:
+                    continue
+                row = json.loads(line)
+                payload = row.get("payload") if isinstance(row.get("payload"), dict) else {}
+                if row.get("type") == "response_item" and payload.get("type") == "message":
+                    return _message_content_text(payload.get("content"))
+                return ""
+    except (OSError, json.JSONDecodeError):
+        return ""
+    return ""
+
+
+def _codex_source_message_map(path: Path, source_record_ids: set[str]) -> dict[str, str]:
+    needed: dict[int, str] = {}
+    for record_id in source_record_ids:
+        try:
+            needed[int(str(record_id).rsplit(":", 1)[-1])] = record_id
+        except ValueError:
+            continue
+    if not needed:
+        return {}
+    out: dict[str, str] = {}
+    try:
+        with path.open(encoding="utf-8") as handle:
+            for row_index, line in enumerate(handle):
+                record_id = needed.get(row_index)
+                if not record_id:
+                    continue
+                row = json.loads(line)
+                payload = row.get("payload") if isinstance(row.get("payload"), dict) else {}
+                if row.get("type") == "response_item" and payload.get("type") == "message":
+                    out[record_id] = _message_content_text(payload.get("content"))
+                if len(out) >= len(needed):
+                    break
+    except (OSError, json.JSONDecodeError):
+        return out
+    return out
+
+
+def _claude_source_message_text(path: Path, source_record_id: str) -> str:
+    try:
+        with path.open(encoding="utf-8") as handle:
+            for line in handle:
+                row = json.loads(line)
+                if str(row.get("uuid") or row.get("id") or "") != source_record_id:
+                    continue
+                message = row.get("message") if isinstance(row.get("message"), dict) else {}
+                return _message_content_text(message.get("content") or message.get("text") or row.get("content") or row.get("text"))
+    except (OSError, json.JSONDecodeError):
+        return ""
+    return ""
+
+
+def _claude_source_message_map(path: Path, source_record_ids: set[str]) -> dict[str, str]:
+    needed = {str(record_id) for record_id in source_record_ids if record_id}
+    if not needed:
+        return {}
+    out: dict[str, str] = {}
+    try:
+        with path.open(encoding="utf-8") as handle:
+            for line in handle:
+                row = json.loads(line)
+                record_id = str(row.get("uuid") or row.get("id") or "")
+                if record_id not in needed:
+                    continue
+                message = row.get("message") if isinstance(row.get("message"), dict) else {}
+                out[record_id] = _message_content_text(message.get("content") or message.get("text") or row.get("content") or row.get("text"))
+                if len(out) >= len(needed):
+                    break
+    except (OSError, json.JSONDecodeError):
+        return out
+    return out
+
+
+def _aichat_source_message_text(path: Path | None, lane: str, source_record_id: str) -> str:
+    if not path or not source_record_id:
+        return ""
+    if "codex" in lane:
+        return _codex_source_message_text(path, source_record_id)
+    if "claude" in lane:
+        return _claude_source_message_text(path, source_record_id)
+    return ""
+
+
+def _aichat_source_message_map(path: Path | None, lane: str, source_record_ids: set[str]) -> dict[str, str]:
+    if not path or not source_record_ids:
+        return {}
+    if "codex" in lane:
+        return _codex_source_message_map(path, source_record_ids)
+    if "claude" in lane:
+        return _claude_source_message_map(path, source_record_ids)
+    return {}
+
+
+def _aichat_source_preview(thread_key: str, lane: str, limit: int = 160) -> str:
+    path = _aichat_source_path(thread_key)
+    if not path:
+        return ""
+    try:
+        if "codex" in lane:
+            with path.open(encoding="utf-8") as handle:
+                for line in handle:
+                    row = json.loads(line)
+                    payload = row.get("payload") if isinstance(row.get("payload"), dict) else {}
+                    if row.get("type") == "response_item" and payload.get("type") == "message" and payload.get("role") == "user":
+                        text = _message_content_text(payload.get("content"))
+                        if text and not _aichat_context_noise(text):
+                            return _aichat_snippet(text, limit)
+        if "claude" in lane:
+            with path.open(encoding="utf-8") as handle:
+                for line in handle:
+                    row = json.loads(line)
+                    message = row.get("message") if isinstance(row.get("message"), dict) else {}
+                    role = str(message.get("role") or row.get("type") or row.get("role") or "")
+                    if role == "user":
+                        text = _message_content_text(message.get("content") or message.get("text") or row.get("content") or row.get("text"))
+                        if text and not _aichat_context_noise(text):
+                            return _aichat_snippet(text, limit)
+    except (OSError, json.JSONDecodeError):
+        return ""
+    return ""
+
+
+def _aichat_context_noise(text: str) -> bool:
+    stripped = str(text or "").lstrip()
+    return stripped.startswith(("<permissions instructions>", "<app-context>", "<collaboration_mode>", "# AGENTS.md instructions"))
+
+
 def aichat_recent_threads_payload(params: dict[str, list[str]]) -> dict[str, Any]:
     limit = min(100, max(1, _int_param(params, "limit", 25)))
     sample = min(25000, max(1000, _int_param(params, "sample", 10000)))
-    sql = """
+    filters = []
+    values: list[Any] = []
+    date_filter = str((params.get("date") or [""])[0] or "").strip()
+    year_filter = str((params.get("year") or [""])[0] or "").strip()
+    month_day_filter = str((params.get("month_day") or [""])[0] or "").strip()
+    if re.match(r"^\d{4}-\d{2}-\d{2}$", date_filter):
+        next_date = (datetime.fromisoformat(date_filter).date() + timedelta(days=1)).isoformat()
+        filters.append("event_at >= ? AND event_at < ?")
+        values.append(date_filter)
+        values.append(next_date)
+    else:
+        event_expr = "COALESCE(NULLIF(event_at,''), NULLIF(happened_at,''), NULLIF(created_at,''))"
+        if re.match(r"^\d{4}$", year_filter):
+            filters.append(f"substr({event_expr}, 1, 4) = ?")
+            values.append(year_filter)
+        if re.match(r"^\d{2}-\d{2}$", month_day_filter):
+            filters.append(f"substr({event_expr}, 6, 5) = ?")
+            values.append(month_day_filter)
+    where = f"WHERE {' AND '.join(filters)}" if filters else ""
+    sql = f"""
         SELECT aichat_id, palimpsest_id, title, source_record_id, event_at, happened_at, created_at,
                row_type, source_lane_id, source_provider, aichat_chat_id, source_chat_id,
                source_conversation_id, source_session_id, source_thread_id, role, model,
                total_tokens, content_text, conversation_text
         FROM aichats
-        WHERE COALESCE(content_text, '') <> ''
-           OR COALESCE(conversation_text, '') <> ''
+        {where}
         ORDER BY COALESCE(NULLIF(event_at,''), NULLIF(happened_at,''), NULLIF(created_at,'')) DESC,
                  source_row_number DESC
         LIMIT ?
     """
     groups: dict[str, dict[str, Any]] = {}
     with db_connect() as conn:
-        rows = [dict(row) for row in conn.execute(sql, (sample,)).fetchall()]
+        rows = [dict(row) for row in conn.execute(sql, (*values, sample)).fetchall()]
     for row in rows:
         thread_id = _aichat_thread_key(row)
         if not thread_id:
@@ -7812,30 +8200,67 @@ def aichat_recent_threads_payload(params: dict[str, list[str]]) -> dict[str, Any
             thread_id,
             {
                 "thread_id": thread_id,
-                "title": row.get("title") or thread_id,
+                "title": _aichat_title_candidate(row) or thread_id,
+                "preview": _aichat_snippet(row.get("content_text") or row.get("conversation_text") or "", 180),
                 "latest_at": row.get("event_at") or row.get("happened_at") or row.get("created_at") or "",
                 "source_lane_id": row.get("source_lane_id") or "",
                 "source_provider": row.get("source_provider") or "",
+                "source_chat_id": row.get("source_chat_id") or "",
+                "model": row.get("model") or "",
+                "_models": set(),
                 "rows": 0,
                 "messages": 0,
+                "text_rows": 0,
                 "tokens": 0,
                 "has_text": False,
+                "_user_title_seen": False,
             },
         )
         item["rows"] += 1
         if str(row.get("row_type") or "") == "message":
             item["messages"] += 1
         item["tokens"] += int(row.get("total_tokens") or 0)
-        item["has_text"] = bool(item["has_text"] or str(row.get("content_text") or row.get("conversation_text") or "").strip())
+        text_present = bool(str(row.get("content_text") or row.get("conversation_text") or "").strip())
+        item["has_text"] = bool(item["has_text"] or text_present)
+        if text_present:
+            item["text_rows"] += 1
+        if not item.get("model") and row.get("model"):
+            item["model"] = row.get("model")
+        if row.get("model"):
+            item["_models"].add(str(row.get("model")))
+        candidate = _aichat_title_candidate(row)
+        if candidate and _aichat_generic_title(str(item.get("title") or "")):
+            item["title"] = candidate
+        elif candidate and str(row.get("role") or "").lower() == "user" and not item.get("_user_title_seen"):
+            item["title"] = candidate
+            item["_user_title_seen"] = True
+        if not item.get("preview"):
+            item["preview"] = _aichat_snippet(row.get("content_text") or row.get("conversation_text") or "", 180)
         latest = str(row.get("event_at") or row.get("happened_at") or row.get("created_at") or "")
         if latest > str(item["latest_at"] or ""):
             item["latest_at"] = latest
+    for item in groups.values():
+        models = sorted(item.pop("_models", set()))
+        item["models"] = models[:6]
+        item["model_count"] = len(models)
+        if (
+            not item.get("has_text")
+            or _aichat_generic_title(str(item.get("title") or ""))
+            or _aichat_context_noise(str(item.get("title") or ""))
+        ) and item.get("source_chat_id"):
+            source_preview = _aichat_source_preview(str(item.get("source_chat_id") or ""), str(item.get("source_lane_id") or ""))
+            if source_preview:
+                item["title"] = source_preview
+                item["preview"] = source_preview
+                item["has_text"] = True
+        item.pop("_user_title_seen", None)
     threads = sorted(groups.values(), key=lambda item: str(item.get("latest_at") or ""), reverse=True)[:limit]
     return {
         "schema_version": "suite-aichat-recent-threads-v1",
         "generated_at": datetime.now(UTC).isoformat(),
         "limit": limit,
         "sample_rows": sample,
+        "filters": {"date": date_filter, "year": year_filter, "month_day": month_day_filter},
         "threads": threads,
     }
 
@@ -7846,7 +8271,7 @@ def aichat_thread_payload(thread_id: str, params: dict[str, list[str]] | None = 
     if not thread_id:
         return 400, {"error": "thread id is required"}
     limit = min(5000, max(1, _int_param(params, "limit", 2000)))
-    sql = """
+    base_select = """
         SELECT aichat_id, palimpsest_id, title, summary, source_record_id, event_at, happened_at,
                created_at, row_type, source_lane_id, source_provider, aichat_chat_id, source_chat_id,
                source_conversation_id, source_session_id, source_thread_id, source_message_id,
@@ -7855,6 +8280,8 @@ def aichat_thread_payload(thread_id: str, params: dict[str, list[str]] | None = 
                tool_name, input_tokens, output_tokens, reasoning_tokens, cached_input_tokens,
                tool_tokens, total_tokens
         FROM aichats
+    """
+    order_limit = """
         WHERE aichat_chat_id = ?
            OR source_thread_id = ?
            OR source_conversation_id = ?
@@ -7866,17 +8293,57 @@ def aichat_thread_payload(thread_id: str, params: dict[str, list[str]] | None = 
                  source_row_number ASC
         LIMIT ?
     """
+    if thread_id.startswith(("item:", "aichat_chat_")):
+        sql = base_select + """
+        WHERE aichat_chat_id = ?
+           OR palimpsest_id = ?
+        ORDER BY COALESCE(NULLIF(event_at,''), NULLIF(happened_at,''), NULLIF(created_at,'')) ASC,
+                 source_row_number ASC
+        LIMIT ?
+        """
+        query_args: tuple[Any, ...] = (thread_id, thread_id, limit)
+    else:
+        sql = base_select + order_limit
+        query_args = (thread_id, thread_id, thread_id, thread_id, thread_id, thread_id, thread_id, limit)
     with db_connect() as conn:
-        rows = [dict(row) for row in conn.execute(sql, (thread_id, thread_id, thread_id, thread_id, thread_id, thread_id, thread_id, limit)).fetchall()]
+        rows = [dict(row) for row in conn.execute(sql, query_args).fetchall()]
     messages = []
+    source_paths: dict[str, Path | None] = {}
+    source_record_groups: dict[tuple[str, str], set[str]] = {}
     for row in rows:
+        source_chat = str(row.get("source_chat_id") or "")
+        lane = str(row.get("source_lane_id") or "")
+        if source_chat not in source_paths:
+            source_paths[source_chat] = _aichat_source_path(source_chat)
+        if (
+            str(row.get("row_type") or "") == "message"
+            and not str(row.get("content_text") or row.get("conversation_text") or "").strip()
+            and str(row.get("source_record_id") or "")
+        ):
+            source_record_groups.setdefault((source_chat, lane), set()).add(str(row.get("source_record_id") or ""))
+    source_texts: dict[tuple[str, str], str] = {}
+    for (source_chat, lane), record_ids in source_record_groups.items():
+        for record_id, text in _aichat_source_message_map(source_paths.get(source_chat), lane, record_ids).items():
+            source_texts[(source_chat, record_id)] = text
+    for row in rows:
+        source_chat = str(row.get("source_chat_id") or "")
+        body_text = row.get("content_text") or row.get("conversation_text") or ""
+        content_source = "table"
+        if not body_text and str(row.get("row_type") or "") == "message":
+            body_text = source_texts.get((source_chat, str(row.get("source_record_id") or "")), "")
+            content_source = "local_source" if body_text else "metadata_only"
+        context_noise = _aichat_context_noise(str(body_text or ""))
         messages.append(
             {
                 "aichat_id": row.get("aichat_id") or "",
+                "title": row.get("title") or "",
+                "summary": row.get("summary") or "",
                 "row_type": row.get("row_type") or "",
                 "role": row.get("role") or "",
                 "model": row.get("model") or "",
-                "content_text": row.get("content_text") or row.get("conversation_text") or "",
+                "content_text": body_text,
+                "content_source": content_source,
+                "context_noise": context_noise,
                 "tool_name": row.get("tool_name") or "",
                 "event_at": row.get("event_at") or row.get("happened_at") or row.get("created_at") or "",
                 "source_lane_id": row.get("source_lane_id") or "",
@@ -7894,12 +8361,36 @@ def aichat_thread_payload(thread_id: str, params: dict[str, list[str]] | None = 
                 },
             }
         )
+    thread_title = next((_aichat_title_candidate(row) for row in rows if _aichat_title_candidate(row)), thread_id)
+    readable_title = next(
+        (
+            _aichat_snippet(item.get("content_text") or "", 120)
+            for item in messages
+            if item.get("role") == "user" and item.get("content_text") and not item.get("context_noise")
+        ),
+        "",
+    )
+    if readable_title and (_aichat_generic_title(thread_title) or _aichat_context_noise(thread_title)):
+        thread_title = readable_title
+    latest_at = max((str(row.get("event_at") or row.get("happened_at") or row.get("created_at") or "") for row in rows), default="")
+    source_lane = next((str(row.get("source_lane_id") or "") for row in rows if row.get("source_lane_id")), "")
+    source_provider = next((str(row.get("source_provider") or "") for row in rows if row.get("source_provider")), "")
+    model = next((str(row.get("model") or "") for row in rows if row.get("model")), "")
+    models = sorted({str(row.get("model") or "") for row in rows if row.get("model")})
     return 200, {
         "schema_version": "suite-aichat-thread-v1",
         "generated_at": datetime.now(UTC).isoformat(),
         "thread_id": thread_id,
+        "title": thread_title,
+        "latest_at": latest_at,
+        "source_lane_id": source_lane,
+        "source_provider": source_provider,
+        "model": model,
+        "models": models[:12],
+        "model_count": len(models),
         "row_count": len(rows),
         "message_count": sum(1 for item in messages if item["row_type"] == "message"),
+        "readable_message_count": sum(1 for item in messages if item["content_text"]),
         "messages": messages,
     }
 
@@ -8099,7 +8590,9 @@ def service_uptime_rows() -> list[dict[str, Any]]:
         port_listening = _port_listening(port, str(service.get("host") or "127.0.0.1")) if port else False
         alive = _pid_alive(pid) if service.get("managed") else port_listening
         listening = port_listening if port else alive
-        uptime_seconds = _pid_uptime_seconds(pid) if alive else 0
+        uptime_seconds = _pid_uptime_seconds(pid) if alive and pid else None
+        uptime_source = "pid" if pid else "port_probe"
+        uptime_label = _format_duration(uptime_seconds) if uptime_seconds is not None else ("live port probe" if alive else "down")
         rows.append(
             {
                 "service": name,
@@ -8109,7 +8602,8 @@ def service_uptime_rows() -> list[dict[str, Any]]:
                 "alive": alive,
                 "listening": listening,
                 "uptime_seconds": uptime_seconds,
-                "uptime": _format_duration(uptime_seconds),
+                "uptime": uptime_label,
+                "uptime_source": uptime_source,
                 "url": service.get("url") or "",
                 "seven_day_uptime_percent": window.get("services", {}).get(name, {}).get("uptime_percent", 0.0),
                 "seven_day_samples": window.get("services", {}).get(name, {}).get("samples", 0),
@@ -8194,7 +8688,7 @@ def _service_probe_rows() -> list[dict[str, Any]]:
                 "pid": pid,
                 "alive": 1 if alive else 0,
                 "listening": 1 if listening else 0,
-                "uptime_seconds": _pid_uptime_seconds(pid) if alive else 0,
+                "uptime_seconds": _pid_uptime_seconds(pid) if alive and pid else 0,
             }
         )
     return rows
@@ -10443,48 +10937,35 @@ def _ai_chat_db_stats(conn: sqlite3.Connection | None = None) -> dict[str, int]:
         conn = db_connect()
         close_conn = True
     try:
-        rows = conn.execute(
+        row = conn.execute(
             """
             SELECT
-                json_extract(a.metadata_json, '$.source_type') AS source_type,
-                json_extract(a.metadata_json, '$.thread_key') AS thread_key,
-                json_extract(a.metadata_json, '$.message_count') AS message_count,
-                json_extract(a.metadata_json, '$.token_count') AS token_count,
-                CASE WHEN COALESCE(p.full_text_chars, 0) > 0 THEN 1 ELSE 0 END AS has_text
-            FROM aichats a
-            JOIN palimpsest p ON p.palimpsest_id = a.palimpsest_id
+                COUNT(*) AS rows,
+                SUM(CASE WHEN COALESCE(content_text, conversation_text, '') <> '' THEN 1 ELSE 0 END) AS text_rows,
+                SUM(CASE WHEN row_type = 'message' THEN 1 ELSE 0 END) AS messages,
+                SUM(CASE WHEN row_type = 'token_receipt' THEN 1 ELSE 0 END) AS token_receipts,
+                SUM(CASE WHEN row_type = 'model_usage' THEN COALESCE(total_tokens, 0) ELSE 0 END) AS provider_tokens,
+                COUNT(DISTINCT NULLIF(source_provider, '')) AS source_types,
+                COUNT(DISTINCT NULLIF(source_lane_id, '')) AS source_families,
+                COUNT(DISTINCT COALESCE(
+                    NULLIF(source_chat_id, ''),
+                    NULLIF(aichat_chat_id, ''),
+                    NULLIF(source_thread_id, ''),
+                    NULLIF(source_conversation_id, ''),
+                    NULLIF(source_session_id, '')
+                )) AS source_sessions
+            FROM aichats
             """
-        ).fetchall()
-        provider_tokens = 0
-        token_receipts = 0
-        messages = 0
-        text_rows = 0
-        source_types: set[str] = set()
-        source_families = set()
-        source_sessions = set()
-        for row in rows:
-            if int(row["has_text"] or 0):
-                text_rows += 1
-            token_count = _int_string(str(row["token_count"] or ""))
-            provider_tokens += token_count
-            if token_count:
-                token_receipts += 1
-            messages += _int_string(str(row["message_count"] or ""))
-            if row["source_type"]:
-                source_type = str(row["source_type"])
-                source_types.add(source_type)
-                source_families.add(_ai_chat_source_family(source_type))
-            if row["thread_key"]:
-                source_sessions.add(str(row["thread_key"]))
+        ).fetchone()
         return {
-            "rows": len(rows),
-            "text_rows": text_rows,
-            "messages": messages,
-            "token_receipts": token_receipts,
-            "provider_tokens": provider_tokens,
-            "source_types": len(source_types),
-            "source_families": len({item for item in source_families if item}),
-            "source_sessions": len(source_sessions),
+            "rows": int(row["rows"] or 0) if row else 0,
+            "text_rows": int(row["text_rows"] or 0) if row else 0,
+            "messages": int(row["messages"] or 0) if row else 0,
+            "token_receipts": int(row["token_receipts"] or 0) if row else 0,
+            "provider_tokens": int(row["provider_tokens"] or 0) if row else 0,
+            "source_types": int(row["source_types"] or 0) if row else 0,
+            "source_families": int(row["source_families"] or 0) if row else 0,
+            "source_sessions": int(row["source_sessions"] or 0) if row else 0,
         }
     finally:
         if close_conn:
@@ -10524,9 +11005,47 @@ def _ai_chat_source_deltas() -> dict[str, int]:
         prev = _previous_ai_chat_pull_output(exclude_action_id=str(latest.get("action_id") or ""))
         cur = _parse_ai_chat_pull_output(latest.get("stdout_tail") or "").get("source_counts") or {}
         old = _parse_ai_chat_pull_output(prev.get("stdout_tail") or "").get("source_counts") or {}
+        if not cur or not old:
+            return {}
         return {key: int(cur.get(key, 0) or 0) - int(old.get(key, 0) or 0) for key in cur}
     except Exception:
         return {}
+
+
+def _ai_chat_model_deltas(conn: sqlite3.Connection | None, latest_action: dict[str, Any]) -> dict[str, dict[str, int]]:
+    """Rows/tokens added by the latest pull, grouped by the same model label used
+    by the per-model breakdown. This reads DB rows created during that action;
+    it does not infer from UI totals."""
+    if conn is None:
+        return {}
+    created_at = str(latest_action.get("created_at") or "").strip()
+    if not created_at:
+        return {}
+    try:
+        rows = conn.execute(
+            """
+            SELECT model,
+                   COUNT(*) AS records,
+                   COUNT(DISTINCT COALESCE(NULLIF(source_chat_id,''), NULLIF(aichat_chat_id,''), source_record_id)) AS chats,
+                   COALESCE(SUM(total_tokens), 0) AS tokens
+            FROM aichats
+            WHERE created_at >= ?
+              AND COALESCE(total_tokens, 0) > 0
+              AND COALESCE(model, '') <> ''
+            GROUP BY model
+            """,
+            (created_at,),
+        ).fetchall()
+    except Exception:
+        return {}
+    deltas: dict[str, dict[str, int]] = {}
+    for row in rows:
+        name = (str(row["model"] or "").split(",")[0].strip()) or "(unknown)"
+        slot = deltas.setdefault(name, {"tokens": 0, "records": 0, "chats": 0})
+        slot["tokens"] += int(row["tokens"] or 0)
+        slot["records"] += int(row["records"] or 0)
+        slot["chats"] += int(row["chats"] or 0)
+    return deltas
 
 
 def _parse_x_pull_output(text: str) -> dict[str, Any]:
@@ -10696,7 +11215,16 @@ def _ai_chat_breakdown(conn: sqlite3.Connection | None = None) -> dict[str, Any]
                 "table": "aichats",
             })
         by_source.sort(key=lambda item: -item["count"])
-        db_daily = _aichat_daily_usage_from_db(conn)
+        latest_day_row = conn.execute(
+            "SELECT substr(event_at, 1, 10) AS day FROM aichats WHERE COALESCE(event_at, '') <> '' ORDER BY event_at DESC LIMIT 1"
+        ).fetchone()
+        db_latest_day = str(latest_day_row["day"] or "") if latest_day_row else ""
+        fast_db_stats = {
+            "provider_tokens": provider_tokens,
+            "token_receipts": kind_counts.get("token_receipt", 0),
+            "messages": kind_counts.get("message", 0),
+            "source_sessions": kind_counts.get("chat", 0),
+        }
         return {
             "table": "aichats",
             "parent_table": "palimpsest",
@@ -10710,10 +11238,11 @@ def _ai_chat_breakdown(conn: sqlite3.Connection | None = None) -> dict[str, Any]
             "by_source": by_source,
             "by_model": sorted(models.values(), key=lambda item: -item["tokens"])[:14],
             "source_deltas": _ai_chat_source_deltas(),
-            "db_daily_usage": db_daily,
-            "db_latest_day": max((str(row.get("day") or "") for row in db_daily), default=""),
-            "fallback_used": not bool(db_daily),
-            "fallback_reason": "" if db_daily else "no DB-backed aichat daily rows",
+            "last_pull": _ai_chat_pull_stats(conn, fast_db_stats),
+            "db_daily_usage": [],
+            "db_latest_day": db_latest_day,
+            "fallback_used": not bool(kind_counts),
+            "fallback_reason": "" if kind_counts else "no DB-backed aichat rows",
         }
     except Exception:
         return {}
@@ -10722,23 +11251,41 @@ def _ai_chat_breakdown(conn: sqlite3.Connection | None = None) -> dict[str, Any]
             conn.close()
 
 
-def _ai_chat_pull_stats(conn: sqlite3.Connection | None = None) -> dict[str, Any]:
+def _ai_chat_pull_stats(conn: sqlite3.Connection | None = None, db_stats: dict[str, int] | None = None) -> dict[str, Any]:
     latest = _latest_ai_chat_pull_output()
     stats = _parse_ai_chat_pull_output(latest.get("stdout_tail") or "")
-    db_stats = _ai_chat_db_stats(conn)
+    db_stats = db_stats or _ai_chat_db_stats(conn)
+    model_deltas = _ai_chat_model_deltas(conn, latest)
     previous = _previous_ai_chat_pull_output(exclude_action_id=str(latest.get("action_id") or ""))
     previous_stats = _parse_ai_chat_pull_output(previous.get("stdout_tail") or "")
     current_rows = int(stats.get("row_count") or 0)
     previous_rows = int(previous_stats.get("row_count") or 0)
+    current_sources = stats.get("source_counts") or {}
+    previous_sources = previous_stats.get("source_counts") or {}
+    source_deltas = (
+        {
+            str(key): int(current_sources.get(key, 0) or 0) - int(previous_sources.get(key, 0) or 0)
+            for key in current_sources
+        }
+        if current_sources and previous_sources
+        else {}
+    )
+    latency = stats.get("latency") if isinstance(stats.get("latency"), dict) else {}
+    duration = latency.get("total_seconds") or _duration_seconds(latest.get("created_at"), latest.get("updated_at"))
     stats.update(
         {
             "action_id": latest.get("action_id", ""),
             "status": latest.get("status", ""),
+            "result": latest.get("result", ""),
+            "progress": latest.get("progress") if isinstance(latest.get("progress"), dict) else {},
             "created_at": latest.get("created_at", ""),
             "updated_at": latest.get("updated_at", ""),
-            "duration_seconds": _duration_seconds(latest.get("created_at"), latest.get("updated_at")),
+            "duration_seconds": duration,
             "new_rows_since_previous_pull": current_rows - previous_rows if previous_rows else None,
             "previous_row_count": previous_rows,
+            "source_deltas": source_deltas,
+            "model_deltas": model_deltas,
+            "changed_rows": int(stats.get("sync_inserted") or 0) + int(stats.get("sync_updated") or 0),
             "provider_tokens": db_stats["provider_tokens"],
             "token_receipts": db_stats["token_receipts"],
             "message_rows": db_stats["messages"],
@@ -10752,6 +11299,7 @@ def _latest_ai_chat_pull_output() -> dict[str, Any]:
     actions = [
         _action_status(path)
         for path in ACTIONS_DIR.glob("aichat-local-pull-*.json")
+        if not path.name.endswith(".progress.json")
     ]
     return sorted(actions, key=lambda item: str(item.get("updated_at") or ""), reverse=True)[0] if actions else {}
 
@@ -10760,7 +11308,7 @@ def _previous_ai_chat_pull_output(*, exclude_action_id: str) -> dict[str, Any]:
     actions = [
         _action_status(path)
         for path in ACTIONS_DIR.glob("aichat-local-pull-*.json")
-        if path.stem != exclude_action_id
+        if path.stem != exclude_action_id and not path.name.endswith(".progress.json")
     ]
     return sorted(actions, key=lambda item: str(item.get("updated_at") or ""), reverse=True)[0] if actions else {}
 
@@ -10780,19 +11328,31 @@ def _parse_ai_chat_pull_output(text: str) -> dict[str, Any]:
             return {}
     index_payload = payload.get("index") if isinstance(payload.get("index"), dict) else payload
     sync_payload = payload.get("sync") if isinstance(payload.get("sync"), dict) else {}
+    latency_payload = payload.get("latency") if isinstance(payload.get("latency"), dict) else {}
     quality = index_payload.get("quality") if isinstance(index_payload.get("quality"), dict) else {}
+    source_counts = (
+        quality.get("source_counts")
+        or index_payload.get("source_counts")
+        or {item.get("source"): item.get("records") for item in index_payload.get("sources", []) or [] if isinstance(item, dict)}
+    )
+    record_kind_counts = quality.get("record_kind_counts") or index_payload.get("record_kind_counts") or {}
     return {
         "ok": bool((payload.get("status") == "ok" or index_payload.get("ok")) and quality.get("ok", True)),
         "written": bool(index_payload.get("written")),
         "row_count": int(index_payload.get("row_count") or quality.get("row_count") or 0),
-        "source_counts": quality.get("source_counts") or {item.get("source"): item.get("records") for item in index_payload.get("sources", []) or [] if isinstance(item, dict)},
-        "record_kind_counts": quality.get("record_kind_counts") or {},
-        "raw_payload_field_count": int(quality.get("raw_payload_field_count") or 0),
-        "missing_model_token_rows": int(quality.get("missing_model_token_rows") or 0),
-        "input_hash": str(quality.get("input_hash") or ""),
+        "source_counts": source_counts,
+        "record_kind_counts": record_kind_counts,
+        "raw_payload_field_count": int(quality.get("raw_payload_field_count") or index_payload.get("raw_payload_field_count") or 0),
+        "missing_model_token_rows": int(quality.get("missing_model_token_rows") or index_payload.get("missing_model_token_rows") or 0),
+        "input_hash": str(quality.get("input_hash") or index_payload.get("input_hash") or ""),
         "sync_inserted": int(sync_payload.get("inserted") or 0),
         "sync_updated": int(sync_payload.get("updated") or 0),
         "sync_skipped": int(sync_payload.get("skipped") or 0),
+        "sync_source_rows_seen": int(sync_payload.get("source_rows_seen") or 0),
+        "sync_db_rows_before": int(sync_payload.get("db_rows_before") or 0),
+        "sync_db_rows_after": int(sync_payload.get("db_rows_after") or 0),
+        "sync_status": str(sync_payload.get("status") or ""),
+        "latency": latency_payload,
     }
 
 
@@ -10849,6 +11409,9 @@ def _start_action(
     err_path = ACTIONS_DIR / f"{action_id}.err.log"
     now = datetime.now(UTC).isoformat()
     process_env = os.environ.copy()
+    progress_path = ACTIONS_DIR / f"{action_id}.progress.json"
+    process_env["SUITE_ACTION_ID"] = action_id
+    process_env["SUITE_ACTION_PROGRESS"] = str(progress_path)
     if env:
         process_env.update(env)
     with out_path.open("ab") as stdout, err_path.open("ab") as stderr:
@@ -10864,6 +11427,7 @@ def _start_action(
         "updated_at": now,
         "stdout": str(out_path),
         "stderr": str(err_path),
+        "progress_path": str(progress_path),
         "metadata": metadata,
     }
     _write_action(payload)
@@ -10917,9 +11481,22 @@ def _action_status(path: Path) -> dict[str, Any]:
             elif payload.get("status") == "finished":
                 payload["result"] = "ok"
     if action_type == "aichat-local-pull":
+        progress_path = Path(str(payload.get("progress_path") or ACTIONS_DIR / f"{payload.get('action_id')}.progress.json"))
+        if progress_path.exists():
+            try:
+                progress = json.loads(progress_path.read_text(encoding="utf-8"))
+                if isinstance(progress, dict):
+                    payload["progress"] = progress
+            except (OSError, json.JSONDecodeError):
+                pass
         stats = _parse_ai_chat_pull_output(payload.get("stdout_tail") or "")
+        if not stats and isinstance(payload.get("pull_stats"), dict):
+            stats = payload["pull_stats"]
         if stats:
             payload["pull_stats"] = stats
+            if stats.get("ok"):
+                payload["result"] = "ok"
+                payload.pop("result_detail", None)
         elif payload.get("status") == "finished" and payload.get("result") in (None, "", "ok"):
             payload["result"] = "failed"
             payload["result_detail"] = "terminated before assistant pull completed"

@@ -326,9 +326,17 @@ def ensure_aichat_schema(conn: Any) -> None:
         "CREATE INDEX IF NOT EXISTS ix_aichats_chat_type ON aichats(aichat_chat_id,row_type)",
         "CREATE INDEX IF NOT EXISTS ix_aichats_row_type_lane ON aichats(row_type,source_lane_id)",
         "CREATE INDEX IF NOT EXISTS ix_aichats_source_message ON aichats(source_message_id)",
+        "CREATE INDEX IF NOT EXISTS ix_aichats_source_chat ON aichats(source_chat_id)",
+        "CREATE INDEX IF NOT EXISTS ix_aichats_source_thread ON aichats(source_thread_id)",
+        "CREATE INDEX IF NOT EXISTS ix_aichats_source_conversation ON aichats(source_conversation_id)",
+        "CREATE INDEX IF NOT EXISTS ix_aichats_source_session ON aichats(source_session_id)",
         "CREATE INDEX IF NOT EXISTS ix_aichats_source_event ON aichats(source_event_id)",
         "CREATE INDEX IF NOT EXISTS ix_aichats_source_artifact ON aichats(source_artifact_id)",
         "CREATE INDEX IF NOT EXISTS ix_aichats_model_time ON aichats(model,event_at)",
+        "CREATE INDEX IF NOT EXISTS ix_aichats_created_model ON aichats(created_at,model)",
+        "CREATE INDEX IF NOT EXISTS ix_aichats_event_day_expr ON aichats(substr(COALESCE(NULLIF(event_at,''),NULLIF(happened_at,''),NULLIF(created_at,'')),1,10))",
+        "CREATE INDEX IF NOT EXISTS ix_aichats_event_month_day_expr ON aichats(substr(COALESCE(NULLIF(event_at,''),NULLIF(happened_at,''),NULLIF(created_at,'')),6,5))",
+        "CREATE INDEX IF NOT EXISTS ix_aichats_event_year_expr ON aichats(substr(COALESCE(NULLIF(event_at,''),NULLIF(happened_at,''),NULLIF(created_at,'')),1,4))",
         "CREATE INDEX IF NOT EXISTS ix_aichats_content_hash ON aichats(content_hash)",
     ]
     for sql in indexes:
