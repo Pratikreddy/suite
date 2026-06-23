@@ -502,7 +502,11 @@ function aiChatBreakdown(b){
   }).join("");
   const modelRows=models.map(m=>{
     const w=Math.round((Number(m.tokens||0)/maxT)*100), d=modelDeltas[m.model]||{};
-    const delta=Number(d.tokens||0)>0?` <span class="delta">+${kmTok(d.tokens)} tok</span>`:Number(d.records||0)>0?` <span class="delta">+${Number(d.records).toLocaleString()} new</span>`:"";
+    const deltaParts=[];
+    if(Number(d.tokens||0)>0) deltaParts.push(`+${kmTok(d.tokens)} tok`);
+    if(Number(d.chats||0)>0) deltaParts.push(`+${Number(d.chats).toLocaleString()} chats`);
+    if(Number(d.records||0)>0) deltaParts.push(`+${Number(d.records).toLocaleString()} rows`);
+    const delta=deltaParts.length?` <span class="delta">${deltaParts.join(" · ")}</span>`:"";
     return `<div class="brkrow">
       <div class="lab"><b>${esc(m.model)}</b></div>
       <div class="track"><div class="fill" style="width:${w}%"></div></div>
