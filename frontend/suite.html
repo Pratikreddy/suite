@@ -1022,6 +1022,9 @@ function renderArticle(){
   const target = card.external_url || card.open_target || card.source_ref || "";
   const mediaRefs = card.media_refs || [];
   const articleText = card.article_text || card.summary || "";
+  const contentTypes = Array.isArray(card.content_types) ? card.content_types : [];
+  const domains = Array.isArray(card.domains) ? card.domains : [];
+  const repos = Array.isArray(card.github_repos) ? card.github_repos : [];
   setContent(`<article class="article">
     <button id="backToPaper">← Back to newspaper</button>
     <div class="paper-meta" style="margin-top:12px"><span>${esc(payload.section || "Section")}</span>${card.date?`<span>${esc(humanDate(card.date))}</span>`:""}${card.lane_key?`<span>${esc(card.lane_key)}</span>`:""}</div>
@@ -1030,6 +1033,9 @@ function renderArticle(){
     <dl>
       <dt>Status</dt><dd>${esc(card.status || "metadata")}</dd>
       <dt>Kind</dt><dd>${esc(card.kind || "")}</dd>
+      ${contentTypes.length?`<dt>Detected types</dt><dd>${contentTypes.map(x=>`<span class="tag">${esc(x)}</span>`).join(" ")}</dd>`:""}
+      ${domains.length?`<dt>Link domains</dt><dd>${domains.slice(0,10).map(esc).join("<br>")}</dd>`:""}
+      ${repos.length?`<dt>GitHub repos</dt><dd>${repos.slice(0,8).map(r=>esc(r.repo_url || `${r.owner||""}/${r.repo||""}`)).join("<br>")}</dd>`:""}
       <dt>Source ref</dt><dd>${esc(card.source_ref || "")}</dd>
       <dt>Open target</dt><dd>${target ? `<button id="openArticleTarget">Open source</button> ${esc(target)}` : ""}</dd>
       <dt>Media</dt><dd>${mediaRefs.length ? mediaRefs.map(ref=>esc(ref.path || ref)).join("<br>") : ""}</dd>

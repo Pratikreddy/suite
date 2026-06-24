@@ -11,6 +11,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import sqlite3
 import subprocess
 import sys
@@ -20,6 +21,7 @@ from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping
+from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
@@ -121,6 +123,28 @@ AI_PROVIDER_TO_LANE = {
     "claude_code_jsonl": "claude_local",
     "chatgpt_web_export": "chatgpt_web",
     "claude_web_export": "claude_web",
+}
+
+X_URL_RE = re.compile(r"https?://[^\s)\]>]+", re.IGNORECASE)
+X_LOOSE_URL_RE = re.compile(
+    r"(?:https?://\s*)?(?:www\.)?[a-z0-9](?:[a-z0-9-]*\.)+"
+    r"(?:com|org|net|io|ai|dev|co|app|site|ly|gg|gle|me|in|so|xyz|cloud|run)"
+    r"(?:/[^\s]*)?",
+    re.IGNORECASE,
+)
+X_GITHUB_RE = re.compile(
+    r"(?:https?://)?(?:www\.)?github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)",
+    re.IGNORECASE,
+)
+X_VIDEO_TIME_RE = re.compile(r"\b\d{1,2}:\d{2}\s*/\s*\d{1,2}:\d{2}\b")
+
+X_CONTENT_TYPE_IDS = {
+    "plain_text": "x_type_plain_text",
+    "self_thread": "x_type_self_thread",
+    "link": "x_type_link",
+    "github_repo": "x_type_github_repo",
+    "image": "x_type_image",
+    "video_presence": "x_type_video_presence",
 }
 
 REQUIRED_CHILD_COLUMNS = (
@@ -389,6 +413,8 @@ def base_record(
     parent_title: str = "",
     parent_summary: str = "",
     content_hash: str = "",
+    parent_metadata: Mapping[str, Any] | None = None,
+    parent_content_hash: str = "",
     child_id: str = "",
     child_extra: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
@@ -428,6 +454,8 @@ def base_record(
         "source_event_id": source_event_id or source_record_id,
         "event_at": event_at,
         "content_hash": content_hash,
+        "parent_metadata_json": json_text(safe_metadata(parent_metadata or metadata)),
+        "parent_content_hash": parent_content_hash or content_hash,
         "sync_status": "synced",
         "parse_status": "parsed",
         "error_summary": "",
@@ -505,6 +533,8 @@ def child_unchanged(conn: Any, record: Mapping[str, Any]) -> bool:
 
 
 def upsert_parent(conn: Any, record: dict[str, Any], palimpsest_id: str) -> None:
+    parent_metadata_json = record.get("parent_metadata_json") or record["metadata_json"]
+    parent_content_hash = record.get("parent_content_hash") or record["content_hash"]
     R._insert_item_core(
         conn,
         {
@@ -521,8 +551,8 @@ def upsert_parent(conn: Any, record: dict[str, Any], palimpsest_id: str) -> None
             "captured_at": record["captured_at"],
             "privacy_level": record["privacy_level"],
             "node_id": R.node_id_value(),
-            "content_hash": record["content_hash"],
-            "metadata_json": record["metadata_json"],
+            "content_hash": parent_content_hash,
+            "metadata_json": parent_metadata_json,
         },
     )
 
@@ -855,45 +885,236 @@ def adapter_meetings() -> list[dict[str, Any]]:
     return out
 
 
+def x_json(value: Any, default: Any) -> Any:
+    if not isinstance(value, str) or not value.strip():
+        return default
+    try:
+        return json.loads(value)
+    except json.JSONDecodeError:
+        return default
+
+
+def x_preview(text: str, limit: int = 180) -> str:
+    lines = [line.strip() for line in str(text or "").splitlines() if line.strip()]
+    keep = []
+    for line in lines:
+        low = line.lower()
+        if low in {"you reposted", "quote", "show more", "reply", "repost", "like"}:
+            continue
+        if line.startswith("@") or line in {"-", "·"}:
+            continue
+        if re.fullmatch(r"(?:\d+(?:\.\d+)?[KMB]?|[0-9,]+)", line, flags=re.IGNORECASE):
+            continue
+        keep.append(line)
+    compact = re.sub(r"\s+", " ", " ".join(keep or lines)).strip()
+    return compact[:limit].rstrip() + ("..." if len(compact) > limit else "")
+
+
+def x_extract_urls(text: str) -> list[str]:
+    compact = re.sub(r"https://\s+", "https://", str(text or ""), flags=re.IGNORECASE)
+    compact = re.sub(r"http://\s+", "http://", compact, flags=re.IGNORECASE)
+    urls = X_URL_RE.findall(compact.replace("\n", ""))
+    loose = [
+        match.group(0)
+        for match in X_LOOSE_URL_RE.finditer(str(text or "").replace("\n", " "))
+        if "." in match.group(0)
+    ]
+    out: list[str] = []
+    for url in [*urls, *loose]:
+        cleaned = url.strip().strip(".,;:)]}…")
+        if not cleaned:
+            continue
+        if not cleaned.startswith(("http://", "https://")):
+            cleaned = "https://" + cleaned
+        cleaned = cleaned.replace("https:// ", "https://").replace("http:// ", "http://")
+        if cleaned not in out:
+            out.append(cleaned)
+    return out
+
+
+def x_domain(url: str) -> str:
+    try:
+        return urlparse(url).netloc.lower()
+    except ValueError:
+        return ""
+
+
+def x_github_repos(urls: list[str]) -> list[dict[str, str]]:
+    repos: list[dict[str, str]] = []
+    for url in urls:
+        match = X_GITHUB_RE.search(url)
+        if not match:
+            continue
+        owner, repo = match.group(1), match.group(2).rstrip(".")
+        item = {"owner": owner, "repo": repo, "repo_url": f"https://github.com/{owner}/{repo}"}
+        if item not in repos:
+            repos.append(item)
+    return repos
+
+
+def x_image_signal(text: str, raw: Mapping[str, Any], screenshot_count: int) -> dict[str, Any]:
+    lowered = str(text or "").lower()
+    signals = []
+    if "pic.twitter.com" in lowered:
+        signals.append("pic_twitter_text")
+    if re.search(r"\b(image|photo|screenshot)\b", lowered):
+        signals.append("text_word")
+    if isinstance(raw.get("images"), list) and raw.get("images"):
+        signals.append("raw_images")
+    if screenshot_count:
+        signals.append("tweet_screenshot_exists")
+    return {"present": bool(signals), "signals": sorted(set(signals))}
+
+
+def x_video_signal(text: str, raw: Mapping[str, Any]) -> dict[str, Any]:
+    lowered = str(text or "").lower()
+    signals = []
+    if X_VIDEO_TIME_RE.search(str(text or "")):
+        signals.append("duration_label")
+    if re.search(r"\b(video|watch)\b", lowered):
+        signals.append("text_word")
+    if isinstance(raw.get("videos"), list) and raw.get("videos"):
+        signals.append("raw_videos")
+    return {"present": bool(signals), "signals": sorted(set(signals))}
+
+
+def x_screenshot_ref(row: Mapping[str, Any]) -> dict[str, Any]:
+    path = Path(str(row.get("image_path") or ""))
+    if not path.exists() and path.name:
+        migrated = ROOT / "data" / "children" / "x" / "runtime" / "screenshots" / path.name
+        if migrated.exists():
+            path = migrated
+    return {
+        "kind": "image",
+        "path": str(path),
+        "exists": path.exists(),
+        "width": int(row.get("image_width") or 0),
+        "height": int(row.get("image_height") or 0),
+        "size_bytes": int(row.get("image_bytes") or 0),
+        "sha256": str(row.get("image_sha256") or ""),
+        "captured_at": str(row.get("captured_at") or ""),
+    }
+
+
 def adapter_x() -> list[dict[str, Any]]:
     if not R.TWIT_DB.exists():
         raise SyncBlocked("TWIT_DB missing")
-    sql = """
-        SELECT p.status_id, p.post_url, p.author_handle, p.latest_post_timestamp, p.first_seen_at,
-               p.nsfw_candidate, p.tags_json, COUNT(c.id) AS comment_count,
-               COALESCE(SUM(c.nsfw_candidate), 0) AS comment_nsfw_count,
-               COALESCE(LENGTH(pv.text), 0) AS post_chars
+    post_sql = """
+        SELECT p.id, p.status_id, p.post_url, p.author_handle, p.author_name,
+               p.latest_post_timestamp, p.first_seen_at, p.nsfw_candidate, p.tags_json,
+               pv.version_hash, pv.post_timestamp, pv.text, pv.raw_json,
+               COUNT(c.id) AS comment_count,
+               SUM(CASE WHEN c.author_handle = p.author_handle
+                         AND COALESCE(c.author_handle, '') <> ''
+                        THEN 1 ELSE 0 END) AS self_reply_count,
+               COALESCE(SUM(c.nsfw_candidate), 0) AS comment_nsfw_count
         FROM posts p
         LEFT JOIN post_versions pv ON pv.post_id = p.id AND pv.version_hash = p.latest_version_hash
         LEFT JOIN comments c ON c.parent_post_id = p.id
         GROUP BY p.id
-        ORDER BY COALESCE(p.latest_post_timestamp, p.first_seen_at) DESC
+        ORDER BY COALESCE(p.latest_post_timestamp, p.first_seen_at) DESC, p.id DESC
+    """
+    comment_sql = """
+        SELECT c.id, c.parent_post_id, c.comment_url, c.reply_hash, c.author_handle, c.author_name,
+               c.first_seen_at, c.latest_timestamp, c.tags_json, c.nsfw_candidate,
+               cv.version_hash, cv.comment_timestamp, cv.text, cv.raw_json
+        FROM comments c
+        LEFT JOIN comment_versions cv ON cv.comment_id = c.id AND cv.version_hash = c.latest_version_hash
+        ORDER BY COALESCE(c.latest_timestamp, c.first_seen_at), c.id
+    """
+    screenshot_sql = """
+        SELECT s.id, s.post_id, s.post_url, s.image_path, s.image_width, s.image_height,
+               s.image_bytes, s.image_sha256, s.captured_at
+        FROM post_screenshots s
+        ORDER BY s.captured_at DESC, s.id DESC
     """
     with sqlite3.connect(R.TWIT_DB) as x_conn:
         x_conn.row_factory = sqlite3.Row
-        rows = x_conn.execute(sql).fetchall()
+        rows = [dict(row) for row in x_conn.execute(post_sql).fetchall()]
+        comments_by_post: dict[int, list[dict[str, Any]]] = {}
+        for row in x_conn.execute(comment_sql).fetchall():
+            comments_by_post.setdefault(int(row["parent_post_id"] or 0), []).append(dict(row))
+        screenshots_by_post: dict[int, list[dict[str, Any]]] = {}
+        for row in x_conn.execute(screenshot_sql).fetchall():
+            screenshots_by_post.setdefault(int(row["post_id"] or 0), []).append(dict(row))
     out = []
     for row in rows:
         status_id = str(row["status_id"] or "")
         if not status_id:
             continue
+        post_id = int(row["id"] or 0)
         event_at = str(row["latest_post_timestamp"] or row["first_seen_at"] or "")
+        post_text = str(row.get("text") or "")
+        raw = x_json(row.get("raw_json"), {})
+        raw = raw if isinstance(raw, dict) else {}
+        comments = comments_by_post.get(post_id, [])
+        screenshots = screenshots_by_post.get(post_id, [])
+        thread_text = "\n".join(str(item.get("text") or "") for item in comments if str(item.get("text") or "").strip())
+        urls = x_extract_urls("\n".join(part for part in (post_text, thread_text) if part))
+        domains = sorted({domain for url in urls if (domain := x_domain(url))})
+        github_repos = x_github_repos(urls)
+        image_signal = x_image_signal(post_text, raw, len(screenshots))
+        video_signal = x_video_signal(post_text, raw)
+        content_types = []
+        if int(row.get("self_reply_count") or 0):
+            content_types.append("self_thread")
+        if github_repos:
+            content_types.append("github_repo")
+        if urls:
+            content_types.append("link")
+        if image_signal["present"]:
+            content_types.append("image")
+        if video_signal["present"]:
+            content_types.append("video_presence")
+        if not content_types:
+            content_types.append("plain_text")
+        media_refs = [x_screenshot_ref(item) for item in screenshots]
         metadata = {
             "status_id": status_id,
             "post_url": row["post_url"],
             "author_handle": row["author_handle"],
+            "author_name": row["author_name"],
             "comment_count": int(row["comment_count"] or 0),
+            "self_reply_count": int(row.get("self_reply_count") or 0),
             "comment_nsfw_count": int(row["comment_nsfw_count"] or 0),
             "nsfw_candidate": int(row["nsfw_candidate"] or 0),
             "tags": R._json_list(row["tags_json"]),
-            "post_chars": int(row["post_chars"] or 0),
+            "post_chars": len(post_text),
+            "post_text_sha256": sha_text(post_text) if post_text else "",
+            "content_types": content_types,
+            "content_type_ids": [X_CONTENT_TYPE_IDS[item] for item in content_types if item in X_CONTENT_TYPE_IDS],
+            "domains": domains[:20],
+            "link_count": len(urls),
+            "github_repos": github_repos[:10],
+            "screenshot_count": len(screenshots),
+            "media_refs": media_refs,
+            "image_signal": image_signal,
+            "video_signal": video_signal,
+            "source_tool": "x_pull",
+            "storage_structure": {
+                "twit.posts": ["status_id", "post_url", "author_handle", "latest_post_timestamp"],
+                "twit.post_versions": ["text", "raw_json", "version_hash"],
+                "twit.comments": ["comment_url", "author_handle", "latest_timestamp"],
+                "twit.post_screenshots": ["image_path", "image_sha256", "captured_at"],
+                "suite.x": ["row_type", "source_record_id", "metadata_json", "post_text", "comments_text"],
+            },
         }
+        parent_hash = short_hash({"status_id": status_id, "post_text": sha_text(post_text), "metadata": metadata})
+        parent_title = f"{row['author_handle'] or 'X'} post"
+        parent_summary = " · ".join(
+            part for part in (
+                x_preview(post_text, 160),
+                f"{int(row['comment_count'] or 0)} replies" if int(row["comment_count"] or 0) else "",
+                ", ".join(content_types),
+            )
+            if part
+        )[:1000]
         out.append(
             base_record(
                 "x",
                 source_record_id=status_id,
-                title=f"{row['author_handle'] or 'X'} post",
-                summary=f"{int(row['comment_count'] or 0)} replies",
+                title=parent_title,
+                summary=parent_summary,
                 source_system="x_scraper",
                 source_table="twit.posts",
                 source_path=str(R.TWIT_DB),
@@ -903,7 +1124,227 @@ def adapter_x() -> list[dict[str, Any]]:
                 source_lane_id="x_scraper",
                 source_provider="twit_db",
                 metadata=metadata,
-                content_hash=short_hash(metadata),
+                content_hash=short_hash({"row_type": "post", "status_id": status_id, "post_text": sha_text(post_text), "metadata": metadata}),
+                parent_metadata=metadata,
+                parent_content_hash=parent_hash,
+                child_extra={"post_text": post_text, "comments_text": thread_text},
+            )
+        )
+        for comment in comments:
+            comment_text = str(comment.get("text") or "")
+            comment_id = str(comment.get("id") or comment.get("reply_hash") or short_hash(comment.get("comment_url") or comment_text))
+            is_self_reply = str(comment.get("author_handle") or "") == str(row.get("author_handle") or "") and bool(row.get("author_handle"))
+            comment_metadata = {
+                "status_id": status_id,
+                "parent_status_id": status_id,
+                "comment_id": comment_id,
+                "comment_url": comment.get("comment_url"),
+                "reply_hash": comment.get("reply_hash"),
+                "author_handle": comment.get("author_handle"),
+                "author_name": comment.get("author_name"),
+                "is_self_reply": 1 if is_self_reply else 0,
+                "content_type": "self_thread" if is_self_reply else "reply_comment",
+                "content_type_id": X_CONTENT_TYPE_IDS["self_thread"] if is_self_reply else "row_type:comment",
+                "text_chars": len(comment_text),
+                "text_sha256": sha_text(comment_text) if comment_text else "",
+                "preview": x_preview(comment_text, 180),
+                "nsfw_candidate": int(comment.get("nsfw_candidate") or 0),
+                "tags": R._json_list(comment.get("tags_json")),
+            }
+            out.append(
+                base_record(
+                    "x",
+                    source_record_id=f"{status_id}:comment:{comment_id}",
+                    title=f"{comment.get('author_handle') or 'X'} reply",
+                    summary=x_preview(comment_text, 220) or "X reply",
+                    source_system="x_scraper",
+                    source_table="twit.comments",
+                    source_path=str(R.TWIT_DB),
+                    event_at=str(comment.get("latest_timestamp") or comment.get("first_seen_at") or event_at),
+                    captured_at=str(comment.get("first_seen_at") or event_at),
+                    row_type="comment",
+                    source_lane_id="x_scraper",
+                    source_provider="twit_db",
+                    source_event_id=str(comment.get("reply_hash") or comment_id),
+                    metadata=comment_metadata,
+                    parent_source_record_id=status_id,
+                    parent_title=parent_title,
+                    parent_summary=parent_summary,
+                    parent_metadata=metadata,
+                    parent_content_hash=parent_hash,
+                    content_hash=short_hash({"row_type": "comment", "comment_id": comment_id, "text": sha_text(comment_text), "metadata": comment_metadata}),
+                    child_extra={"comments_text": comment_text},
+                )
+            )
+        for shot in screenshots:
+            ref = x_screenshot_ref(shot)
+            shot_id = str(shot.get("id") or ref.get("sha256") or short_hash(ref.get("path")))
+            shot_metadata = {
+                "status_id": status_id,
+                "parent_status_id": status_id,
+                "content_type": "image",
+                "content_type_id": X_CONTENT_TYPE_IDS["image"],
+                "media_ref": ref,
+                "storage_status": "present" if ref["exists"] else "path_missing",
+            }
+            out.append(
+                base_record(
+                    "x",
+                    source_record_id=f"{status_id}:screenshot:{shot_id}",
+                    title="X screenshot",
+                    summary=f"{ref['width']}x{ref['height']} image" if ref["width"] else "X screenshot",
+                    source_system="x_scraper",
+                    source_table="twit.post_screenshots",
+                    source_path=str(ref["path"] or R.TWIT_DB),
+                    event_at=str(shot.get("captured_at") or event_at),
+                    captured_at=str(shot.get("captured_at") or event_at),
+                    row_type="screenshot",
+                    source_lane_id="x_scraper",
+                    source_provider="twit_db",
+                    metadata=shot_metadata,
+                    parent_source_record_id=status_id,
+                    parent_title=parent_title,
+                    parent_summary=parent_summary,
+                    parent_metadata=metadata,
+                    parent_content_hash=parent_hash,
+                    content_hash=short_hash({"row_type": "screenshot", "shot": ref}),
+                )
+            )
+        for url in urls[:40]:
+            domain = x_domain(url)
+            repo_match = X_GITHUB_RE.search(url)
+            content_type = "github_repo" if repo_match else "link"
+            link_metadata = {
+                "status_id": status_id,
+                "parent_status_id": status_id,
+                "content_type": content_type,
+                "content_type_id": X_CONTENT_TYPE_IDS[content_type],
+                "url": url,
+                "domain": domain,
+            }
+            if repo_match:
+                link_metadata.update({"github_owner": repo_match.group(1), "github_repo": repo_match.group(2).rstrip(".")})
+            out.append(
+                base_record(
+                    "x",
+                    source_record_id=f"{status_id}:link:{short_hash(url)}",
+                    title=f"{content_type.replace('_', ' ')} · {domain or 'link'}",
+                    summary=url[:300],
+                    source_system="x_scraper",
+                    source_table="twit.link_refs",
+                    source_path=str(R.TWIT_DB),
+                    event_at=event_at,
+                    captured_at=str(row["first_seen_at"] or event_at),
+                    row_type="media_ref",
+                    source_lane_id="x_scraper",
+                    source_provider="twit_db",
+                    metadata=link_metadata,
+                    parent_source_record_id=status_id,
+                    parent_title=parent_title,
+                    parent_summary=parent_summary,
+                    parent_metadata=metadata,
+                    parent_content_hash=parent_hash,
+                    content_hash=short_hash(link_metadata),
+                )
+            )
+        if image_signal["present"] and not screenshots:
+            signal_metadata = {
+                "status_id": status_id,
+                "parent_status_id": status_id,
+                "content_type": "image",
+                "content_type_id": X_CONTENT_TYPE_IDS["image"],
+                "signals": image_signal["signals"],
+                "capture_status": "needs_dom_image_download",
+            }
+            out.append(
+                base_record(
+                    "x",
+                    source_record_id=f"{status_id}:image-signal",
+                    title="X image signal",
+                    summary=", ".join(image_signal["signals"]),
+                    source_system="x_scraper",
+                    source_table="twit.image_signals",
+                    source_path=str(R.TWIT_DB),
+                    event_at=event_at,
+                    captured_at=str(row["first_seen_at"] or event_at),
+                    row_type="media_ref",
+                    source_lane_id="x_scraper",
+                    source_provider="twit_db",
+                    metadata=signal_metadata,
+                    parent_source_record_id=status_id,
+                    parent_title=parent_title,
+                    parent_summary=parent_summary,
+                    parent_metadata=metadata,
+                    parent_content_hash=parent_hash,
+                    content_hash=short_hash(signal_metadata),
+                )
+            )
+        if video_signal["present"]:
+            video_metadata = {
+                "status_id": status_id,
+                "parent_status_id": status_id,
+                "content_type": "video_presence",
+                "content_type_id": X_CONTENT_TYPE_IDS["video_presence"],
+                "signals": video_signal["signals"],
+                "capture_status": "needs_video_size_cap_policy",
+            }
+            out.append(
+                base_record(
+                    "x",
+                    source_record_id=f"{status_id}:video-presence",
+                    title="X video presence",
+                    summary=", ".join(video_signal["signals"]),
+                    source_system="x_scraper",
+                    source_table="twit.video_signals",
+                    source_path=str(R.TWIT_DB),
+                    event_at=event_at,
+                    captured_at=str(row["first_seen_at"] or event_at),
+                    row_type="media_ref",
+                    source_lane_id="x_scraper",
+                    source_provider="twit_db",
+                    metadata=video_metadata,
+                    parent_source_record_id=status_id,
+                    parent_title=parent_title,
+                    parent_summary=parent_summary,
+                    parent_metadata=metadata,
+                    parent_content_hash=parent_hash,
+                    content_hash=short_hash(video_metadata),
+                )
+            )
+        metric_metadata = {
+            "status_id": status_id,
+            "parent_status_id": status_id,
+            "content_type": "local_metrics",
+            "post_chars": len(post_text),
+            "comment_count": int(row["comment_count"] or 0),
+            "self_reply_count": int(row.get("self_reply_count") or 0),
+            "link_count": len(urls),
+            "github_repo_count": len(github_repos),
+            "screenshot_count": len(screenshots),
+            "has_image_signal": 1 if image_signal["present"] else 0,
+            "has_video_signal": 1 if video_signal["present"] else 0,
+        }
+        out.append(
+            base_record(
+                "x",
+                source_record_id=f"{status_id}:metric:local",
+                title="X local metrics",
+                summary=f"{metric_metadata['comment_count']} replies · {metric_metadata['link_count']} links · {metric_metadata['screenshot_count']} screenshots",
+                source_system="x_scraper",
+                source_table="twit.local_metrics",
+                source_path=str(R.TWIT_DB),
+                event_at=event_at,
+                captured_at=str(row["first_seen_at"] or event_at),
+                row_type="metric",
+                source_lane_id="x_scraper",
+                source_provider="twit_db",
+                metadata=metric_metadata,
+                parent_source_record_id=status_id,
+                parent_title=parent_title,
+                parent_summary=parent_summary,
+                parent_metadata=metadata,
+                parent_content_hash=parent_hash,
+                content_hash=short_hash(metric_metadata),
             )
         )
     return out

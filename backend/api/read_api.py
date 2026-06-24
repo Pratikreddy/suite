@@ -2923,6 +2923,10 @@ def _x_screenshot_refs(status_id: str) -> list[dict[str, Any]]:
     refs = []
     for row in rows:
         path = Path(str(row["image_path"] or ""))
+        if not path.exists() and path.name:
+            migrated = DATA_ROOT / "children" / "x" / "runtime" / "screenshots" / path.name
+            if migrated.exists():
+                path = migrated
         refs.append(
             {
                 "kind": "image",
@@ -6659,6 +6663,22 @@ def _search_doc_row_from_item(conn: sqlite3.Connection, row: dict[str, Any]) -> 
     }
     media_refs = metadata.get("media_refs", []) if isinstance(metadata, dict) else []
     held_fields = metadata.get("held_fields", []) if isinstance(metadata, dict) else []
+    source_facts = {}
+    if isinstance(metadata, dict):
+        for key in (
+            "content_types",
+            "content_type_ids",
+            "domains",
+            "github_repos",
+            "link_count",
+            "screenshot_count",
+            "image_signal",
+            "video_signal",
+            "source_tool",
+            "storage_structure",
+        ):
+            if key in metadata:
+                source_facts[key] = metadata.get(key)
     default_held_fields = _default_held_fields(root_key, lane_key) if root_key else _held_fields_for_item_type(str(row["item_type"]))
     held_fields = [*held_fields, *default_held_fields]
     happened = str(row.get("happened_at") or "")
@@ -6683,7 +6703,7 @@ def _search_doc_row_from_item(conn: sqlite3.Connection, row: dict[str, Any]) -> 
         "searchable_fields_json": json.dumps(["item_title", "item_summary", "item_text", "tags"], sort_keys=True),
         "held_fields_json": json.dumps(sorted(set(str(value) for value in held_fields if str(value))), sort_keys=True),
         "tags_json": json.dumps(tags, sort_keys=True),
-        "metadata_json": json.dumps({"checks": checks, "privacy_level": row["privacy_level"]}, sort_keys=True),
+        "metadata_json": json.dumps({"checks": checks, "privacy_level": row["privacy_level"], **source_facts}, sort_keys=True),
         "rank": float(row.get("rank") or 0.0),
     }
 
@@ -6800,6 +6820,8 @@ def _newspaper_card(row: dict[str, Any]) -> dict[str, Any]:
     article_text = _newspaper_article_text(row)
     title = _newspaper_card_title(row, article_text)
     body_preview = _plain_snippet(article_text or str(row.get("summary") or ""), "", 260)
+    metadata = _json_payload(row.get("metadata_json"), {})
+    metadata = metadata if isinstance(metadata, dict) else {}
     return {
         "item_id": row.get("item_id") or _canonical_item_id_from_search_doc(row),
         "doc_id": row["doc_id"],
@@ -6816,6 +6838,12 @@ def _newspaper_card(row: dict[str, Any]) -> dict[str, Any]:
         "external_url": row["external_url"],
         "media_refs": _json_payload(row["media_refs_json"], []),
         "article_text": article_text,
+        "content_types": metadata.get("content_types", []),
+        "domains": metadata.get("domains", []),
+        "github_repos": metadata.get("github_repos", []),
+        "link_count": metadata.get("link_count", 0),
+        "screenshot_count": metadata.get("screenshot_count", 0),
+        "source_tool": metadata.get("source_tool", ""),
         "privacy": "private",
         "annotation_state": _newspaper_annotation_state(row, article_text),
         "rating": _newspaper_rating(row, article_text),
@@ -11276,15 +11304,17 @@ def _x_breakdown(conn: sqlite3.Connection | None = None) -> dict[str, Any]:
         posts = []
         if latest_date:
             for row in conn.execute(
-                "SELECT title, body_text, happened_at, source_record_id FROM palimpsest "
+                "SELECT title, summary, body_text, happened_at, source_record_id FROM palimpsest "
                 "WHERE kind = 'tweet' AND substr(captured_at,1,10) = ? ORDER BY happened_at DESC LIMIT 120",
                 (latest_date,),
             ).fetchall():
+                source_id = str(row["source_record_id"] or "")
+                text = str(row["body_text"] or "") or _clean_x_post_text(_x_post_text(source_id, ""))
                 posts.append({
                     "title": str(row["title"] or ""),
-                    "text": str(row["body_text"] or "")[:400],
+                    "text": (text or str(row["summary"] or ""))[:400],
                     "date": str(row["happened_at"] or ""),
-                    "id": str(row["source_record_id"] or ""),
+                    "id": source_id,
                 })
         # The actual last pull (action), separate from when the latest content was captured.
         # last_pull_new = posts captured after the previous pull = what this pull actually added.
