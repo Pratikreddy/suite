@@ -134,6 +134,10 @@ MEETING_RAW_ARCHIVE_LEDGER = MEETING_EXTRACTOR_ROOT / "state" / "raw_archive_led
 MEETING_RAW_DELETION_LEDGER = MEETING_EXTRACTOR_ROOT / "state" / "raw_deletion_ledger.jsonl"
 PALIMPSEST_FAST_HTML = ROOT / "frontend" / "suite.html"
 MEETING_INDEX_PATH = MEETING_EXTRACTOR_ROOT / "state" / "meetings_index.json"
+LEGACY_MEETING_EXTRACTOR_ROOTS = (
+    ROOT / "palimpsest" / "meeting-extractor",
+    LIVE_DATA_ROOT / "palimpsest" / "meeting-extractor",
+)
 SOURCE_REFS_PATH = ROOT / "documentation" / "2026-06-01-suite-v1-local-source-ref-index.json"
 SWITCHBOARD_TASKS_COMPLETED_MD = DATA_ROOT / "children" / "switchboard" / "source" / "local" / "tasks-completed.md"
 ACTIONS_DIR = DATA_ROOT / "children" / "meetings" / "actions"
@@ -2427,13 +2431,16 @@ def _meeting_full_text(row: dict[str, Any]) -> tuple[str, str]:
     meeting_id = str(row.get("source_record_id") or "")
     manifest_source = str(row.get("source_path") or "")
     manifest_path = Path(manifest_source) if manifest_source else Path("")
+    manifest_path = _resolve_meeting_path(manifest_path, meeting_id)
     if (not manifest_source or not manifest_path.is_file()) and meeting_id:
         manifest_path = MEETING_EXTRACTOR_ROOT / "library" / meeting_id / "manifest.json"
     manifest = load_json(manifest_path, {}) if manifest_path.exists() else {}
     artifacts = manifest.get("artifacts", {}) if isinstance(manifest, dict) else {}
+    artifacts = _resolve_meeting_artifacts(meeting_id, artifacts)
     artifacts = _meeting_speaker_artifacts(meeting_id, artifacts)
     transcript_source = str(artifacts.get("speaker_transcript_text") or artifacts.get("transcript_text") or "")
     transcript_path = Path(transcript_source) if transcript_source else Path("")
+    transcript_path = _resolve_meeting_path(transcript_path, meeting_id)
     if (not transcript_source or not transcript_path.is_file()) and meeting_id:
         transcript_path = MEETING_EXTRACTOR_ROOT / "library" / meeting_id / "transcripts_whisper" / f"{meeting_id}.audio.txt"
     if not transcript_path.is_file():
@@ -2442,6 +2449,44 @@ def _meeting_full_text(row: dict[str, Any]) -> tuple[str, str]:
         return transcript_path.read_text(encoding="utf-8", errors="ignore").strip(), str(transcript_path)
     except OSError:
         return "", str(transcript_path)
+
+
+def _resolve_meeting_path(value: Any, meeting_id: str = "") -> Path:
+    text = str(value or "").strip()
+    if not text:
+        return Path("")
+    path = Path(text).expanduser()
+    if path.exists():
+        return path
+    candidates: list[Path] = []
+    for legacy_root in LEGACY_MEETING_EXTRACTOR_ROOTS:
+        prefix = str(legacy_root)
+        if text == prefix or text.startswith(prefix + "/"):
+            candidates.append(MEETING_EXTRACTOR_ROOT / text[len(prefix):].lstrip("/"))
+    if meeting_id:
+        marker = f"/library/{meeting_id}/"
+        if marker in text:
+            candidates.append(MEETING_EXTRACTOR_ROOT / "library" / meeting_id / text.split(marker, 1)[1])
+        if text.endswith(f"/library/{meeting_id}/manifest.json"):
+            candidates.append(MEETING_EXTRACTOR_ROOT / "library" / meeting_id / "manifest.json")
+    for candidate in candidates:
+        if candidate.exists():
+            return candidate
+    return path
+
+
+def _resolve_meeting_artifacts(meeting_id: str, artifacts: dict[str, Any]) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for key, value in dict(artifacts or {}).items():
+        if isinstance(value, str):
+            if not value.strip():
+                out[key] = value
+                continue
+            resolved = _resolve_meeting_path(value, meeting_id)
+            out[key] = str(resolved) if str(resolved) else value
+        else:
+            out[key] = value
+    return out
 
 
 def _meeting_speaker_artifacts(meeting_id: str, artifacts: dict[str, Any]) -> dict[str, Any]:
@@ -5587,7 +5632,7 @@ def meeting_detail_payload(meeting_id: str) -> tuple[int, dict[str, Any]]:
     meeting_dir = MEETING_EXTRACTOR_ROOT / "library" / safe_id
     manifest_path = meeting_dir / "manifest.json"
     if spine_row:
-        spine_manifest = Path(str(spine_row.get("source_path") or ""))
+        spine_manifest = _resolve_meeting_path(spine_row.get("source_path"), safe_id)
         if spine_manifest.exists():
             manifest_path = spine_manifest
     if not manifest_path.exists() and not spine_row:
@@ -5597,7 +5642,10 @@ def meeting_detail_payload(meeting_id: str) -> tuple[int, dict[str, Any]]:
     artifacts = manifest.get("artifacts", {}) if isinstance(manifest, dict) else {}
     if not artifacts and isinstance(db_metadata, dict):
         artifacts = db_metadata.get("artifacts", {}) if isinstance(db_metadata.get("artifacts"), dict) else {}
+    artifacts = _resolve_meeting_artifacts(safe_id, artifacts)
     artifacts = _meeting_speaker_artifacts(safe_id, artifacts)
+    if isinstance(manifest, dict):
+        manifest = {**manifest, "artifacts": artifacts}
     speaker_summary = _meeting_speaker_summary(safe_id, artifacts)
     transcript_path = Path(
         str(
@@ -5606,7 +5654,7 @@ def meeting_detail_payload(meeting_id: str) -> tuple[int, dict[str, Any]]:
             or meeting_dir / "transcripts_whisper" / "source_proxy.txt"
         )
     )
-    breakdown_path = Path(str(artifacts.get("meeting_breakdown_md") or meeting_dir / "meeting_breakdown_mlx.md"))
+    breakdown_path = _resolve_meeting_path(artifacts.get("meeting_breakdown_md") or meeting_dir / "meeting_breakdown_mlx.md", safe_id)
     transcript = _read_text_limited(transcript_path, 24000)
     if spine_row:
         transcript = str(spine_row.get("full_text") or "")[:24000] or transcript
@@ -5869,7 +5917,7 @@ def action_post_payload(path: str, body: dict[str, Any]) -> tuple[int, dict[str,
                 "fast-hevc",
                 "--diarize",
             ],
-            ROOT / "palimpsest" / "meeting-extractor",
+            MEETING_EXTRACTOR_ROOT,
             {"source": source},
         )
     if path == "/api/palimpsest/actions/meeting/scan-desktop":
@@ -5884,7 +5932,7 @@ def action_post_payload(path: str, body: dict[str, Any]) -> tuple[int, dict[str,
                 "fast-hevc",
                 "--diarize",
             ],
-            ROOT / "palimpsest" / "meeting-extractor",
+            MEETING_EXTRACTOR_ROOT,
             {"source": str(DESKTOP_ROOT), "selection": "latest_desktop_screen_recording"},
         )
     if path == "/api/palimpsest/actions/x/sync":
@@ -7024,16 +7072,45 @@ def _all_meetings(conn: sqlite3.Connection | None = None) -> list[dict[str, Any]
     # Source ingestion must run through explicit backend sync commands/actions.
     try:
         rows = conn.execute(
-            "SELECT source_record_id, title, happened_at, summary FROM palimpsest "
+            "SELECT source_record_id, title, happened_at, summary, source_path FROM palimpsest "
             "WHERE kind = 'meeting' AND status = 'active' ORDER BY happened_at DESC"
         ).fetchall()
-        return [{
-            "source_record_id": str(row["source_record_id"] or ""),
-            "title": str(row["title"] or ""),
-            "date": str(row["happened_at"] or "")[:10],
-            "detail": str(row["summary"] or ""),
-            "stream": "meeting",
-        } for row in rows]
+        meetings = []
+        for row in rows:
+            meeting_id = str(row["source_record_id"] or "")
+            manifest_path = _resolve_meeting_path(row["source_path"], meeting_id)
+            if not manifest_path.is_file() and meeting_id:
+                manifest_path = MEETING_EXTRACTOR_ROOT / "library" / meeting_id / "manifest.json"
+            manifest = load_json(manifest_path, {}) if manifest_path.is_file() else {}
+            artifacts = _resolve_meeting_artifacts(meeting_id, manifest.get("artifacts", {}) if isinstance(manifest, dict) else {})
+            source = manifest.get("source", {}) if isinstance(manifest, dict) else {}
+            metadata = source.get("metadata", {}) if isinstance(source, dict) else {}
+            transcript_chars = len(_read_text_limited(_resolve_meeting_path(artifacts.get("speaker_transcript_text") or artifacts.get("transcript_text"), meeting_id), 10_000_000))
+            selected_screenshots = int(artifacts.get("selected_screenshots") or 0)
+            frame_count = int(artifacts.get("bucket_count") or 0)
+            proxy_path = _resolve_meeting_path(artifacts.get("compressed_proxy"), meeting_id)
+            detail_bits = []
+            if proxy_path.is_file():
+                detail_bits.append(f"video {_human_size(proxy_path.stat().st_size)}")
+            if transcript_chars:
+                detail_bits.append(f"transcript {transcript_chars:,} chars")
+            if selected_screenshots:
+                detail_bits.append(f"{selected_screenshots:,} screenshots")
+            if frame_count:
+                detail_bits.append(f"{frame_count:,} frames")
+            meetings.append(
+                {
+                    "source_record_id": meeting_id,
+                    "title": str(row["title"] or ""),
+                    "date": str(row["happened_at"] or "")[:10],
+                    "detail": " · ".join(detail_bits) or str(row["summary"] or ""),
+                    "stream": "meeting",
+                    "source_path": str(manifest_path) if manifest_path else "",
+                    "open_target": str(proxy_path) if proxy_path.is_file() else str(manifest_path),
+                    "duration_sec": metadata.get("duration_sec") if isinstance(metadata, dict) else None,
+                }
+            )
+        return meetings
     except Exception:
         return []
     finally:
@@ -10745,7 +10822,7 @@ class SuiteReadApiHandler(BaseHTTPRequestHandler):
         params = parse_qs(query)
         raw_path = unquote((params.get("path") or [""])[0])
         try:
-            path = Path(raw_path).expanduser().resolve()
+            path = _resolve_meeting_path(raw_path).expanduser().resolve()
             # Read-only serving roots: meeting library artifacts + the media-table store
             # (data/children/media/runtime) so the media tool can render real thumbnails. No writes.
             allowed_roots = [
