@@ -112,3 +112,43 @@ This clean branch records only Suite v1 backend brics. Historical full-suite arc
   - suite-v1-read-api-pid-ownership-hardening | runtime | pending | Make `start.sh status/reload` recover untracked read-api listeners or record a clear repair command.
   - suite-v1-data-gate-freshness-repair | palimpsest | pending | Separate stale gate-file freshness from fresh Postgres data health in `/api/health`.
   - suite-v1-notes-source-discovery | notes | blocked | Find or approve a real notes OCR/source lane before claiming Notes sync.
+
+## 2026-06-24T10:37:21+05:30 | Suite emergency fixes closeout before X scraper v2
+- Tags: suite, palimpsest, meetings, wiki, x-scraper-v2-prep, agent-ops
+- Summary: Closed out the prior Wiki/Today local-day fix and Meeting artifact-path compatibility fix before starting the isolated X scraper v2 planning/prototype pass.
+- Changed Paths: backend/api/read_api.py, frontend/suite.html, agent-ops/canonical-edits/suite-edit-log.jsonl, data/children/switchboard/source/local/tasks-completed.md
+- Agent: Codex
+- Tool: Suite read API, rendered UI check, canonical Agent Ops writer, Switchboard task ledger, Postgres sync
+- Read Back: Wiki/Today now buckets AI-chat timestamps by Suite local day; Meeting artifacts resolve old manifest paths to `data/children/meetings` without moving or rewriting meeting files.
+- Scope Check: No production X scraper behavior changed yet; next X scraper work starts in an isolated archive/prototype lane before any direct Suite upgrade.
+- Notes:
+  - Wiki fix commit: `1aadc1826c491a12ae5b4db4da8f857ae065bd32`.
+  - Meeting compatibility fix commit: `aa188ebc1a7047af7d7d51bb77a3bf9d9c7fbe05`.
+  - Switchboard projection contains company `P` and `project:p:switchboard` plus Palimpsest-related rows; no literal clean `project:p:suite` row was found in the current projection.
+- Brick Entries:
+  - suite-wiki-local-day-switching-fix-20260624 | read-api | programmatic | done | suite-wiki-local-day-switching-fix-20260624 | Today/Wiki uses Suite local-day bucketing and Day/Month/Year controls reload scoped activity without fallback rows | wall_id=suite-v1-palimpsest-read-api | parent_wall_id=suite-v1-backend | evidence_path=backend/api/read_api.py | closeout_state=green | wall_membership=palimpsest,read-api,wiki
+  - suite-meeting-artifact-path-compat-fix-20260624 | meeting-tool | programmatic | done | suite-meeting-artifact-path-compat-fix-20260624 | Meeting tool resolves legacy artifact paths to the moved meeting library so video, transcript, screenshots, and artifact targets render again | wall_id=suite-v1-palimpsest-meetings | parent_wall_id=suite-v1-backend | evidence_path=backend/api/read_api.py | closeout_state=green | wall_membership=palimpsest,meetings,compat
+- Follow-up Tasks:
+  - suite-x-scraper-v2-intelligence-prototype | x-scraper | active | Archive existing X tool code, map current inputs/outputs, classify tweet types, and test a separate v2 prototype against the existing X corpus before upgrading production Suite.
+
+## 2026-06-24T10:50:00+05:30 | Suite X scraper v2 intelligence audit
+- Tags: suite, x-scraper, palimpsest, mother-registry, playwright, prototype
+- Summary: Archived the current X scraper tool code, ran the exact registered Suite X pull, synced fresh X rows, and created a read-only v2 intelligence audit/prototype before any direct production upgrade.
+- Changed Paths: backend/children/x/intelligence_v2.py, documentation/2026-06-24-x-scraper-v2-intelligence-audit.md, agent-ops/canonical-edits/suite-edit-log.jsonl, data/children/switchboard/source/local/tasks-completed.md
+- Agent: Codex
+- Tool: Suite X tool, Twit Playwright/CDP collector, Suite sync manager, canonical Agent Ops writer, Switchboard task ledger
+- Read Back: Current production X flow still writes only generic `x.row_type='post'`; mother has generic X row types, but explicit content-type IDs for plain text, self-thread, link, GitHub repo, image, and video-presence must be registered before v2 child/father writes.
+- Scope Check: Existing X tool code was archived first; production v2 was not registered; video remains detect-only until a size-cap/storage policy is approved; no raw tweet text, cookies, browser profile data, or private screenshots are committed.
+- Notes:
+  - Archive: `/Users/p/Desktop/suite-backups/x-scraper-tool-code-20260624T103721IST.tar.gz`.
+  - Production run: `twit-incremental-2026-06-24T051634.062775Z0000`; saved 10 posts, 94 replies, 10 screenshots, 4 duplicates, 0 failures, elapsed 89.673s.
+  - Suite sync after run inserted 10 rows; `x` moved from 1,388 to 1,398 rows; `palimpsest.kind='tweet'` also has 1,398 rows; orphan count is 0.
+  - Prototype audit scanned 1,398 posts and detected candidate signals: plain_text 778, self_thread 268, link 308, github_repo 78, image 135, video_presence 101.
+  - Blockers before direct production upgrade: persist DOM `a[href]`/`img`/`video` fields, register content type IDs in mother, emit typed child rows, fix screenshot crop, fix screenshot width/height metadata, and regenerate run reports without stale paths.
+- Brick Entries:
+  - suite-x-scraper-v2-intelligence-audit-20260624 | x-scraper | programmatic | done | suite-x-scraper-v2-20260624 | Archive-first X scraper v2 audit produced corpus counts, production run proof, prototype type registry, and upgrade checklist | wall_id=suite-v1-palimpsest-x | parent_wall_id=suite-v1-backend | evidence_path=documentation/2026-06-24-x-scraper-v2-intelligence-audit.md | closeout_state=amber | wall_membership=palimpsest,x-scraper,mother-registry
+- Follow-up Tasks:
+  - suite-x-scraper-v2-dom-persistence | x-scraper | pending | Persist DOM links/images/video-presence during scrape so v2 does not infer rich types from visible text.
+  - suite-x-scraper-v2-mother-content-types | mother-registry | pending | Register explicit X content type IDs before typed child/father writes.
+  - suite-x-scraper-v2-typed-sync | data-sync | pending | Make `adapter_x` emit typed rows under one palimpsest parent instead of only generic `post`.
+  - suite-x-scraper-screenshot-quality-fix | media | pending | Tighten screenshot crop and persist width/height before screenshot rows become clean media evidence.
