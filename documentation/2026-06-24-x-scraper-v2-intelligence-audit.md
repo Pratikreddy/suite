@@ -2,6 +2,51 @@
 
 Date: 2026-06-24
 
+## Single Plan
+
+This is the one plan for the X upgrade. New requests should append to this plan unless they genuinely change the core direction.
+
+Goal:
+
+- Enhance existing X data. Do not clear, rebuild, or replace it.
+- Keep the current one-button X tool flow: Tools page button -> action route -> poll action status -> sync Suite rows.
+- Add richer typed data around each existing tweet: links, GitHub repos, images, video metadata, clean crops, comments/self-threads, metrics, and run telemetry.
+- Feed Tools, Suite, and Newspaper from the same typed data, not separate hardcoded UI logic.
+
+Order:
+
+1. Keep current `x_pull` stable and restorable from archive.
+2. Extend source capture in Twit: DOM links, image sources, video posters/duration, metrics, and self-thread evidence.
+3. Register explicit X content type IDs in mother.
+4. Update sync so one tweet parent can own multiple typed `x` child rows.
+5. Store real images and clean thumbnails under X runtime media storage.
+6. Store video metadata first; add capped download/compression only after the size cap is active.
+7. Make Tools UI show pull deltas, post viewer data, and small media thumbnails from dynamic media refs.
+8. Make Suite X page describe live structure from mother/registry.
+9. Make Newspaper read the richer X rows dynamically.
+10. Prove every run with counts, action status, screenshots, duplicates, missing fields, and orphan checks.
+
+Do:
+
+- Append and enrich existing data.
+- Use deterministic IDs.
+- Keep all X media under `data/children/x/runtime`.
+- Keep the action status pollable.
+- Keep read API page loads read-only.
+- Store raw/private media locally only.
+- Prefer real media files and DOM metadata over screenshots.
+
+Do not:
+
+- Do not rebuild the X corpus from scratch for normal pulls.
+- Do not delete old X data.
+- Do not fake image/video/link facts from dirty screenshots.
+- Do not use right-sidebar screenshots as final thumbnails.
+- Do not download uncapped videos.
+- Do not hardcode type counts or demo media in UI.
+- Do not redesign the X Tools page while doing data wiring.
+- Do not commit raw tweets, direct private media URLs, cookies, browser profiles, runtime DBs, or screenshots.
+
 ## Locked/Current Truth
 
 - Production X tool: `backend/children/x/tools.py`
@@ -61,6 +106,58 @@ Suite sync proof:
 - Duplicate ID groups: 0
 - Missing required fields: 0
 - Orphans: 0
+
+## One-Button Action Proof
+
+This is the same route used by the X Tools page button.
+
+Action route:
+
+`POST /api/palimpsest/actions/x/sync`
+
+Status route:
+
+`GET /api/palimpsest/actions`
+
+Proof run:
+
+- Action id: `x-collect-fresh-0744aa1049`
+- Tool run id: `twit-incremental-2026-06-24T054043.972549Z0000`
+- Started: `2026-06-24T05:40:40.113122+00:00`
+- Finished: `2026-06-24T05:41:24.300844+00:00`
+- Action result: `ok`
+- Polling worked: running -> finished
+
+Before/after counts:
+
+| Surface | Before | After |
+| --- | ---: | ---: |
+| Twit posts | 1,398 | 1,398 |
+| Twit comments | 7,160 | 7,160 |
+| Twit screenshots | 70 | 70 |
+| Suite `x` rows | 1,398 | 1,398 |
+| Suite tweet parents | 1,398 | 1,398 |
+| Suite X orphans | 0 | 0 |
+
+Run output:
+
+- Fresh posts found: 0
+- Replies saved: 0
+- Failures: 0
+- Sync inserted: 0
+- Sync updated: 0
+- Sync skipped: 1,398
+- Duplicate ID groups: 0
+- Missing required fields: 0
+- Orphans: 0
+
+This proves the current one-button automation is runnable and pollable. It also proves the latest run had nothing new to append.
+
+Fit issues found during proof:
+
+- Suite still writes all X child rows as `row_type='post'`; typed rows are not active yet.
+- Tool payload showed `Screenshot rows: 0` even though Twit has 70 screenshot rows; the current tool metric reads Suite metadata refs, not the Twit screenshot table.
+- Current tool list has no dynamic media thumbnails yet.
 
 ## Isolated V2 Prototype
 
