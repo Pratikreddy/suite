@@ -10856,6 +10856,7 @@ class SuiteReadApiHandler(BaseHTTPRequestHandler):
             allowed_roots = [
                 (MEETING_EXTRACTOR_ROOT / "library").resolve(),
                 MEDIA_ROOT.resolve(),
+                (DATA_ROOT / "children" / "x" / "runtime" / "screenshots").resolve(),
             ]
             if not any(root == path or root in path.parents for root in allowed_roots):
                 raise ValueError("outside allowed media roots")
@@ -11304,18 +11305,58 @@ def _x_breakdown(conn: sqlite3.Connection | None = None) -> dict[str, Any]:
         posts = []
         if latest_date:
             for row in conn.execute(
-                "SELECT title, summary, body_text, happened_at, source_record_id FROM palimpsest "
+                "SELECT title, summary, body_text, happened_at, source_record_id, metadata_json FROM palimpsest "
                 "WHERE kind = 'tweet' AND substr(captured_at,1,10) = ? ORDER BY happened_at DESC LIMIT 120",
                 (latest_date,),
             ).fetchall():
                 source_id = str(row["source_record_id"] or "")
                 text = str(row["body_text"] or "") or _clean_x_post_text(_x_post_text(source_id, ""))
+                metadata = _json_payload(row["metadata_json"], {})
+                metadata = metadata if isinstance(metadata, dict) else {}
                 posts.append({
                     "title": str(row["title"] or ""),
                     "text": (text or str(row["summary"] or ""))[:400],
                     "date": str(row["happened_at"] or ""),
                     "id": source_id,
+                    "media_refs": metadata.get("media_refs", []),
+                    "content_types": metadata.get("content_types", []),
+                    "domains": metadata.get("domains", []),
+                    "github_repos": metadata.get("github_repos", []),
+                    "links": [],
                 })
+        if posts:
+            by_id = {str(item["id"]): item for item in posts if item.get("id")}
+            placeholders = ",".join("?" for _ in by_id)
+            for row in conn.execute(
+                f"""
+                SELECT p.source_record_id AS status_id, x.row_type, x.metadata_json
+                FROM x
+                JOIN palimpsest p ON p.palimpsest_id = x.palimpsest_id
+                WHERE p.kind = 'tweet'
+                  AND p.source_record_id IN ({placeholders})
+                  AND x.row_type IN ('media_ref', 'screenshot')
+                """,
+                tuple(by_id),
+            ).fetchall():
+                post = by_id.get(str(row["status_id"] or ""))
+                if not post:
+                    continue
+                meta = _json_payload(row["metadata_json"], {})
+                if not isinstance(meta, dict):
+                    continue
+                if str(row["row_type"] or "") == "screenshot" and isinstance(meta.get("media_ref"), dict):
+                    refs = post.setdefault("media_refs", [])
+                    if not any(str(item.get("path") or "") == str(meta["media_ref"].get("path") or "") for item in refs if isinstance(item, dict)):
+                        refs.append(meta["media_ref"])
+                url = str(meta.get("url") or "").strip()
+                if url:
+                    links = post.setdefault("links", [])
+                    if not any(item.get("url") == url for item in links):
+                        links.append({
+                            "url": url,
+                            "domain": str(meta.get("domain") or ""),
+                            "content_type": str(meta.get("content_type") or "link"),
+                        })
         # The actual last pull (action), separate from when the latest content was captured.
         # last_pull_new = posts captured after the previous pull = what this pull actually added.
         pulls = sorted(

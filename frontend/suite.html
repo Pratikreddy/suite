@@ -53,6 +53,7 @@
     .list{display:grid;gap:8px}.row{height:auto;min-height:42px;width:100%;min-width:0;text-align:left;border:1px solid var(--line);border-radius:7px;background:#0d130f;padding:10px;display:grid;gap:6px}
     .row.active{border-color:rgba(34,197,94,.7);background:rgba(34,197,94,.08)}
     .row-title{font-weight:720;overflow-wrap:anywhere}.row-meta{font-size:12px;color:var(--muted);display:flex;gap:8px;flex-wrap:wrap}
+    .x-post-row{grid-template-columns:minmax(0,1fr) 126px;align-items:center;column-gap:12px;min-height:92px}.x-post-main{display:grid;gap:6px;min-width:0}.x-post-side{width:126px;justify-self:end;display:grid;gap:6px}.x-thumb{width:126px;height:72px;border:1px solid var(--line);border-radius:6px;object-fit:cover;background:#050806;display:block}.x-thumb.video{display:grid;place-items:center;color:var(--yellow);font-size:12px}.x-link-chips{display:flex;gap:5px;justify-content:flex-end;flex-wrap:wrap}.x-link-chip{height:24px;font-size:11px;padding:0 7px;border-color:rgba(56,189,248,.42);color:#b8e8ff;background:rgba(56,189,248,.08)}
     .split{display:grid;grid-template-columns:280px minmax(0,1fr);gap:14px;align-items:start}.split [data-tool]{height:42px}.split>.list{align-self:start;position:sticky;top:0}
     .tools-toggle{width:34px;padding:0;justify-self:start}.split.tools-collapsed{grid-template-columns:52px minmax(0,1fr)}.split.tools-collapsed>.list{padding:8px}.split.tools-collapsed .tool-label{display:none}.split.tools-collapsed [data-tool],.split.tools-collapsed [data-suite]{padding:0;justify-content:center}
     .brk{display:grid;gap:9px}.brkrow{display:grid;grid-template-columns:170px minmax(0,1fr) 168px;gap:12px;align-items:center}.brkrow .lab{overflow:hidden}.brkrow .lab b{font-weight:720;display:block;overflow-wrap:anywhere}.prov{font:11px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--muted)}.track{position:relative;height:20px;background:#0d130f;border:1px solid var(--line);border-radius:5px;overflow:hidden}.track .fill{position:absolute;left:0;top:0;bottom:0;background:rgba(34,197,94,.28)}.brkrow .stat{text-align:right;font-variant-numeric:tabular-nums;min-width:0;overflow-wrap:anywhere}.brkrow .stat b{font-weight:720;display:block}.delta{color:#4ade80;font-weight:800}.brkrow .web-path{margin-top:6px;width:100%;height:28px;font-size:12px;padding:0 8px}.brkrow .lab b[title]{cursor:help;border-bottom:1px dotted var(--line)}
@@ -71,7 +72,7 @@
     .kanban{display:grid;grid-template-columns:repeat(4,minmax(220px,1fr));gap:10px;align-items:start}.lane{background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:260px}.lane h3{font-size:13px;text-transform:uppercase;color:var(--muted);margin:0;padding:11px;border-bottom:1px solid var(--line)}.lane-body{padding:10px;display:grid;gap:8px}.source-card{border:1px solid var(--line);background:#0d130f;border-radius:7px;padding:9px;display:grid;gap:5px}.source-card b{overflow-wrap:anywhere}.source-card .tag{font-size:11px;color:var(--yellow)}
     .day-summary{display:flex;gap:8px;flex-wrap:wrap;padding:4px 0 12px}.summary-tab{border:1px solid var(--line);border-radius:7px;background:#0d130f;padding:8px 10px}.summary-tab b{font-size:16px}.summary-tab span{color:var(--muted);font-size:12px;margin-left:6px}
     .timeline{position:relative;margin-left:22px;padding:4px 0 8px 28px}.timeline:before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:#5f8cff}.time-item{position:relative;margin:0 0 26px}.time-item:before{content:"";position:absolute;left:-37px;top:6px;width:14px;height:14px;border-radius:50%;border:3px solid #76a0ff;background:var(--board);box-shadow:0 0 0 3px rgba(118,160,255,.13)}.time-year{font-size:24px;font-weight:800;color:#76a0ff}.time-age{font-size:13px;color:#cbd5d1;font-weight:700;margin-bottom:10px}.type-cards{display:grid;grid-template-columns:repeat(3,minmax(180px,1fr));gap:10px}.type-card{height:auto;min-height:94px;text-align:left;border:1px solid var(--line);background:#202622;border-radius:7px;padding:10px;display:grid;gap:5px;box-shadow:0 8px 20px rgba(0,0,0,.22)}.type-card b{font-size:18px}.type-card .big{font-size:24px;font-weight:850}.type-card .desc{font-size:12px;color:#c6ccc8;line-height:1.35}
-    .paper{display:grid;gap:14px}.paper-mast{border:1px solid var(--line);border-radius:8px;background:#f2ead7;color:#15110a;padding:12px 14px;display:grid;grid-template-columns:1fr auto;gap:12px;align-items:end}.paper-mast h2{font:800 30px/1.05 Georgia,serif;color:#15110a}.paper-mast .sub{color:#544b39}.paper-grid{display:grid;grid-template-columns:1.35fr .9fr .9fr;gap:10px;align-items:start}.paper-section{background:#f6f0df;color:#17130d;border:1px solid #c9bea7;border-radius:6px;overflow:hidden}.paper-section h3{margin:0;padding:8px 10px;border-bottom:1px solid #c9bea7;font:800 13px/1.1 Georgia,serif;text-transform:uppercase;letter-spacing:.04em;color:#221b10}.paper-card{display:grid;gap:5px;text-align:left;width:100%;height:auto;min-height:84px;max-height:126px;overflow:hidden;border:0;border-bottom:1px solid #d8ccb3;border-radius:0;background:transparent;color:#17130d;padding:9px 10px}.paper-card:hover{background:#ece2ca}.paper-card:last-child{border-bottom:0}.paper-card.lead{min-height:178px;max-height:230px}.paper-card b{font:800 18px/1.12 Georgia,serif;color:#111;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.paper-card.lead b{font-size:28px}.paper-card p{margin:0;color:#3f392d;font-size:12px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.paper-card.lead p{-webkit-line-clamp:4}.paper-meta{display:flex;gap:7px;flex-wrap:wrap;font-size:11px;color:#6d624d}.article{max-width:860px;margin:0 auto;background:#f6f0df;color:#17130d;border:1px solid #c9bea7;border-radius:8px;padding:18px}.article h2{font:850 34px/1.08 Georgia,serif;color:#111;margin:6px 0}.article .dek{font-size:16px;line-height:1.45;color:#3f392d}.article dl{display:grid;grid-template-columns:140px 1fr;gap:8px 12px;font-size:13px}.article dt{font-weight:800;color:#5d523f}.article dd{margin:0;overflow-wrap:anywhere}.article button{background:#ebe1ca;color:#17130d;border-color:#c9bea7}
+    .paper{display:grid;gap:14px}.paper-mast{border:1px solid var(--line);border-radius:8px;background:#f2ead7;color:#15110a;padding:12px 14px;display:grid;grid-template-columns:1fr auto;gap:12px;align-items:end}.paper-mast h2{font:800 30px/1.05 Georgia,serif;color:#15110a}.paper-mast .sub{color:#544b39}.paper-grid{display:grid;grid-template-columns:1.35fr .9fr .9fr;gap:10px;align-items:start}.paper-section{background:#f6f0df;color:#17130d;border:1px solid #c9bea7;border-radius:6px;overflow:hidden}.paper-section h3{margin:0;padding:8px 10px;border-bottom:1px solid #c9bea7;font:800 13px/1.1 Georgia,serif;text-transform:uppercase;letter-spacing:.04em;color:#221b10}.paper-card{display:grid;gap:5px;text-align:left;width:100%;height:auto;min-height:84px;max-height:126px;overflow:hidden;border:0;border-bottom:1px solid #d8ccb3;border-radius:0;background:transparent;color:#17130d;padding:9px 10px}.paper-card:hover{background:#ece2ca}.paper-card:last-child{border-bottom:0}.paper-card.lead{min-height:178px;max-height:230px}.paper-card b{font:800 18px/1.12 Georgia,serif;color:#111;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.paper-card.lead b{font-size:28px}.paper-card p{margin:0;color:#3f392d;font-size:12px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.paper-card.lead p{-webkit-line-clamp:4}.paper-meta{display:flex;gap:7px;flex-wrap:wrap;font-size:11px;color:#6d624d}.article{max-width:860px;margin:0 auto;background:#f6f0df;color:#17130d;border:1px solid #c9bea7;border-radius:8px;padding:18px}.article h2{font:850 34px/1.08 Georgia,serif;color:#111;margin:6px 0}.article .dek{font-size:16px;line-height:1.45;color:#3f392d}.article-media{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.article-media img{width:160px;height:96px;border:1px solid #c9bea7;border-radius:6px;object-fit:cover;background:#e7dcc4}.article dl{display:grid;grid-template-columns:140px 1fr;gap:8px 12px;font-size:13px}.article dt{font-weight:800;color:#5d523f}.article dd{margin:0;overflow-wrap:anywhere}.article button{background:#ebe1ca;color:#17130d;border-color:#c9bea7}
     @media(max-width:1000px){.app{grid-template-columns:1fr}aside{min-height:auto}.layout,.split{grid-template-columns:1fr}.grid4,.grid3,.grid2{grid-template-columns:1fr}.topbar{grid-template-columns:1fr}.actions{justify-content:start}}
     @media(max-width:1000px){.paper-grid{grid-template-columns:1fr}.paper-mast{grid-template-columns:1fr}.paper-card.lead{min-height:120px}}
   </style>
@@ -611,18 +612,37 @@ async function selectAiThread(id){
     target.querySelectorAll("[data-expand-msg]").forEach(btn=>btn.onclick=()=>{const bubble=btn.closest(".chat-bubble"); const collapsed=bubble.classList.toggle("collapsed"); btn.textContent=collapsed?"Read more":"Collapse";});
   }
 }
+function xLinkLabel(link){
+  const url=String(link.url||"");
+  if((link.content_type||"").includes("github") || url.includes("github.com")) return "GitHub";
+  return "Link";
+}
+function xPostSide(p){
+  const refs=(p.media_refs||[]).filter(r=>r&&r.path);
+  const types=(p.content_types||[]).map(String);
+  const thumb=refs[0]?.path ? `<img class="x-thumb" src="${media(refs[0].path)}" loading="lazy" data-xmedia="${esc(refs[0].path)}" alt="">` : (types.includes("video_presence") ? `<div class="x-thumb video">Video</div>` : "");
+  const links=(p.links||[]).filter(l=>l&&l.url).slice(0,3);
+  const chips=links.length ? `<div class="x-link-chips">${links.map(l=>`<button class="x-link-chip" data-xlink="${esc(l.url)}">${esc(xLinkLabel(l))}</button>`).join("")}</div>` : "";
+  return thumb||chips ? `<div class="x-post-side">${thumb}${chips}</div>` : "";
+}
+function xPostRow(p){
+  const side=xPostSide(p);
+  return `<div class="row ${side?"x-post-row":""}" ${p.open?`data-xopen="${esc(p.open)}"`:""}>
+    <div class="x-post-main"><div class="row-title">𝕏 ${esc(p.title)}</div>${p.text?`<div class="row-meta" style="white-space:normal">${esc(p.text)}</div>`:""}<div class="row-meta"><span>${esc(humanDate(p.date))}</span></div></div>${side}
+  </div>`;
+}
 function xPostsViewer(b, drilled){
   let title, posts;
   if(drilled){
     title=`Posts · ${esc(st.drill.year)}${st.drill.md?" · "+esc(st.drill.md):""}`;
-    posts=drillRows("x").slice(0,120).map(a=>({title:a.title,text:a.detail||"",date:a.event_at||a.date,open:a.open_target||a.external_url||a.source_path||""}));
+    posts=drillRows("x").slice(0,120).map(a=>({title:a.title,text:a.detail||"",date:a.event_at||a.date,open:a.open_target||a.external_url||a.source_path||"",media_refs:[],links:[],content_types:[]}));
   } else {
     title=`Latest posts${b.latest_date?" · captured "+esc(humanDate(b.latest_date)):""} · ${Number(b.new_count||0)}`;
-    posts=(b.latest_posts||[]).map(p=>({title:p.title,text:p.text,date:p.date,open:""}));
+    posts=(b.latest_posts||[]).map(p=>({title:p.title,text:p.text,date:p.date,open:"",media_refs:p.media_refs||[],links:p.links||[],content_types:p.content_types||[],github_repos:p.github_repos||[]}));
   }
   const hidden=st.xPostsCollapsed?"display:none":"";
   return `<div class="card" style="margin-top:12px"><div class="card-head"><strong>${title}</strong><button id="xPostsToggle" class="mlist-toggle" title="${st.xPostsCollapsed?"Expand":"Collapse"}">☰</button></div>
-    <div id="xPostsBody" class="card-pad list scroll" style="${hidden}">${posts.map(p=>`<div class="row" ${p.open?`data-xopen="${esc(p.open)}"`:""}><div class="row-title">𝕏 ${esc(p.title)}</div>${p.text?`<div class="row-meta" style="white-space:normal">${esc(p.text)}</div>`:""}<div class="row-meta"><span>${esc(humanDate(p.date))}</span></div></div>`).join("")||`<div class="empty">No posts.</div>`}</div></div>`;
+    <div id="xPostsBody" class="card-pad list scroll" style="${hidden}">${posts.map(xPostRow).join("")||`<div class="empty">No posts.</div>`}</div></div>`;
 }
 async function renderToolX(){
   const p=await toolPayload("x"), b=p.breakdown||{};
@@ -638,6 +658,8 @@ async function renderToolX(){
   $("xSync").onclick=()=>post("/api/palimpsest/actions/x/sync",{}).then(loadActions).then(renderToolX);
   const tog=$("xPostsToggle"); if(tog) tog.onclick=()=>{st.xPostsCollapsed=!st.xPostsCollapsed; const bd=$("xPostsBody"); if(bd)bd.style.display=st.xPostsCollapsed?"none":""; tog.title=st.xPostsCollapsed?"Expand":"Collapse"};
   document.querySelectorAll("[data-xopen]").forEach(c=>c.onclick=()=>openTarget(c.dataset.xopen));
+  document.querySelectorAll("[data-xlink]").forEach(b=>b.onclick=e=>{e.stopPropagation();openTarget(b.dataset.xlink)});
+  document.querySelectorAll("[data-xmedia]").forEach(b=>b.onclick=e=>{e.stopPropagation();openTarget(b.dataset.xmedia)});
 }
 function renderToolSwitchboard(){
   // Import the ORIGINAL Switchboard page (served at :8790/switchboard) into the singular UI
@@ -1021,6 +1043,7 @@ function renderArticle(){
   const card = payload.card || {};
   const target = card.external_url || card.open_target || card.source_ref || "";
   const mediaRefs = card.media_refs || [];
+  const imageRefs = mediaRefs.filter(ref=>ref&&ref.path&&String(ref.kind||"image").includes("image")).slice(0,6);
   const articleText = card.article_text || card.summary || "";
   const contentTypes = Array.isArray(card.content_types) ? card.content_types : [];
   const domains = Array.isArray(card.domains) ? card.domains : [];
@@ -1030,6 +1053,7 @@ function renderArticle(){
     <div class="paper-meta" style="margin-top:12px"><span>${esc(payload.section || "Section")}</span>${card.date?`<span>${esc(humanDate(card.date))}</span>`:""}${card.lane_key?`<span>${esc(card.lane_key)}</span>`:""}</div>
     <h2>${esc(card.title || "Untitled")}</h2>
     ${articleText?`<p class="dek">${esc(articleText)}</p>`:""}
+    ${imageRefs.length?`<div class="article-media">${imageRefs.map(ref=>`<img src="${media(ref.path)}" loading="lazy" data-article-media="${esc(ref.path)}" alt="">`).join("")}</div>`:""}
     <dl>
       <dt>Status</dt><dd>${esc(card.status || "metadata")}</dd>
       <dt>Kind</dt><dd>${esc(card.kind || "")}</dd>
@@ -1044,6 +1068,7 @@ function renderArticle(){
   </article>`);
   $("backToPaper").onclick=()=>{st.article=null;renderNewspaper()};
   const openButton=$("openArticleTarget"); if(openButton) openButton.onclick=()=>openTarget(target);
+  document.querySelectorAll("[data-article-media]").forEach(img=>img.onclick=()=>openTarget(img.dataset.articleMedia));
 }
 
 function sourceKanban(rows){
