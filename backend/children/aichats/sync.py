@@ -508,7 +508,30 @@ def seed_registry(conn: Any) -> int:
 
 
 def backfill_existing_aichats(conn: Any) -> int:
-    rows = list(conn.execute("SELECT * FROM aichats"))
+    missing = conn.execute(
+        """
+        SELECT COUNT(*) AS n
+        FROM aichats
+        WHERE COALESCE(palimpsest_id,'')=''
+           OR COALESCE(source_lane_id,'')=''
+           OR COALESCE(source_record_id,'')=''
+           OR COALESCE(aichat_chat_id,'')=''
+        """
+    ).fetchone()
+    if not int(missing["n"] if hasattr(missing, "keys") else missing[0] or 0):
+        return 0
+    rows = list(
+        conn.execute(
+            """
+            SELECT *
+            FROM aichats
+            WHERE COALESCE(palimpsest_id,'')=''
+               OR COALESCE(source_lane_id,'')=''
+               OR COALESCE(source_record_id,'')=''
+               OR COALESCE(aichat_chat_id,'')=''
+            """
+        )
+    )
     updates = []
     for row in rows:
         data = dict(row)
@@ -823,6 +846,57 @@ def base_aichat_row(**overrides: Any) -> dict[str, Any]:
         if key not in INTEGER_COLUMNS and isinstance(value, str):
             row[key] = db_text(value)
     return row
+
+
+def existing_aichat_hashes(conn: Any, lanes: set[str]) -> dict[str, str]:
+    if not lanes:
+        return {}
+    placeholders = ",".join("?" for _ in lanes)
+    return {
+        str(row["aichat_id"]): str(row["content_hash"] or "")
+        for row in conn.execute(
+            f"SELECT aichat_id, content_hash FROM aichats WHERE source_lane_id IN ({placeholders})",
+            tuple(sorted(lanes)),
+        )
+    }
+
+
+def changed_aichat_rows(
+    rows: list[dict[str, Any]],
+    known_hashes: dict[str, str],
+) -> tuple[list[dict[str, Any]], Counter]:
+    def freshness_key(row: dict[str, Any]) -> tuple[str, str, str]:
+        return (
+            str(row.get("source_artifact_mtime") or ""),
+            str(row.get("event_at") or row.get("happened_at") or ""),
+            str(row.get("captured_at") or ""),
+        )
+
+    latest_by_id: dict[str, dict[str, Any]] = {}
+    for row in rows:
+        aichat_id = str(row.get("aichat_id") or "")
+        if aichat_id:
+            previous = latest_by_id.get(aichat_id)
+            if previous is None or freshness_key(row) >= freshness_key(previous):
+                latest_by_id[aichat_id] = row
+
+    changed: list[dict[str, Any]] = []
+    counts: Counter = Counter()
+    for aichat_id, row in latest_by_id.items():
+        content_hash = str(row.get("content_hash") or "")
+        previous = known_hashes.get(aichat_id)
+        if previous is None:
+            counts["insert_candidates"] += 1
+            changed.append(row)
+        elif previous != content_hash:
+            counts["update_candidates"] += 1
+            changed.append(row)
+        else:
+            counts["skipped_unchanged"] += 1
+        known_hashes[aichat_id] = content_hash
+    counts["deduped_rows_seen"] += len(latest_by_id)
+    counts["duplicate_rows_within_batch"] += max(len(rows) - len(latest_by_id), 0)
+    return changed, counts
 
 
 def upsert_aichat_rows(conn: Any, rows: list[dict[str, Any]]) -> None:
@@ -1231,9 +1305,18 @@ def parse_claude_web(conn: Any, chat_map: dict[tuple[str, str], dict[str, str]])
     return out, counts
 
 
-def run_sync() -> dict[str, Any]:
+PARSERS = {
+    "codex_local": parse_codex,
+    "claude_local": parse_claude_local,
+    "chatgpt_web": parse_chatgpt_web,
+    "claude_web": parse_claude_web,
+}
+
+
+def run_sync(lanes: set[str] | None = None) -> dict[str, Any]:
     started = now_iso()
     before: dict[str, int] = {}
+    selected_lanes = lanes or set(PARSERS)
     with suite_db.connect_postgres() if suite_db.is_postgres() else sqlite3.connect(ROOT / "runtime" / "db" / "suite-v1.5.sqlite3") as conn:
         if not suite_db.is_postgres():
             conn.row_factory = sqlite3.Row
@@ -1243,16 +1326,19 @@ def run_sync() -> dict[str, Any]:
         registry_count = seed_registry(conn)
         backfilled = backfill_existing_aichats(conn)
         chat_map = existing_chat_map(conn)
-        all_rows: list[dict[str, Any]] = []
+        known_hashes = existing_aichat_hashes(conn, selected_lanes)
         counts = Counter()
-        for parser in (parse_codex, parse_claude_local, parse_chatgpt_web, parse_claude_web):
+        write_counts = Counter()
+        for lane, parser in PARSERS.items():
+            if lane not in selected_lanes:
+                continue
             rows, parser_counts = parser(conn, chat_map)
-            all_rows.extend(rows)
             counts.update(parser_counts)
-            while len(all_rows) >= 5000:
-                upsert_aichat_rows(conn, all_rows[:5000])
-                del all_rows[:5000]
-        upsert_aichat_rows(conn, all_rows)
+            changed_rows, changed_counts = changed_aichat_rows(rows, known_hashes)
+            write_counts.update(changed_counts)
+            while changed_rows:
+                upsert_aichat_rows(conn, changed_rows[:5000])
+                del changed_rows[:5000]
         after_p = int(conn.execute("SELECT COUNT(*) FROM palimpsest").fetchone()[0])
         after_a = int(conn.execute("SELECT COUNT(*) FROM aichats").fetchone()[0])
         row_types = {str(r["row_type"]): int(r["n"]) for r in conn.execute("SELECT row_type, COUNT(*) AS n FROM aichats GROUP BY row_type ORDER BY row_type")}
@@ -1271,7 +1357,9 @@ def run_sync() -> dict[str, Any]:
         "after": {"palimpsest": after_p, "aichats": after_a},
         "registry_rows_seeded": registry_count,
         "existing_aichats_backfilled": backfilled,
+        "selected_lanes": sorted(selected_lanes),
         "parsed_counts": dict(counts),
+        "write_counts": dict(write_counts),
         "row_types": row_types,
         "source_lanes": lane_counts,
         "missing_required_counts": missing,
@@ -1282,8 +1370,13 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--typed-ready", action="store_true", help="Prepare all child tables for registry-backed typed rows without source sync")
+    parser.add_argument("--lane", action="append", choices=sorted(PARSERS), help="Sync only one source lane; may be repeated")
+    parser.add_argument("--web-export-dir", default=str(Path.home() / "Downloads"), help="Folder containing ChatGPT/Claude web exports")
     args = parser.parse_args()
-    result = run_typed_ready() if args.typed_ready else run_sync()
+    web_export_dir = Path(args.web_export_dir).expanduser()
+    AI_SOURCE_LANES["chatgpt_web"]["root"] = web_export_dir
+    AI_SOURCE_LANES["claude_web"]["root"] = web_export_dir
+    result = run_typed_ready() if args.typed_ready else run_sync(set(args.lane or []))
     print(json.dumps(result, indent=2, sort_keys=True) if args.json else result)
     return 0
 

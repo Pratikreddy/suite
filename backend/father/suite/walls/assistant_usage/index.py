@@ -6,6 +6,7 @@ from collections import Counter
 from datetime import UTC, datetime
 import json
 import shutil
+import zipfile
 from pathlib import Path
 from tempfile import mkdtemp
 from typing import Any, Mapping
@@ -75,7 +76,12 @@ def build_incremental_index_payload(
         web_paths=web_paths,
     )
     changed_source_hashes = {str(row.get("source_path_hash") or "") for row in changed_rows if row.get("source_path_hash")}
-    kept_rows = [row for row in existing_rows if str(row.get("source_path_hash") or "") not in changed_source_hashes]
+    changed_record_keys = {_source_record_key(row) for row in changed_rows}
+    kept_rows = [
+        row
+        for row in existing_rows
+        if str(row.get("source_path_hash") or "") not in changed_source_hashes and _source_record_key(row) not in changed_record_keys
+    ]
     payload = _payload_from_rows([*kept_rows, *changed_rows], timezone_name=timezone_name)
     payload["incremental"] = {
         "mode": "append_changed_sources",
@@ -150,14 +156,27 @@ def _changed_web_exports(root: Path, cutoff: datetime) -> list[Path]:
         if not path.is_file():
             continue
         name = path.name.lower()
-        if "conversation" not in name or path.suffix.lower() not in {".json", ".zip"}:
+        suffix = path.suffix.lower()
+        if suffix not in {".json", ".zip"}:
             continue
         try:
-            if path.stat().st_mtime >= cutoff_ts:
-                out.append(path)
+            if path.stat().st_mtime < cutoff_ts:
+                continue
         except OSError:
             continue
+        if suffix == ".json" and "conversation" in name:
+            out.append(path)
+        elif suffix == ".zip" and not path.with_suffix("").is_dir() and _zip_has_conversation_json(path):
+            out.append(path)
     return sorted(out)
+
+
+def _zip_has_conversation_json(path: Path) -> bool:
+    try:
+        with zipfile.ZipFile(path) as archive:
+            return any("conversation" in Path(member).name.lower() and member.lower().endswith(".json") for member in archive.namelist())
+    except (OSError, zipfile.BadZipFile):
+        return False
 
 
 def materialize_index(payload: Mapping[str, Any], index_root: Path = DEFAULT_INDEX_ROOT) -> None:
@@ -327,12 +346,16 @@ def _dedup_rows(rows: list[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
     seen: set[tuple[str, str]] = set()
     out: list[Mapping[str, Any]] = []
     for row in rows:
-        key = (str(row.get("source") or ""), str(row.get("source_record_id") or ""))
+        key = _source_record_key(row)
         if key in seen:
             continue
         seen.add(key)
         out.append(row)
     return out
+
+
+def _source_record_key(row: Mapping[str, Any]) -> tuple[str, str]:
+    return (str(row.get("source") or ""), str(row.get("source_record_id") or ""))
 
 
 def _row_messages(row: Mapping[str, Any], kind: str) -> int:

@@ -1,8 +1,11 @@
 from __future__ import annotations
 
 import json
+import os
 import tempfile
+import time
 import unittest
+import zipfile
 from pathlib import Path
 
 from suite.walls.assistant_usage.adapters import (
@@ -11,7 +14,7 @@ from suite.walls.assistant_usage.adapters import (
     claude_web_export_rows,
     codex_local_rows,
 )
-from suite.walls.assistant_usage.index import materialize_index, query_usage
+from suite.walls.assistant_usage.index import build_incremental_index_payload, build_index_payload, materialize_index, query_usage
 
 
 class AssistantUsageV2Tests(unittest.TestCase):
@@ -129,6 +132,81 @@ class AssistantUsageV2Tests(unittest.TestCase):
         self.assertEqual(claude[0]["source"], "Claude web export")
         self.assertEqual(claude[0]["model"], "claude-sonnet")
         self.assertNotIn("private", json.dumps(gpt + claude))
+
+    def test_incremental_web_zip_uses_contents_and_replaces_snapshot_records(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            codex = root / "codex"
+            claude_projects = root / "claude-projects"
+            web = root / "web"
+            index_root = root / "index"
+            codex.mkdir()
+            claude_projects.mkdir()
+            old_export = web / "old"
+            old_export.mkdir(parents=True)
+            (old_export / "conversations.json").write_text(
+                json.dumps(
+                    [
+                        {
+                            "uuid": "claude-web-1",
+                            "created_at": "2026-06-01T00:00:00Z",
+                            "updated_at": "2026-06-01T00:01:00Z",
+                            "chat_messages": [{"sender": "human"}, {"sender": "assistant"}],
+                        }
+                    ]
+                )
+            )
+            old_time = time.time() - 60
+            os.utime(old_export / "conversations.json", (old_time, old_time))
+            materialize_index(
+                build_index_payload(codex_sessions=codex, claude_projects=claude_projects, web_export_dir=web),
+                index_root,
+            )
+
+            time.sleep(1)
+            new_zip = web / "data-export-batch-0000.zip"
+            with zipfile.ZipFile(new_zip, "w") as archive:
+                archive.writestr(
+                    "conversations.json",
+                    json.dumps(
+                        [
+                            {
+                                "uuid": "claude-web-1",
+                                "created_at": "2026-06-01T00:00:00Z",
+                                "updated_at": "2026-06-02T00:01:00Z",
+                                "chat_messages": [
+                                    {"sender": "human"},
+                                    {"sender": "assistant"},
+                                    {"sender": "human"},
+                                    {"sender": "assistant"},
+                                ],
+                            },
+                            {
+                                "uuid": "claude-web-2",
+                                "created_at": "2026-06-03T00:00:00Z",
+                                "updated_at": "2026-06-03T00:01:00Z",
+                                "chat_messages": [{"sender": "human"}],
+                            },
+                        ]
+                    ),
+                )
+            now = time.time() + 5
+            os.utime(new_zip, (now, now))
+
+            payload = build_incremental_index_payload(
+                codex_sessions=codex,
+                claude_projects=claude_projects,
+                web_export_dir=web,
+                index_root=index_root,
+            )
+        self.assertEqual(payload["incremental"]["mode"], "append_changed_sources")
+        self.assertEqual(payload["incremental"]["changed_files"], 1)
+        self.assertEqual(payload["incremental"]["changed_rows"], 2)
+        self.assertEqual(payload["incremental"]["net_new_rows"], 1)
+        self.assertEqual(payload["quality"]["source_counts"]["Claude web export"], 2)
+        rows = {row["source_record_id"]: row for row in payload["rows"]}
+        self.assertEqual(rows["claude-web-1"]["message_count"], 4)
+        self.assertEqual(rows["claude-web-2"]["message_count"], 1)
 
     def test_query_breakdown_combines_messages_and_tokens_per_source_model(self):
         # The breakdown is one row per (source, model) with both activity and
