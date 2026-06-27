@@ -28682,3 +28682,104 @@ Verification passed: backend py_compile, `bash -n start.sh`, engine parity `37 p
 Final post-move counts: `palimpsest=9556`, `aichats=322232`, `x=1388`, `meetings=14`, `communications=5`, `media=41`, `agentops=141`, `switchboard=102`, `maps=169`, `charts=147`, `articles=44`, `youtube=8`, `notes=0`.
 
 Proof screenshots were captured under `data/children/media/evidence/suite-reformat-20260623/` and materialized into the `media` table with `suite-reformat`/`proof` tags.
+
+## 2026-06-24 - Finance Calendar/On This Day Scope Fix
+
+Scope: Suite Finance child, Today Wiki, Calendar view, and Tools Finance drill-through.
+
+Major issues found:
+- Finance data existed in the provider DB from 2021-03 through 2026-06, but the Suite adapter was filtering to `extraction_tool = liteparse_v2`. That imported only 4,389 rows and left 7,113 stored Union Bank historical backfill rows out of Suite. This was a data plumbing issue, not a UI-only issue.
+- The activities endpoint capped explicit requests at 1,000 rows, and the frontend Year/All-years path could still clip combined streams. That made the Wiki Year summary look like a latest-slice view instead of the full 2021-2026 finance range.
+- Timeline type cards stored only `year` and `month-day`. They did not carry whether the card meant day, month, or year, so drill-through could not be reliably scoped.
+- The Finance tool ignored timeline drill scope and its source preview was LiteParse-only, so clicking a Finance card did not behave like Meetings, AI chats, or X posts.
+
+Fix applied:
+- Finance sync now imports all stored provider transactions through mother/father IDs: `unionbank_backfill`, `unionbank_liteparse`, and `phonepe_liteparse` lanes. Active extraction remains LiteParse v2; no OpenAI scraping/extraction action is registered.
+- Activities scope max is now 50,000 and the frontend uses one `scopeActivityQuery()` builder with `ACTIVITY_SCOPE_LIMIT=50000` for Day, Month, Year, and Custom-style loads.
+- Timeline cards now carry `data-scope` (`day`, `month`, `year`), and `drillRows()` uses that scope for Meetings, AI chats, X, and Finance.
+- Finance tool now respects drill scope, shows stored backfill plus LiteParse sources, keeps the ledger preview fixed-size, and wraps long transaction descriptions without expanding card sizes.
+
+Verification:
+- Finance sync: 11,502 source rows seen, 7,113 inserted, 4,389 updated, 0 duplicate id groups, 0 missing required, 0 orphans.
+- Live API all-years: 20,480 activities, 11,502 finance rows; finance years 2021=458, 2022=941, 2023=4,028, 2024=2,672, 2025=2,259, 2026=1,144.
+- Live API June 24 On This Day: 12 finance rows across 2022, 2023, 2025.
+- Live API Calendar date 2023-06-24: 9 finance rows.
+- Finance tool endpoint: 11,502 Suite finance rows, 11,502 stored transactions, 4,389 LiteParse transactions, 4,244 timed rows, months 2021-03 through 2026-06.
+- Tests: Python compile passed; frontend JS parse passed; `backend/tests/test_engine_parity.py` passed 37/37.
+- Screenshots: `agent-ops/proof/finance-timeline-ui-2026-06-24/05-today-wiki-all-years-finance-range.png`, `06-on-this-day-finance-card-drill.png`, `07-calendar-day-finance-card.png`, `08-calendar-finance-card-drill.png`, and updated mobile `04-tools-finance-ledger-mobile.png`.
+
+## 2026-06-24 - Claude Web Export Child-First AI Chat Sync Closeout
+
+Timestamp: 2026-06-24T15:43:30+05:30
+Owner: Codex
+Scope: Claude web export from Downloads into Suite AI chats / Palimpsest / Agent Ops / Switchboard.
+
+This was the Claude web export mess. The point was not "just change the path and hope." The point was: check the new export in Downloads, compare it to the older export, prove whether Anthropic changed the structure, then pull it through the right Suite lane without rebuilding every mother/father/child row.
+
+What actually happened:
+- The new file was `data-36f642bf-dc06-4688-90ab-082b3a514106-1782276024-6aa00c5a-batch-0000.zip` in Downloads.
+- The new zip shape was fine inside: `users.json`, `memories.json`, `conversations.json`, and `projects/*.json`.
+- The old export had 257 conversations and 4,631 messages.
+- The new export had 268 conversations and 4,706 messages.
+- Delta was 11 conversations and 75 messages: 41 human, 34 assistant.
+- No old conversation IDs disappeared.
+- The new-only conversation range was 2026-05-20 through 2026-06-21.
+
+What was broken:
+- Suite was looking too much at the outer filename. The new zip did not have "conversation" in the filename, so the v2 scanner could skip a valid Claude export even though `conversations.json` was inside.
+- The child sync path was not append-style enough. The broad all-lane action could still replay too much parsed data instead of writing only new/changed rows.
+- The UI action parser did not understand the new child-first result shape, so it could mark a finished ok run as failed/terminated.
+
+What got changed:
+- `backend/father/suite/walls/assistant_usage/index.py` now checks zip contents, not just zip filename, and de-dupes logical source records when a new export snapshot replaces an old one.
+- `backend/children/aichats/sync.py` now supports `--lane claude_web` and `--web-export-dir`.
+- `backend/children/aichats/sync.py` writes child rows first into `aichats` through `palimpsest_id`.
+- `backend/children/aichats/sync.py` now diffs by `aichat_id + content_hash`, skips unchanged rows, and de-dupes old/new export duplicates.
+- Duplicate rows from old/new web exports now prefer the newest source artifact, not whichever path sorts last.
+- `backend/sync/manager.py` runs the child sync before the assistant usage v2 projection.
+- `backend/api/read_api.py` now parses the child-first action result and shows the AI pull as `ok`.
+- `backend/father/suite/tests/test_assistant_usage_v2.py` has a regression for a neutral `data-*.zip` Claude/assistant export style.
+
+The important contract:
+- Child table gets the data first. That is `aichats`.
+- Father parent IDs are `palimpsest_id`.
+- Mother is `suite_data_registry`: ids/contracts/rules, not the data body.
+- Assistant usage v2 is projection/read index, not the primary ingest truth for this lane.
+
+Proof after sync:
+- Claude web source row in UI: 5,499 rows, 4,706 responses, 0 tokens.
+- Claude web distinct chats: 268.
+- Claude web chat rows: 525, because old historical projections still have duplicate chat rows by source record.
+- Claude web model usage rows: 268.
+- Latest Claude web event: 2026-06-21T15:39:57.729284Z.
+- New Claude web parent rows since 2026-05-20: 11 joined to `palimpsest.kind = agent_session`.
+- Final steady-state Claude-only rerun: 5,242 canonical rows deduped, 5,145 old/new duplicate rows collapsed, 5,242 skipped unchanged, 0 inserted, 0 updated.
+
+UI proof:
+- Palimpsest UI: `http://127.0.0.1:8788/`
+- Screenshot: `/Users/p/Desktop/suite/runtime/claude-web-sync-20260624.png`
+- Visible row: `Claude web export` / `5,499` / `4,706 resp`.
+- Latest AI pull action parsed as ok: `aichat-local-pull-16ab94fe1d`.
+
+Do not confuse these:
+- The UI "Latest local pull" number `+21,050` was the global AI pull. It picked up Codex local and Claude local rows too.
+- That `+21,050` is not the Claude web delta.
+- Claude web delta from the new export is 11 conversations and 75 messages.
+- The Claude web steady-state append proof is the second lane-only run with 0 inserts and 0 updates.
+
+X "No posts" complaint:
+- The 2025-01-31 X drill really had 0 X rows.
+- X itself was not wiped by this work.
+- Direct DB check after the fix: X total 10,833 rows, latest X timestamp 2026-06-24T05:18:50.963314+00:00.
+- The UI/API also returned fresh Jun 24 / Jun 23 X activities.
+
+Verification run:
+- `runtime/venv/bin/python -m py_compile backend/api/read_api.py backend/children/aichats/sync.py backend/sync/manager.py backend/father/suite/walls/assistant_usage/index.py`
+- `PYTHONPATH=backend/father runtime/venv/bin/python -m unittest backend/father/suite/tests/test_assistant_usage_v2.py`
+- Result: 5 tests OK.
+- Live `/api/health` OK.
+- Live `/api/palimpsest/tool/aichat` showed Claude web 5,499 / 4,706.
+- Playwright screenshot captured from real Palimpsest UI.
+
+Remaining edge:
+- The old `runtime/services/suite_bootstrap.py agent-ops-write` path is gone after the reformat. Older notes still say to use it, but the file is not present now. This record was appended directly to the current Agent Ops JSONL and this human-readable note, then projected with the sync manager.

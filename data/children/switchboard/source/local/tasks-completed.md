@@ -152,3 +152,119 @@ This clean branch records only Suite v1 backend brics. Historical full-suite arc
   - suite-x-scraper-v2-mother-content-types | mother-registry | pending | Register explicit X content type IDs before typed child/father writes.
   - suite-x-scraper-v2-typed-sync | data-sync | pending | Make `adapter_x` emit typed rows under one palimpsest parent instead of only generic `post`.
   - suite-x-scraper-screenshot-quality-fix | media | pending | Tighten screenshot crop and persist width/height before screenshot rows become clean media evidence.
+
+## 2026-06-24T14:20:00+05:30 | Suite X full media/link/video backfill closeout
+- Tags: suite, x-scraper, palimpsest, newspaper, media, proof
+- Summary: Finished the X corpus enrichment pass by adding structured links/images/videos to all saved X source rows, syncing typed X rows back through Palimpsest, and adding small media/link previews to X Tools and Newspaper cards.
+- Changed Paths: backend/children/x/twitter/backend/src/twit/scraper.py, backend/children/x/twitter/backend/src/twit/db.py, backend/children/x/twitter/backend/src/twit/cli.py, backend/sync/manager.py, backend/api/read_api.py, frontend/suite.html, agent-ops/canonical-edits/suite-edit-log.jsonl, data/children/switchboard/source/local/tasks-completed.md
+- Agent: Codex
+- Tool: Twit media backfill, browser fallback, Suite sync manager, Newspaper UI, Media ingest, Agent Ops canonical writer, Switchboard task ledger
+- Read Back: Existing X data was enhanced, not rebuilt. All 1,403 saved Twit source posts now have structured links/images/videos fields; Palimpsest keeps 1,398 tweet parents; X child rows now total 11,461 with 1,435 media_ref rows and zero orphan/missing/duplicate proof failures.
+- Scope Check: No new X table, no new X columns, no card-size redesign, no guessed link destinations, no right-rail screenshot crop for `x-post-left`, no Matrix/Postgres/Metabase left down after reload.
+- Notes:
+  - Raw source counts after backfill: 265 link posts, 468 image posts, 345 video posts, 808 posts with image/video media, 0 missing structured metadata rows.
+  - Video storage policy: download real images, video posters, and MP4 files only when under 8 MB; over-cap videos retain source URL, poster, and size metadata.
+  - Bad-link fixes verified: Tom Dörr points to `https://github.com/ShadowHackrs/gmail-account-creator`; HowToPrompt points to `https://github.com/HackUnderway/SearchPhone`; Programming Languages no longer carries the Kenya Airways reply/ad link.
+  - Proof screenshots: `/Users/p/Desktop/suite/agent-ops/proof/2026-06-24-x-tool-enhanced-proof.png` and `/Users/p/Desktop/suite/agent-ops/proof/2026-06-24-newspaper-x-media-proof.png`.
+  - Proof screenshots were ingested into the media child and Palimpsest as media IDs `c6ea7ddc8017263a` and `4cbece1765dbcd38`.
+- Brick Entries:
+  - suite-x-full-media-link-video-backfill-20260624 | x-scraper | programmatic | done | suite-x-media-link-video-backfill-20260624 | Existing X corpus has structured links/images/videos, correct GitHub/link refs, video cap behavior, X Tools media chips, Newspaper media cards, and materialized proof screenshots | wall_id=suite-v1-palimpsest-x | parent_wall_id=suite-v1-backend | evidence_path=backend/sync/manager.py | closeout_state=green | wall_membership=palimpsest,x-scraper,newspaper,media
+- Follow-up Tasks:
+  - suite-x-github-repo-summary-enricher | x-scraper | pending | Add an approved GitHub README/repo summary enrich step for GitHub links; current pass stores correct URLs and types only.
+  - suite-x-video-large-file-policy | media | pending | Decide whether over-8MB videos should be compressed/stored locally or remain external URL plus poster metadata.
+
+## 2026-06-24T15:43:30+05:30 | Claude web export child-first AI chat sync closeout
+- Tags: suite, aichats, claude-web, palimpsest, child-first-sync, downloads, proof
+- Summary: Checked the new Claude web export in Downloads against the old export before ingesting, fixed the filename/zip detection problem, pulled Claude web through the `aichats` child table first with `palimpsest_id` parent links, and proved the Palimpsest UI shows the synced Claude web row.
+- Human Read Back:
+  - This was not "just change the path and hope." First the old export and the new `data-*.zip` were compared.
+  - The new zip structure was okay inside: `users.json`, `memories.json`, `conversations.json`, and `projects/*.json`.
+  - The real scanner problem was Suite looking at the outside filename too much. The new zip did not say `conversation` in the filename, but it had `conversations.json` inside.
+  - Child table gets the data first. That means `aichats` gets the rows and `palimpsest_id` ties them to the father parent.
+  - Mother is `suite_data_registry`: ids, source lanes, contracts, and rules. It is not where the message body gets rebuilt.
+  - Assistant usage v2 is projection/read index after the child sync, not the main ingest truth for this lane.
+  - The Local Pull UI button is global AI pull. Its `+21,050` number is not the Claude web delta because it also picked up Codex local and Claude local rows.
+  - Claude web delta from this export is 11 conversations and 75 messages.
+  - The X "No posts" panic was separate: 2025-01-31 really has 0 X rows, while X itself still has fresh Jun 24 data.
+- Old vs New Claude Export:
+  - Old: 257 conversations, 242 non-empty, 15 empty, 4,631 messages.
+  - New: 268 conversations, 253 non-empty, 15 empty, 4,706 messages.
+  - Delta: +11 conversations, +75 messages, +41 human, +34 assistant.
+  - New-only range: 2026-05-20 through 2026-06-21.
+- Sync Proof:
+  - Claude web source now has 5,499 `aichats` rows.
+  - Claude web has 268 distinct chats.
+  - Claude web has 4,706 message rows.
+  - Claude web has 268 model_usage rows.
+  - Latest Claude web event is 2026-06-21T15:39:57.729284Z.
+  - 11 new Claude web parent rows since 2026-05-20 join to `palimpsest.kind = agent_session`.
+  - Final Claude-only steady-state rerun: 5,242 rows skipped unchanged, 0 inserted, 0 updated.
+- UI Proof:
+  - Palimpsest UI route: `http://127.0.0.1:8788/`
+  - Screenshot: `/Users/p/Desktop/suite/runtime/claude-web-sync-20260624.png`
+  - Visible row: `Claude web export` / `5,499` / `4,706 resp` / `0 tok`.
+  - Latest action parsed as ok: `aichat-local-pull-16ab94fe1d`.
+- Changed Paths:
+  - backend/children/aichats/sync.py
+  - backend/sync/manager.py
+  - backend/api/read_api.py
+  - backend/father/suite/walls/assistant_usage/index.py
+  - backend/father/suite/tests/test_assistant_usage_v2.py
+  - agent-ops/canonical-edits/suite-edit-log.jsonl
+  - agent-ops/research.md
+  - data/children/switchboard/source/local/tasks-completed.md
+- Verification:
+  - Python compile passed for read_api, aichats sync, sync manager, and assistant usage index.
+  - Assistant usage v2 regression tests passed: 5 tests OK.
+  - Live `/api/health` OK.
+  - Live `/api/palimpsest/tool/aichat` shows Claude web 5,499 / 4,706.
+  - Playwright screenshot captured from real Palimpsest UI.
+- Remaining Edge:
+  - The old `runtime/services/suite_bootstrap.py agent-ops-write` command no longer exists after the reformat even though old Agent Ops notes still reference it. This closeout was written directly to the current Agent Ops JSONL and Switchboard source, then needs explicit sync projection.
+## 2026-06-24T15:55:48+05:30 | Suite X link cleaner and all-link health pass
+- Tags: suite, x-scraper, links, palimpsest, data-health, cleanup
+- Summary: Added one small X link normalizer in `backend/sync/manager.py`, resynced X child rows through the existing adapter, and retested every stored tweet link from live Suite metadata.
+- Changed Paths: backend/sync/manager.py, agent-ops/canonical-edits/suite-edit-log.jsonl, data/children/switchboard/source/local/tasks-completed.md
+- Agent: Codex
+- Tool: Suite sync manager, X link audit, live Tools API check
+- Human Read Back:
+  - This was small once the correct layer was clear. The bug was not the UI and not the Palimpsest parent join. It was URL normalization before X child metadata gets written.
+  - I added one compact helper, `x_clean_url`, instead of a new table, new tool, or new UI path.
+  - The helper strips swallowed punctuation, trims empty query noise, rejects bad hosts, normalizes GitHub repos, trims `.git/.gitcd` glue, and stops GitHub display text from swallowing the words after the repo name.
+  - The raw Twit DB still keeps source truth. The cleaned product truth is in the Suite `x` child rows and Palimpsest tweet parent metadata after sync.
+  - Suite friction: link truth is split across Twit SQLite, X child metadata, Palimpsest parent metadata, and the Tools API. Testing has to check all of those or the fix can look fake.
+- Before:
+  - Stored link entries: 766
+  - Unique URLs: 509
+  - Posts with links: 399
+  - Clean HTTP OK: 421
+  - Non-clean URLs: 88
+  - Common extraction defects: trailing punctuation, `.gitcd` GitHub glue, GitHub display text glued to following tweet words, and `codebase.md?`-style empty query noise.
+- After:
+  - Stored link entries: 701
+  - Unique URLs: 460
+  - Posts with links: 398
+  - Clean HTTP OK: 407
+  - Non-clean URLs: 53
+  - Local malformed URL shapes: 0
+  - Targeted bad patterns now zero: Kenya, GitHub homepage-only, `.gitcd` glue, `Getvoicealerts/Quickinstall` glue, trailing punctuation noise.
+- Sync Proof:
+  - First sync: 2 inserted, 103 updated, 51 pruned, 0 duplicate IDs, 0 missing required, 0 orphans.
+  - Final sync: 1 inserted, 21 updated, 1 pruned, 0 duplicate IDs, 0 missing required, 0 orphans.
+  - X row types after cleanup: 1,398 post, 7,160 comment, 1,386 media_ref, 1,398 metric, 70 screenshot.
+- Live API Proof:
+  - `/api/palimpsest/tool/x` returned 14 latest posts, 4 latest links, and 0 malformed latest link shapes.
+  - Sample latest links: `https://github.com/HackUnderway/SearchPhone`, `https://anthropic.com`, `https://github.com/ShadowHackrs/gmail-account-creator`, `https://github.com/gorhill/uBlock`.
+- Verification:
+  - `runtime/venv/bin/python -m py_compile backend/sync/manager.py`
+  - Direct helper checks for t.co punctuation, HuggingFace comma, `tfy.sh)`, `codebase.md?`, `.gitcd` glue, and GitHub display text glue.
+  - `backend/sync/manager.py dry-run --table x --json`
+  - `backend/sync/manager.py sync --table x --json`
+  - Full link audit report: `/tmp/2026-06-24-x-link-health-after-cleaner-final.json`
+- Remaining Edge:
+  - 19 GitHub/Gist URLs still return 404. 16 are short/truncated-looking visible repo names; exact recovery needs a deeper anchor/source recovery pass, not guessing.
+  - Some web links are blocked/rate-limited, timed out, 502, private, deleted, or true link rot. That is external web health, not Suite sync failure.
+- Brick Entries:
+  - suite-x-link-cleaner-health-pass-20260624 | x-scraper | programmatic | done | suite-x-link-cleaner-20260624 | X child/palimpsest link metadata now normalizes swallowed punctuation and GitHub glue; all stored links retested with zero local malformed shapes | wall_id=suite-v1-palimpsest-x | parent_wall_id=suite-v1-backend | evidence_path=backend/sync/manager.py | closeout_state=green | wall_membership=palimpsest,x-scraper,data-health
+- Follow-up Tasks:
+  - suite-x-github-anchor-recovery | x-scraper | pending | Recover exact GitHub repos for remaining short/truncated visible repo names from richer source anchors or an approved GitHub lookup, without guessing.

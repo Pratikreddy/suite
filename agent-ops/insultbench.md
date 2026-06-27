@@ -111,3 +111,17 @@ Scope: local Suite-relevant user messages after 2026-05-01 from Codex and Claude
 ### Locked Boundary
 
 No human CEO pass has been given to build the table/tool/vector lane. The only approved action here is to record the relationship contract and exploratory counts for the GPT Pro evidence packet.
+
+## 2026-06-24 Insultbench sidecar to AI-chat consumption lane note
+
+Current sidecar location: `/Users/p/Desktop/insultbench-sidecar/insultbench.py`; Suite is read-only input for this prototype. Latest command run: `python3 /Users/p/Desktop/insultbench-sidecar/insultbench.py scan-postgres --json`.
+
+Live data source: Postgres `aichats` child table on `postgresql://p@127.0.0.1:5433/suite`, filtered to `row_type='message'` and `role='user'`, scanning `content_text` first and `conversation_text` fallback. Outputs stay outside the Suite repo in `/Users/p/Desktop/insultbench-sidecar/results-postgres/`: `summary.json`, `hits.jsonl`, `message_hits.jsonl`, `thread_counts.jsonl`, and `report.md`.
+
+Thread tie-back status: good enough for per-thread counts now. Each hit carries `chat_id`, `turn_id`, `source_message_id`, `source_record_id`, `aichat_id`, `palimpsest_id`, `source_quote_ref`, `event_at_utc`, and `timestamp_ddmmyy_hhmmss`. Latest run scanned `30653` user messages, found `8277` hits across `3193` messages, produced `983` per-thread rollups, and had `0` hits missing a thread key.
+
+Current transparent pattern families: `fuck_family`, `motherfucker_family`, `mother_mom_family`, `wtf_family`, `racial_slur_nword_family`, `cunt_family`, `bitch_family`, `asshole_family`, `ass_family`, `slave_family`, `dick_family`, `whore_family`, `bastard_family`, `shit_family`, `bullshit_family`, `idiot_moron_family`, `stupid_dumb_family`, `slop_garbage_family`, and `useless_failure_family`. These are regex plus typo/alias matching in the sidecar today; production should move them to a visible versioned pattern registry.
+
+Future consumption-lane shape: after each AI-chat pull, run this as a materializer for new or changed `aichats` rows. Persist hit rows keyed by `aichat_id`, `chat_id`, `turn_id`, `source_message_id`, `pattern_id`, `match_start`, `match_end`, `pattern_version`, `run_id`, `event_at_utc`, and `source_quote_ref`; make the write idempotent with a uniqueness constraint on `(aichat_id, pattern_id, match_start, match_end, pattern_version)`. Publish a thread rollup table/view with per-`chat_id` hit counts, message-hit counts, family counts, direct-abuse vs quality-frustration counts, and first/last timestamps.
+
+Aichat tools integration requirement: expose a small registry/API surface that shows exactly which families, aliases, regexes, severities, enabled flags, and pattern versions are being searched. Keep raw private snippets out of GitHub-facing artifacts; default outputs should remain redacted snippets plus stable ids/hashes. No Suite schema/code change should be made until the lane contract is approved.
