@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import sqlite3
 from pathlib import Path
 from typing import Any
@@ -171,6 +172,9 @@ class TwitDB:
             "author_name": record.get("author_name"),
             "timestamp": post_timestamp,
             "stats": record.get("stats") or {},
+            "links": record.get("links") or [],
+            "images": record.get("images") or [],
+            "videos": record.get("videos") or [],
         }
         tags = classify_content_tags(record.get("text"))
         version_hash = content_hash(version_payload)
@@ -521,6 +525,38 @@ class TwitDB:
                 (limit,),
             ).fetchall()
         return [dict(row) for row in rows]
+
+    def posts_missing_media_metadata(self, limit: int = 100) -> list[dict[str, Any]]:
+        with self.connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT p.id, p.post_url, p.status_id, pv.raw_json
+                FROM posts p
+                LEFT JOIN post_versions pv ON pv.post_id = p.id AND pv.version_hash = p.latest_version_hash
+                ORDER BY COALESCE(p.latest_post_timestamp, p.first_seen_at) DESC, p.id DESC
+                """
+            ).fetchall()
+        out = []
+        for row in rows:
+            try:
+                raw = json.loads(row["raw_json"] or "{}")
+            except Exception:
+                raw = {}
+            videos = raw.get("videos")
+            incomplete_video = False
+            if isinstance(videos, list):
+                incomplete_video = any(
+                    isinstance(video, dict)
+                    and (video.get("poster") or video.get("thumbnail_url"))
+                    and not (video.get("src") or video.get("url"))
+                    and video.get("video_source_status") != "poster_only_unavailable"
+                    for video in videos
+                )
+            if not isinstance(raw.get("links"), list) or not isinstance(raw.get("images"), list) or not isinstance(videos, list) or incomplete_video:
+                out.append(dict(row))
+            if len(out) >= limit:
+                break
+        return out
 
     def add_post_screenshot(self, post_id: int, post_url: str, image: dict[str, Any]) -> None:
         with self.connect() as conn:

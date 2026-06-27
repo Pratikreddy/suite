@@ -81,6 +81,11 @@ def build_parser() -> argparse.ArgumentParser:
     screenshots.add_argument("--profile-url", default=defaults.profile_url)
     screenshots.add_argument("--max-posts", type=int, default=100)
     screenshots.add_argument("--screenshots-dir", default=str(defaults.screenshots_dir))
+    media = collect_sub.add_parser("media", help="Backfill DOM links/images/videos for existing posts.")
+    media.add_argument("--cdp-url", default=defaults.cdp_url)
+    media.add_argument("--profile-url", default=defaults.profile_url)
+    media.add_argument("--max-posts", type=int, default=100)
+    media.add_argument("--source", choices=("browser", "vxtwitter"), default="browser")
 
     status = sub.add_parser("status", help="Show current run and database status.")
     status.add_argument("--json", action="store_true")
@@ -233,6 +238,13 @@ def main(argv: list[str] | None = None) -> int:
             screenshots_dir=Path(args.screenshots_dir),
             max_posts=args.max_posts,
         )
+        print_json(result)
+        return 0 if result.get("failed") == 0 else 1
+
+    if args.command == "collect" and args.collect_command == "media":
+        ensure_runtime_dirs(config)
+        collector = TwitCollector(db, cdp_url=args.cdp_url, profile_url=args.profile_url)
+        result = collector.backfill_post_media_metadata(max_posts=args.max_posts, source=args.source)
         print_json(result)
         return 0 if result.get("failed") == 0 else 1
 

@@ -4,9 +4,10 @@ import json
 import re
 import time
 import hashlib
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 
 from .db import TwitDB
 from .utils import canonical_status_url, parse_iso, utc_now
@@ -221,6 +222,143 @@ class TwitCollector:
                 page.close()
         return {"requested": len(rows), "saved": saved, "failed": failed, "errors": errors[:10], "screenshots_dir": str(screenshots_dir)}
 
+    def backfill_post_media_metadata(self, max_posts: int = 100, source: str = "browser") -> dict[str, Any]:
+        if source == "vxtwitter":
+            return self.backfill_post_media_metadata_vxtwitter(max_posts=max_posts)
+
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError as error:
+            raise RuntimeError("Playwright is not installed. Run: pip install -e . && playwright install chromium") from error
+
+        self.db.init()
+        rows = self.db.posts_missing_media_metadata(limit=max_posts)
+        updated = 0
+        failed = 0
+        errors: list[dict[str, str]] = []
+        with sync_playwright() as pw:
+            browser = pw.chromium.connect_over_cdp(self.cdp_url)
+            context = browser.contexts[0]
+            page = context.new_page()
+            try:
+                for row in rows:
+                    try:
+                        target = canonical_status_url(str(row["post_url"]))
+                        page.goto(target, wait_until="domcontentloaded", timeout=60_000)
+                        self._soft_wait_for_articles(page)
+                        article = self._matching_article(page, target)
+                        record = self._record_from_article(article, source="media_backfill")
+                        record["post_url"] = target
+                        self.db.upsert_post(record)
+                        updated += 1
+                    except Exception as error:
+                        failed += 1
+                        errors.append({"post_url": str(row["post_url"]), "error": str(error)})
+            finally:
+                page.close()
+        return {"source": "browser", "requested": len(rows), "updated": updated, "failed": failed, "errors": errors[:10]}
+
+    def backfill_post_media_metadata_vxtwitter(self, max_posts: int = 100) -> dict[str, Any]:
+        self.db.init()
+        rows = self.db.posts_missing_media_metadata(limit=max_posts)
+        updated = 0
+        failed = 0
+        errors: list[dict[str, str]] = []
+        run_id = self.db.create_run("twit-media-backfill", total_items=len(rows), metadata={"source": "vxtwitter"})
+        for row in rows:
+            post_url = str(row["post_url"])
+            try:
+                payload = self._fetch_vxtwitter_payload(str(row["status_id"] or post_url.rstrip("/").rsplit("/", 1)[-1]))
+                record = self._record_from_vxtwitter_payload(payload, fallback_url=post_url)
+                self.db.upsert_post(record)
+                updated += 1
+                self.db.update_run(
+                    run_id,
+                    stage="vxtwitter",
+                    completed_items=updated,
+                    failed_items=failed,
+                    current_item=post_url,
+                )
+                self.db.add_event(run_id, "media_backfilled", post_url, metadata={"media_count": len(record.get("images") or []) + len(record.get("videos") or [])})
+            except Exception as error:
+                failed += 1
+                errors.append({"post_url": post_url, "error": str(error)})
+                self.db.add_event(run_id, "media_backfill_failed", post_url, level="error", metadata={"error": str(error)})
+            time.sleep(0.15)
+        self.db.update_run(
+            run_id,
+            status="completed" if failed == 0 else "failed",
+            stage="done",
+            completed_items=updated,
+            failed_items=failed,
+            message="media metadata backfill complete",
+        )
+        return {"source": "vxtwitter", "run_id": run_id, "requested": len(rows), "updated": updated, "failed": failed, "errors": errors[:10]}
+
+    def _fetch_vxtwitter_payload(self, status: str) -> dict[str, Any]:
+        status = status.rstrip("/").rsplit("/", 1)[-1]
+        url = f"https://api.vxtwitter.com/Twitter/status/{status}"
+        req = Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        with urlopen(req, timeout=20) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+        if not isinstance(payload, dict) or not payload.get("tweetID"):
+            raise RuntimeError("empty vxtwitter payload")
+        return payload
+
+    def _record_from_vxtwitter_payload(self, payload: dict[str, Any], fallback_url: str) -> dict[str, Any]:
+        status = str(payload.get("tweetID") or fallback_url.rstrip("/").rsplit("/", 1)[-1])
+        handle = str(payload.get("user_screen_name") or "").strip()
+        post_url = canonical_status_url(payload.get("tweetURL") or fallback_url or f"https://x.com/{handle}/status/{status}")
+        images: list[dict[str, str]] = []
+        videos: list[dict[str, str]] = []
+        for item in payload.get("media_extended") or []:
+            if not isinstance(item, dict):
+                continue
+            media_type = str(item.get("type") or "").lower()
+            media_url = str(item.get("url") or item.get("thumbnail_url") or "").strip()
+            poster = str(item.get("thumbnail_url") or "").strip()
+            if media_type in {"image", "photo"} and media_url:
+                images.append({"src": media_url, "alt": str(item.get("altText") or ""), "source": "vxtwitter"})
+            elif media_type in {"video", "animated_gif", "gif"}:
+                videos.append(
+                    {
+                        "src": media_url,
+                        "poster": poster,
+                        "aria_label": media_type,
+                        "duration_millis": str(item.get("duration_millis") or ""),
+                        "width": str((item.get("size") or {}).get("width") or ""),
+                        "height": str((item.get("size") or {}).get("height") or ""),
+                        "source": "vxtwitter",
+                    }
+                )
+        text = str(payload.get("text") or "")
+        links = [{"url": url, "text": url, "source": "vxtwitter_text"} for url in re.findall(r"https?://[^\s]+", text)]
+        if isinstance(payload.get("article"), dict):
+            article = payload["article"]
+            for key in ("url", "expanded_url", "destination_url"):
+                url = str(article.get(key) or "").strip()
+                if url:
+                    links.append({"url": url, "text": str(article.get("title") or url), "source": "vxtwitter_article"})
+        return {
+            "source": "vxtwitter_media_backfill",
+            "post_url": post_url,
+            "text": text,
+            "author_handle": f"@{handle}" if handle and not handle.startswith("@") else handle or None,
+            "author_name": payload.get("user_name"),
+            "timestamp": _twitter_date_to_iso(payload.get("date")),
+            "stats": {
+                "likes": payload.get("likes"),
+                "retweets": payload.get("retweets"),
+                "replies": payload.get("replies"),
+                "lang": payload.get("lang"),
+            },
+            "links": links,
+            "images": images,
+            "videos": videos,
+            "vxtwitter": payload,
+            "captured_at": utc_now(),
+        }
+
     def _resolve_cutoff(self, explicit_cutoff: str | None = None) -> Any:
         if explicit_cutoff:
             return parse_iso(explicit_cutoff)
@@ -336,41 +474,92 @@ class TwitCollector:
                     return article
         return articles.first
 
+    def _article_links(self, article: Any) -> list[dict[str, str]]:
+        out: list[dict[str, str]] = []
+        links = article.locator("a[href]")
+        for index in range(min(links.count(), 80)):
+            link = links.nth(index)
+            href = link.get_attribute("href") or ""
+            if not href or href.startswith(("#", "javascript:")):
+                continue
+            url = "https://x.com" + href if href.startswith("/") else href
+            text = ""
+            try:
+                text = link.inner_text(timeout=500).strip()
+            except Exception:
+                pass
+            item = {"url": url, "text": text, "aria_label": link.get_attribute("aria-label") or ""}
+            if item not in out:
+                out.append(item)
+        return out
+
+    def _article_images(self, article: Any) -> list[dict[str, str]]:
+        out: list[dict[str, str]] = []
+        images = article.locator("img[src]")
+        for index in range(min(images.count(), 40)):
+            image = images.nth(index)
+            src = image.get_attribute("src") or ""
+            if not src or "profile_images" in src or "emoji" in src:
+                continue
+            item = {"src": src, "alt": image.get_attribute("alt") or ""}
+            if item not in out:
+                out.append(item)
+        return out
+
+    def _article_videos(self, article: Any) -> list[dict[str, str]]:
+        out: list[dict[str, str]] = []
+        videos = article.locator("video")
+        for index in range(min(videos.count(), 12)):
+            video = videos.nth(index)
+            item = {
+                "src": video.get_attribute("src") or "",
+                "poster": video.get_attribute("poster") or "",
+                "aria_label": video.get_attribute("aria-label") or "",
+            }
+            if item not in out:
+                out.append(item)
+        return out
+
+    def _record_from_article(self, article: Any, source: str) -> dict[str, Any]:
+        text = article.inner_text(timeout=2_000)
+        links = article.locator('a[href*="/status/"]')
+        post_url = None
+        for link_index in range(links.count()):
+            href = links.nth(link_index).get_attribute("href")
+            if href and "/status/" in href:
+                post_url = canonical_status_url("https://x.com" + href if href.startswith("/") else href)
+                break
+        timestamp = None
+        times = article.locator("time")
+        if times.count():
+            timestamp = times.first.get_attribute("datetime")
+        handles = HANDLE_PATTERN.findall(text)
+        lines = [line.strip() for line in text.splitlines() if line.strip()]
+        return {
+            "source": source,
+            "post_url": post_url,
+            "text": text,
+            "author_handle": handles[0] if handles else None,
+            "author_name": lines[0] if lines else None,
+            "timestamp": timestamp,
+            "links": self._article_links(article),
+            "images": self._article_images(article),
+            "videos": self._article_videos(article),
+            "captured_at": utc_now(),
+        }
+
     def _extract_articles(self, page: Any, source: str) -> list[dict[str, Any]]:
         articles = page.locator("article")
         records: list[dict[str, Any]] = []
         for index in range(articles.count()):
             article = articles.nth(index)
             try:
-                text = article.inner_text(timeout=2_000)
+                record = self._record_from_article(article, source=source)
             except Exception:
                 continue
-            links = article.locator('a[href*="/status/"]')
-            post_url = None
-            for link_index in range(links.count()):
-                href = links.nth(link_index).get_attribute("href")
-                if href and "/status/" in href:
-                    post_url = canonical_status_url("https://x.com" + href if href.startswith("/") else href)
-                    break
-            if not post_url:
+            if not record.get("post_url"):
                 continue
-            timestamp = None
-            times = article.locator("time")
-            if times.count():
-                timestamp = times.first.get_attribute("datetime")
-            handles = HANDLE_PATTERN.findall(text)
-            lines = [line.strip() for line in text.splitlines() if line.strip()]
-            records.append(
-                {
-                    "source": source,
-                    "post_url": post_url,
-                    "text": text,
-                    "author_handle": handles[0] if handles else None,
-                    "author_name": lines[0] if lines else None,
-                    "timestamp": timestamp,
-                    "captured_at": utc_now(),
-                }
-            )
+            records.append(record)
         return records
 
     def _raise_on_stop(self, page: Any) -> None:
@@ -413,3 +602,13 @@ def _compress_screenshot(png_path: Path, webp_path: Path) -> Path:
         return webp_path
     except Exception:
         return png_path
+
+
+def _twitter_date_to_iso(value: Any) -> str | None:
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        parsed = datetime.strptime(value.strip(), "%a %b %d %H:%M:%S %z %Y")
+        return parsed.astimezone(timezone.utc).isoformat()
+    except ValueError:
+        return None
