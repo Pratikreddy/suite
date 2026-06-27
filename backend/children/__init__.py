@@ -13,4 +13,5 @@ CHILD_ORDER = (
     "articles",
     "youtube",
     "notes",
+    "finances",
 )

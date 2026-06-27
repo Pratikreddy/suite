@@ -12,6 +12,7 @@ import argparse
 import calendar as cal
 import hashlib
 import html
+import io
 import importlib.util
 import json
 import os
@@ -55,6 +56,7 @@ from backend.mother.schema import (
 
 LIVE_DATA_ROOT = Path(os.environ.get("SUITE_LIVE_DATA_ROOT", "/Users/p/Desktop/suite"))
 LOCAL_TZ = ZoneInfo("Asia/Kolkata")
+ACTIVITY_QUERY_LIMIT_MAX = 50000
 
 from backend.mother.registry import registry_payload as suite_registry_payload
 from backend.mother.registry import tools_payload as suite_tools_payload
@@ -148,6 +150,9 @@ MEDIA_INDEX = MEDIA_ROOT / "media-index.jsonl"
 COMMUNICATIONS_ROOT = DATA_ROOT / "children" / "communications" / "runtime"
 COMMUNICATIONS_ROOT = _existing_or_live(COMMUNICATIONS_ROOT)
 MATRIX_EVENTS_INDEX = COMMUNICATIONS_ROOT / "matrix-events.jsonl"
+FINANCE_PROVIDER_ROOT = Path("/Users/p/Desktop/main/statements/unionbank_service")
+FINANCE_PROVIDER_DB = FINANCE_PROVIDER_ROOT / "data" / "app.db"
+FINANCE_TOOLS = ROOT / "backend" / "children" / "finances" / "tools.py"
 MEDIA_INGEST = ROOT / "backend" / "children" / "media" / "tools.py"
 MEETING_BRIC = ROOT / "backend" / "children" / "meetings" / "tools.py"
 RAG_RETRIEVAL_BUILD = ROOT / "backend" / "father" / "rag_retrieval_build.py"
@@ -217,7 +222,69 @@ ASSISTANT_SOURCE_INVENTORY_CACHE: dict[str, Any] = {"stamp": None, "cards": []}
 DB_FRESHNESS_CACHE: dict[str, float] = {"checked_at": 0.0}
 DB_FRESHNESS_CHECK_SECONDS = 15.0
 SEARCH_ROOTS = ("palimpsest", "agent_ops")
-PALIMPSEST_STREAM_LANES = {"x": "x_scraper", "meeting": "meeting_transcriber", "ai_chat": "ai_chat_ingest", "communications": "communications"}
+PALIMPSEST_ACTIVITY_STREAMS = {
+    "meeting": {
+        "kind": "meeting",
+        "root_key": "palimpsest",
+        "lane_key": "meeting_transcriber",
+        "record_kind": "meeting_activity",
+        "plain_name": "Meetings",
+        "mode": "dated",
+        "sidebar": True,
+    },
+    "x": {
+        "kind": "tweet",
+        "root_key": "palimpsest",
+        "lane_key": "x_scraper",
+        "record_kind": "x_activity",
+        "plain_name": "X posts",
+        "mode": "dated",
+        "sidebar": True,
+    },
+    "ai_chat": {
+        "kind": "agent_session",
+        "root_key": "palimpsest",
+        "lane_key": "ai_chat_ingest",
+        "record_kind": "ai_chat_activity",
+        "plain_name": "AI chats",
+        "mode": "dated",
+        "sidebar": True,
+    },
+    "finance": {
+        "kind": "finance",
+        "root_key": "palimpsest",
+        "lane_key": "finance_tool",
+        "record_kind": "finance_transaction",
+        "plain_name": "Finance",
+        "mode": "dated",
+        "sidebar": True,
+    },
+    "timeline": {
+        "kind": "timeline_day",
+        "root_key": "palimpsest",
+        "lane_key": "dated_timeline",
+        "record_kind": "calendar_day",
+        "plain_name": "Timeline",
+        "mode": "dated",
+        "sidebar": False,
+    },
+}
+PALIMPSEST_ACTIVITY_KIND_TO_STREAM = {
+    str(config["kind"]): stream for stream, config in PALIMPSEST_ACTIVITY_STREAMS.items()
+}
+PALIMPSEST_ACTIVITY_VISIBLE_KINDS = tuple(str(config["kind"]) for config in PALIMPSEST_ACTIVITY_STREAMS.values())
+PALIMPSEST_STREAM_LANES = {
+    stream: str(config["lane_key"]) for stream, config in PALIMPSEST_ACTIVITY_STREAMS.items()
+}
+PALIMPSEST_STREAM_LANES["communications"] = "communications"
+PALIMPSEST_SEARCH_KINDS = (
+    *PALIMPSEST_ACTIVITY_VISIBLE_KINDS,
+    "readiness_note",
+    "article",
+    "map",
+    "chart",
+    "youtube",
+)
 PALIMPSEST_NEWSPAPER_SECTIONS = ("finance", "sports", "global_news", "meetings", "stats_maps", "agent_ops")
 AGENT_OPS_FEATURE_LANES = {
     "agentops-md": "agentops_md",
@@ -4262,24 +4329,38 @@ def canonical_stream_counts(conn: sqlite3.Connection) -> dict[str, int]:
         """
     ).fetchall()
     by_type = {str(row["item_type"]): int(row["count"] or 0) for row in rows}
-    return {
-        "meeting": by_type.get("meeting", 0),
-        "x": by_type.get("tweet", 0),
-        "ai_chat": by_type.get("agent_session", 0),
-        "timeline": by_type.get("timeline_day", 0),
-        "task": by_type.get("task", 0),
+    counts = {
+        stream: by_type.get(str(config["kind"]), 0)
+        for stream, config in PALIMPSEST_ACTIVITY_STREAMS.items()
     }
+    counts["task"] = by_type.get("task", 0)
+    return counts
+
+
+def _stream_payloads(stream_counts: dict[str, int]) -> list[dict[str, Any]]:
+    streams = [
+        {
+            "key": stream,
+            "plain_name": str(config["plain_name"]),
+            "count": int(stream_counts.get(stream, 0) or 0),
+            "mode": str(config["mode"]),
+        }
+        for stream, config in PALIMPSEST_ACTIVITY_STREAMS.items()
+        if config.get("sidebar")
+    ]
+    streams.append({"key": "code", "plain_name": "Palimpsest LOC", "count": 0, "mode": "metric"})
+    return streams
+
+
+def _activity_kind_sql(kinds: tuple[str, ...] = PALIMPSEST_ACTIVITY_VISIBLE_KINDS) -> str:
+    return "(" + ",".join("'" + kind.replace("'", "''") + "'" for kind in kinds) + ")"
 
 
 def streams_payload() -> dict[str, Any]:
     with db_connect() as conn:
         stream_counts = canonical_stream_counts(conn)
-        streams = [
-            {"key": "meeting", "plain_name": "Meetings", "count": stream_counts.get("meeting", 0), "mode": "dated"},
-            {"key": "x", "plain_name": "X posts", "count": stream_counts.get("x", 0), "mode": "dated"},
-            {"key": "ai_chat", "plain_name": "AI chats", "count": stream_counts.get("ai_chat", 0), "mode": "dated"},
-            {"key": "code", "plain_name": "Palimpsest LOC", "count": palimpsest_code_lines(conn), "mode": "metric"},
-        ]
+        streams = _stream_payloads(stream_counts)
+        streams[-1]["count"] = palimpsest_code_lines(conn)
         return {
             **_node_meta(conn, payload_row(conn, "source_refs")),
             "streams": streams,
@@ -4300,12 +4381,8 @@ def palimpsest_fast_home_payload(params: dict[str, list[str]]) -> dict[str, Any]
     with db_connect() as conn:
         m = meta(conn)
         stream_counts = canonical_stream_counts(conn)
-        streams = [
-            {"key": "meeting", "plain_name": "Meetings", "count": stream_counts.get("meeting", 0), "mode": "dated"},
-            {"key": "x", "plain_name": "X posts", "count": stream_counts.get("x", 0), "mode": "dated"},
-            {"key": "ai_chat", "plain_name": "AI chats", "count": stream_counts.get("ai_chat", 0), "mode": "dated"},
-            {"key": "code", "plain_name": "Palimpsest LOC", "count": palimpsest_code_lines(conn), "mode": "metric"},
-        ]
+        streams = _stream_payloads(stream_counts)
+        streams[-1]["count"] = palimpsest_code_lines(conn)
         health = {
             "ok": True,
             "schema_version": SCHEMA_VERSION,
@@ -4338,12 +4415,8 @@ def _palimpsest_fast_home_postgres_payload(params: dict[str, list[str]]) -> dict
     actions = action_status_payload().get("actions", [])
     with suite_db.connect_postgres() as conn:
         stream_counts = canonical_stream_counts(conn)
-        streams = [
-            {"key": "meeting", "plain_name": "Meetings", "count": stream_counts.get("meeting", 0), "mode": "dated"},
-            {"key": "x", "plain_name": "X posts", "count": stream_counts.get("x", 0), "mode": "dated"},
-            {"key": "ai_chat", "plain_name": "AI chats", "count": stream_counts.get("ai_chat", 0), "mode": "dated"},
-            {"key": "code", "plain_name": "Palimpsest LOC", "count": palimpsest_code_lines(conn), "mode": "metric"},
-        ]
+        streams = _stream_payloads(stream_counts)
+        streams[-1]["count"] = palimpsest_code_lines(conn)
         gate_freshness = freshness_for_path(GATE_PATH)
         health = {
             "ok": True,
@@ -4683,8 +4756,9 @@ def fast_home_activities(limit: int, conn: sqlite3.Connection | None = None) -> 
     if conn is None:
         with db_connect() as owned_conn:
             return fast_home_activities(limit, owned_conn)
+    visible_kinds = _activity_kind_sql()
     rows = conn.execute(
-        """
+        f"""
         SELECT
             palimpsest_id AS item_id,
             kind AS item_type,
@@ -4701,7 +4775,7 @@ def fast_home_activities(limit: int, conn: sqlite3.Connection | None = None) -> 
             tags_json,
             links_json
         FROM palimpsest
-        WHERE kind IN ('tweet','meeting','agent_session','timeline_day')
+        WHERE kind IN {visible_kinds}
           AND status = 'active'
         ORDER BY CASE WHEN happened_at = '' THEN 1 ELSE 0 END, happened_at DESC, palimpsest_id
         LIMIT ?
@@ -5109,7 +5183,7 @@ def _activities_payload_postgres(params: dict[str, list[str]]) -> dict[str, Any]
     month_day = (params.get("month_day") or [""])[0]
     year = _int_param(params, "year", 0) if "year" in params else 0
     month = _int_param(params, "month", 0) if "month" in params else 0
-    limit = max(1, min(_int_param(params, "limit", 500) if "limit" in params else 1000, 1000))
+    limit = max(1, min(_int_param(params, "limit", 500) if "limit" in params else 1000, ACTIVITY_QUERY_LIMIT_MAX))
     stream = (params.get("stream") or [""])[0]
     if stream == "ai_chat":
         with suite_db.connect_postgres() as conn:
@@ -5129,8 +5203,10 @@ def _activities_payload_postgres(params: dict[str, list[str]]) -> dict[str, Any]
             "fallback_used": fallback_used,
             "fallback_reason": "no DB-backed aichat message rows matched params" if fallback_used else "",
         }
-    stream_kinds = {"x": "tweet", "meeting": "meeting", "ai_chat": "agent_session", "timeline": "timeline_day"}
-    visible_kinds = "('tweet','meeting','agent_session','timeline_day')"
+    stream_kinds = {
+        stream: str(config["kind"]) for stream, config in PALIMPSEST_ACTIVITY_STREAMS.items()
+    }
+    visible_kinds = _activity_kind_sql()
     filters = [f"kind IN {visible_kinds}", "status = 'active'"]
     values: list[Any] = []
     if stream in stream_kinds:
@@ -5494,6 +5570,204 @@ def _whisperx_tool_payload() -> dict[str, Any]:
     }
 
 
+def _finance_source_payload() -> dict[str, Any]:
+    payload: dict[str, Any] = {
+        "provider_root": str(FINANCE_PROVIDER_ROOT),
+        "provider_db": str(FINANCE_PROVIDER_DB),
+        "provider_root_exists": FINANCE_PROVIDER_ROOT.exists(),
+        "provider_db_exists": FINANCE_PROVIDER_DB.exists(),
+        "active_extractor": "liteparse_v2",
+        "openai_extraction_enabled": False,
+        "counts": {
+            "statements": 0,
+            "transactions": 0,
+            "liteparse_statements": 0,
+            "liteparse_transactions": 0,
+            "pages": 0,
+            "alerts": 0,
+            "manual_groups": 0,
+            "distinct_txn_keys": 0,
+            "timed_transactions": 0,
+        },
+        "by_source_kind": [],
+        "months": [],
+        "statements_preview": [],
+        "preview_transactions": [],
+        "error": "",
+    }
+    if not FINANCE_PROVIDER_DB.exists():
+        payload["error"] = "provider DB missing"
+        return payload
+    try:
+        with sqlite3.connect(f"file:{FINANCE_PROVIDER_DB.resolve()}?mode=ro", uri=True) as conn:
+            conn.row_factory = sqlite3.Row
+            counts = payload["counts"]
+            counts["statements"] = int(conn.execute("SELECT COUNT(*) FROM statements").fetchone()[0] or 0)
+            counts["transactions"] = int(conn.execute("SELECT COUNT(*) FROM transactions").fetchone()[0] or 0)
+            counts["pages"] = int(conn.execute("SELECT COUNT(*) FROM pages").fetchone()[0] or 0)
+            counts["alerts"] = int(conn.execute("SELECT COUNT(*) FROM alerts").fetchone()[0] or 0)
+            counts["manual_groups"] = int(conn.execute("SELECT COUNT(*) FROM transaction_groups").fetchone()[0] or 0)
+            counts["distinct_txn_keys"] = int(conn.execute("SELECT COUNT(DISTINCT COALESCE(txn_key, txn_id)) FROM transactions").fetchone()[0] or 0)
+            counts["timed_transactions"] = int(
+                conn.execute("SELECT COUNT(*) FROM transactions WHERE COALESCE(raw, '') LIKE '%time_text%'").fetchone()[0] or 0
+            )
+            counts["liteparse_statements"] = int(
+                conn.execute("SELECT COUNT(*) FROM statements WHERE COALESCE(extraction_tool, '') = 'liteparse_v2'").fetchone()[0] or 0
+            )
+            counts["liteparse_transactions"] = int(
+                conn.execute("SELECT COUNT(*) FROM transactions WHERE COALESCE(extraction_tool, '') = 'liteparse_v2'").fetchone()[0] or 0
+            )
+            payload["by_source_kind"] = [
+                {
+                    "source_kind": str(row["source_kind"] or "unknown"),
+                    "extraction_tool": str(row["extraction_tool"] or "unknown"),
+                    "statements": int(row["statements"] or 0),
+                    "transactions": int(row["transactions"] or 0),
+                }
+                for row in conn.execute(
+                    """
+                    SELECT
+                        COALESCE(s.source_kind, 'unknown') AS source_kind,
+                        COALESCE(s.extraction_tool, 'unknown') AS extraction_tool,
+                        COUNT(DISTINCT s.statement_id) AS statements,
+                        COUNT(t.txn_id) AS transactions
+                    FROM statements s
+                    LEFT JOIN transactions t ON t.statement_id = s.statement_id
+                    GROUP BY COALESCE(s.source_kind, 'unknown'), COALESCE(s.extraction_tool, 'unknown')
+                    ORDER BY transactions DESC, statements DESC
+                    """
+                ).fetchall()
+            ]
+            payload["months"] = [
+                str(row["month"] or "")
+                for row in conn.execute(
+                    """
+                    SELECT DISTINCT substr(COALESCE(t.txn_date, t.value_date, s.latest_date, s.created_at, ''), 1, 7) AS month
+                    FROM transactions t
+                    LEFT JOIN statements s ON s.statement_id = t.statement_id
+                    WHERE substr(COALESCE(t.txn_date, t.value_date, s.latest_date, s.created_at, ''), 1, 7) <> ''
+                    ORDER BY month DESC
+                    LIMIT 84
+                    """
+                ).fetchall()
+            ]
+            payload["statements_preview"] = [
+                {
+                    "statement_id": str(row["statement_id"] or ""),
+                    "source_kind": str(row["source_kind"] or ""),
+                    "extraction_tool": str(row["extraction_tool"] or ""),
+                    "filename": str(row["filename"] or ""),
+                    "storage_relpath": str(row["storage_relpath"] or ""),
+                    "earliest_date": str(row["earliest_date"] or ""),
+                    "latest_date": str(row["latest_date"] or ""),
+                    "created_at": str(row["created_at"] or ""),
+                    "status": str(row["status"] or ""),
+                    "alerts": int(row["alerts"] or 0),
+                }
+                for row in conn.execute(
+                    """
+                    SELECT statement_id, source_kind, extraction_tool, filename, storage_relpath,
+                           earliest_date, latest_date, created_at, status, alerts
+                    FROM statements
+                    ORDER BY COALESCE(latest_date, earliest_date, created_at, '') DESC, created_at DESC
+                    LIMIT 96
+                    """
+                ).fetchall()
+            ]
+            preview_rows = conn.execute(
+                """
+                SELECT
+                    t.txn_id,
+                    COALESCE(t.txn_date, t.value_date, '') AS finance_date,
+                    COALESCE(t.source_kind, s.source_kind, '') AS source_kind,
+                    COALESCE(t.extraction_tool, s.extraction_tool, '') AS extraction_tool,
+                    t.statement_id,
+                    s.filename,
+                    s.storage_relpath,
+                    COALESCE(t.txn_key, '') AS txn_key,
+                    COALESCE(t.signed_amount, COALESCE(t.credit, 0) - COALESCE(t.debit, 0)) AS amount,
+                    COALESCE(t.balance, 0) AS balance,
+                    COALESCE(t.currency, 'INR') AS currency,
+                    COALESCE(t.ref, '') AS ref,
+                    COALESCE(t.description, '') AS description,
+                    COALESCE(t.source_page, 0) AS source_page,
+                    COALESCE(t.source_row_idx, 0) AS source_row_idx,
+                    COALESCE(t.raw, '{}') AS raw_json
+                FROM transactions t
+                LEFT JOIN statements s ON s.statement_id = t.statement_id
+                ORDER BY COALESCE(t.txn_date, t.value_date, '') DESC, t.txn_id DESC
+                LIMIT 20000
+                """
+            ).fetchall()
+            preview = []
+            for row in preview_rows:
+                raw = _json_payload(row["raw_json"], {})
+                preview.append(
+                    {
+                        "txn_id": str(row["txn_id"] or ""),
+                        "date": str(row["finance_date"] or "")[:10],
+                        "time": str(raw.get("time_text") or ""),
+                        "source_kind": str(row["source_kind"] or ""),
+                        "extraction_tool": str(row["extraction_tool"] or ""),
+                        "statement_id": str(row["statement_id"] or ""),
+                        "statement_file": str(row["storage_relpath"] or row["filename"] or ""),
+                        "txn_key": str(row["txn_key"] or ""),
+                        "amount": float(row["amount"] or 0),
+                        "balance": float(row["balance"] or 0),
+                        "currency": str(row["currency"] or "INR"),
+                        "ref": str(row["ref"] or ""),
+                        "description_preview": " ".join(str(row["description"] or "").split())[:180],
+                        "source_page": int(row["source_page"] or 0),
+                        "source_row": int(row["source_row_idx"] or 0),
+                        "transaction_id": str(raw.get("transaction_id") or ""),
+                        "utr": str(raw.get("utr") or ""),
+                    }
+                )
+            payload["preview_transactions"] = preview
+    except sqlite3.Error as exc:
+        payload["error"] = str(exc)[:240]
+    return payload
+
+
+def _finance_suite_row_count(conn: Any | None) -> int:
+    if conn is None:
+        return 0
+    try:
+        return int(conn.execute("SELECT COUNT(*) FROM finances").fetchone()[0] or 0)
+    except suite_db.db_errors():
+        return 0
+
+
+def _finance_tool_payload(conn: Any | None = None) -> dict[str, Any]:
+    source = _finance_source_payload()
+    counts = source.get("counts", {})
+    suite_rows = _finance_suite_row_count(conn)
+    return {
+        "plain_what": "Finance ingestion is stored in the Suite finances child. Active extraction is LiteParse v2; historical Union Bank rows are stored backfill only.",
+        "metrics": [
+            {"label": "Active extractor", "value": "LiteParse v2"},
+            {"label": "Stored transactions", "value": int(counts.get("transactions") or 0)},
+            {"label": "LiteParse transactions", "value": int(counts.get("liteparse_transactions") or 0)},
+            {"label": "Suite finance rows", "value": suite_rows},
+            {"label": "Timed rows", "value": int(counts.get("timed_transactions") or 0)},
+            {"label": "Source DB", "value": "found" if source.get("provider_db_exists") else "missing"},
+            {"label": "OpenAI scraping", "value": "disabled"},
+        ],
+        "breakdown": {
+            **source,
+            "suite_rows": suite_rows,
+            "readiness": {
+                "provider_db": "ok" if source.get("provider_db_exists") else "missing",
+                "active_extractor": "liteparse_v2",
+                "openai_extraction_enabled": False,
+                "password_storage": "disabled",
+                "visible_columns": "compact ledger/provenance only",
+            },
+        },
+        "actions": _actions(["finance_sync", "finance_liteparse_validate", "finance_extract"]),
+    }
+
+
 def tool_payload(tool: str) -> dict[str, Any]:
     requested_tool = tool
     tool = {"meetings": "meeting"}.get(tool, tool)
@@ -5546,6 +5820,7 @@ def tool_payload(tool: str) -> dict[str, Any]:
                 "metrics": _notes_metrics(conn),
                 "actions": _held_actions(["notes_ocr"]),
             },
+            "finance": lambda: _finance_tool_payload(conn),
         }
         if tool not in tools:
             return {"error": "unknown tool", "tool": requested_tool}
@@ -5604,6 +5879,7 @@ def _tool_payload_postgres(tool: str, requested_tool: str | None = None) -> dict
                 "metrics": _notes_metrics(conn),
                 "actions": _held_actions(["notes_ocr"]),
             },
+            "finance": lambda: _finance_tool_payload(conn),
         }
         if tool not in tools:
             return {"error": "unknown tool", "tool": requested_tool}
@@ -5945,6 +6221,45 @@ def action_post_payload(path: str, body: dict[str, Any]) -> tuple[int, dict[str,
             [str(SUITE_PYTHON if SUITE_PYTHON.exists() else "python3"), str(SUITE_X_COLLECT_SYNC), "--max-posts", "100"],
             ROOT,
             {"source": "twit", "tool_root": str(TWIT_ROOT)},
+        )
+    if path == "/api/palimpsest/actions/finance/sync":
+        return _start_action(
+            "finance-sync",
+            [str(SUITE_PYTHON if SUITE_PYTHON.exists() else "python3"), str(SUITE_DATA_SYNC), "sync", "--table", "finances", "--json"],
+            ROOT,
+            {"source": "unionbank_service", "tool_root": str(FINANCE_PROVIDER_ROOT), "active_extractor": "liteparse_v2"},
+        )
+    if path == "/api/palimpsest/actions/finance/validate-liteparse":
+        return _start_action(
+            "finance-validate-liteparse",
+            [str(SUITE_PYTHON if SUITE_PYTHON.exists() else "python3"), str(FINANCE_TOOLS), "validate-liteparse", "--json"],
+            ROOT,
+            {"source": "unionbank_service", "tool_root": str(FINANCE_PROVIDER_ROOT), "active_extractor": "liteparse_v2"},
+        )
+    if path == "/api/palimpsest/actions/finance/extract":
+        source = str(body.get("path") or "").strip()
+        password = str(body.get("password") or "").strip()
+        if not source:
+            return 400, {"error": "path is required"}
+        if not password:
+            return 400, {"error": "password is required for this run only"}
+        return _start_action(
+            "finance-extract",
+            [
+                str(SUITE_PYTHON if SUITE_PYTHON.exists() else "python3"),
+                str(FINANCE_TOOLS),
+                "extract",
+                "--path",
+                source,
+                "--account-hint",
+                str(body.get("account_hint") or "default"),
+                "--group-id",
+                str(body.get("group_id") or "suite-finance"),
+                "--json",
+            ],
+            ROOT,
+            {"source": source, "tool_root": str(FINANCE_PROVIDER_ROOT), "active_extractor": "liteparse_v2", "password_stored": False},
+            env={"FINANCE_PDF_PASSWORD": password},
         )
     if path == "/api/palimpsest/actions/aichat/local-pull":
         root = Path(str(body.get("path") or Path.home() / "Downloads")).expanduser()
@@ -6401,13 +6716,14 @@ def searchability_payload(params: dict[str, list[str]] | None = None) -> dict[st
             if root_key not in SEARCH_ROOTS:
                 continue
             fits = _lane_fit(root_key, lane_key)
+            palimpsest_search_kinds = _activity_kind_sql(PALIMPSEST_SEARCH_KINDS)
             indexed_records = conn.execute(
-                """
+                f"""
                 SELECT COUNT(*)
                 FROM palimpsest i
                 WHERE i.status = 'active'
                   AND (
-                    (? = 'palimpsest' AND i.kind IN ('tweet','meeting','agent_session','timeline_day','readiness_note','article','map','chart','youtube'))
+                    (? = 'palimpsest' AND i.kind IN {palimpsest_search_kinds})
                     OR (? = 'agent_ops' AND i.kind = 'agentops_note')
                   )
                 """,
@@ -6607,7 +6923,7 @@ def _search_rows(
 
 def _root_filter_sql(root: str) -> str:
     if root == "palimpsest":
-        return "i.kind IN ('tweet','meeting','agent_session','timeline_day','readiness_note','article','map','chart','youtube')"
+        return f"i.kind IN {_activity_kind_sql(PALIMPSEST_SEARCH_KINDS)}"
     if root == "agent_ops":
         return "i.kind = 'agentops_note'"
     if root == "switchboard":
@@ -6669,6 +6985,7 @@ def _search_doc_row_from_item(conn: sqlite3.Connection, row: dict[str, Any]) -> 
             "content_types",
             "content_type_ids",
             "domains",
+            "links",
             "github_repos",
             "link_count",
             "screenshot_count",
@@ -6709,11 +7026,16 @@ def _search_doc_row_from_item(conn: sqlite3.Connection, row: dict[str, Any]) -> 
 
 
 def _item_projection_keys(item_type: str) -> tuple[str, str, str, str]:
+    stream = PALIMPSEST_ACTIVITY_KIND_TO_STREAM.get(item_type)
+    if stream:
+        config = PALIMPSEST_ACTIVITY_STREAMS[stream]
+        return (
+            str(config["root_key"]),
+            str(config["lane_key"]),
+            stream,
+            str(config["record_kind"]),
+        )
     return {
-        "tweet": ("palimpsest", "x_scraper", "x", "x_activity"),
-        "meeting": ("palimpsest", "meeting_transcriber", "meeting", "meeting_activity"),
-        "agent_session": ("palimpsest", "ai_chat_ingest", "ai_chat", "ai_chat_activity"),
-        "timeline_day": ("palimpsest", "dated_timeline", "timeline", "calendar_day"),
         "article": ("palimpsest", "newspaper", "article", "article"),
         "map": ("palimpsest", "newspaper", "map", "map"),
         "chart": ("palimpsest", "newspaper", "chart", "chart"),
@@ -6841,6 +7163,7 @@ def _newspaper_card(row: dict[str, Any]) -> dict[str, Any]:
         "content_types": metadata.get("content_types", []),
         "domains": metadata.get("domains", []),
         "github_repos": metadata.get("github_repos", []),
+        "links": metadata.get("links", []),
         "link_count": metadata.get("link_count", 0),
         "screenshot_count": metadata.get("screenshot_count", 0),
         "source_tool": metadata.get("source_tool", ""),
@@ -7281,11 +7604,12 @@ def _activity_rows_from_sources(conn: sqlite3.Connection) -> list[dict[str, Any]
 
 def all_palimpsest_activities(conn: sqlite3.Connection) -> list[dict[str, Any]]:
     out = []
+    visible_kinds = _activity_kind_sql()
     rows = conn.execute(
         f"""
         SELECT {PALIMPSEST_API_COLUMNS}, i.body_preview, i.word_count, i.links_json, i.tags_json
         FROM palimpsest i
-        WHERE i.kind IN ('tweet','meeting','agent_session','timeline_day')
+        WHERE i.kind IN {visible_kinds}
           AND i.status = 'active'
         ORDER BY i.happened_at
         """
@@ -10849,6 +11173,7 @@ class SuiteReadApiHandler(BaseHTTPRequestHandler):
     def _write_media(self, query: str) -> None:
         params = parse_qs(query)
         raw_path = unquote((params.get("path") or [""])[0])
+        view = str((params.get("view") or [""])[0])
         try:
             path = _resolve_meeting_path(raw_path).expanduser().resolve()
             # Read-only serving roots: meeting library artifacts + the media-table store
@@ -10857,6 +11182,7 @@ class SuiteReadApiHandler(BaseHTTPRequestHandler):
                 (MEETING_EXTRACTOR_ROOT / "library").resolve(),
                 MEDIA_ROOT.resolve(),
                 (DATA_ROOT / "children" / "x" / "runtime" / "screenshots").resolve(),
+                (DATA_ROOT / "children" / "x" / "runtime" / "media").resolve(),
             ]
             if not any(root == path or root in path.parents for root in allowed_roots):
                 raise ValueError("outside allowed media roots")
@@ -10867,6 +11193,16 @@ class SuiteReadApiHandler(BaseHTTPRequestHandler):
             self.send_error(404, "media file not found")
             return
         content_type = _media_content_type(path)
+        x_screenshot_root = (DATA_ROOT / "children" / "x" / "runtime" / "screenshots").resolve()
+        if view == "x-post-left" and content_type.startswith("image/") and (path == x_screenshot_root or x_screenshot_root in path.parents):
+            cropped = _x_post_left_crop(path)
+            if cropped:
+                self.send_response(200)
+                self.send_header("Content-Type", "image/png")
+                self.send_header("Content-Length", str(len(cropped)))
+                self.end_headers()
+                self.wfile.write(cropped)
+                return
         size = path.stat().st_size
         range_header = self.headers.get("Range", "")
         start = 0
@@ -10937,6 +11273,22 @@ def _media_content_type(path: Path) -> str:
     if suffix == ".txt":
         return "text/plain; charset=utf-8"
     return "application/octet-stream"
+
+
+def _x_post_left_crop(path: Path) -> bytes:
+    try:
+        from PIL import Image
+
+        with Image.open(path) as image:
+            rgb = image.convert("RGB")
+            width, height = rgb.size
+            crop_width = width if width < 700 else max(240, int(width * 0.27))
+            crop = rgb.crop((0, 0, min(width, crop_width), height))
+            out = io.BytesIO()
+            crop.save(out, format="PNG")
+            return out.getvalue()
+    except Exception:
+        return b""
 
 
 def _with_node_meta(conn: sqlite3.Connection, payload: dict[str, Any], row: dict[str, Any]) -> dict[str, Any]:
@@ -11509,11 +11861,11 @@ def _ai_chat_breakdown(conn: sqlite3.Connection | None = None) -> dict[str, Any]
 
 def _ai_chat_pull_stats(conn: sqlite3.Connection | None = None, db_stats: dict[str, int] | None = None) -> dict[str, Any]:
     latest = _latest_ai_chat_pull_output()
-    stats = _parse_ai_chat_pull_output(latest.get("stdout_tail") or "")
+    stats = latest.get("pull_stats") if isinstance(latest.get("pull_stats"), dict) else _parse_ai_chat_pull_output(latest.get("stdout_tail") or "")
     db_stats = db_stats or _ai_chat_db_stats(conn)
     model_deltas = _ai_chat_model_deltas(conn, latest)
     previous = _previous_ai_chat_pull_output(exclude_action_id=str(latest.get("action_id") or ""))
-    previous_stats = _parse_ai_chat_pull_output(previous.get("stdout_tail") or "")
+    previous_stats = previous.get("pull_stats") if isinstance(previous.get("pull_stats"), dict) else _parse_ai_chat_pull_output(previous.get("stdout_tail") or "")
     current_rows = int(stats.get("row_count") or 0)
     previous_rows = int(previous_stats.get("row_count") or 0)
     current_sources = stats.get("source_counts") or {}
@@ -11583,7 +11935,9 @@ def _parse_ai_chat_pull_output(text: str) -> dict[str, Any]:
         except json.JSONDecodeError:
             return {}
     index_payload = payload.get("index") if isinstance(payload.get("index"), dict) else payload
-    sync_payload = payload.get("sync") if isinstance(payload.get("sync"), dict) else {}
+    child_sync = payload.get("child_sync") if isinstance(payload.get("child_sync"), dict) else {}
+    sync_payload = payload.get("sync") if isinstance(payload.get("sync"), dict) else child_sync
+    write_counts = child_sync.get("write_counts") if isinstance(child_sync.get("write_counts"), dict) else {}
     latency_payload = payload.get("latency") if isinstance(payload.get("latency"), dict) else {}
     quality = index_payload.get("quality") if isinstance(index_payload.get("quality"), dict) else {}
     source_counts = (
@@ -11593,7 +11947,12 @@ def _parse_ai_chat_pull_output(text: str) -> dict[str, Any]:
     )
     record_kind_counts = quality.get("record_kind_counts") or index_payload.get("record_kind_counts") or {}
     return {
-        "ok": bool((payload.get("status") == "ok" or index_payload.get("ok")) and quality.get("ok", True)),
+        "ok": bool(
+            (payload.get("status") == "ok" or index_payload.get("ok"))
+            and quality.get("ok", True)
+            and int(payload.get("child_returncode") or 0) == 0
+            and int(payload.get("index_returncode") or 0) == 0
+        ),
         "written": bool(index_payload.get("written")),
         "row_count": int(index_payload.get("row_count") or quality.get("row_count") or 0),
         "source_counts": source_counts,
@@ -11601,13 +11960,15 @@ def _parse_ai_chat_pull_output(text: str) -> dict[str, Any]:
         "raw_payload_field_count": int(quality.get("raw_payload_field_count") or index_payload.get("raw_payload_field_count") or 0),
         "missing_model_token_rows": int(quality.get("missing_model_token_rows") or index_payload.get("missing_model_token_rows") or 0),
         "input_hash": str(quality.get("input_hash") or index_payload.get("input_hash") or ""),
-        "sync_inserted": int(sync_payload.get("inserted") or 0),
-        "sync_updated": int(sync_payload.get("updated") or 0),
-        "sync_skipped": int(sync_payload.get("skipped") or 0),
-        "sync_source_rows_seen": int(sync_payload.get("source_rows_seen") or 0),
-        "sync_db_rows_before": int(sync_payload.get("db_rows_before") or 0),
-        "sync_db_rows_after": int(sync_payload.get("db_rows_after") or 0),
+        "sync_inserted": int(sync_payload.get("inserted") or write_counts.get("insert_candidates") or 0),
+        "sync_updated": int(sync_payload.get("updated") or write_counts.get("update_candidates") or 0),
+        "sync_skipped": int(sync_payload.get("skipped") or write_counts.get("skipped_unchanged") or 0),
+        "sync_source_rows_seen": int(sync_payload.get("source_rows_seen") or write_counts.get("deduped_rows_seen") or 0),
+        "sync_db_rows_before": int(sync_payload.get("db_rows_before") or (child_sync.get("before") or {}).get("aichats") or 0),
+        "sync_db_rows_after": int(sync_payload.get("db_rows_after") or (child_sync.get("after") or {}).get("aichats") or 0),
         "sync_status": str(sync_payload.get("status") or ""),
+        "child_sync": child_sync,
+        "write_counts": write_counts,
         "latency": latency_payload,
     }
 
@@ -11712,13 +12073,14 @@ def _action_status(path: Path) -> dict[str, Any]:
     payload["display_name"] = _action_display_name(str(payload.get("action_type") or payload.get("action_id") or "action"))
     action_type = str(payload.get("action_type") or "")
     is_meeting = action_type.startswith("meeting")
+    wants_full_stdout = is_meeting or action_type == "aichat-local-pull"
     for key in ("stdout", "stderr"):
         log_path = Path(str(payload.get(key) or ""))
         if log_path.exists():
             try:
                 log_text = log_path.read_text(encoding="utf-8", errors="replace")
                 payload[f"{key}_tail"] = log_text[-2000:]
-                if key == "stdout" and is_meeting:
+                if key == "stdout" and wants_full_stdout:
                     payload["_stdout_full_for_enrichment"] = log_text
             except OSError:
                 payload[f"{key}_tail"] = ""
@@ -11745,7 +12107,8 @@ def _action_status(path: Path) -> dict[str, Any]:
                     payload["progress"] = progress
             except (OSError, json.JSONDecodeError):
                 pass
-        stats = _parse_ai_chat_pull_output(payload.get("stdout_tail") or "")
+        stats = _parse_ai_chat_pull_output(payload.get("_stdout_full_for_enrichment") or payload.get("stdout_tail") or "")
+        payload.pop("_stdout_full_for_enrichment", None)
         if not stats and isinstance(payload.get("pull_stats"), dict):
             stats = payload["pull_stats"]
         if stats:
@@ -11952,6 +12315,9 @@ def _action_display_name(action_type: str) -> str:
         "twitter-collect-fresh": "X collect fresh",
         "xscrapin-export-existing": "Legacy X export",
         "aichat-local-pull": "AI chat local pull",
+        "finance-sync": "Finance sync",
+        "finance-validate-liteparse": "Finance validation",
+        "finance-extract": "Finance extract",
     }.get(action_type, action_type.replace("-", " ").title())
 
 

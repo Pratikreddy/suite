@@ -58,6 +58,12 @@ PALIMPSEST_KIND_CONFIG = {
         "feature_key": "communications",
         "tool_key": "matrix_element",
     },
+    "finance": {
+        "category": "personal_data",
+        "subcategory": "finance",
+        "feature_key": "finance_tool",
+        "tool_key": "finance_liteparse",
+    },
     "agentops_note": {
         "category": "agent_ops",
         "subcategory": "manager_document",
@@ -204,6 +210,7 @@ CHILD_TABLE_NAMES = (
     "youtube",
     "notes",
     "media",
+    "finances",
 )
 
 
@@ -220,6 +227,7 @@ CHILD_TABLE_ID_COLUMNS = {
     "youtube": "youtube_id",
     "notes": "note_id",
     "media": "media_id",
+    "finances": "finance_id",
 }
 
 
@@ -272,6 +280,21 @@ CHILD_TABLE_EXTRA_COLUMNS = {
         ("has_media INTEGER NOT NULL DEFAULT 0", "has_media"),
         ("transcription_status TEXT NOT NULL DEFAULT 'not_applicable'", "transcription_status"),
         ("voice_note_status TEXT NOT NULL DEFAULT 'not_applicable'", "voice_note_status"),
+    ],
+    "finances": [
+        ("statement_id TEXT NOT NULL DEFAULT ''", "statement_id"),
+        ("txn_key TEXT NOT NULL DEFAULT ''", "txn_key"),
+        ("account_id TEXT NOT NULL DEFAULT ''", "account_id"),
+        ("source_kind TEXT NOT NULL DEFAULT ''", "source_kind"),
+        ("extraction_tool TEXT NOT NULL DEFAULT ''", "extraction_tool"),
+        ("finance_date TEXT NOT NULL DEFAULT ''", "finance_date"),
+        ("amount_signed_paise INTEGER NOT NULL DEFAULT 0", "amount_signed_paise"),
+        ("balance_after_paise INTEGER NOT NULL DEFAULT 0", "balance_after_paise"),
+        ("currency TEXT NOT NULL DEFAULT ''", "currency"),
+        ("bank_ref TEXT NOT NULL DEFAULT ''", "bank_ref"),
+        ("description_text TEXT NOT NULL DEFAULT ''", "description_text"),
+        ("quality_state TEXT NOT NULL DEFAULT ''", "quality_state"),
+        ("canonical_priority INTEGER NOT NULL DEFAULT 10", "canonical_priority"),
     ],
 }
 

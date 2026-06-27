@@ -21,6 +21,7 @@ from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping
+from urllib.request import Request, urlopen
 from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -47,6 +48,7 @@ CHILD_TABLES = (
     "notes",
     "media",
     "communications",
+    "finances",
 )
 
 PARENT_KIND = {
@@ -62,6 +64,7 @@ PARENT_KIND = {
     "notes": "note",
     "media": "media",
     "communications": "communication",
+    "finances": "finance",
 }
 
 DEFAULT_ROW_TYPE = {
@@ -77,6 +80,7 @@ DEFAULT_ROW_TYPE = {
     "notes": "note",
     "media": "media",
     "communications": "message",
+    "finances": "transaction",
 }
 
 DEFAULT_SOURCE_LANE = {
@@ -92,6 +96,7 @@ DEFAULT_SOURCE_LANE = {
     "notes": "notes_ocr",
     "media": "media_library",
     "communications": "matrix_element",
+    "finances": "unionbank_liteparse",
 }
 
 DEFAULT_CONSUMPTION_LANE = {
@@ -107,6 +112,7 @@ DEFAULT_CONSUMPTION_LANE = {
     "notes": "note_browser",
     "media": "media_browser",
     "communications": "conversation_browser",
+    "finances": "finance_tool",
 }
 
 AI_SOURCE_TO_LANE = {
@@ -125,6 +131,7 @@ AI_PROVIDER_TO_LANE = {
     "claude_web_export": "claude_web",
 }
 
+X_URL_TRAILING_CHARS = "`'\".,;:)]}?…"
 X_URL_RE = re.compile(r"https?://[^\s)\]>]+", re.IGNORECASE)
 X_LOOSE_URL_RE = re.compile(
     r"(?:https?://\s*)?(?:www\.)?[a-z0-9](?:[a-z0-9-]*\.)+"
@@ -134,6 +141,14 @@ X_LOOSE_URL_RE = re.compile(
 )
 X_GITHUB_RE = re.compile(
     r"(?:https?://)?(?:www\.)?github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)",
+    re.IGNORECASE,
+)
+X_GITHUB_DISPLAY_RE = re.compile(
+    r"github\.com\s*/\s*([A-Za-z0-9_.-]+)\s*/\s*([A-Za-z0-9_.-]+)",
+    re.IGNORECASE,
+)
+X_GITHUB_CARD_RE = re.compile(
+    r"GitHub\s*-\s*([A-Za-z0-9_.-]+)\s*/\s*([A-Za-z0-9_.-]+)",
     re.IGNORECASE,
 )
 X_VIDEO_TIME_RE = re.compile(r"\b\d{1,2}:\d{2}\s*/\s*\d{1,2}:\d{2}\b")
@@ -146,6 +161,9 @@ X_CONTENT_TYPE_IDS = {
     "image": "x_type_image",
     "video_presence": "x_type_video_presence",
 }
+X_MEDIA_ROOT = ROOT / "data" / "children" / "x" / "runtime" / "media"
+X_MEDIA_MAX_BYTES = 8 * 1024 * 1024
+X_VIDEO_MAX_BYTES = 8 * 1024 * 1024
 
 REQUIRED_CHILD_COLUMNS = (
     "palimpsest_id",
@@ -174,6 +192,7 @@ SOURCE_PATHS = {
     "notes": (),
     "media": (R.MEDIA_INDEX,),
     "communications": (R.MATRIX_EVENTS_INDEX,),
+    "finances": (R.FINANCE_PROVIDER_DB,),
 }
 
 
@@ -532,6 +551,18 @@ def child_unchanged(conn: Any, record: Mapping[str, Any]) -> bool:
     return bool(row and str(row["content_hash"] or "") == str(record.get("content_hash") or ""))
 
 
+def prune_stale_x_media_refs(conn: Any, records: list[dict[str, Any]]) -> int:
+    valid = {str(record.get("source_record_id") or "") for record in records if record.get("row_type") == "media_ref"}
+    stale = []
+    for row in conn.execute("SELECT source_record_id FROM x WHERE row_type = 'media_ref'"):
+        source_record_id = str(row["source_record_id"] or "")
+        if source_record_id not in valid:
+            stale.append(source_record_id)
+    for source_record_id in stale:
+        conn.execute("DELETE FROM x WHERE row_type = 'media_ref' AND source_record_id = ?", (source_record_id,))
+    return len(stale)
+
+
 def upsert_parent(conn: Any, record: dict[str, Any], palimpsest_id: str) -> None:
     parent_metadata_json = record.get("parent_metadata_json") or record["metadata_json"]
     parent_content_hash = record.get("parent_content_hash") or record["content_hash"]
@@ -636,6 +667,19 @@ def upsert_child(conn: Any, record: dict[str, Any], palimpsest_id: str, child_id
         "has_media",
         "transcription_status",
         "voice_note_status",
+        "statement_id",
+        "txn_key",
+        "account_id",
+        "source_kind",
+        "extraction_tool",
+        "finance_date",
+        "amount_signed_paise",
+        "balance_after_paise",
+        "currency",
+        "bank_ref",
+        "description_text",
+        "quality_state",
+        "canonical_priority",
         "original_path",
         "stored_path",
         "media_type",
@@ -677,6 +721,7 @@ def sync_table(table: str, *, dry_run: bool = False) -> dict[str, Any]:
         inserted = 0
         updated = 0
         skipped = 0
+        pruned = 0
         errors: list[str] = []
         if not dry_run:
             for record in records:
@@ -698,6 +743,8 @@ def sync_table(table: str, *, dry_run: bool = False) -> dict[str, Any]:
                     raise
                 except Exception as exc:  # noqa: BLE001
                     errors.append(f"{record.get('source_record_id', '')}: {exc}"[:500])
+            if table == "x" and not errors:
+                pruned = prune_stale_x_media_refs(conn, records)
             try:
                 conn.commit()
             except Exception:
@@ -718,6 +765,7 @@ def sync_table(table: str, *, dry_run: bool = False) -> dict[str, Any]:
         "inserted": inserted,
         "updated": updated,
         "skipped": skipped,
+        "pruned": pruned,
         "errors": errors[:20],
         "status": status_value,
         "proof": proof,
@@ -811,7 +859,6 @@ def adapter_aichats() -> list[dict[str, Any]]:
                 source_event_id=event_id,
                 metadata=metadata,
                 content_hash=short_hash({"event_id": event_id, "row": row}),
-                child_id=child_id_for("aichat_v2", event_id),
                 child_extra={
                     "kind": f"{provider}:{record_kind}" if provider and record_kind else row_type,
                     "sync_status": "assistant_usage_v2_synced",
@@ -910,23 +957,54 @@ def x_preview(text: str, limit: int = 180) -> str:
     return compact[:limit].rstrip() + ("..." if len(compact) > limit else "")
 
 
+def _x_repo_url(owner: str, repo: str) -> str:
+    owner = owner.strip().strip(X_URL_TRAILING_CHARS)
+    repo = "".join(repo.split()).strip().strip(X_URL_TRAILING_CHARS)
+    if repo.lower().endswith(".git") or ".gitcd" in repo.lower():
+        repo = repo[: repo.lower().find(".git")]
+    return f"https://github.com/{owner}/{repo}" if owner and repo and len(repo) > 1 else ""
+
+
+def x_clean_url(value: Any) -> str:
+    url = str(value or "").strip().rstrip(X_URL_TRAILING_CHARS)
+    if not url:
+        return ""
+    if not url.startswith(("http://", "https://")):
+        url = "https://" + url
+    url = url.replace("https:// ", "https://").replace("http:// ", "http://").rstrip(X_URL_TRAILING_CHARS)
+    parsed = urlparse(url)
+    if not parsed.netloc or any(char in parsed.netloc for char in " )]}`"):
+        return ""
+    if parsed.netloc.lower() == "github.com":
+        parts = [part for part in parsed.path.strip("/").split("/") if part]
+        return _x_repo_url(parts[0], parts[1]) if len(parts) >= 2 else ""
+    return url
+
+
 def x_extract_urls(text: str) -> list[str]:
-    compact = re.sub(r"https://\s+", "https://", str(text or ""), flags=re.IGNORECASE)
+    raw_text = str(text or "")
+    compact = re.sub(r"https://\s+", "https://", raw_text, flags=re.IGNORECASE)
     compact = re.sub(r"http://\s+", "http://", compact, flags=re.IGNORECASE)
-    urls = X_URL_RE.findall(compact.replace("\n", ""))
+    urls = X_URL_RE.findall(compact)
     loose = [
         match.group(0)
-        for match in X_LOOSE_URL_RE.finditer(str(text or "").replace("\n", " "))
+        for match in X_LOOSE_URL_RE.finditer(raw_text.replace("\n", " "))
         if "." in match.group(0)
     ]
+    github_urls = []
+    for match in X_GITHUB_DISPLAY_RE.finditer(raw_text):
+        url = _x_repo_url(match.group(1), match.group(2))
+        if url:
+            github_urls.append(url)
+    for match in X_GITHUB_CARD_RE.finditer(raw_text):
+        url = _x_repo_url(match.group(1), match.group(2))
+        if url:
+            github_urls.append(url)
     out: list[str] = []
-    for url in [*urls, *loose]:
-        cleaned = url.strip().strip(".,;:)]}…")
+    for url in [*github_urls, *urls, *loose]:
+        cleaned = x_clean_url(url)
         if not cleaned:
             continue
-        if not cleaned.startswith(("http://", "https://")):
-            cleaned = "https://" + cleaned
-        cleaned = cleaned.replace("https:// ", "https://").replace("http:// ", "http://")
         if cleaned not in out:
             out.append(cleaned)
     return out
@@ -942,14 +1020,200 @@ def x_domain(url: str) -> str:
 def x_github_repos(urls: list[str]) -> list[dict[str, str]]:
     repos: list[dict[str, str]] = []
     for url in urls:
+        url = x_clean_url(url)
         match = X_GITHUB_RE.search(url)
         if not match:
             continue
         owner, repo = match.group(1), match.group(2).rstrip(".")
+        if len(repo) <= 1:
+            continue
         item = {"owner": owner, "repo": repo, "repo_url": f"https://github.com/{owner}/{repo}"}
         if item not in repos:
             repos.append(item)
     return repos
+
+
+def x_raw_urls(raw: Mapping[str, Any]) -> list[str]:
+    out: list[str] = []
+    links = raw.get("links")
+    if isinstance(links, list):
+        for link in links:
+            if not isinstance(link, Mapping):
+                continue
+            url = str(link.get("url") or "").strip()
+            url = x_clean_url(url)
+            if not url:
+                continue
+            parsed = urlparse(url)
+            if parsed.netloc.lower() in {"x.com", "www.x.com", "twitter.com", "www.twitter.com"}:
+                continue
+            if url not in out:
+                out.append(url)
+    return out
+
+
+def x_raw_images(raw: Mapping[str, Any]) -> list[dict[str, str]]:
+    out: list[dict[str, str]] = []
+    images = raw.get("images")
+    if isinstance(images, list):
+        for image in images:
+            if not isinstance(image, Mapping):
+                continue
+            src = str(image.get("src") or image.get("url") or image.get("thumbnail_url") or "").strip()
+            if not src or src.startswith("data:") or "profile_images" in src:
+                continue
+            item = {"src": src, "alt": str(image.get("alt") or "")}
+            if item not in out:
+                out.append(item)
+    return out
+
+
+def x_raw_videos(raw: Mapping[str, Any]) -> list[dict[str, str]]:
+    out: list[dict[str, str]] = []
+    videos = raw.get("videos")
+    if isinstance(videos, list):
+        for video in videos:
+            if not isinstance(video, Mapping):
+                continue
+            item = {
+                "src": str(video.get("src") or video.get("url") or "").strip(),
+                "poster": str(video.get("poster") or video.get("thumbnail_url") or "").strip(),
+                "aria_label": str(video.get("aria_label") or ""),
+            }
+            if (item["src"] or item["poster"]) and item not in out:
+                out.append(item)
+    return out
+
+
+def x_download_image_refs(status_id: str, images: list[dict[str, str]]) -> list[dict[str, Any]]:
+    refs: list[dict[str, Any]] = []
+    X_MEDIA_ROOT.mkdir(parents=True, exist_ok=True)
+    for image in images[:4]:
+        url = image.get("src", "")
+        if not url.startswith(("http://", "https://")):
+            continue
+        digest = short_hash(url)
+        suffix = Path(urlparse(url).path).suffix.lower()
+        if suffix not in {".jpg", ".jpeg", ".png", ".webp"}:
+            suffix = ".jpg"
+        target = X_MEDIA_ROOT / f"{status_id}-{digest}{suffix}"
+        try:
+            if not target.exists():
+                req = Request(url, headers={"User-Agent": "Mozilla/5.0"})
+                with urlopen(req, timeout=10) as response:
+                    content = response.read(X_MEDIA_MAX_BYTES + 1)
+                if len(content) > X_MEDIA_MAX_BYTES:
+                    continue
+                target.write_bytes(content)
+            refs.append(
+                {
+                    "kind": "image",
+                    "path": str(target),
+                    "source_url": url,
+                    "exists": target.exists(),
+                    "size_bytes": target.stat().st_size if target.exists() else 0,
+                    "alt": image.get("alt", ""),
+                    "storage": "downloaded_image",
+                }
+            )
+        except Exception:
+            refs.append({"kind": "image", "source_url": url, "exists": False, "storage": "download_failed"})
+    return refs
+
+
+def x_video_refs(videos: list[dict[str, str]]) -> list[dict[str, Any]]:
+    refs = []
+    for video in videos[:4]:
+        refs.append(
+            {
+                "kind": "video",
+                "source_url": video.get("src", ""),
+                "poster_url": video.get("poster", ""),
+                "exists": False,
+                "storage": "external_or_blob_pending_size_cap",
+                "aria_label": video.get("aria_label", ""),
+            }
+        )
+    return refs
+
+
+def x_download_video_refs(status_id: str, videos: list[dict[str, str]]) -> list[dict[str, Any]]:
+    refs: list[dict[str, Any]] = []
+    X_MEDIA_ROOT.mkdir(parents=True, exist_ok=True)
+    for video in videos[:2]:
+        url = video.get("src", "")
+        if not url.startswith(("http://", "https://")):
+            continue
+        digest = short_hash(url)
+        suffix = Path(urlparse(url).path).suffix.lower()
+        if suffix not in {".mp4", ".mov", ".m4v", ".webm"}:
+            suffix = ".mp4"
+        target = X_MEDIA_ROOT / f"{status_id}-{digest}{suffix}"
+        try:
+            if not target.exists():
+                try:
+                    head = Request(url, headers={"User-Agent": "Mozilla/5.0"}, method="HEAD")
+                    with urlopen(head, timeout=10) as response:
+                        length = int(response.headers.get("Content-Length") or 0)
+                    if length > X_VIDEO_MAX_BYTES:
+                        refs.append(
+                            {
+                                "kind": "video",
+                                "source_url": url,
+                                "poster_url": video.get("poster", ""),
+                                "exists": False,
+                                "size_bytes": length,
+                                "size_cap_bytes": X_VIDEO_MAX_BYTES,
+                                "storage": "external_over_size_cap",
+                                "aria_label": video.get("aria_label", ""),
+                            }
+                        )
+                        continue
+                except Exception:
+                    pass
+                req = Request(url, headers={"User-Agent": "Mozilla/5.0"})
+                with urlopen(req, timeout=20) as response:
+                    content = response.read(X_VIDEO_MAX_BYTES + 1)
+                if len(content) > X_VIDEO_MAX_BYTES:
+                    refs.append(
+                        {
+                            "kind": "video",
+                            "source_url": url,
+                            "poster_url": video.get("poster", ""),
+                            "exists": False,
+                            "size_cap_bytes": X_VIDEO_MAX_BYTES,
+                            "storage": "external_over_size_cap",
+                            "aria_label": video.get("aria_label", ""),
+                        }
+                    )
+                    continue
+                target.write_bytes(content)
+            refs.append(
+                {
+                    "kind": "video",
+                    "path": str(target),
+                    "source_url": url,
+                    "poster_url": video.get("poster", ""),
+                    "exists": target.exists(),
+                    "size_bytes": target.stat().st_size if target.exists() else 0,
+                    "size_cap_bytes": X_VIDEO_MAX_BYTES,
+                    "storage": "downloaded_video",
+                    "aria_label": video.get("aria_label", ""),
+                }
+            )
+        except Exception:
+            refs.append(
+                {
+                    "kind": "video",
+                    "source_url": url,
+                    "poster_url": video.get("poster", ""),
+                    "exists": False,
+                    "size_cap_bytes": X_VIDEO_MAX_BYTES,
+                    "storage": "download_failed",
+                    "aria_label": video.get("aria_label", ""),
+                }
+            )
+    return refs
 
 
 def x_image_signal(text: str, raw: Mapping[str, Any], screenshot_count: int) -> dict[str, Any]:
@@ -1050,11 +1314,32 @@ def adapter_x() -> list[dict[str, Any]]:
         comments = comments_by_post.get(post_id, [])
         screenshots = screenshots_by_post.get(post_id, [])
         thread_text = "\n".join(str(item.get("text") or "") for item in comments if str(item.get("text") or "").strip())
-        urls = x_extract_urls("\n".join(part for part in (post_text, thread_text) if part))
+        self_comments = [
+            item for item in comments
+            if str(item.get("author_handle") or "") == str(row.get("author_handle") or "") and bool(row.get("author_handle"))
+        ]
+        self_thread_text = "\n".join(str(item.get("text") or "") for item in self_comments if str(item.get("text") or "").strip())
+        self_comment_raw = []
+        for item in self_comments:
+            parsed = x_json(item.get("raw_json"), {})
+            if isinstance(parsed, dict):
+                self_comment_raw.append(parsed)
+        urls: list[str] = []
+        for url in [
+            *x_raw_urls(raw),
+            *x_extract_urls(post_text),
+            *[url for item in self_comment_raw for url in x_raw_urls(item)],
+            *x_extract_urls(self_thread_text),
+        ]:
+            if url not in urls:
+                urls.append(url)
+        raw_images = [*x_raw_images(raw), *[image for item in self_comment_raw for image in x_raw_images(item)]]
+        raw_videos = [*x_raw_videos(raw), *[video for item in self_comment_raw for video in x_raw_videos(item)]]
         domains = sorted({domain for url in urls if (domain := x_domain(url))})
         github_repos = x_github_repos(urls)
-        image_signal = x_image_signal(post_text, raw, len(screenshots))
-        video_signal = x_video_signal(post_text, raw)
+        signal_raw = {**raw, "images": raw_images, "videos": raw_videos}
+        image_signal = x_image_signal(post_text, signal_raw, len(screenshots))
+        video_signal = x_video_signal(post_text, signal_raw)
         content_types = []
         if int(row.get("self_reply_count") or 0):
             content_types.append("self_thread")
@@ -1068,7 +1353,18 @@ def adapter_x() -> list[dict[str, Any]]:
             content_types.append("video_presence")
         if not content_types:
             content_types.append("plain_text")
-        media_refs = [x_screenshot_ref(item) for item in screenshots]
+        image_refs = x_download_image_refs(status_id, raw_images)
+        video_poster_refs = x_download_image_refs(
+            status_id,
+            [{"src": video.get("poster", ""), "alt": "video poster"} for video in raw_videos if video.get("poster")],
+        )
+        for ref in video_poster_refs:
+            ref["kind"] = "video_poster"
+            ref["storage"] = "downloaded_video_poster" if ref.get("path") else ref.get("storage", "")
+        video_file_refs = x_download_video_refs(status_id, raw_videos)
+        video_file_sources = {ref.get("source_url") for ref in video_file_refs if ref.get("source_url")}
+        external_video_refs = [ref for ref in x_video_refs(raw_videos) if ref.get("source_url") not in video_file_sources]
+        media_refs = [*image_refs, *video_poster_refs, *video_file_refs, *external_video_refs, *[x_screenshot_ref(item) for item in screenshots]]
         metadata = {
             "status_id": status_id,
             "post_url": row["post_url"],
@@ -1085,8 +1381,19 @@ def adapter_x() -> list[dict[str, Any]]:
             "content_type_ids": [X_CONTENT_TYPE_IDS[item] for item in content_types if item in X_CONTENT_TYPE_IDS],
             "domains": domains[:20],
             "link_count": len(urls),
+            "links": [
+                {
+                    "url": url,
+                    "domain": x_domain(url),
+                    "content_type": "github_repo" if X_GITHUB_RE.search(url) else "link",
+                }
+                for url in urls[:40]
+            ],
             "github_repos": github_repos[:10],
             "screenshot_count": len(screenshots),
+            "downloaded_image_count": len([ref for ref in media_refs if ref.get("storage") == "downloaded_image"]),
+            "downloaded_video_count": len([ref for ref in media_refs if ref.get("storage") == "downloaded_video"]),
+            "video_ref_count": len(raw_videos),
             "media_refs": media_refs,
             "image_signal": image_signal,
             "video_signal": video_signal,
@@ -1321,6 +1628,8 @@ def adapter_x() -> list[dict[str, Any]]:
             "link_count": len(urls),
             "github_repo_count": len(github_repos),
             "screenshot_count": len(screenshots),
+            "downloaded_image_count": len([ref for ref in media_refs if ref.get("storage") == "downloaded_image"]),
+            "video_ref_count": len(raw_videos),
             "has_image_signal": 1 if image_signal["present"] else 0,
             "has_video_signal": 1 if video_signal["present"] else 0,
         }
@@ -1649,6 +1958,175 @@ def adapter_communications() -> list[dict[str, Any]]:
     return out
 
 
+def money_to_paise(value: Any) -> int:
+    if value in (None, ""):
+        return 0
+    try:
+        return int(round(float(value) * 100))
+    except (TypeError, ValueError):
+        return 0
+
+
+def json_dict(value: Any) -> dict[str, Any]:
+    if isinstance(value, dict):
+        return value
+    if not value:
+        return {}
+    try:
+        payload = json.loads(str(value))
+    except json.JSONDecodeError:
+        return {}
+    return payload if isinstance(payload, dict) else {}
+
+
+def finance_event_at(finance_date: str, raw: Mapping[str, Any]) -> str:
+    time_text = str(raw.get("time_text") or "").strip()
+    if not time_text:
+        return finance_date
+    date_text = str(raw.get("date_text") or finance_date[:10] or "").strip()
+    candidates = [
+        ("%b %d, %Y %I:%M %p", f"{date_text} {time_text}"),
+        ("%Y-%m-%d %I:%M %p", f"{finance_date[:10]} {time_text}"),
+        ("%d-%m-%Y %I:%M %p", f"{date_text} {time_text}"),
+    ]
+    for fmt, value in candidates:
+        try:
+            parsed = datetime.strptime(value, fmt)
+        except ValueError:
+            continue
+        return parsed.replace(tzinfo=R.LOCAL_TZ).isoformat()
+    return finance_date
+
+
+def finance_source_lane(source_kind: str, extraction_tool: str) -> str:
+    source = source_kind.lower()
+    tool = extraction_tool.lower()
+    if tool == "liteparse_v2":
+        return "phonepe_liteparse" if "phonepe" in source else "unionbank_liteparse"
+    if "unionbank" in source:
+        return "unionbank_backfill"
+    return f"{source or 'finance'}_backfill"
+
+
+def adapter_finances() -> list[dict[str, Any]]:
+    if not R.FINANCE_PROVIDER_DB.exists():
+        raise SyncBlocked("finance provider DB missing")
+    sql = """
+        SELECT
+            t.txn_id,
+            t.user_id,
+            t.account_id,
+            t.statement_id,
+            t.txn_date,
+            t.value_date,
+            t.description,
+            t.debit,
+            t.credit,
+            t.balance,
+            t.currency,
+            t.ref,
+            t.source_page,
+            t.source_row_idx,
+            t.raw,
+            t.txn_key,
+            t.signed_amount,
+            COALESCE(t.source_kind, s.source_kind, '') AS source_kind,
+            COALESCE(t.extraction_tool, s.extraction_tool, '') AS extraction_tool,
+            s.filename AS statement_filename,
+            s.storage_relpath,
+            s.created_at AS statement_created_at
+        FROM transactions t
+        LEFT JOIN statements s ON s.statement_id = t.statement_id
+        ORDER BY COALESCE(t.txn_date, t.value_date, s.created_at, ''), t.statement_id, t.source_row_idx, t.txn_id
+    """
+    with sqlite3.connect(f"file:{R.FINANCE_PROVIDER_DB.resolve()}?mode=ro", uri=True) as finance_conn:
+        finance_conn.row_factory = sqlite3.Row
+        rows = finance_conn.execute(sql).fetchall()
+    out = []
+    for row in rows:
+        txn_id = str(row["txn_id"] or "")
+        statement_id = str(row["statement_id"] or "")
+        if not txn_id or not statement_id:
+            continue
+        source_kind = str(row["source_kind"] or "")
+        extraction_tool = str(row["extraction_tool"] or "stored_backfill")
+        lane = finance_source_lane(source_kind, extraction_tool)
+        amount = row["signed_amount"]
+        if amount in (None, ""):
+            amount = float(row["credit"] or 0) - float(row["debit"] or 0)
+        amount_paise = money_to_paise(amount)
+        balance_paise = money_to_paise(row["balance"])
+        finance_date = str(row["txn_date"] or row["value_date"] or row["statement_created_at"] or "")
+        raw = json_dict(row["raw"])
+        event_at = finance_event_at(finance_date, raw)
+        description = str(row["description"] or "").strip()
+        ref = str(row["ref"] or "").strip()
+        source_record_id = f"finance:transaction:{statement_id}:{txn_id}"
+        metadata = {
+            "provider_db": str(R.FINANCE_PROVIDER_DB),
+            "statement_filename": str(row["statement_filename"] or ""),
+            "storage_relpath": str(row["storage_relpath"] or ""),
+            "source_page": int(row["source_page"] or 0),
+            "source_row_idx": int(row["source_row_idx"] or 0),
+            "value_date": str(row["value_date"] or ""),
+            "date_text": str(raw.get("date_text") or ""),
+            "time_text": str(raw.get("time_text") or ""),
+            "transaction_id": str(raw.get("transaction_id") or ""),
+            "utr": str(raw.get("utr") or ""),
+            "direction": str(raw.get("direction") or ""),
+            "debit": row["debit"],
+            "credit": row["credit"],
+            "backfill_only": extraction_tool != "liteparse_v2",
+        }
+        summary_parts = [
+            finance_date[:10],
+            f"{amount_paise / 100:.2f} {str(row['currency'] or 'INR')}",
+            description[:160],
+        ]
+        if ref:
+            summary_parts.append(f"ref {ref[:80]}")
+        out.append(
+            base_record(
+                "finances",
+                source_record_id=source_record_id,
+                parent_source_record_id=source_record_id,
+                parent_title=f"Finance transaction {finance_date[:10] or txn_id[-8:]}",
+                parent_summary=" · ".join(part for part in summary_parts if part),
+                title=description[:120] or f"Finance transaction {txn_id[-8:]}",
+                summary=" · ".join(part for part in summary_parts if part),
+                source_system="finance_liteparse" if extraction_tool == "liteparse_v2" else "finance_backfill",
+                source_table="unionbank_service.transactions",
+                source_path=str(R.FINANCE_PROVIDER_DB),
+                event_at=event_at,
+                captured_at=str(row["statement_created_at"] or ""),
+                row_type="transaction",
+                source_lane_id=lane,
+                source_provider=extraction_tool,
+                source_event_id=source_record_id,
+                metadata=metadata,
+                content_hash=short_hash({"txn_id": txn_id, "statement_id": statement_id, "event_at": event_at, "amount": amount_paise, "balance": balance_paise, "description": description, "ref": ref, "source_kind": source_kind, "extraction_tool": extraction_tool}),
+                child_id=child_id_for("finances", source_record_id),
+                child_extra={
+                    "kind": "transaction",
+                    "statement_id": statement_id,
+                    "txn_key": str(row["txn_key"] or ""),
+                    "account_id": str(row["account_id"] or ""),
+                    "source_kind": source_kind,
+                    "extraction_tool": extraction_tool,
+                    "finance_date": finance_date[:10],
+                    "amount_signed_paise": amount_paise,
+                    "balance_after_paise": balance_paise,
+                    "currency": str(row["currency"] or "INR"),
+                    "bank_ref": ref,
+                    "description_text": description,
+                    "quality_state": "parsed",
+                    "canonical_priority": 1 if extraction_tool == "liteparse_v2" else 0,
+                },
+            )
+        )
+    return out
+
+
 ADAPTERS: dict[str, Callable[[], list[dict[str, Any]]]] = {
     "aichats": adapter_aichats,
     "x": adapter_x,
@@ -1662,12 +2140,20 @@ ADAPTERS: dict[str, Callable[[], list[dict[str, Any]]]] = {
     "notes": adapter_notes,
     "media": adapter_media,
     "communications": adapter_communications,
+    "finances": adapter_finances,
 }
 
 
 def aichat_pull_sync(web_export_dir: str, index_root: str) -> dict[str, Any]:
     started = time.perf_counter()
     python = ROOT / "runtime" / "venv" / "bin" / "python"
+    child_cmd = [
+        str(python if python.exists() else sys.executable),
+        str(ROOT / "backend" / "children" / "aichats" / "sync.py"),
+        "--web-export-dir",
+        web_export_dir,
+        "--json",
+    ]
     cmd = [
         str(python if python.exists() else sys.executable),
         str(R.ASSISTANT_USAGE_BUILD),
@@ -1680,7 +2166,32 @@ def aichat_pull_sync(web_export_dir: str, index_root: str) -> dict[str, Any]:
         "--verify",
         "--json",
     ]
-    action_progress("index append", 15, lane="aichats", tool="aichats_pull")
+    action_progress("sync child aichats", 15, lane="aichats", tool="aichats_pull")
+    child_started = time.perf_counter()
+    child_proc = subprocess.run(child_cmd, cwd=str(ROOT), capture_output=True, text=True)
+    child_seconds = round(time.perf_counter() - child_started, 3)
+    try:
+        child_payload = json.loads(child_proc.stdout or "{}")
+    except json.JSONDecodeError:
+        child_payload = {"stdout_tail": child_proc.stdout[-2000:]}
+    result = {
+        "status": "ok" if child_proc.returncode == 0 else "child_sync_failed",
+        "child_command": child_cmd,
+        "child_returncode": child_proc.returncode,
+        "child_sync": child_payload,
+        "latency": {
+            "child_sync_seconds": child_seconds,
+            "index_append_seconds": 0,
+            "total_seconds": 0,
+        },
+        "child_stderr_tail": child_proc.stderr[-2000:],
+    }
+    if child_proc.returncode != 0:
+        result["latency"]["total_seconds"] = round(time.perf_counter() - started, 3)
+        action_progress("child sync failed", 35, lane="aichats", tool="aichats_pull", **result["latency"])
+        return result
+
+    action_progress("index append", 65, lane="aichats", tool="aichats_pull", child_sync_seconds=child_seconds)
     index_started = time.perf_counter()
     proc = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True)
     index_seconds = round(time.perf_counter() - index_started, 3)
@@ -1700,36 +2211,14 @@ def aichat_pull_sync(web_export_dir: str, index_root: str) -> dict[str, Any]:
             "raw_payload_field_count": int(quality.get("raw_payload_field_count") or 0),
             "input_hash": str(quality.get("input_hash") or ""),
         }
-    action_progress("index complete", 55, lane="aichats", tool="aichats_pull", index_seconds=index_seconds)
-    result = {
+    result.update({
         "status": "ok" if proc.returncode == 0 else "index_failed",
         "index_command": cmd,
         "index_returncode": proc.returncode,
         "index": index_payload,
-        "latency": {
-            "index_append_seconds": index_seconds,
-            "sync_seconds": 0,
-            "total_seconds": 0,
-        },
         "stderr_tail": proc.stderr[-2000:],
-    }
-    if proc.returncode == 0:
-        action_progress("sync aichats", 72, lane="aichats", tool="aichats_pull", index_seconds=index_seconds)
-        sync_started = time.perf_counter()
-        result["sync"] = sync_table("aichats", dry_run=False)
-        sync_seconds = round(time.perf_counter() - sync_started, 3)
-        result["latency"]["sync_seconds"] = sync_seconds
-        action_progress(
-            "sync complete",
-            96,
-            lane="aichats",
-            tool="aichats_pull",
-            index_seconds=index_seconds,
-            sync_seconds=sync_seconds,
-            inserted=int(result["sync"].get("inserted") or 0),
-            updated=int(result["sync"].get("updated") or 0),
-            skipped=int(result["sync"].get("skipped") or 0),
-        )
+    })
+    result["latency"]["index_append_seconds"] = index_seconds
     result["latency"]["total_seconds"] = round(time.perf_counter() - started, 3)
     action_progress("complete" if proc.returncode == 0 else "index failed", 100 if proc.returncode == 0 else 35, lane="aichats", tool="aichats_pull", **result["latency"])
     return result
