@@ -40,3 +40,9 @@ agent-ops/football extraction/
 .restore-run-*/
 agent-ops/plugins/
 worktrees/
+# Local tooling + caches (never tracked)
+.claude/
+agent-ops/.npm-cache/
+# Unreviewed scratch projects (kept on disk; un-ignore when ready to track)
+agent-ops/princess-video/
+agent-ops/resume/
