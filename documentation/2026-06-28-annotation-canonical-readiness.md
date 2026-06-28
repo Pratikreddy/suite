@@ -18,6 +18,22 @@ This is the current annotation truth. Older Annotation notes, mock rows, dead-im
 | Current run review | `/annotation/review?type=x&run_id=ann-x-mqwyvll0-6d593a&limit=200` |
 | Current live monitor | `/annotation/live?run_id=ann-x-mqwyvll0-6d593a` |
 
+## In-App Review UX
+
+The Palimpsest UI Annotation page reads `/api/annotation/rows`, which is a
+father-row review payload labeled `source: palimpsest father`.
+
+The in-app viewer keeps the table as the primary review mode and adds:
+
+- snippets/clamping for long strings, arrays, and objects
+- per-cell Read more/Collapse controls
+- a persisted column chooser for media, entity, cost, latency, tokens/model,
+  gist, type, evidence summary, visual/OCR fields, confidence, and lane-specific
+  output columns
+- optional card mode for compact scanning
+- a 2,000-row bounded request for review, so completed runs with 526+ rows are
+  not hidden behind the old 20/50-row panel default
+
 ## Backend-Rendered Review Pages
 
 | Page | Purpose |

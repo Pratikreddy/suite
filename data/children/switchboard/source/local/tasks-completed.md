@@ -783,3 +783,39 @@ This clean branch records only Suite v1 backend brics. Historical full-suite arc
 - Follow-up Tasks:
   - annotation-relationships-column-design | annotation-ui | pending | Define when a lane earns Relationships later cards and what proof relationship extraction must show.
   - data-lane-contract-linter | data-contract | pending | Add a lightweight linter for missing mother/father/type/source ids before a new lane can be called ready.
+
+## 2026-06-28T20:28:00+05:30 | Suite UX data-contract QoL pass
+- Tags: suite-v1, palimpsest, annotation, ux, newspaper, data-contract, media-proof
+- Summary: Completed the product-read UX pass: normal product surfaces now label Palimpsest father rows as the preferred source, child table reads are marked internal/admin exceptions, annotation review is scannable with snippets/read-more/column controls/table-card modes, and the newspaper renders fixed rotating Daily Prophet sections.
+- Changed Paths: frontend/suite.html, backend/api/read_api.py, documentation/2026-06-21-suite-current-data-system.md, documentation/2026-06-28-annotation-canonical-readiness.md, agent-ops/research.md, agent-ops/canonical-edits/suite-edit-log.jsonl, data/children/switchboard/source/local/tasks-completed.md
+- Agent: Codex manager + Boole worker
+- Tool: Playwright screenshot proof, canonical Agent Ops writer, media ingest action, explicit media sync
+- Read Back: Product UI should prefer Palimpsest father rows. Child rows are ingest/source-detail/admin exceptions. Annotation review should show all completed rows in a bounded scrollable viewer with snippets, read-more, selectable columns, media, cost, tokens/model, and card/table views.
+- Scope Check: No paid annotation run started in this pass. No data deleted. Suite was reloaded only after syntax checks passed.
+- Proof Media:
+  - before annotation board: media item:bd782a7657cb5f20a3f4c8435abce652
+  - before annotation review: media item:6dc98913b6fb5ccd90995661784f6142
+  - before Suite overview: media item:fc7ea718dc0359769e71fa226ebdc503
+  - before newspaper: media item:8e03e854f98259c69fe327ce99f97ea7
+  - before tools nav: media item:ee6513a8346e558ea72a7855704f80df
+  - after annotation board: media item:692b6b16021b54fa8f83accc2a6c11f9
+  - after annotation review table: media item:c437049730b4599a9a68b1f6f4b94a37
+  - after annotation review cards: media item:7762df1750755a24a8c2731430a95485
+  - after Suite overview: media item:fdbd623563ee5b799d651757c5253ae2
+  - after newspaper: media item:f14f489a17d3578fb5e3cf8c2adc1c4b
+  - after tools nav: media item:7d7522aeabfd518895667a11c68fb68e
+- Verification:
+  - `py_compile backend/api/read_api.py` passed.
+  - Extracted `frontend/suite.html` script passed `node --check`.
+  - `git diff --check` passed.
+  - Live `/api/read-contract`, `/api/annotation/rows?type=x&limit=1`, `/api/status`, and `/api/search/newspaper?limit=8` returned the new contract/source labels.
+  - Browser proof runs had `console_messages=[]`.
+- Brick Entries:
+  - suite-v1-product-read-contract-labels | data-contract | programmatic | done | suite-ux-data-contract-20260628 | Product surfaces label Palimpsest father reads and mark child-table reads as internal/admin/source-detail exceptions | wall_id=suite-v1-data-system | parent_wall_id=suite-v1 | evidence_path=backend/api/read_api.py | closeout_state=green | wall_membership=palimpsest,data-contract,ui
+  - suite-v1-annotation-review-qol | annotation-ui | programmatic | done | suite-ux-data-contract-20260628 | Annotation review supports snippets, Read more, persisted columns, media, telemetry, table mode, and card mode for all bounded completed rows | wall_id=suite-v1-annotation | parent_wall_id=suite-v1 | evidence_path=frontend/suite.html | closeout_state=green | wall_membership=annotation,ux,review
+  - suite-v1-daily-prophet-fixed-sections | newspaper-ui | programmatic | done | suite-ux-data-contract-20260628 | Newspaper renders fixed rotating Daily Prophet sections from the Palimpsest newspaper/search source | wall_id=suite-v1-newspaper | parent_wall_id=suite-v1 | evidence_path=frontend/suite.html | closeout_state=green | wall_membership=newspaper,ui,palimpsest
+  - suite-v1-proof-screenshots-to-media | media | programmatic | done | suite-ux-data-contract-20260628 | Before/after proof screenshots were ingested into media and linked with descriptions | wall_id=suite-v1-agent-ops | parent_wall_id=suite-v1 | evidence_path=data/children/media/runtime/media-index.jsonl | closeout_state=green | wall_membership=media,proof,agent-ops
+- Follow-up Tasks:
+  - suite-v1-pull-delta-ledger | observability | pending | Persist exact per-pull/per-sync row deltas so Suite Overview can show "added by this pull" instead of only latest/last-24h.
+  - suite-v1-product-read-contract-linter | data-contract | pending | Fail or warn when a normal product UI route reads child tables without an explicit exception label.
+  - suite-v1-child-detail-loading-polish | ux | pending | Replace remaining child/tool loading placeholders with bounded skeletons and stale-data fallback where possible.

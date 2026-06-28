@@ -65,6 +65,18 @@ DOWNLOADS_MEDIA_ROOTS = (
     Path("/Users/p/Downloads/Charts"),
     Path("/Users/p/Downloads/Maps"),
 )
+PRODUCT_SOURCE_LABEL = "source: palimpsest father"
+CHILD_SOURCE_LABEL = "source: child table/internal"
+PRODUCT_READ_CONTRACT = {
+    "product_surface": PRODUCT_SOURCE_LABEL,
+    "child_surface": CHILD_SOURCE_LABEL,
+    "mother_table": "suite_data_registry",
+    "father_table": "palimpsest",
+    "rule": "Normal product UI and annotation consume Palimpsest father rows; child tables are ingest/source-detail/admin exceptions.",
+    "identity_rule": "suite_data_registry controls row types, source lanes, consumption lanes, IDs, privacy, and cardinality; child and father rows use registry-derived identity.",
+    "canonicalization_rule": "Many child facts can collapse into one canonical Palimpsest father row for product and annotation consumption.",
+}
+TIMESTAMP_COLUMNS = ("updated_at", "captured_at", "happened_at", "event_at", "created_at", "imported_at")
 
 from backend.mother.registry import registry_payload as suite_registry_payload
 from backend.mother.registry import tools_payload as suite_tools_payload
@@ -7192,9 +7204,12 @@ def newspaper_payload(params: dict[str, list[str]]) -> dict[str, Any]:
         return {
             **_node_meta(conn, row),
             "schema_version": "suite-private-newspaper-v1",
-            "edition_title": "Palimpsest Daily",
+            "edition_title": "Palimpsest Daily Prophet",
             "edition_date": _newspaper_edition_date(sections),
             "privacy": "private_metadata_only",
+            "source_label": PRODUCT_SOURCE_LABEL,
+            "surface_kind": "product father projection",
+            "read_contract": PRODUCT_READ_CONTRACT,
             "sections": sections,
             "freshness": aggregate_freshness(conn),
         }
@@ -8676,6 +8691,8 @@ def status_payload() -> dict[str, Any]:
         "code_lines": code,
         "data_lines": data_lines,
         "data_model": data_model_payload(),
+        "read_contract": PRODUCT_READ_CONTRACT,
+        "read_contract_audit": child_read_contract_audit(),
         "lane_totals": totals,
         "lane_summary": lane_status.get("lane_summary", {}),
         "lanes": lane_rows,
@@ -8691,6 +8708,51 @@ def status_source_modes() -> dict[str, str]:
         "lanes": "tool/control rows loaded from suite-data-gate.json; these gate, rate, maintain, import, and display the data, but are not product data tables",
         "code_lines": "tool/code inventory computed into a connection-local runtime projection; it is maintenance metadata, not product data",
         "data_lines": f"live aggregate over approved product tables in {storage_path}; palimpsest is the parent table and every child table joins to it by palimpsest_id",
+    }
+
+
+def child_read_contract_audit() -> dict[str, Any]:
+    child_tables = list(CHILD_TABLE_NAMES)
+    return {
+        "schema_version": "suite-read-contract-audit-v1",
+        **PRODUCT_READ_CONTRACT,
+        "direct_child_table_reads": [
+            {
+                "surface": "/api/data/table",
+                "tables": child_tables,
+                "classification": "admin/source-detail exception",
+                "label": CHILD_SOURCE_LABEL,
+                "justification": "Generic data browser for inspecting live table shape, source detail, and ingestion/debug rows.",
+            },
+            {
+                "surface": "/api/palimpsest/tool/<tool>",
+                "tables": child_tables,
+                "classification": "tool/source-detail exception",
+                "label": CHILD_SOURCE_LABEL,
+                "justification": "Tool pages expose lane-specific detail and operator controls; normal product projections should prefer palimpsest father rows.",
+            },
+            {
+                "surface": "/api/palimpsest/aichat/*",
+                "tables": ["aichats"],
+                "classification": "child detail exception",
+                "label": CHILD_SOURCE_LABEL,
+                "justification": "Thread readers need message/tool/token detail that is intentionally stored in the aichats child mirror.",
+            },
+            {
+                "surface": "/api/palimpsest/meeting/*",
+                "tables": ["meetings"],
+                "classification": "child detail exception",
+                "label": CHILD_SOURCE_LABEL,
+                "justification": "Meeting artifact views need transcript/media validation detail behind the father timeline row.",
+            },
+        ],
+        "product_father_reads": [
+            "/api/palimpsest/activities",
+            "/api/search/newspaper",
+            "/api/annotation/rows",
+            "/api/annotation/packet-preview",
+        ],
+        "known_gap": "This audit labels current direct child reads; it does not convert every detail query to a father-first join in this pass.",
     }
 
 
@@ -8729,6 +8791,34 @@ def data_model_payload() -> dict[str, Any]:
             except suite_db.db_errors():
                 return []
 
+        def table_freshness(table_name: str, columns: list[str]) -> dict[str, Any]:
+            stamp_col = next((col for col in TIMESTAMP_COLUMNS if col in columns), "")
+            if not stamp_col:
+                return {
+                    "latest_at": "",
+                    "last_24h_rows": None,
+                    "delta_basis": "unavailable: no known timestamp column",
+                }
+            cutoff = (datetime.now(UTC) - timedelta(hours=24)).isoformat()
+            try:
+                row = conn.execute(
+                    f"SELECT MAX({_quote_identifier(stamp_col)}) AS latest_at, "
+                    f"SUM(CASE WHEN {_quote_identifier(stamp_col)} >= ? THEN 1 ELSE 0 END) AS last_24h_rows "
+                    f"FROM {_quote_identifier(table_name)}",
+                    (cutoff,),
+                ).fetchone()
+                return {
+                    "latest_at": str(row["latest_at"] or "") if hasattr(row, "keys") else str(row[0] or ""),
+                    "last_24h_rows": int((row["last_24h_rows"] if hasattr(row, "keys") else row[1]) or 0),
+                    "delta_basis": f"{stamp_col} >= now-24h",
+                }
+            except suite_db.db_errors():
+                return {
+                    "latest_at": "",
+                    "last_24h_rows": None,
+                    "delta_basis": f"unavailable: {stamp_col} query failed",
+                }
+
         tables = []
         for table_name in approved_tables:
             try:
@@ -8758,6 +8848,9 @@ def data_model_payload() -> dict[str, Any]:
                 {
                     "name": table_name,
                     "role": "parent timeline table" if table_name == "palimpsest" else "child data table",
+                    "source_label": PRODUCT_SOURCE_LABEL if table_name == "palimpsest" else CHILD_SOURCE_LABEL,
+                    "surface_kind": "product father projection" if table_name == "palimpsest" else "internal/admin child detail",
+                    "child_read_exception": "" if table_name == "palimpsest" else "Child rows are internal ingest/source detail; product UI should prefer the palimpsest father row.",
                     "row_count": row_count,
                     "size_bytes": size_by_table.get(table_name, 0),
                     "joins_to": "" if table_name == "palimpsest" else "palimpsest.palimpsest_id",
@@ -8766,6 +8859,7 @@ def data_model_payload() -> dict[str, Any]:
                     "column_count": len(columns),
                     "columns": columns,
                     "relations": relations,
+                    "freshness": table_freshness(table_name, columns),
                 }
             )
     return {
@@ -8773,9 +8867,11 @@ def data_model_payload() -> dict[str, Any]:
         "approved_tables": approved_tables,
         "parent_table": "palimpsest",
         "join_rule": "Every non-parent table has palimpsest_id as a foreign key to palimpsest.palimpsest_id.",
+        "read_contract": PRODUCT_READ_CONTRACT,
+        "read_contract_audit": child_read_contract_audit(),
         "type_source_contract": {
             "status": "active guardrail",
-            "spine_rule": "one palimpsest row per item; child rows are one-to-one details, not a second timeline",
+            "spine_rule": "product UI reads/proclaims palimpsest father rows; child rows are internal/source-detail/admin unless explicitly labeled",
             "type_field": "kind",
             "source_identity_fields": ["source_system", "source_record_id", "source_path"],
             "metadata_lanes": ["metadata_json", "annotation_json", "label", "tags_json"],
@@ -11295,6 +11391,9 @@ def data_tables_payload(params: dict[str, list[str]]) -> tuple[int, dict[str, An
             "db": alias,
             "db_label": "Suite DB (Postgres)" if pg else config["label"],
             "path": f"postgres://{suite_db.config()['postgres']['dbname']}" if pg else _relative(path),
+            "source_label": CHILD_SOURCE_LABEL if alias == "suite" else "source: external/source database",
+            "surface_kind": "admin/source-detail table browser",
+            "read_contract": PRODUCT_READ_CONTRACT,
             "tables": tables,
             "relationship_hints": _data_relationship_hints(conn, [table["name"] for table in tables if not table["system"]]),
         }
@@ -11350,6 +11449,10 @@ def data_table_payload(params: dict[str, list[str]]) -> tuple[int, dict[str, Any
             "db_label": "Suite DB (Postgres)" if pg else config["label"],
             "path": f"postgres://{suite_db.config()['postgres']['dbname']}" if pg else _relative(path),
             "table": table,
+            "source_label": PRODUCT_SOURCE_LABEL if alias == "suite" and table == "palimpsest" else CHILD_SOURCE_LABEL,
+            "surface_kind": "product father table" if alias == "suite" and table == "palimpsest" else "admin/source-detail table",
+            "child_read_exception": "" if alias == "suite" and table == "palimpsest" else "Direct table read is an internal/admin exception; product projections should prefer palimpsest father rows.",
+            "read_contract": PRODUCT_READ_CONTRACT,
             "columns": columns,
             "row_count": row_count,
             "filtered_count": filtered_count,
@@ -11371,6 +11474,8 @@ def data_relationships_payload() -> tuple[int, dict[str, Any]]:
             "db": "suite",
             "db_label": "Suite DB",
             "path": _relative(path),
+            "source_label": CHILD_SOURCE_LABEL,
+            "surface_kind": "admin/source-detail relationship browser",
             "tables": tables,
             "relationship_hints": _data_relationship_hints(conn, [table["name"] for table in tables]),
         }
@@ -11678,6 +11783,9 @@ def annotation_rows_payload(params: dict[str, list[str]]) -> tuple[int, dict[str
                         "annotation_telemetry": telemetry,
                         "annotation_events": annotation_events})
     return 200, {"schema_version": "suite-annotation-rows-v1", "type": type_key,
+                 "source_label": PRODUCT_SOURCE_LABEL,
+                 "surface_kind": "annotation review father rows",
+                 "read_contract": PRODUCT_READ_CONTRACT,
                  "viewer_columns": ann.LANES[type_key]["viewer_columns"], "rows": out,
                  "latency": {
                      "total_ms": _elapsed_ms(started),
@@ -12307,6 +12415,8 @@ def build_response(path: str, params: dict[str, list[str]] | None = None) -> tup
         return 200, openrouter_wallet_payload()
     if path == "/api/status":
         return 200, status_payload()
+    if path == "/api/read-contract":
+        return 200, child_read_contract_audit()
     if path == "/api/registry":
         return 200, registry_api_payload(params)
     if path == "/api/tools":

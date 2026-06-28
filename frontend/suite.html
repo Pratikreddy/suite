@@ -32,6 +32,7 @@
     .green{color:var(--green)}.yellow{color:var(--yellow)}.muted{color:var(--muted)}
     .nav{display:grid;gap:7px;padding:10px}
     .nav button{height:40px;text-align:left;display:flex;align-items:center;gap:8px}
+    .recent-nav{padding:8px 10px 10px;border-top:1px solid var(--line);display:none;gap:7px}.recent-nav.show{display:grid}.recent-nav button{height:34px;text-align:left;display:flex;align-items:center;gap:8px}.recent-nav .recent-label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
     .side-section{padding:12px;border-top:1px solid var(--line);display:grid;gap:8px}
     .stream{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;color:var(--muted)}
     main{min-width:0;min-height:100vh;display:grid;grid-template-rows:auto minmax(0,1fr)}
@@ -72,7 +73,7 @@
     table{width:100%;border-collapse:collapse;font-size:12px}th,td{border-bottom:1px solid var(--line);padding:8px;text-align:left;vertical-align:top}th{color:var(--muted);font-weight:700}
     .calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px}.day{min-height:74px;border:1px solid var(--line);border-radius:7px;background:#0d130f;padding:8px;text-align:left}.day.has{border-color:rgba(34,197,94,.55);background:rgba(34,197,94,.08)}.day:not(.has):not(.active){background:transparent;border-color:transparent;box-shadow:none}.day.out{visibility:hidden}
     .hours{display:grid;gap:8px;margin-top:12px}.hour-row{display:grid;grid-template-columns:72px minmax(0,1fr);gap:10px;align-items:start}.hour-label{color:#76a0ff;font-weight:800}.hour-items{display:grid;grid-template-columns:repeat(3,minmax(180px,1fr));gap:8px}
-    .kanban{display:grid;grid-template-columns:repeat(4,minmax(220px,1fr));gap:10px;align-items:start}.lane{background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:260px;min-width:0;overflow:hidden}.lane h3{font-size:13px;text-transform:uppercase;color:var(--muted);margin:0;padding:11px 11px 4px}.lane-sub{color:var(--muted);font-size:12px;padding:0 11px 10px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.lane-body{padding:10px;display:grid;gap:8px;min-height:180px}.lane-body.drop-ready{outline:1px dashed rgba(74,222,128,.45);outline-offset:-6px}.lane-body.drop-hot{background:rgba(34,197,94,.08);outline-color:rgba(74,222,128,.85)}.source-card{border:1px solid var(--line);background:#0d130f;border-radius:7px;padding:9px;display:grid;gap:5px;min-width:0;overflow:hidden}.source-card>*{min-width:0}.source-card[draggable=true]{cursor:grab}.source-card.dragging{opacity:.55}.source-card b{overflow-wrap:anywhere}.source-card .tag{font-size:11px;color:var(--yellow)}.source-card .prov{white-space:normal;overflow-wrap:anywhere}.source-card textarea{max-width:100%;box-sizing:border-box}.ann-progress{border:1px solid var(--line);border-radius:6px;background:#0a100c;padding:8px;display:grid;gap:5px;font-size:12px;color:var(--muted)}.ann-progress.done{border-color:rgba(74,222,128,.45);color:#86efac}.ann-progress.warn{border-color:rgba(234,179,8,.55);color:#f8e7a1}.ann-progress.error{border-color:rgba(239,68,68,.55);color:#fca5a5}.ann-progress .track{height:8px}.ann-run-status{border:1px solid var(--line);border-radius:7px;background:#0d130f;padding:8px 10px;font-size:12px;color:var(--muted);display:none}.ann-run-status.show{display:block}.ann-viewer-card{height:min(68vh,760px);display:grid;grid-template-rows:auto 1fr}.ann-viewer-card .card-head{position:sticky;top:0;z-index:2}.ann-viewer-scroll{overflow:auto;min-height:0;padding:0}.ann-table{table-layout:fixed;min-width:1060px}.ann-table th{position:sticky;top:0;background:#101812;z-index:1}.ann-table td{vertical-align:top;max-width:360px;overflow-wrap:anywhere}.ann-table td:nth-child(1){width:150px}.ann-table td:nth-child(2){width:150px}.ann-spend-card{overflow:visible;position:relative;z-index:5}.ann-spend-head{display:flex;justify-content:space-between;align-items:center;gap:10px;min-width:0}.ann-spend-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:end;min-width:0}.or-wallet{position:relative;z-index:20}.or-wallet[open]{z-index:90}.or-wallet summary{list-style:none;cursor:pointer;border:1px solid var(--line);border-radius:6px;background:#0d130f;padding:7px 9px;font-size:12px;color:var(--ink);white-space:nowrap}.or-wallet summary::-webkit-details-marker{display:none}.or-wallet[open] .or-wallet-menu{display:grid}.or-wallet-menu{position:absolute;right:0;top:34px;z-index:100;width:min(420px,82vw);display:none;gap:8px;border:1px solid var(--line);border-radius:8px;background:#101812;padding:10px;box-shadow:0 14px 40px rgba(0,0,0,.35)}.or-wallet-menu input{height:32px}.or-wallet-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.or-wallet-grid .metric{padding:7px}.or-wallet-grid .metric b{font-size:14px}
+    .kanban{display:grid;grid-template-columns:repeat(4,minmax(220px,1fr));gap:10px;align-items:start}.lane{background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:260px;min-width:0;overflow:hidden}.lane h3{font-size:13px;text-transform:uppercase;color:var(--muted);margin:0;padding:11px 11px 4px}.lane-sub{color:var(--muted);font-size:12px;padding:0 11px 10px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.lane-body{padding:10px;display:grid;gap:8px;min-height:180px}.lane-body.drop-ready{outline:1px dashed rgba(74,222,128,.45);outline-offset:-6px}.lane-body.drop-hot{background:rgba(34,197,94,.08);outline-color:rgba(74,222,128,.85)}.source-card{border:1px solid var(--line);background:#0d130f;border-radius:7px;padding:9px;display:grid;gap:5px;min-width:0;overflow:hidden}.source-card>*{min-width:0}.source-card[draggable=true]{cursor:grab}.source-card.dragging{opacity:.55}.source-card b{overflow-wrap:anywhere}.source-card .tag{font-size:11px;color:var(--yellow)}.source-card .prov{white-space:normal;overflow-wrap:anywhere}.source-card textarea{max-width:100%;box-sizing:border-box}.ann-progress{border:1px solid var(--line);border-radius:6px;background:#0a100c;padding:8px;display:grid;gap:5px;font-size:12px;color:var(--muted)}.ann-progress.done{border-color:rgba(74,222,128,.45);color:#86efac}.ann-progress.warn{border-color:rgba(234,179,8,.55);color:#f8e7a1}.ann-progress.error{border-color:rgba(239,68,68,.55);color:#fca5a5}.ann-progress .track{height:8px}.ann-run-status{border:1px solid var(--line);border-radius:7px;background:#0d130f;padding:8px 10px;font-size:12px;color:var(--muted);display:none}.ann-run-status.show{display:block}.ann-viewer-card{height:min(68vh,760px);display:grid;grid-template-rows:auto auto 1fr}.ann-viewer-card .card-head{position:sticky;top:0;z-index:2}.ann-viewer-controls{padding:9px 12px;border-bottom:1px solid var(--line);background:#0f1512;display:grid;gap:8px}.ann-col-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:5px}.ann-col-grid label{font-size:11px;color:var(--muted);display:flex;align-items:center;gap:5px}.ann-col-grid input{width:14px;height:14px}.ann-viewer-scroll{overflow:auto;min-height:0;padding:0}.ann-table{table-layout:fixed;min-width:1060px}.ann-table th{position:sticky;top:0;background:#101812;z-index:1}.ann-table td{vertical-align:top;max-width:360px;overflow-wrap:anywhere}.ann-table td:nth-child(1){width:150px}.ann-table td:nth-child(2){width:150px}.ann-cell-text{white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}.ann-cell.expanded .ann-cell-text{display:block;max-height:none}.ann-cell button{height:24px;margin-top:5px;font-size:11px;padding:0 7px}.ann-card-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px;padding:10px}.ann-review-card{border:1px solid var(--line);border-radius:7px;background:#0d130f;padding:10px;display:grid;gap:8px;min-width:0}.ann-review-card .ann-media{max-height:96px;overflow:hidden}.ann-review-field{display:grid;gap:3px}.ann-review-field b{font-size:11px;color:var(--muted);text-transform:uppercase}.source-badge{display:inline-flex;align-items:center;border:1px solid rgba(56,189,248,.38);background:rgba(56,189,248,.08);color:#cdeefe;border-radius:999px;padding:3px 8px;font:11px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace}.source-badge.child{border-color:rgba(234,179,8,.45);background:rgba(234,179,8,.08);color:#f8e7a1}.ann-spend-card{overflow:visible;position:relative;z-index:5}.ann-spend-head{display:flex;justify-content:space-between;align-items:center;gap:10px;min-width:0}.ann-spend-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:end;min-width:0}.or-wallet{position:relative;z-index:20}.or-wallet[open]{z-index:90}.or-wallet summary{list-style:none;cursor:pointer;border:1px solid var(--line);border-radius:6px;background:#0d130f;padding:7px 9px;font-size:12px;color:var(--ink);white-space:nowrap}.or-wallet summary::-webkit-details-marker{display:none}.or-wallet[open] .or-wallet-menu{display:grid}.or-wallet-menu{position:absolute;right:0;top:34px;z-index:100;width:min(420px,82vw);display:none;gap:8px;border:1px solid var(--line);border-radius:8px;background:#101812;padding:10px;box-shadow:0 14px 40px rgba(0,0,0,.35)}.or-wallet-menu input{height:32px}.or-wallet-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.or-wallet-grid .metric{padding:7px}.or-wallet-grid .metric b{font-size:14px}
     .ann-side{position:fixed;right:14px;top:92px;bottom:14px;width:min(470px,calc(100vw - 28px));z-index:70;border:1px solid var(--line);background:linear-gradient(180deg,#101812,#0b120d);border-radius:10px;box-shadow:0 18px 55px rgba(0,0,0,.5);display:grid;grid-template-rows:auto 1fr;overflow:hidden}.ann-side[hidden]{display:none}
     .ann-side-head{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:11px 13px;border-bottom:1px solid var(--line);background:#0e1611}.ann-side-title{display:flex;gap:8px;align-items:center;font-size:13px;min-width:0}.ann-side-title b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ann-side-tag{font-size:10px;text-transform:uppercase;letter-spacing:.05em;border:1px solid var(--line);border-radius:999px;padding:2px 8px;color:var(--muted);white-space:nowrap}.ann-side-tag.live{color:#86efac;border-color:rgba(74,222,128,.5);background:rgba(34,197,94,.12)}.ann-side-tag.blocked{color:#fca5a5;border-color:rgba(239,68,68,.5);background:rgba(239,68,68,.1)}
     .ann-side-body{padding:12px;overflow-y:auto;overflow-x:hidden;display:grid;gap:11px;align-content:start;min-height:0}
@@ -85,9 +86,9 @@
     .ann-preview-media{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px}.ann-preview-media img{width:100%;aspect-ratio:1.25;object-fit:cover;border:1px solid var(--line);border-radius:6px;background:#07100b;cursor:pointer}
     .day-summary{display:flex;gap:8px;flex-wrap:wrap;padding:4px 0 12px}.summary-tab{border:1px solid var(--line);border-radius:7px;background:#0d130f;padding:8px 10px}.summary-tab b{font-size:16px}.summary-tab span{color:var(--muted);font-size:12px;margin-left:6px}
     .timeline{position:relative;margin-left:22px;padding:4px 0 8px 28px}.timeline:before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:#5f8cff}.time-item{position:relative;margin:0 0 26px}.time-item:before{content:"";position:absolute;left:-37px;top:6px;width:14px;height:14px;border-radius:50%;border:3px solid #76a0ff;background:var(--board);box-shadow:0 0 0 3px rgba(118,160,255,.13)}.time-year{font-size:24px;font-weight:800;color:#76a0ff}.time-age{font-size:13px;color:#cbd5d1;font-weight:700;margin-bottom:10px}.type-cards{display:grid;grid-template-columns:repeat(3,minmax(180px,1fr));gap:10px}.type-card{height:auto;min-height:94px;text-align:left;border:1px solid var(--line);background:#202622;border-radius:7px;padding:10px;display:grid;gap:5px;box-shadow:0 8px 20px rgba(0,0,0,.22)}.type-card b{font-size:18px}.type-card .big{font-size:24px;font-weight:850}.type-card .desc{font-size:12px;color:#c6ccc8;line-height:1.35}
-    .paper{display:grid;gap:14px}.paper-mast{border:1px solid var(--line);border-radius:8px;background:#f2ead7;color:#15110a;padding:12px 14px;display:grid;grid-template-columns:1fr auto;gap:12px;align-items:end}.paper-mast h2{font:800 30px/1.05 Georgia,serif;color:#15110a}.paper-mast .sub{color:#544b39}.paper-grid{display:grid;grid-template-columns:1.35fr .9fr .9fr;gap:10px;align-items:start}.paper-section{background:#f6f0df;color:#17130d;border:1px solid #c9bea7;border-radius:6px;overflow:hidden}.paper-section h3{margin:0;padding:8px 10px;border-bottom:1px solid #c9bea7;font:800 13px/1.1 Georgia,serif;text-transform:uppercase;letter-spacing:.04em;color:#221b10}.paper-card{display:grid;gap:5px;text-align:left;width:100%;height:auto;min-height:84px;max-height:126px;overflow:hidden;border:0;border-bottom:1px solid #d8ccb3;border-radius:0;background:transparent;color:#17130d;padding:9px 10px}.paper-card.has-side{grid-template-columns:minmax(0,1fr) 88px;gap:8px}.paper-card:hover{background:#ece2ca}.paper-card:last-child{border-bottom:0}.paper-card.lead{min-height:178px;max-height:230px}.paper-card b{font:800 18px/1.12 Georgia,serif;color:#111;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.paper-card.lead b{font-size:28px}.paper-card p{margin:0;color:#3f392d;font-size:12px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.paper-card.lead p{-webkit-line-clamp:4}.paper-side{display:grid;gap:4px;justify-items:end;align-content:start}.paper-thumb{width:86px;height:58px;object-fit:cover;border:1px solid #c9bea7;border-radius:4px;background:#e7dcc4}.paper-card.lead .paper-thumb{height:74px}.paper-chip{font:700 10px/1.1 system-ui,sans-serif;background:#eadfca;color:#2d2417;border:1px solid #c9bea7;border-radius:3px;padding:3px 5px;max-width:86px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.paper-meta{display:flex;gap:7px;flex-wrap:wrap;font-size:11px;color:#6d624d}.article{max-width:860px;margin:0 auto;background:#f6f0df;color:#17130d;border:1px solid #c9bea7;border-radius:8px;padding:18px}.article h2{font:850 34px/1.08 Georgia,serif;color:#111;margin:6px 0}.article .dek{font-size:16px;line-height:1.45;color:#3f392d}.article-media{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.article-media img{width:160px;height:96px;border:1px solid #c9bea7;border-radius:6px;object-fit:cover;background:#e7dcc4}.article dl{display:grid;grid-template-columns:140px 1fr;gap:8px 12px;font-size:13px}.article dt{font-weight:800;color:#5d523f}.article dd{margin:0;overflow-wrap:anywhere}.article button{background:#ebe1ca;color:#17130d;border-color:#c9bea7}
+    .paper{display:grid;gap:14px}.paper-mast{border:1px solid var(--line);border-radius:8px;background:#f2ead7;color:#15110a;padding:12px 14px;display:grid;grid-template-columns:1fr auto;gap:12px;align-items:end}.paper-mast h2{font:800 30px/1.05 Georgia,serif;color:#15110a}.paper-mast .sub{color:#544b39}.paper-grid{display:grid;grid-template-columns:1.35fr .9fr .9fr;gap:10px;align-items:start}.paper-grid.fixed{grid-template-columns:1.2fr 1fr;align-items:stretch}.paper .source-badge{color:#21445a;border-color:#9db5c4;background:#e7f1f5}.paper-section{background:#f6f0df;color:#17130d;border:1px solid #c9bea7;border-radius:6px;overflow:hidden}.paper-section h3{margin:0;padding:8px 10px;border-bottom:1px solid #c9bea7;font:800 13px/1.1 Georgia,serif;text-transform:uppercase;letter-spacing:.04em;color:#221b10}.paper-slot{min-height:232px;display:grid;grid-template-rows:auto minmax(0,1fr);background:#f6f0df}.paper-slot h3{display:flex;align-items:center;justify-content:space-between;gap:8px}.paper-next{height:24px;padding:0 7px;background:#ebe1ca;color:#17130d;border-color:#c9bea7;font:700 11px/1 system-ui,sans-serif}.paper-slot .paper-card{height:100%;min-height:190px;max-height:none;border-bottom:0}.paper-slot.lead-slot{min-height:310px}.paper-slot.lead-slot .paper-card{min-height:268px}.paper-card{display:grid;gap:5px;text-align:left;width:100%;height:auto;min-height:84px;max-height:126px;overflow:hidden;border:0;border-bottom:1px solid #d8ccb3;border-radius:0;background:transparent;color:#17130d;padding:9px 10px}.paper-card.has-side{grid-template-columns:minmax(0,1fr) 88px;gap:8px}.paper-card:hover{background:#ece2ca}.paper-card:last-child{border-bottom:0}.paper-card.lead{min-height:178px;max-height:230px}.paper-card b{font:800 18px/1.12 Georgia,serif;color:#111;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.paper-card.lead b{font-size:28px}.paper-card p{margin:0;color:#3f392d;font-size:12px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.paper-card.lead p{-webkit-line-clamp:4}.paper-side{display:grid;gap:4px;justify-items:end;align-content:start}.paper-thumb{width:86px;height:58px;object-fit:cover;border:1px solid #c9bea7;border-radius:4px;background:#e7dcc4}.paper-card.lead .paper-thumb{height:74px}.paper-chip{font:700 10px/1.1 system-ui,sans-serif;background:#eadfca;color:#2d2417;border:1px solid #c9bea7;border-radius:3px;padding:3px 5px;max-width:86px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.paper-meta{display:flex;gap:7px;flex-wrap:wrap;font-size:11px;color:#6d624d}.article{max-width:860px;margin:0 auto;background:#f6f0df;color:#17130d;border:1px solid #c9bea7;border-radius:8px;padding:18px}.article h2{font:850 34px/1.08 Georgia,serif;color:#111;margin:6px 0}.article .dek{font-size:16px;line-height:1.45;color:#3f392d}.article-media{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.article-media img{width:160px;height:96px;border:1px solid #c9bea7;border-radius:6px;object-fit:cover;background:#e7dcc4}.article dl{display:grid;grid-template-columns:140px 1fr;gap:8px 12px;font-size:13px}.article dt{font-weight:800;color:#5d523f}.article dd{margin:0;overflow-wrap:anywhere}.article button{background:#ebe1ca;color:#17130d;border-color:#c9bea7}
 	    @media(max-width:1000px){.app{grid-template-columns:1fr}aside{min-height:auto}.layout,.split,.finance-layout,.finance-graphs{grid-template-columns:1fr}.grid4,.grid3,.grid2,.finance-detail-grid,.finance-data,.finance-counts{grid-template-columns:1fr}.topbar{grid-template-columns:1fr}.actions{justify-content:start}.kanban{grid-template-columns:1fr!important}.ann-spend-head{display:grid;grid-template-columns:1fr}.ann-spend-actions{justify-content:start}.or-wallet-menu{position:fixed;left:12px;right:12px;top:116px;width:auto}.ann-side{right:8px;left:8px;top:74px;bottom:8px;width:auto}.ann-preview-media{grid-template-columns:repeat(2,minmax(0,1fr))}}
-    @media(max-width:1000px){.paper-grid{grid-template-columns:1fr}.paper-mast{grid-template-columns:1fr}.paper-card.lead{min-height:120px}}
+    @media(max-width:1000px){.paper-grid,.paper-grid.fixed{grid-template-columns:1fr}.paper-mast{grid-template-columns:1fr}.paper-card.lead{min-height:120px}}
   </style>
 </head>
 <body>
@@ -109,6 +110,7 @@
       <button data-page="annotation">🏷️ <span class="nav-label">Annotation</span></button>
       <button data-page="newspaper">🗞️ <span class="nav-label">Newspaper</span></button>
     </div>
+    <div id="recentNav" class="recent-nav"></div>
     <div class="side-section">
       <strong>Streams</strong>
       <div id="streams" class="list"></div>
@@ -128,11 +130,27 @@
 
 <script>
 const API = location.port === "8790" ? location.origin : `${location.protocol}//${location.hostname}:8790`;
-const st = {page:"today", todayView:"wiki", grain:"Day", focusDate:"", tool:"aichat", toolsCollapsed:false, aiBreakdownCollapsed:false, aiSrcCollapsed:false, aiModelCollapsed:false, aiThreadMode:"chat", commAutoTimer:null, financeSourcesCollapsed:false, financeSource:"", financeMonth:"", financeSelected:"", selectedAiThread:"", drill:null, activities:[], activitiesLoaded:false, streams:[], refs:[], sourceInventory:[], actions:[], health:null, toolsRegistry:null, selectedMeeting:"", detail:null, reader:"transcript", newspaper:null, article:null, openrouterWallet:null, annRuns:{}, annPointer:null};
+const st = {page:"today", todayView:"wiki", grain:"Day", focusDate:"", tool:"aichat", toolsCollapsed:false, aiBreakdownCollapsed:false, aiSrcCollapsed:false, aiModelCollapsed:false, aiThreadMode:"chat", commAutoTimer:null, financeSourcesCollapsed:false, financeSource:"", financeMonth:"", financeSelected:"", selectedAiThread:"", drill:null, activities:[], activitiesLoaded:false, streams:[], refs:[], sourceInventory:[], actions:[], health:null, toolsRegistry:null, selectedMeeting:"", detail:null, reader:"transcript", newspaper:null, article:null, openrouterWallet:null, annRuns:{}, annPointer:null, annCols:null, annViewMode:localStorage.getItem("suite.annViewMode")||"table", paperSlots:{}, paperTimer:null, suiteMenuCollapsed:false, suiteTable:""};
 const initialParams = new URLSearchParams(location.search);
 if(initialParams.get("page")) st.page = initialParams.get("page");
 if(st.page==="sources") st.page="annotation";
 if(initialParams.get("tool")) st.tool = initialParams.get("tool");
+const PAGE_LABELS={today:["🕰️","On This Day"],tools:["🧰","Tools"],suite:["🗂️","Suite"],annotation:["🏷️","Annotation"],newspaper:["🗞️","Newspaper"]};
+const TOOL_LABELS={aichat:["💬","AI chats"],meeting:["🎬","Meetings"],x:["𝕏","X Scraper"],communications:["✉️","Communications"],finance:["💳","Finances"],notes:["🖊️","Notes"],media:["🖼️","Media"],switchboard:["🔀","Switchboard"],agentops:["🛠️","Agent Ops"]};
+function rememberPage(page){try{localStorage.setItem("suite.lastPage",page)}catch{} renderRecentNav();}
+function rememberTool(tool){try{localStorage.setItem("suite.lastTool",tool)}catch{} renderRecentNav();}
+function renderRecentNav(){
+  const el=$("recentNav"); if(!el) return;
+  let page="", tool="";
+  try{page=localStorage.getItem("suite.lastPage")||"";tool=localStorage.getItem("suite.lastTool")||"";}catch{}
+  const bits=[];
+  if(page&&PAGE_LABELS[page]&&page!==st.page){const p=PAGE_LABELS[page]; bits.push(`<button data-recent-page="${esc(page)}">${p[0]} <span class="nav-label">${esc(p[1])}</span></button>`);}
+  if(tool&&TOOL_LABELS[tool]&&!(st.page==="tools"&&st.tool===tool)){const t=TOOL_LABELS[tool]; bits.push(`<button data-recent-tool="${esc(tool)}">${t[0]} <span class="nav-label">${esc(t[1])}</span></button>`);}
+  el.classList.toggle("show",bits.length>0);
+  el.innerHTML=bits.length?`<div class="recent-label">Recent</div>${bits.join("")}`:"";
+  el.querySelectorAll("[data-recent-page]").forEach(b=>b.onclick=()=>{st.page=b.dataset.recentPage;st.drill=null;rememberPage(st.page);render();});
+  el.querySelectorAll("[data-recent-tool]").forEach(b=>b.onclick=()=>{st.page="tools";st.tool=b.dataset.recentTool;st.drill=null;rememberPage("tools");rememberTool(st.tool);render();});
+}
 const TIMELINE_STREAMS={
   meeting:{icon:"🎬",label:"Meetings",tool:"meeting",show:true,count:rows=>rows.length,summary:meetingStreamSummary},
   ai_chat:{icon:"💬",label:"Agents",tool:"aichat",show:true,count:activeChatCount,summary:aiChatStreamSummary},
@@ -252,6 +270,7 @@ function humanDate(value){
 function render(){
   if(st.page==="sources") st.page="annotation";
   document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===st.page));
+  renderRecentNav();
   if(st.page==="today") return renderToday();
   if(st.page==="tools") return renderTools();
   if(st.page==="newspaper") return renderNewspaper();
@@ -521,7 +540,7 @@ async function renderTools(){
   const items=Object.entries(TOOL_PAGE).map(([table,def])=>({table,page:def[0],icon:def[1],label:def[2],status:(byTable[table]||{}).status||"active",lanes:(byTable[table]||{}).source_lane_count||0}));
   setContent(`<div class="split${st.toolsCollapsed?" tools-collapsed":""}"><div class="card card-pad list"><button id="toolsToggle" class="tools-toggle" title="${st.toolsCollapsed?"Expand tools":"Collapse tools"}">☰</button>${items.map(t=>`<button data-tool="${t.page}" class="${st.tool===t.page?"active":""}" title="${esc(t.label)} · ${esc(t.status)} · ${Number(t.lanes||0)} lane(s)">${t.icon} <span class="tool-label">${esc(t.label)}</span></button>`).join("")}</div><div id="toolBody"></div></div>`);
   $("toolsToggle").onclick=()=>{st.toolsCollapsed=!st.toolsCollapsed;const s=document.querySelector(".split");s.classList.toggle("tools-collapsed",st.toolsCollapsed);$("toolsToggle").title=st.toolsCollapsed?"Expand tools":"Collapse tools"};
-  document.querySelectorAll("[data-tool]").forEach(b=>b.onclick=()=>{st.tool=b.dataset.tool;st.drill=null;renderTools()});
+  document.querySelectorAll("[data-tool]").forEach(b=>b.onclick=()=>{st.tool=b.dataset.tool;st.drill=null;rememberTool(st.tool);renderTools()});
   if(st.tool==="meeting") return renderToolMeeting();
   if(st.tool==="x") return renderToolX();
   if(st.tool==="communications") return renderToolCommunications();
@@ -538,8 +557,8 @@ const kmTok=n=>{n=Number(n||0);return n>=1e9?(n/1e9).toFixed(2)+"B":n>=1e6?(n/1e
 const fmtMs=v=>Number(v||0)?`${Number(v).toFixed(Number(v)>100?0:1)} ms`:"0 ms";
 function aiChatShell(){
   return `<div class="card card-pad">
-    <h2>💬 AI chats<span class="srctag">aichats ← palimpsest</span></h2>
-    <p class="muted">ChatGPT · Claude · Codex lanes. Local rows stay private; this viewer reads the existing aichats table.</p>
+    <h2>💬 AI chats<span class="srctag">source: child table/internal · aichats → palimpsest father</span></h2>
+    <p class="muted">ChatGPT · Claude · Codex lanes. Local rows stay private; this is a child detail viewer. Product projections should prefer Palimpsest father rows.</p>
     <div id="aichatBreakdown"><div class="empty" style="min-height:130px">Loading live breakdown…</div></div>
     <div class="seg" style="margin-top:16px"><button id="localPull" class="primary">Local pull</button><button disabled>.47 pull 🔒</button></div>
   </div><div id="aiThreadShell" class="layout ai-chat-layout" style="margin-top:12px"><div class="empty">Loading recent threads…</div></div>${actionHistory("aichat")}`;
@@ -834,7 +853,7 @@ async function renderToolX(){
   if(st.page!=="tools" || st.tool!=="x" || !$("toolBody")) return;
   const drilled=!!(st.drill && st.drill.stream==="x");
   const total=Number(b.total||0), lpNew=Number(b.last_pull_new||0);
-  $("toolBody").innerHTML=`<div class="card card-pad"><h2>𝕏 X Scraper<span class="srctag">palimpsest · kind=tweet</span></h2><p class="muted">One local X/Twit collector: fresh posts, comments, Palimpsest export, and dated events.</p>
+  $("toolBody").innerHTML=`<div class="card card-pad"><h2>𝕏 X Scraper<span class="srctag">source: palimpsest father · kind=tweet</span></h2><p class="muted">One local X/Twit collector: fresh posts, comments, Palimpsest export, and dated events.</p>
     <div class="grid4" style="grid-template-columns:repeat(3,minmax(0,1fr))">
       <div class="metric"><b>${total.toLocaleString()}</b><span>Total posts · palimpsest</span></div>
       <div class="metric"><b>${lpNew?`+${lpNew.toLocaleString()} <span class="delta">new</span>`:"0 new"}</b><span>Last pull${b.last_pull_date?" · "+esc(humanDate(b.last_pull_date)):""}</span></div>
@@ -1067,7 +1086,7 @@ async function renderToolFinance(){
   const sources=(b.by_source_kind||[]);
   const statements=(b.statements_preview||[]).filter(s=>(!st.financeSource||s.source_kind===st.financeSource)&&(!st.financeMonth||String(s.latest_date||s.earliest_date||"").startsWith(st.financeMonth)));
   const allStatements=b.statements_preview||[];
-  $("toolBody").innerHTML=`<div class="card card-pad"><h2>💳 Finances<span class="srctag">finances ← palimpsest</span></h2>
+  $("toolBody").innerHTML=`<div class="card card-pad"><h2>💳 Finances<span class="srctag">source: child table/internal · finances → palimpsest father</span></h2>
     ${drillNotice("finance")}
     <div class="row-meta" style="margin:6px 0 12px"><span>${esc(ready.active_extractor||"liteparse_v2")}</span><span>password storage ${esc(ready.password_storage||"disabled")}</span><span>source DB ${esc(ready.provider_db||"")}</span></div>
     ${metricGrid(p.metrics)}
@@ -1114,7 +1133,7 @@ async function renderToolCommunications(){
   $("toolBody").innerHTML=`<div class="card comm-panel">
     <div class="comm-head">
       <div>
-        <h2>✉️ Communications<span class="srctag">Matrix private room</span></h2>
+        <h2>✉️ Communications<span class="srctag">source: child table/internal · communications → palimpsest father</span></h2>
         <div class="sub">${rows.length?`${esc(humanDate(rows[0].at))} → ${esc(humanDate(latest.at))}`:"No messages collected yet"}</div>
       </div>
       <div class="seg">
@@ -1179,7 +1198,7 @@ function commMedia(items){
 }
 function renderToolMedia(){
   const items=st.activities.filter(a=>a.stream==="media"||a.record_kind==="media");
-  $("toolBody").innerHTML=`<div class="card card-pad"><h2>🖼️ Media<span class="srctag">media ← palimpsest</span></h2>
+  $("toolBody").innerHTML=`<div class="card card-pad"><h2>🖼️ Media<span class="srctag">source: child table/internal · media → palimpsest father</span></h2>
     <p class="muted">Compress any image / screenshot into the single media store. The compressed copy and its metadata land in the <code>media</code> table — separate from meetings.</p>
     <div class="seg" style="margin-top:10px"><input id="mediaPath" placeholder="/Users/p/Desktop/Screenshot ....png" style="min-width:340px;flex:1"><button id="mediaIngest" class="primary">Compress &amp; store</button></div>
     <div id="mediaResult" class="muted" style="margin-top:12px"></div></div>${actionHistory("media")}`;
@@ -1194,13 +1213,13 @@ function renderToolMedia(){
 }
 async function renderToolNotes(){
   const p=await toolPayload("notes");
-  $("toolBody").innerHTML=`<div class="card card-pad"><h2>🖊️ Notes<span class="srctag">notes ← palimpsest</span></h2>
+  $("toolBody").innerHTML=`<div class="card card-pad"><h2>🖊️ Notes<span class="srctag">source: child table/internal · notes → palimpsest father</span></h2>
     <p class="muted">Scanned handwritten notes become searchable text in the live notes table. Extraction is <b>local only</b> — nothing leaves this Mac.</p>
     ${metricGrid(p.metrics)}
     <p class="muted" style="margin-top:12px">Preview files are not counted as ingested notes. A note appears here only after a row exists in the <code>notes</code> table and its father row exists in <code>palimpsest</code>.</p>
   </div>`;
 }
-function renderToolAgentOps(){$("toolBody").innerHTML=`<div class="card card-pad"><h2>🛠️ Agent Ops Sync <span class="pill yellow">not built</span><span class="srctag">agentops ← palimpsest</span></h2><p class="muted">Agent Ops is a reserved tool slot. This mirrors the Streamlit placeholder.</p><button disabled>Sync Agent Ops</button></div>`}
+function renderToolAgentOps(){$("toolBody").innerHTML=`<div class="card card-pad"><h2>🛠️ Agent Ops Sync <span class="pill yellow">not built</span><span class="srctag">source: child table/internal · agentops → palimpsest father</span></h2><p class="muted">Agent Ops is a reserved tool slot. This mirrors the Streamlit placeholder.</p><button disabled>Sync Agent Ops</button></div>`}
 async function renderToolMeeting(){
   const mp=await toolPayload("meeting");
   const meetingSrc=(mp.meetings&&mp.meetings.length)?mp.meetings:st.activities.filter(a=>a.stream==="meeting");
@@ -1214,7 +1233,7 @@ async function renderToolMeeting(){
   const meetings=all.filter(a=>!isRaw(a.title)).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
   const orphanRaw=all.filter(a=>isRaw(a.title) && !meetings.some(m=>dk(m.title)===dk(a.title))).length;
   const badge=m=>{const s=rawByKey[dk(m.title)]; if(!s)return ""; const col=s==="raw deleted"?"#22c55e":"#eab308"; return `<span style="display:inline-block;border:1px solid ${col}66;color:${col};border-radius:999px;padding:1px 7px;font-size:11px;vertical-align:middle">${s}</span>`;};
-  $("toolBody").innerHTML=`<div class="layout meeting${st.mlistCollapsed?" mlist-collapsed":""}"><div class="card"><div class="card-head"><strong>🎬 Meeting Extractor</strong><span>${meetings.length} meetings · palimpsest</span><button id="mlistToggle" class="mlist-toggle" title="${st.mlistCollapsed?"Expand list":"Collapse list"}">☰</button></div><div class="card-pad"><p class="muted">Screen-recorded meetings, turned into audio, transcript and screenshots.</p>${drillNotice("meeting")}<div class="grid2"><div class="metric"><b>${meetings.length}</b><span>Extracted meetings</span></div><div class="metric"><b>Desktop</b><span>Scan newest screen recording</span></div></div><div style="margin-top:12px" class="seg"><button id="scanDesktop" class="primary">Scan Desktop</button><input id="meetingPath" placeholder="/Users/p/Desktop/recording.mov" style="min-width:280px;flex:1"><button id="startMeeting">Start from path</button></div><div class="list scroll" style="margin-top:12px">${meetings.map(m=>`<button class="row ${m.source_record_id===st.selectedMeeting?"active":""}" data-mid="${esc(m.source_record_id)}"><div class="row-title mrow-title"><b style="color:var(--blue)">${esc(ddmmyy(m.date))}</b> · ${esc(mtime(m.title)||"recording")} ${badge(m)}</div><div class="row-meta">${esc(m.detail)}</div></button>`).join("")}</div>${orphanRaw?`<div class="muted" style="margin-top:8px;font-size:12px">+ ${orphanRaw} raw-ledger entr${orphanRaw===1?"y":"ies"} with no matching meeting</div>`:""}</div></div><div id="meetingDetail">${meetingEmpty()}</div></div>${actionHistory("meeting")}`;
+  $("toolBody").innerHTML=`<div class="layout meeting${st.mlistCollapsed?" mlist-collapsed":""}"><div class="card"><div class="card-head"><strong>🎬 Meeting Extractor</strong><span>${meetings.length} meetings · source: palimpsest father</span><button id="mlistToggle" class="mlist-toggle" title="${st.mlistCollapsed?"Expand list":"Collapse list"}">☰</button></div><div class="card-pad"><p class="muted">Screen-recorded meetings, turned into audio, transcript and screenshots.</p>${drillNotice("meeting")}<div class="grid2"><div class="metric"><b>${meetings.length}</b><span>Extracted meetings</span></div><div class="metric"><b>Desktop</b><span>Scan newest screen recording</span></div></div><div style="margin-top:12px" class="seg"><button id="scanDesktop" class="primary">Scan Desktop</button><input id="meetingPath" placeholder="/Users/p/Desktop/recording.mov" style="min-width:280px;flex:1"><button id="startMeeting">Start from path</button></div><div class="list scroll" style="margin-top:12px">${meetings.map(m=>`<button class="row ${m.source_record_id===st.selectedMeeting?"active":""}" data-mid="${esc(m.source_record_id)}"><div class="row-title mrow-title"><b style="color:var(--blue)">${esc(ddmmyy(m.date))}</b> · ${esc(mtime(m.title)||"recording")} ${badge(m)}</div><div class="row-meta">${esc(m.detail)}</div></button>`).join("")}</div>${orphanRaw?`<div class="muted" style="margin-top:8px;font-size:12px">+ ${orphanRaw} raw-ledger entr${orphanRaw===1?"y":"ies"} with no matching meeting</div>`:""}</div></div><div id="meetingDetail">${meetingEmpty()}</div></div>${actionHistory("meeting")}`;
   document.querySelectorAll("[data-mid]").forEach(b=>b.onclick=()=>selectMeeting(b.dataset.mid));
   $("mlistToggle").onclick=()=>{st.mlistCollapsed=!st.mlistCollapsed;const L=document.querySelector(".layout.meeting");if(L)L.classList.toggle("mlist-collapsed",st.mlistCollapsed);$("mlistToggle").title=st.mlistCollapsed?"Expand list":"Collapse list"};
   $("scanDesktop").onclick=()=>post("/api/palimpsest/actions/meeting/scan-desktop",{}).then(loadActions).then(renderToolMeeting);
@@ -1407,8 +1426,20 @@ function suiteFieldGroups(child){
   if(!groups.length) return "";
   return `<div class="lane-grid">${groups.map(g=>`<div class="lane-card"><b>${esc(g.label)}</b><div class="muted">${esc(g.meaning||"")}</div>${chipList(g.columns||[])}</div>`).join("")}</div>`;
 }
+function sourceBadge(label){
+  const text=label||"source: palimpsest father";
+  return `<span class="source-badge ${String(text).includes("child table")?"child":""}">${esc(text)}</span>`;
+}
+function suiteDeltaMeta(t){
+  const f=t.freshness||{};
+  const bits=[`${Number(t.row_count||0).toLocaleString()} total rows`];
+  if(f.latest_at) bits.push(`latest ${humanDate(f.latest_at)}`);
+  if(f.last_24h_rows!==null && f.last_24h_rows!==undefined) bits.push(`${Number(f.last_24h_rows||0).toLocaleString()} last 24h`);
+  else if(f.delta_basis) bits.push(esc(f.delta_basis));
+  return bits.map(x=>`<span>${esc(x)}</span>`).join("");
+}
 async function renderSuite(){
-  setTitle("Suite", "Spine · child tables · lanes · live uptime.");
+  setTitle("Suite", "Product source: palimpsest father. Child tables are internal/source-detail/admin.");
   setContent(`<div id="suiteRoot"><div class="empty" style="min-height:140px">Loading suite…</div></div>`);
   let s; try{ s=await json("/api/status"); }catch{ const r=$("suiteRoot"); if(r)r.innerHTML=`<div class="empty">Status unavailable.</div>`; return; }
   const tables=(s.data_model||{}).tables||[];
@@ -1432,14 +1463,15 @@ function renderSuiteOverview(s, parent, kids){
   const svc=s.services||[];
   const upStrip=`<div class="grid4" style="grid-template-columns:repeat(${Math.max(svc.length,1)},minmax(0,1fr))">${svc.map(x=>`<div class="metric"><b class="${x.alive?"green":"yellow"}">${esc(x.uptime||"-")}</b><span>${esc(x.service)} · :${esc(x.port||"-")} · ${x.alive?"live":"down"}${x.uptime_source?` · ${esc(x.uptime_source)}`:""}</span></div>`).join("")||'<div class="metric"><b>-</b><span>no services</span></div>'}</div>`;
   const maxRows=Math.max(1,...kids.map(t=>Number(t.row_count||0)));
-  const father=`<div class="card card-pad" style="margin-top:14px"><div class="brkrow"><div class="lab"><b style="font-size:16px">${suiteIcon("palimpsest")} ${esc(parent.name||"palimpsest")}</b><div class="prov">${esc(parent.role||"parent spine")} · mother: suite_data_registry · ${Number(parent.column_count||0)} live columns</div></div><div class="track"><div class="fill" style="width:100%"></div></div><div class="stat"><b style="font-size:16px">${Number(parent.row_count||0).toLocaleString()}</b><div class="prov">${sbz(parent.size_bytes)} · spine rows</div></div></div></div>`;
-  const kidRows=kids.map(t=>{const rel=(t.relations||[]).map(r=>r.from&&r.to?`${r.from} → ${r.to}`:"").filter(Boolean).join(" · ") || t.joins_to || "no live join column";return `<button class="brkrow" data-suite="${esc(t.name)}" style="text-align:left;background:none;border:0;border-bottom:1px solid var(--line);width:100%;height:auto;padding:9px 4px;cursor:pointer"><div class="lab"><b>${suiteIcon(t.name)} ${esc(t.name)}</b><div class="prov">${esc(t.role||"child")} · ${Number(t.column_count||0)} live cols</div><div class="prov">${esc(rel)}</div></div><div class="track"><div class="fill" style="width:${Math.round(Number(t.row_count||0)/maxRows*100)}%"></div></div><div class="stat"><b>${Number(t.row_count||0).toLocaleString()}</b><div class="prov">${sbz(t.size_bytes)}</div></div></button>`}).join("");
-  $("suiteBody").innerHTML=`${upStrip}${father}<div class="card-head" style="margin:16px 0 10px;padding:12px 14px"><strong>Child tables (${kids.length})</strong><span class="prov">live rows + live columns + detected joins</span></div><div class="brk">${kidRows}</div>`;
+  const father=`<div class="card card-pad" style="margin-top:14px"><div class="brkrow"><div class="lab"><b style="font-size:16px">${suiteIcon("palimpsest")} ${esc(parent.name||"palimpsest")}</b><div class="prov">${esc(parent.role||"parent spine")} · mother: suite_data_registry · ${Number(parent.column_count||0)} live columns</div><div class="row-meta">${sourceBadge(parent.source_label)}${suiteDeltaMeta(parent)}</div></div><div class="track"><div class="fill" style="width:100%"></div></div><div class="stat"><b style="font-size:16px">${Number(parent.row_count||0).toLocaleString()}</b><div class="prov">${sbz(parent.size_bytes)} · spine rows</div></div></div></div>`;
+  const kidRows=kids.map(t=>{const rel=(t.relations||[]).map(r=>r.from&&r.to?`${r.from} → ${r.to}`:"").filter(Boolean).join(" · ") || t.joins_to || "no live join column";return `<button class="brkrow" data-suite="${esc(t.name)}" style="text-align:left;background:none;border:0;border-bottom:1px solid var(--line);width:100%;height:auto;padding:9px 4px;cursor:pointer"><div class="lab"><b>${suiteIcon(t.name)} ${esc(t.name)}</b><div class="prov">${esc(t.role||"child")} · ${Number(t.column_count||0)} live cols · ${esc(rel)}</div><div class="row-meta">${sourceBadge(t.source_label)}${suiteDeltaMeta(t)}</div></div><div class="track"><div class="fill" style="width:${Math.round(Number(t.row_count||0)/maxRows*100)}%"></div></div><div class="stat"><b>${Number(t.row_count||0).toLocaleString()}</b><div class="prov">${sbz(t.size_bytes)}</div></div></button>`}).join("");
+  $("suiteBody").innerHTML=`${upStrip}${father}<div class="card-head" style="margin:16px 0 10px;padding:12px 14px"><strong>Child tables (${kids.length})</strong><span class="prov">internal/admin detail; product consumption prefers father rows</span></div><div class="brk">${kidRows}</div>`;
   $("suiteBody").querySelectorAll("[data-suite]").forEach(b=>b.onclick=()=>{st.suiteTable=b.dataset.suite;renderSuite();});
 }
 async function renderSuiteTable(t){
   const name=t.name;
   $("suiteBody").innerHTML=`<div class="card card-pad"><h2>${suiteIcon(name)} ${esc(name)}</h2><p class="muted">${esc(t.role||"child table")} · joins to ${esc(t.joins_to||"palimpsest")} on <code>${esc(t.join_column||"palimpsest_id")}</code></p>
+    <div class="row-meta" style="margin:8px 0 12px">${sourceBadge(t.source_label)}${suiteDeltaMeta(t)}${t.child_read_exception?`<span>${esc(t.child_read_exception)}</span>`:""}</div>
     <div class="grid4" style="grid-template-columns:repeat(3,minmax(0,1fr))">
       <div class="metric"><b>${Number(t.row_count||0).toLocaleString()}</b><span>Rows (live)</span></div>
       <div class="metric"><b>${sbz(t.size_bytes)}</b><span>On disk</span></div>
@@ -1464,6 +1496,12 @@ async function renderSuiteTable(t){
     <div class="card-head" style="margin:16px -14px 10px"><strong>Latency registration</strong><span class="prov">${esc((child.latency||{}).status||"")}</span></div>${laneCards(((child.latency||{}).trackers||[]).map(t=>({label:t.lane_id,lane_id:t.lane_id,mechanism:"latency.py",status:(child.latency||{}).status,storage_structure:t.source,data_points:t.metrics||[]})))}
     ${(reg.violations||[]).length?`<div class="pill yellow" style="margin-top:12px">${esc((reg.violations||[]).join("; "))}</div>`:""}`;
 }
+const PAPER_FIXED_SECTIONS=[
+  {key:"lead_news",title:"Lead / News",match:["finance","sports","global_news"],lead:true},
+  {key:"tech_data",title:"Tech / Data",match:["stats_maps"]},
+  {key:"ops",title:"Ops",match:["agent_ops"]},
+  {key:"meetings_ai",title:"Meetings / AI",match:["meetings","stats_maps"]}
+];
 async function renderNewspaper(){
   setTitle("Newspaper", "Private daily newspaper: tweet text, meeting summaries, AI usage, and Agent Ops. · palimpsest");
   if(!st.article){
@@ -1475,23 +1513,75 @@ async function renderNewspaper(){
   const sections = st.newspaper?.sections || [];
   const allCards = sections.flatMap(section => section.cards || []);
   const editionDate = st.newspaper?.edition_date || allCards.map(card => card.date).filter(Boolean).sort().pop() || new Date().toISOString().slice(0, 10);
-  const editionTitle = st.newspaper?.edition_title || "Palimpsest Daily";
+  const editionTitle = st.newspaper?.edition_title || "Palimpsest Daily Prophet";
+  const slots=paperSlots(sections);
   setContent(`
     <div class="paper">
       <header class="paper-mast">
         <div>
           <h2>${esc(editionTitle)}</h2>
-          <div class="sub">Private edition. Cards show readable X text and meeting summaries when available; full source opens from each article.</div>
+          <div class="sub">Private edition. Fixed sections rotate stories from the current newspaper/search source.</div>
         </div>
-        <div class="paper-meta"><span>${esc(humanDate(editionDate))}</span><span>${sections.length} sections</span><span>${allCards.length} items</span></div>
+        <div class="paper-meta"><span>${esc(humanDate(editionDate))}</span><span class="source-badge">${esc(st.newspaper?.source_label||"source: palimpsest father")}</span><span>${allCards.length} items</span></div>
       </header>
-      <div class="paper-grid">
-        ${sections.map((section, sectionIndex)=>newspaperSection(section, sectionIndex)).join("")}
+      <div class="paper-grid fixed">
+        ${PAPER_FIXED_SECTIONS.map(def=>paperSlot(def,slots[def.key]||[])).join("")}
       </div>
     </div>
   `);
   document.querySelectorAll("[data-article]").forEach(b=>b.onclick=()=>{st.article=JSON.parse(decodeURIComponent(b.dataset.article));renderNewspaper()});
   document.querySelectorAll("[data-paper-link]").forEach(el=>el.onclick=(ev)=>{ev.stopPropagation(); openTarget(el.dataset.paperLink)});
+  document.querySelectorAll("[data-paper-next]").forEach(b=>b.onclick=ev=>{ev.stopPropagation();paperAdvance(b.dataset.paperNext,slots[b.dataset.paperNext]||[]);});
+  startPaperTimer(slots);
+}
+
+function paperSlots(sections){
+  const byKey=Object.fromEntries((sections||[]).map(s=>[s.key||s.title||"",s]));
+  const used=new Set();
+  const slots={};
+  for(const def of PAPER_FIXED_SECTIONS){
+    const cards=[];
+    for(const key of def.match){
+      for(const card of ((byKey[key]||{}).cards||[])){
+        const id=card.source_ref||card.open_target||card.title||JSON.stringify(card).slice(0,80);
+        if(def.key!=="meetings_ai" && used.has(id)) continue;
+        cards.push({...card,_section:(byKey[key]||{}).title||key});
+        used.add(id);
+      }
+    }
+    slots[def.key]=cards;
+  }
+  const leftovers=(sections||[]).flatMap(s=>(s.cards||[]).map(c=>({...c,_section:s.title||s.key||""}))).filter(c=>!used.has(c.source_ref||c.open_target||c.title||""));
+  if(!slots.lead_news.length) slots.lead_news=leftovers.slice(0,4);
+  if(!slots.tech_data.length) slots.tech_data=leftovers.slice(4,8);
+  if(!slots.ops.length) slots.ops=leftovers.slice(8,12);
+  if(!slots.meetings_ai.length) slots.meetings_ai=leftovers.slice(12,16);
+  return slots;
+}
+function paperSlot(def,cards){
+  const index=cards.length?Number(st.paperSlots[def.key]||0)%cards.length:0;
+  const card=cards[index];
+  const count=cards.length;
+  return `<section class="paper-section paper-slot ${def.lead?"lead-slot":""}">
+    <h3><span>${esc(def.title)} · ${count}</span><button class="paper-next" data-paper-next="${esc(def.key)}" ${count<2?"disabled":""}>Next</button></h3>
+    ${card?newspaperCard({title:card._section||def.title,key:def.key},card,Boolean(def.lead)):`<div class="paper-card"><p>No items yet.</p></div>`}
+  </section>`;
+}
+function paperAdvance(key,cards){
+  if(!cards.length) return;
+  st.paperSlots[key]=(Number(st.paperSlots[key]||0)+1)%cards.length;
+  renderNewspaper();
+}
+function startPaperTimer(slots){
+  if(st.paperTimer) clearInterval(st.paperTimer);
+  st.paperTimer=setInterval(()=>{
+    if(st.page!=="newspaper"||st.article){clearInterval(st.paperTimer);st.paperTimer=null;return;}
+    for(const def of PAPER_FIXED_SECTIONS){
+      const cards=slots[def.key]||[];
+      if(cards.length>1) st.paperSlots[def.key]=(Number(st.paperSlots[def.key]||0)+1)%cards.length;
+    }
+    renderNewspaper();
+  },9000);
 }
 
 function newspaperSection(section, sectionIndex){
@@ -1632,7 +1722,7 @@ function renderAnnotation(){
         <div class="ann-spend-actions">${openRouterWalletDropdown(st.openrouterWallet)}<span class="prov">$${spent.toFixed(4)} / $${cap.toFixed(2)} cap${over?' · CAP REACHED':''}</span></div></div>
       ${spendBar}
       <div class="prov">Envelope (fixed every lane): ${a.envelope_keys.join(" · ")}</div>
-      <div class="prov">Contract: lane-owned fields · dense tags capped at ${Number(limits.tags_max||32)} · relationships only after annotation completion</div>
+      <div class="prov">source: palimpsest father · Contract: lane-owned fields · dense tags capped at ${Number(limits.tags_max||32)} · relationships only after annotation completion</div>
       <details>
         <summary style="cursor:pointer;font-size:12px">Latency + run boundary</summary>
         <div class="prov" style="margin-top:6px">overview ${fmtMs(lat.total_ms)} · db ${fmtMs(lat.db_connect_ms)} · query ${fmtMs(lat.overview_query_ms)} · wallet ${fmtMs(wlat.total_ms||st.openrouterWallet?.client_latency_ms)} · page ${fmtMs(a.page_client_latency_ms)}</div>
@@ -1763,7 +1853,7 @@ function bindAnnotation(){
     catch(e){ pre.style.display="block"; pre.textContent="error: "+e.message; }
   });
   document.querySelectorAll("[data-packet]").forEach(b=>b.onclick=()=>showPacketPreview(b.dataset.packet));
-  document.querySelectorAll("[data-annview]").forEach(b=>b.onclick=()=>showAnnViewer(b.dataset.annview,"",Number(b.dataset.annlimit||20)));
+  document.querySelectorAll("[data-annview]").forEach(b=>b.onclick=()=>showAnnViewer(b.dataset.annview,"",Number(b.dataset.annlimit||2000)));
   bindAnnotationDragDrop();
 }
 async function showPacketPreview(ty){
@@ -2086,38 +2176,137 @@ function annTelemetryCells(row){
     <td><b>${fmtMs(latency.total_ms||0)}</b><div class="prov">model ${fmtMs(latency.model_ms||0)}</div></td>
     <td><b>${total?kmTok(total):"—"} tok</b><div class="prov">in ${kmTok(input)} · out ${kmTok(output)}${model?` · ${esc(model)}`:""}</div></td>`;
 }
+const ANN_COLUMN_CHOICES=[
+  {key:"__media",label:"media"},
+  {key:"__entity",label:"entity"},
+  {key:"__cost",label:"cost"},
+  {key:"__latency",label:"latency"},
+  {key:"__tokens",label:"tokens/model"},
+  {key:"gist",label:"gist"},
+  {key:"type",label:"type"},
+  {key:"fields.evidence_summary",label:"fields.evidence_summary"},
+  {key:"fields.media_descriptions",label:"fields.media_descriptions"},
+  {key:"fields.media_ocr",label:"fields.media_ocr"},
+  {key:"fields.extracted_text",label:"fields.extracted_text"},
+  {key:"fields.visual_detail_score",label:"fields.visual_detail_score"},
+  {key:"confidence",label:"confidence"}
+];
+const ANN_DEFAULT_COLS=["__media","__entity","__cost","__tokens","gist","type","fields.evidence_summary","confidence"];
+const ANN_COL_MIGRATION={
+  evidence_summary:"fields.evidence_summary",
+  media_descriptions:"fields.media_descriptions",
+  media_ocr:"fields.media_ocr",
+  extracted_text:"fields.extracted_text",
+  visual_detail_score:"fields.visual_detail_score"
+};
+function annColumnDefs(extraCols=[]){
+  const seen=new Set();
+  const defs=[];
+  for(const d of ANN_COLUMN_CHOICES){seen.add(d.key);defs.push(d);}
+  for(const c of extraCols||[]){if(!seen.has(c)){seen.add(c);defs.push({key:c,label:c});}}
+  return defs;
+}
+function annSelectedCols(extraCols=[]){
+  const valid=new Set(annColumnDefs(extraCols).map(d=>d.key));
+  if(!st.annCols){
+    try{st.annCols=JSON.parse(localStorage.getItem("suite.annCols")||"null");}catch{st.annCols=null;}
+  }
+  const raw=Array.isArray(st.annCols)?st.annCols:ANN_DEFAULT_COLS;
+  const cols=raw.map(c=>ANN_COL_MIGRATION[c]||c).filter(c=>valid.has(c));
+  return cols.length?cols:ANN_DEFAULT_COLS.filter(c=>valid.has(c));
+}
+function annSaveCols(cols){
+  st.annCols=cols;
+  try{localStorage.setItem("suite.annCols",JSON.stringify(cols));}catch{}
+}
+function annValueToText(value){
+  if(value===null||value===undefined||value==="") return "";
+  if(Array.isArray(value)) return value.map(x=>x&&typeof x==="object"?(x.value||JSON.stringify(x,null,1)):x).join(", ");
+  if(value&&typeof value==="object") return JSON.stringify(value,null,1);
+  return String(value);
+}
+function annFixedText(row,key){
+  const latest=annLatestTelemetry(row);
+  const cost=latest.cost&&typeof latest.cost==="object"?latest.cost:{};
+  const latency=latest.latency&&typeof latest.latency==="object"?latest.latency:{};
+  const stats=latest.model_stats&&typeof latest.model_stats==="object"?latest.model_stats:{};
+  const input=Number(cost.input_tokens||0), output=Number(cost.output_tokens||0), total=Number(cost.total_tokens||0);
+  const model=cost.model||stats.model||"";
+  if(key==="__entity") return `${row.title||row.palimpsest_id||""}${row.palimpsest_id?`\n${row.palimpsest_id}`:""}`;
+  if(key==="__cost") return `${usd(cost.usd||0)}${latest.status?`\n${latest.status}`:""}${latest.run_id?`\n${latest.run_id}`:""}`;
+  if(key==="__latency") return `total ${fmtMs(latency.total_ms||0)}\nmodel ${fmtMs(latency.model_ms||0)}`;
+  if(key==="__tokens") return `${total?kmTok(total):"—"} tok\nin ${kmTok(input)} · out ${kmTok(output)}${model?`\n${model}`:""}`;
+  return "";
+}
+function annColumnText(row,key){
+  if(String(key).startsWith("__")) return annFixedText(row,key);
+  return annValueToText(annColValue(row.annotation||{},key));
+}
+function annTextCell(text, extraClass=""){
+  const value=String(text||"");
+  const long=value.length>220 || value.split("\n").length>5;
+  return `<div class="ann-cell ${extraClass}" data-anncell><div class="ann-cell-text">${esc(value||"—")}</div>${long?`<button data-ann-toggle>Read more</button>`:""}</div>`;
+}
+function annRenderCell(row,key){
+  if(key==="__media") return annMediaHtml(row.media||[]);
+  return annTextCell(annColumnText(row,key),key==="__entity"?"thread-id":"");
+}
+function annViewerControls(ty,runId,limit,defs,selected,sourceLabel){
+  return `<div class="ann-viewer-controls">
+    <div class="seg">
+      <span class="source-badge">${esc(sourceLabel||"source: palimpsest father")}</span>
+      <button data-ann-mode="table" class="${st.annViewMode==="table"?"primary":""}">Table</button>
+      <button data-ann-mode="cards" class="${st.annViewMode==="cards"?"primary":""}">Cards</button>
+      <button data-ann-reset-cols>Reset columns</button>
+    </div>
+    <details><summary class="prov">Columns (${selected.length}/${defs.length})</summary>
+      <div class="ann-col-grid">${defs.map(d=>`<label><input type="checkbox" data-ann-col="${esc(d.key)}" ${selected.includes(d.key)?"checked":""}>${esc(d.label)}</label>`).join("")}</div>
+    </details>
+  </div>`;
+}
+function annTable(rows,defs,selected){
+  const labels=Object.fromEntries(defs.map(d=>[d.key,d.label]));
+  const head=selected.map(c=>`<th>${esc(labels[c]||c)}</th>`).join("");
+  const body=rows.map(r=>`<tr>${selected.map(c=>`<td>${annRenderCell(r,c)}</td>`).join("")}</tr>`).join("");
+  return `<div class="ann-viewer-scroll"><table class="ann-table"><thead><tr>${head}</tr></thead><tbody>${body||`<tr><td colspan="${Math.max(selected.length,1)}">No annotated rows yet.</td></tr>`}</tbody></table></div>`;
+}
+function annCards(rows,defs,selected){
+  const labels=Object.fromEntries(defs.map(d=>[d.key,d.label]));
+  const body=rows.map(r=>`<div class="ann-review-card">${selected.map(c=>c==="__media"?`<div>${annRenderCell(r,c)}</div>`:`<div class="ann-review-field"><b>${esc(labels[c]||c)}</b>${annRenderCell(r,c)}</div>`).join("")}</div>`).join("");
+  return `<div class="ann-viewer-scroll"><div class="ann-card-grid">${body||`<div class="empty">No annotated rows yet.</div>`}</div></div>`;
+}
+function bindAnnViewer(v,ty,runId,limit,defs){
+  v.querySelectorAll("[data-annmedia]").forEach(img=>img.onclick=()=>showMediaOverlay(img.dataset.annmedia));
+  v.querySelectorAll("[data-ann-toggle]").forEach(b=>b.onclick=()=>{const cell=b.closest("[data-anncell]"); if(!cell)return; cell.classList.toggle("expanded"); b.textContent=cell.classList.contains("expanded")?"Collapse":"Read more";});
+  v.querySelectorAll("[data-ann-col]").forEach(cb=>cb.onchange=()=>{const cols=[...v.querySelectorAll("[data-ann-col]:checked")].map(x=>x.dataset.annCol); annSaveCols(cols); showAnnViewer(ty,runId,limit);});
+  v.querySelectorAll("[data-ann-mode]").forEach(b=>b.onclick=()=>{st.annViewMode=b.dataset.annMode; try{localStorage.setItem("suite.annViewMode",st.annViewMode)}catch{} showAnnViewer(ty,runId,limit);});
+  const reset=v.querySelector("[data-ann-reset-cols]");
+  if(reset) reset.onclick=()=>{annSaveCols(ANN_DEFAULT_COLS.filter(c=>defs.some(d=>d.key===c))); showAnnViewer(ty,runId,limit);};
+}
 function showMediaOverlay(path){
   const old=document.querySelector(".media-overlay"); if(old) old.remove();
   document.body.insertAdjacentHTML("beforeend",`<div class="media-overlay" data-media-close><button data-media-close>Close</button><img src="${esc(annMediaSrc(path))}" alt=""></div>`);
   document.querySelectorAll("[data-media-close]").forEach(el=>el.onclick=()=>{const o=document.querySelector(".media-overlay"); if(o)o.remove();});
   const img=document.querySelector(".media-overlay img"); if(img) img.onclick=e=>e.stopPropagation();
 }
-async function showAnnViewer(ty,runId="",limit=20){
+async function showAnnViewer(ty,runId="",limit=2000){
   const v=$("annViewer"); v.innerHTML=`<div class="empty">Loading ${esc(ty)} annotations…</div>`;
   const runQuery=runId?`&run_id=${encodeURIComponent(runId)}`:"";
-  const safeLimit=Math.min(2000,Math.max(1,Number(limit||20)));
+  const safeLimit=Math.min(2000,Math.max(1,Number(limit||2000)));
   let p; try{ p=await json(`/api/annotation/rows?type=${ty}&limit=${safeLimit}${runQuery}`); }catch(e){ v.innerHTML=`<div class="empty">${esc(e.message)}</div>`; return; }
-  const cols=p.viewer_columns||[];
+  const defs=annColumnDefs(p.viewer_columns||[]);
+  const selected=annSelectedCols(p.viewer_columns||[]);
   const lat=p.latency||{};
-  const head=cols.map(c=>`<th>${esc(c)}</th>`).join("");
-  const body=(p.rows||[]).map(r=>{
-    const a=r.annotation||{};
-    const mediaCell=annMediaHtml(r.media||[]);
-    const cells=cols.map(c=>{ let val=annColValue(a,c);
-      if(Array.isArray(val)) val=val.map(x=>x&&typeof x==="object"?(x.value||JSON.stringify(x)):x).join(", ");
-      else if(val&&typeof val==="object") val=JSON.stringify(val);
-      return `<td>${esc(String(val??""))}</td>`; }).join("");
-    return `<tr><td>${mediaCell}</td><td class="thread-id">${esc(String(r.title||r.palimpsest_id||"").slice(0,44))}</td>${annTelemetryCells(r)}${cells}</tr>`;
-  }).join("");
   const runDone=Number(lat.run_completed_rows||0);
   const runFailed=Number(lat.run_failed_rows||0);
   const title=runId?`Review: ${ty} — ${(p.rows||[]).length}/${runDone||((p.rows||[]).length)} finished${runFailed?` · ${runFailed} failed`:""}`:`${ty} — ${(p.rows||[]).length} annotated`;
-  v.innerHTML=`<div class="card ann-viewer-card"><div class="card-head"><strong>${esc(title)}</strong><span class="prov" style="text-align:right;white-space:normal;overflow-wrap:anywhere">rows ${fmtMs(lat.total_ms)} · query ${fmtMs(lat.query_ms)} · media ${Number(lat.media_refs||0)}${runId?` · ${esc(runId)}`:""}</span></div>
-    <div class="ann-viewer-scroll"><table class="ann-table"><thead><tr><th>media</th><th>entity</th><th>cost</th><th>latency</th><th>tokens/model</th>${head}</tr></thead><tbody>${body||`<tr><td colspan="${cols.length+5}">No annotated rows yet.</td></tr>`}</tbody></table></div></div>`;
-  v.querySelectorAll("[data-annmedia]").forEach(img=>img.onclick=()=>showMediaOverlay(img.dataset.annmedia));
+  const review=st.annViewMode==="cards"?annCards(p.rows||[],defs,selected):annTable(p.rows||[],defs,selected);
+  v.innerHTML=`<div class="card ann-viewer-card"><div class="card-head"><strong>${esc(title)}</strong><span class="prov" style="text-align:right;white-space:normal;overflow-wrap:anywhere">rows ${fmtMs(lat.total_ms)} · query ${fmtMs(lat.query_ms)} · media ${Number(lat.media_refs||0)} · limit ${Number(lat.limit||safeLimit).toLocaleString()}${runId?` · ${esc(runId)}`:""}</span></div>
+    ${annViewerControls(ty,runId,safeLimit,defs,selected,p.source_label)}${review}</div>`;
+  bindAnnViewer(v,ty,runId,safeLimit,defs);
 }
 
-document.querySelectorAll(".nav button").forEach(b=>b.onclick=()=>{st.page=b.dataset.page;st.drill=null;render()});
+document.querySelectorAll(".nav button").forEach(b=>b.onclick=()=>{st.page=b.dataset.page;st.drill=null;rememberPage(st.page);render()});
 $("globalSearch").oninput=render;
 $("refresh").onclick=()=>boot();
 $("sideToggle").onclick=()=>document.querySelector(".app").classList.toggle("nav-collapsed");

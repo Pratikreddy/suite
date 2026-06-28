@@ -29059,3 +29059,28 @@ then bulk only after the review table shows dense visual/OCR coverage.
 - No row should sit in father or child storage without registry-derived row/type/source identity.
 
 Broken edge recorded: product UI columns must not hide partial progress. A lane can be both runnable and reviewable at the same time.
+
+## 2026-06-28 - Suite UX/data contract QoL pass
+
+- Scope: tightened product read contract and UI scan quality without running paid annotation or deleting data.
+- Product read rule: normal product UI and annotation consume Palimpsest father rows. Child table reads are allowed only as admin/source-detail/tool-detail exceptions and must be visibly labeled.
+- Annotation review QoL: long annotation fields are snippets with Read more/Collapse, column chooser is persisted, card/table modes are available, media thumbnails lazy-load, and review reads up to a bounded 2,000 rows instead of silently showing a small hardcoded subset.
+- Annotation board QoL: completed X rows appear in the Annotated lane while pending rows remain runnable in Metadata checked.
+- Suite overview QoL: Palimpsest father row is labeled as product source; child tables are labeled internal/admin; latest timestamp and last-24h deltas are shown from live table freshness.
+- Newspaper QoL: fixed Palimpsest Daily Prophet sections rotate stories in-place from the Palimpsest newspaper/search source.
+- Tool/source QoL: direct child-table/detail tools are labeled as child/internal exceptions and product projections should prefer father rows.
+- Proof: before/after screenshots were captured and ingested into the media lane with descriptions.
+- Broken edges still visible: exact per-pull deltas are not yet persisted as first-class pull-run diffs; some child/source detail pages still render live loading placeholders while deeper child views fetch; the data contract should eventually be enforced by a linter, not just labels/docs.
+
+Proof media IDs:
+- 2026-06-28-ux-before-annotation-board.png: media item:bd782a7657cb5f20a3f4c8435abce652 -> palimpsest item:7b63953d501b5c2ead4c2985c881fa4b
+- 2026-06-28-ux-before-annotation-review.png: media item:6dc98913b6fb5ccd90995661784f6142 -> palimpsest item:5d3e8ac038945552844063763d0aa7bf
+- 2026-06-28-ux-before-suite-overview.png: media item:fc7ea718dc0359769e71fa226ebdc503 -> palimpsest item:ebc07a08b92858fd8e7edd5c912c3da3
+- 2026-06-28-ux-before-newspaper.png: media item:8e03e854f98259c69fe327ce99f97ea7 -> palimpsest item:5b0db2ab82c75b429ba0e178c65c8c66
+- 2026-06-28-ux-before-tools-nav.png: media item:ee6513a8346e558ea72a7855704f80df -> palimpsest item:86018b39f7e6524691f1e326d324b41f
+- 2026-06-28-ux-after-annotation-board.png: media item:692b6b16021b54fa8f83accc2a6c11f9 -> palimpsest item:db5bcb6472ec521f99a29ae15855e9d0
+- 2026-06-28-ux-after-annotation-review-table.png: media item:c437049730b4599a9a68b1f6f4b94a37 -> palimpsest item:a083920704de5dd28d4efe9759e6641d
+- 2026-06-28-ux-after-annotation-review-cards.png: media item:7762df1750755a24a8c2731430a95485 -> palimpsest item:b3b235e49ec1520fac2a1eaad70bbeea
+- 2026-06-28-ux-after-suite-overview.png: media item:fdbd623563ee5b799d651757c5253ae2 -> palimpsest item:c30d222a27ee5b0dada389c52bd4b119
+- 2026-06-28-ux-after-newspaper.png: media item:f14f489a17d3578fb5e3cf8c2adc1c4b -> palimpsest item:2c4b3169e208501baf758579a3458c00
+- 2026-06-28-ux-after-tools-nav.png: media item:7d7522aeabfd518895667a11c68fb68e -> palimpsest item:c2835eccc58852e88b55bccf2e88f922

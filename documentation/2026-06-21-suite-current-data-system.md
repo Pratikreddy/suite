@@ -18,6 +18,47 @@ evidence unless they are explicitly linked from this file as current.
 | Old Annotation notes | mock/dead-image/capped-viewer/pre-canonical notes are historical only |
 | Data-lane agent guide | `documentation/2026-06-28-data-lane-stories-and-agent-guide.md` |
 
+## Product Read Contract
+
+Normal product UI must read and proclaim Palimpsest father rows as the outward
+data surface: `source: palimpsest father`.
+
+Child tables are internal ingest/source-detail/admin surfaces only. If a UI or
+API reads a child table directly, it must label that read as
+`source: child table/internal` and keep the reason visible. Current intentional
+exceptions are:
+
+| Surface | Classification | Reason |
+|---|---|---|
+| `/api/data/table` | admin/source-detail exception | generic live table inspector for shape, source detail, and debugging |
+| `/api/palimpsest/tool/<tool>` | tool/source-detail exception | operator tool pages need lane-specific child detail and controls |
+| `/api/palimpsest/aichat/*` | child detail exception | message/tool/token rows live in the `aichats` child mirror |
+| `/api/palimpsest/meeting/*` | child detail exception | transcript, media, and validation artifacts live behind the meeting father row |
+
+The mother table, `suite_data_registry`, controls row types, source lanes,
+consumption lanes, IDs, privacy, and cardinality. Child and father rows must use
+registry-derived identity; do not add a new durable ID level to solve a UI
+problem.
+
+Many child facts can become one canonical Palimpsest father row for product and
+annotation consumption. Duplication between the canonical father row and child
+detail rows is acceptable. Outward consumption should prefer the father row.
+
+The current read API exposes this as `/api/read-contract` and also embeds the
+contract in `/api/status`, `/api/data/table`, `/api/search/newspaper`, and
+`/api/annotation/rows`.
+
+## 2026-06-28 UX/Data-Contract Pass
+
+| Area | Current behavior |
+|---|---|
+| Annotation review | in-app review keeps table view, defaults to a useful minimal column set, supports column toggles, optional card mode, and per-cell Read more/Collapse for long text/arrays/objects |
+| Review row count | in-app review requests up to 2,000 rows from `/api/annotation/rows`; old 20/50-row panel screenshots are not the current cap |
+| Suite overview | shows total rows, latest timestamp, and last-24h counts when a timestamp column exists; if exact last-pull state is unavailable, it does not fake a pull delta |
+| Sidebar recency | last visited page/tool is stored in localStorage and surfaced near the top of the nav |
+| Newspaper | existing newspaper data source now renders into fixed visual sections and rotates stories in stable slots |
+| Source labels | product projections say `source: palimpsest father`; child/admin detail reads say `source: child table/internal` |
+
 ## Data Lane Contract
 
 | Rule | Current truth |
