@@ -43,7 +43,8 @@
     .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
     .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
     .layout{display:grid;grid-template-columns:minmax(360px,1.2fr) minmax(320px,.8fr);gap:14px;align-items:start}
-    .layout.ai-chat-layout{grid-template-columns:minmax(220px,320px) minmax(0,1fr)}
+    .layout.ai-chat-layout{grid-template-columns:minmax(240px,340px) minmax(0,1fr)}
+    .layout.ai-chat-layout>.card{min-width:0;overflow:hidden}
     .layout.meeting{grid-template-columns:minmax(240px,.72fr) minmax(0,1.28fr)}.layout.meeting.mlist-collapsed{grid-template-columns:40px minmax(0,1fr)}.layout.meeting.mlist-collapsed>.card>.card-pad{display:none}.layout.meeting.mlist-collapsed>.card>.card-head strong,.layout.meeting.mlist-collapsed>.card>.card-head span{display:none}.mlist-toggle{width:30px;height:30px;padding:0}
     .card{background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow);overflow:hidden}
     .card-pad{padding:14px}.card-head{padding:12px 14px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;align-items:center;background:var(--panel2)}
@@ -58,10 +59,11 @@
     .tools-toggle{width:34px;padding:0;justify-self:start}.split.tools-collapsed{grid-template-columns:52px minmax(0,1fr)}.split.tools-collapsed>.list{padding:8px}.split.tools-collapsed .tool-label{display:none}.split.tools-collapsed [data-tool],.split.tools-collapsed [data-suite]{padding:0;justify-content:center}
     .brk{display:grid;gap:9px}.brkrow{display:grid;grid-template-columns:170px minmax(0,1fr) 168px;gap:12px;align-items:center}.brkrow .lab{overflow:hidden}.brkrow .lab b{font-weight:720;display:block;overflow-wrap:anywhere}.prov{font:11px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--muted)}.track{position:relative;height:20px;background:#0d130f;border:1px solid var(--line);border-radius:5px;overflow:hidden}.track .fill{position:absolute;left:0;top:0;bottom:0;background:rgba(34,197,94,.28)}.brkrow .stat{text-align:right;font-variant-numeric:tabular-nums;min-width:0;overflow-wrap:anywhere}.brkrow .stat b{font-weight:720;display:block}.delta{color:#4ade80;font-weight:800}.brkrow .web-path{margin-top:6px;width:100%;height:28px;font-size:12px;padding:0 8px}.brkrow .lab b[title]{cursor:help;border-bottom:1px dotted var(--line)}
     .collsec .card-head{cursor:pointer;user-select:none}.collsec .caret{display:inline-block;transition:transform .15s;color:var(--muted);font-size:11px}.collsec.collapsed .caret{transform:rotate(-90deg)}.collsec.collapsed .secbody{display:none}.collsec .brkrow{grid-template-columns:130px minmax(0,1fr) 116px;gap:8px}
+    .ann-media{display:flex;gap:6px;flex-wrap:wrap}.ann-thumb{width:112px;height:78px;object-fit:cover;object-position:top left;border:1px solid var(--line);border-radius:6px;cursor:zoom-in;background:#07100d}.media-overlay{position:fixed;inset:0;background:rgba(0,0,0,.82);z-index:40;display:flex;align-items:center;justify-content:center;padding:24px}.media-overlay img{max-width:94vw;max-height:88vh;border:1px solid var(--line);border-radius:8px;background:#07100d}.media-overlay button{position:fixed;top:16px;right:18px}
     .mrow-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .srctag{float:right;font:11px/1.7 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--muted);font-weight:400}.srctag.ext{color:var(--yellow)}
     .scroll{max-height:62vh;overflow:auto}.reader{white-space:pre-wrap;font:12px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
-	    .lane-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.lane-card{border:1px solid var(--line);border-radius:7px;background:#0d130f;padding:10px;display:grid;gap:8px}.lane-card b{overflow-wrap:anywhere}.data-points{display:flex;gap:6px;flex-wrap:wrap}.data-point,.tool-chip{font-size:11px;line-height:1.35;border:1px solid rgba(56,189,248,.35);background:rgba(56,189,248,.08);border-radius:5px;padding:4px 6px;color:#cdeefe}.tool-chip{border-color:rgba(234,179,8,.45);background:rgba(234,179,8,.08);color:#f8e7a1}.pull-stats{margin-top:12px;border:1px solid rgba(56,189,248,.3);background:rgba(56,189,248,.06);border-radius:8px;padding:12px;display:grid;gap:10px}.thread-card{padding:9px}.thread-card .row-title{font-size:13px;line-height:1.25}.thread-id{font:11px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--muted);overflow-wrap:anywhere}.chat-stream{display:grid;gap:10px;max-height:68vh;overflow:auto;padding:4px}.chat-bubble{max-width:82%;border:1px solid var(--line);border-radius:8px;background:#0d130f;padding:10px 11px;display:grid;gap:6px;overflow-wrap:anywhere}.chat-bubble .body{white-space:pre-wrap}.chat-bubble.collapsed .body{max-height:220px;overflow:hidden}.chat-bubble.context.collapsed .body{max-height:84px}.read-more{height:28px;justify-self:start;font-size:12px}.chat-bubble.user .read-more{justify-self:end}.chat-bubble.user{justify-self:end;background:rgba(56,189,248,.12);border-color:rgba(56,189,248,.45)}.chat-bubble.assistant{justify-self:start;background:rgba(34,197,94,.10);border-color:rgba(34,197,94,.45)}.chat-bubble.tool{justify-self:start;background:rgba(234,179,8,.10);border-color:rgba(234,179,8,.45)}.chat-bubble.usage{justify-self:center;background:rgba(168,85,247,.09);border-color:rgba(168,85,247,.36);max-width:74%}.chat-bubble.system{justify-self:center;background:rgba(148,163,184,.08);border-color:rgba(148,163,184,.35);max-width:74%}
+	    .lane-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.lane-card{border:1px solid var(--line);border-radius:7px;background:#0d130f;padding:10px;display:grid;gap:8px}.lane-card b{overflow-wrap:anywhere}.data-points{display:flex;gap:6px;flex-wrap:wrap}.data-point,.tool-chip{font-size:11px;line-height:1.35;border:1px solid rgba(56,189,248,.35);background:rgba(56,189,248,.08);border-radius:5px;padding:4px 6px;color:#cdeefe}.tool-chip{border-color:rgba(234,179,8,.45);background:rgba(234,179,8,.08);color:#f8e7a1}.pull-stats{margin-top:12px;border:1px solid rgba(56,189,248,.3);background:rgba(56,189,248,.06);border-radius:8px;padding:12px;display:grid;gap:10px}.thread-card{padding:9px;max-height:132px;align-content:start;overflow:hidden}.thread-card .row-title{font-size:13px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.thread-card .row-meta{max-height:35px;overflow:hidden}.thread-card .muted{font-size:12px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.thread-id{font:11px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.chat-stream{display:grid;gap:10px;max-height:68vh;overflow:auto;padding:4px}.chat-bubble{max-width:min(72ch,82%);min-width:0;border:1px solid var(--line);border-radius:8px;background:#0d130f;padding:10px 11px;display:grid;gap:6px;overflow-wrap:anywhere}.chat-bubble .body{white-space:pre-wrap;overflow-wrap:anywhere}.chat-bubble.collapsed .body{max-height:220px;overflow:hidden}.chat-bubble.context.collapsed .body{max-height:84px}.read-more{height:28px;justify-self:start;font-size:12px}.chat-bubble.user .read-more{justify-self:end}.chat-bubble.user{justify-self:end;background:rgba(56,189,248,.12);border-color:rgba(56,189,248,.45)}.chat-bubble.assistant{justify-self:start;background:rgba(34,197,94,.10);border-color:rgba(34,197,94,.45)}.chat-bubble.tool{justify-self:start;background:rgba(234,179,8,.10);border-color:rgba(234,179,8,.45)}.chat-bubble.tool.bundle{max-width:min(72ch,82%);background:rgba(234,179,8,.08)}.tool-top{display:flex;gap:5px;flex-wrap:wrap}.tool-pill{font-size:11px;border:1px solid rgba(234,179,8,.42);background:rgba(234,179,8,.10);color:#f8e7a1;border-radius:999px;padding:3px 7px}.chat-bubble.usage{justify-self:center;background:rgba(168,85,247,.09);border-color:rgba(168,85,247,.36);max-width:min(72ch,82%)}.chat-bubble.system{justify-self:center;background:rgba(148,163,184,.08);border-color:rgba(148,163,184,.35);max-width:min(72ch,82%)}.chat-mode-head{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:start;margin:-14px -14px 12px}.chat-mode-head .thread-id{max-width:100%}.comm-panel{background:#09110d}.comm-head{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line);background:#101812}.comm-feed{display:grid;gap:9px;height:62vh;overflow:auto;padding:14px;background:linear-gradient(180deg,#0a100d,#0d130f)}.comm-day{justify-self:center;font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:999px;background:#101812;padding:3px 9px}.comm-bubble{max-width:min(72ch,82%);border:1px solid var(--line);border-radius:8px;background:#101812;padding:9px 10px;display:grid;gap:6px;overflow-wrap:anywhere}.comm-bubble.me{justify-self:end;background:rgba(34,197,94,.13);border-color:rgba(34,197,94,.44)}.comm-bubble.agent{justify-self:start;background:rgba(56,189,248,.11);border-color:rgba(56,189,248,.42)}.comm-body{white-space:pre-wrap}.comm-meta{display:flex;gap:8px;flex-wrap:wrap;color:var(--muted);font-size:11px}.comm-media{display:flex;gap:6px;flex-wrap:wrap}.comm-media span{border:1px solid rgba(234,179,8,.35);background:rgba(234,179,8,.08);color:#f8e7a1;border-radius:999px;padding:3px 7px;font-size:11px}
 	    .finance-layout{display:grid;grid-template-columns:minmax(240px,330px) minmax(0,1fr);gap:10px;align-items:start;margin-top:12px}.finance-ledger{height:430px;overflow:auto}.finance-row{height:76px;min-height:76px;padding:8px;align-content:start}.finance-row .row-title{font-size:13px;line-height:1.25}.finance-row .row-meta{font-size:11px;gap:6px}.finance-row .muted{font-size:12px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.finance-detail{padding:0}.finance-hero{padding:16px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,rgba(34,197,94,.08),rgba(13,19,15,0))}.finance-hero-top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:start}.finance-amount{font-size:28px;font-weight:850;line-height:1.05}.finance-amount.out{color:#fca5a5}.finance-amount.in{color:#86efac}.finance-desc{font-size:18px;font-weight:800;line-height:1.25;overflow-wrap:anywhere;margin-top:8px}.finance-chipbar{display:flex;gap:6px;flex-wrap:wrap;justify-content:end}.finance-chip{border:1px solid var(--line);border-radius:999px;background:#0d130f;color:var(--muted);font-size:11px;padding:4px 8px}.finance-panel{padding:14px;display:grid;gap:12px}.finance-data{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.finance-kv{border:1px solid var(--line);border-radius:6px;background:#0d130f;padding:9px;min-width:0}.finance-kv b{display:block;font-size:12px;line-height:1.3;overflow-wrap:anywhere}.finance-kv span{display:block;color:var(--muted);font-size:11px;margin-top:3px}.finance-tag-form{display:grid;grid-template-columns:150px minmax(120px,1fr) auto auto;gap:6px;align-items:center}.finance-tags{display:flex;gap:6px;flex-wrap:wrap}.finance-tag{border:1px solid rgba(234,179,8,.42);background:rgba(234,179,8,.09);color:#f8e7a1;border-radius:999px;padding:3px 9px;font-size:11px}.finance-graphs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}.finance-chart{border:1px solid var(--line);border-radius:8px;background:#0d130f;padding:10px;min-height:154px}.finance-chart b{font-size:12px}.finance-chart svg{width:100%;height:92px;display:block;margin-top:7px}.finance-chart .legend{display:flex;gap:10px;color:var(--muted);font-size:11px;flex-wrap:wrap}.finance-chart .legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px}.finance-counts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}
     .spk{display:block;padding:2px 0}.spk b{font-weight:700}.spk1 b{color:#60a5fa}.spk2 b{color:#34d399}.spk3 b{color:#fbbf24}
     video{width:100%;aspect-ratio:16/10;background:#020403;display:block}audio{width:100%}
@@ -70,11 +72,21 @@
     table{width:100%;border-collapse:collapse;font-size:12px}th,td{border-bottom:1px solid var(--line);padding:8px;text-align:left;vertical-align:top}th{color:var(--muted);font-weight:700}
     .calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px}.day{min-height:74px;border:1px solid var(--line);border-radius:7px;background:#0d130f;padding:8px;text-align:left}.day.has{border-color:rgba(34,197,94,.55);background:rgba(34,197,94,.08)}.day:not(.has):not(.active){background:transparent;border-color:transparent;box-shadow:none}.day.out{visibility:hidden}
     .hours{display:grid;gap:8px;margin-top:12px}.hour-row{display:grid;grid-template-columns:72px minmax(0,1fr);gap:10px;align-items:start}.hour-label{color:#76a0ff;font-weight:800}.hour-items{display:grid;grid-template-columns:repeat(3,minmax(180px,1fr));gap:8px}
-    .kanban{display:grid;grid-template-columns:repeat(4,minmax(220px,1fr));gap:10px;align-items:start}.lane{background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:260px}.lane h3{font-size:13px;text-transform:uppercase;color:var(--muted);margin:0;padding:11px;border-bottom:1px solid var(--line)}.lane-body{padding:10px;display:grid;gap:8px}.source-card{border:1px solid var(--line);background:#0d130f;border-radius:7px;padding:9px;display:grid;gap:5px}.source-card b{overflow-wrap:anywhere}.source-card .tag{font-size:11px;color:var(--yellow)}
+    .kanban{display:grid;grid-template-columns:repeat(4,minmax(220px,1fr));gap:10px;align-items:start}.lane{background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:260px;min-width:0;overflow:hidden}.lane h3{font-size:13px;text-transform:uppercase;color:var(--muted);margin:0;padding:11px 11px 4px}.lane-sub{color:var(--muted);font-size:12px;padding:0 11px 10px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.lane-body{padding:10px;display:grid;gap:8px;min-height:180px}.lane-body.drop-ready{outline:1px dashed rgba(74,222,128,.45);outline-offset:-6px}.lane-body.drop-hot{background:rgba(34,197,94,.08);outline-color:rgba(74,222,128,.85)}.source-card{border:1px solid var(--line);background:#0d130f;border-radius:7px;padding:9px;display:grid;gap:5px;min-width:0;overflow:hidden}.source-card>*{min-width:0}.source-card[draggable=true]{cursor:grab}.source-card.dragging{opacity:.55}.source-card b{overflow-wrap:anywhere}.source-card .tag{font-size:11px;color:var(--yellow)}.source-card .prov{white-space:normal;overflow-wrap:anywhere}.source-card textarea{max-width:100%;box-sizing:border-box}.ann-progress{border:1px solid var(--line);border-radius:6px;background:#0a100c;padding:8px;display:grid;gap:5px;font-size:12px;color:var(--muted)}.ann-progress.done{border-color:rgba(74,222,128,.45);color:#86efac}.ann-progress.warn{border-color:rgba(234,179,8,.55);color:#f8e7a1}.ann-progress.error{border-color:rgba(239,68,68,.55);color:#fca5a5}.ann-progress .track{height:8px}.ann-run-status{border:1px solid var(--line);border-radius:7px;background:#0d130f;padding:8px 10px;font-size:12px;color:var(--muted);display:none}.ann-run-status.show{display:block}.ann-viewer-card{height:min(68vh,760px);display:grid;grid-template-rows:auto 1fr}.ann-viewer-card .card-head{position:sticky;top:0;z-index:2}.ann-viewer-scroll{overflow:auto;min-height:0;padding:0}.ann-table{table-layout:fixed;min-width:1060px}.ann-table th{position:sticky;top:0;background:#101812;z-index:1}.ann-table td{vertical-align:top;max-width:360px;overflow-wrap:anywhere}.ann-table td:nth-child(1){width:150px}.ann-table td:nth-child(2){width:150px}.ann-spend-card{overflow:visible;position:relative;z-index:5}.ann-spend-head{display:flex;justify-content:space-between;align-items:center;gap:10px;min-width:0}.ann-spend-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:end;min-width:0}.or-wallet{position:relative;z-index:20}.or-wallet[open]{z-index:90}.or-wallet summary{list-style:none;cursor:pointer;border:1px solid var(--line);border-radius:6px;background:#0d130f;padding:7px 9px;font-size:12px;color:var(--ink);white-space:nowrap}.or-wallet summary::-webkit-details-marker{display:none}.or-wallet[open] .or-wallet-menu{display:grid}.or-wallet-menu{position:absolute;right:0;top:34px;z-index:100;width:min(420px,82vw);display:none;gap:8px;border:1px solid var(--line);border-radius:8px;background:#101812;padding:10px;box-shadow:0 14px 40px rgba(0,0,0,.35)}.or-wallet-menu input{height:32px}.or-wallet-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.or-wallet-grid .metric{padding:7px}.or-wallet-grid .metric b{font-size:14px}
+    .ann-side{position:fixed;right:14px;top:92px;bottom:14px;width:min(470px,calc(100vw - 28px));z-index:70;border:1px solid var(--line);background:linear-gradient(180deg,#101812,#0b120d);border-radius:10px;box-shadow:0 18px 55px rgba(0,0,0,.5);display:grid;grid-template-rows:auto 1fr;overflow:hidden}.ann-side[hidden]{display:none}
+    .ann-side-head{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:11px 13px;border-bottom:1px solid var(--line);background:#0e1611}.ann-side-title{display:flex;gap:8px;align-items:center;font-size:13px;min-width:0}.ann-side-title b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ann-side-tag{font-size:10px;text-transform:uppercase;letter-spacing:.05em;border:1px solid var(--line);border-radius:999px;padding:2px 8px;color:var(--muted);white-space:nowrap}.ann-side-tag.live{color:#86efac;border-color:rgba(74,222,128,.5);background:rgba(34,197,94,.12)}.ann-side-tag.blocked{color:#fca5a5;border-color:rgba(239,68,68,.5);background:rgba(239,68,68,.1)}
+    .ann-side-body{padding:12px;overflow-y:auto;overflow-x:hidden;display:grid;gap:11px;align-content:start;min-height:0}
+    .ann-live{border:1px solid rgba(74,222,128,.4);background:rgba(34,197,94,.08);border-radius:8px;padding:9px 10px;display:grid;gap:6px;font-size:12px}.ann-live .track{height:8px}.ann-live-grid{display:flex;gap:10px;flex-wrap:wrap;color:var(--muted);font-size:11px}
+    .ann-blk{border:1px solid rgba(239,68,68,.55);background:rgba(239,68,68,.1);color:#fca5a5;border-radius:8px;padding:9px 10px;font-size:12px;line-height:1.4}
+    .ann-pre{border:1px solid var(--line);border-radius:8px;background:#0d130f;overflow:hidden}.ann-pre-head{padding:7px 10px;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}.ann-pre-head .ok{color:#86efac}.ann-pre-head .bad{color:#fca5a5}.ann-pre-row{display:grid;grid-template-columns:16px 1fr;gap:8px;padding:6px 10px;font-size:11px;border-top:1px solid rgba(255,255,255,.04);align-items:start}.ann-pre-row i{font-style:normal}.ann-pre-row.ok i{color:#4ade80}.ann-pre-row.bad i{color:#f87171}.ann-pre-row b{font-weight:600}.ann-pre-row span{color:var(--muted);display:block;overflow-wrap:anywhere}
+    .ann-flow{position:relative;display:grid;grid-template-columns:1fr;gap:0;padding-left:4px}.ann-flow:before{content:"";position:absolute;left:21px;top:18px;bottom:18px;width:2px;background:linear-gradient(180deg,rgba(74,222,128,.12),rgba(56,189,248,.3),rgba(74,222,128,.12))}.ann-flow.live:before{background:linear-gradient(180deg,rgba(74,222,128,.15),rgba(74,222,128,.75),rgba(74,222,128,.15));background-size:100% 220%;animation:annFlowLine 1.5s linear infinite}@keyframes annFlowLine{0%{background-position:0 -110%}100%{background-position:0 110%}}
+    .ann-step{position:relative;display:grid;grid-template-columns:34px 1fr;gap:11px;align-items:start;padding:7px 0;min-width:0}.ann-step i{font-style:normal;width:32px;height:32px;border:1px solid var(--line);border-radius:50%;display:grid;place-items:center;background:#132016;font-size:12px;z-index:1;transition:border-color .25s,box-shadow .25s,background .25s}.ann-step b{display:block;font-size:12px}.ann-step span{display:block;color:var(--muted);font-size:11px;line-height:1.35;overflow-wrap:anywhere}.ann-step.done i{border-color:rgba(74,222,128,.55);color:#4ade80;background:#10211499}.ann-step.active i{border-color:rgba(74,222,128,.95);background:rgba(34,197,94,.25);box-shadow:0 0 0 4px rgba(34,197,94,.12);animation:annStepPulse 1.2s ease-in-out infinite}@keyframes annStepPulse{0%,100%{box-shadow:0 0 0 3px rgba(34,197,94,.10)}50%{box-shadow:0 0 0 8px rgba(34,197,94,.03)}}
+    .ann-chips{display:flex;gap:5px;flex-wrap:wrap;margin-top:5px}.ann-chip{font-size:10px;border:1px solid rgba(56,189,248,.3);background:rgba(56,189,248,.08);color:#cdeefe;border-radius:999px;padding:2px 7px}.ann-chip.k{border-color:rgba(168,85,247,.35);background:rgba(168,85,247,.1);color:#e9d5ff}.ann-chip.f{border-color:rgba(234,179,8,.4);background:rgba(234,179,8,.08);color:#f8e7a1}
+    .ann-preview-media{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px}.ann-preview-media img{width:100%;aspect-ratio:1.25;object-fit:cover;border:1px solid var(--line);border-radius:6px;background:#07100b;cursor:pointer}
     .day-summary{display:flex;gap:8px;flex-wrap:wrap;padding:4px 0 12px}.summary-tab{border:1px solid var(--line);border-radius:7px;background:#0d130f;padding:8px 10px}.summary-tab b{font-size:16px}.summary-tab span{color:var(--muted);font-size:12px;margin-left:6px}
     .timeline{position:relative;margin-left:22px;padding:4px 0 8px 28px}.timeline:before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:#5f8cff}.time-item{position:relative;margin:0 0 26px}.time-item:before{content:"";position:absolute;left:-37px;top:6px;width:14px;height:14px;border-radius:50%;border:3px solid #76a0ff;background:var(--board);box-shadow:0 0 0 3px rgba(118,160,255,.13)}.time-year{font-size:24px;font-weight:800;color:#76a0ff}.time-age{font-size:13px;color:#cbd5d1;font-weight:700;margin-bottom:10px}.type-cards{display:grid;grid-template-columns:repeat(3,minmax(180px,1fr));gap:10px}.type-card{height:auto;min-height:94px;text-align:left;border:1px solid var(--line);background:#202622;border-radius:7px;padding:10px;display:grid;gap:5px;box-shadow:0 8px 20px rgba(0,0,0,.22)}.type-card b{font-size:18px}.type-card .big{font-size:24px;font-weight:850}.type-card .desc{font-size:12px;color:#c6ccc8;line-height:1.35}
     .paper{display:grid;gap:14px}.paper-mast{border:1px solid var(--line);border-radius:8px;background:#f2ead7;color:#15110a;padding:12px 14px;display:grid;grid-template-columns:1fr auto;gap:12px;align-items:end}.paper-mast h2{font:800 30px/1.05 Georgia,serif;color:#15110a}.paper-mast .sub{color:#544b39}.paper-grid{display:grid;grid-template-columns:1.35fr .9fr .9fr;gap:10px;align-items:start}.paper-section{background:#f6f0df;color:#17130d;border:1px solid #c9bea7;border-radius:6px;overflow:hidden}.paper-section h3{margin:0;padding:8px 10px;border-bottom:1px solid #c9bea7;font:800 13px/1.1 Georgia,serif;text-transform:uppercase;letter-spacing:.04em;color:#221b10}.paper-card{display:grid;gap:5px;text-align:left;width:100%;height:auto;min-height:84px;max-height:126px;overflow:hidden;border:0;border-bottom:1px solid #d8ccb3;border-radius:0;background:transparent;color:#17130d;padding:9px 10px}.paper-card.has-side{grid-template-columns:minmax(0,1fr) 88px;gap:8px}.paper-card:hover{background:#ece2ca}.paper-card:last-child{border-bottom:0}.paper-card.lead{min-height:178px;max-height:230px}.paper-card b{font:800 18px/1.12 Georgia,serif;color:#111;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.paper-card.lead b{font-size:28px}.paper-card p{margin:0;color:#3f392d;font-size:12px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.paper-card.lead p{-webkit-line-clamp:4}.paper-side{display:grid;gap:4px;justify-items:end;align-content:start}.paper-thumb{width:86px;height:58px;object-fit:cover;border:1px solid #c9bea7;border-radius:4px;background:#e7dcc4}.paper-card.lead .paper-thumb{height:74px}.paper-chip{font:700 10px/1.1 system-ui,sans-serif;background:#eadfca;color:#2d2417;border:1px solid #c9bea7;border-radius:3px;padding:3px 5px;max-width:86px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.paper-meta{display:flex;gap:7px;flex-wrap:wrap;font-size:11px;color:#6d624d}.article{max-width:860px;margin:0 auto;background:#f6f0df;color:#17130d;border:1px solid #c9bea7;border-radius:8px;padding:18px}.article h2{font:850 34px/1.08 Georgia,serif;color:#111;margin:6px 0}.article .dek{font-size:16px;line-height:1.45;color:#3f392d}.article-media{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.article-media img{width:160px;height:96px;border:1px solid #c9bea7;border-radius:6px;object-fit:cover;background:#e7dcc4}.article dl{display:grid;grid-template-columns:140px 1fr;gap:8px 12px;font-size:13px}.article dt{font-weight:800;color:#5d523f}.article dd{margin:0;overflow-wrap:anywhere}.article button{background:#ebe1ca;color:#17130d;border-color:#c9bea7}
-	    @media(max-width:1000px){.app{grid-template-columns:1fr}aside{min-height:auto}.layout,.split,.finance-layout,.finance-graphs{grid-template-columns:1fr}.grid4,.grid3,.grid2,.finance-detail-grid,.finance-data,.finance-counts{grid-template-columns:1fr}.topbar{grid-template-columns:1fr}.actions{justify-content:start}}
+	    @media(max-width:1000px){.app{grid-template-columns:1fr}aside{min-height:auto}.layout,.split,.finance-layout,.finance-graphs{grid-template-columns:1fr}.grid4,.grid3,.grid2,.finance-detail-grid,.finance-data,.finance-counts{grid-template-columns:1fr}.topbar{grid-template-columns:1fr}.actions{justify-content:start}.kanban{grid-template-columns:1fr!important}.ann-spend-head{display:grid;grid-template-columns:1fr}.ann-spend-actions{justify-content:start}.or-wallet-menu{position:fixed;left:12px;right:12px;top:116px;width:auto}.ann-side{right:8px;left:8px;top:74px;bottom:8px;width:auto}.ann-preview-media{grid-template-columns:repeat(2,minmax(0,1fr))}}
     @media(max-width:1000px){.paper-grid{grid-template-columns:1fr}.paper-mast{grid-template-columns:1fr}.paper-card.lead{min-height:120px}}
   </style>
 </head>
@@ -94,7 +106,7 @@
       <button data-page="today" class="active">🕰️ <span class="nav-label">On This Day</span></button>
       <button data-page="tools">🧰 <span class="nav-label">Tools</span></button>
       <button data-page="suite">🗂️ <span class="nav-label">Suite</span></button>
-      <button data-page="sources">📚 <span class="nav-label">Sources</span></button>
+      <button data-page="annotation">🏷️ <span class="nav-label">Annotation</span></button>
       <button data-page="newspaper">🗞️ <span class="nav-label">Newspaper</span></button>
     </div>
     <div class="side-section">
@@ -116,9 +128,10 @@
 
 <script>
 const API = location.port === "8790" ? location.origin : `${location.protocol}//${location.hostname}:8790`;
-const st = {page:"today", todayView:"wiki", grain:"Day", focusDate:"", tool:"aichat", toolsCollapsed:false, aiSrcCollapsed:false, aiModelCollapsed:false, financeSourcesCollapsed:false, financeSource:"", financeMonth:"", financeSelected:"", selectedAiThread:"", drill:null, activities:[], activitiesLoaded:false, streams:[], refs:[], sourceInventory:[], actions:[], health:null, toolsRegistry:null, selectedMeeting:"", detail:null, reader:"transcript", newspaper:null, article:null};
+const st = {page:"today", todayView:"wiki", grain:"Day", focusDate:"", tool:"aichat", toolsCollapsed:false, aiBreakdownCollapsed:false, aiSrcCollapsed:false, aiModelCollapsed:false, aiThreadMode:"chat", commAutoTimer:null, financeSourcesCollapsed:false, financeSource:"", financeMonth:"", financeSelected:"", selectedAiThread:"", drill:null, activities:[], activitiesLoaded:false, streams:[], refs:[], sourceInventory:[], actions:[], health:null, toolsRegistry:null, selectedMeeting:"", detail:null, reader:"transcript", newspaper:null, article:null, openrouterWallet:null, annRuns:{}, annPointer:null};
 const initialParams = new URLSearchParams(location.search);
 if(initialParams.get("page")) st.page = initialParams.get("page");
+if(st.page==="sources") st.page="annotation";
 if(initialParams.get("tool")) st.tool = initialParams.get("tool");
 const TIMELINE_STREAMS={
   meeting:{icon:"🎬",label:"Meetings",tool:"meeting",show:true,count:rows=>rows.length,summary:meetingStreamSummary},
@@ -130,9 +143,11 @@ const TIMELINE_STREAMS={
 const timelineStreams=()=>Object.keys(TIMELINE_STREAMS).filter(k=>TIMELINE_STREAMS[k].show);
 const streamConfig=k=>TIMELINE_STREAMS[k]||{icon:"•",label:k||"Activity",tool:"",show:false,count:rows=>rows.length,summary:rows=>`${rows.length} activity row${rows.length===1?"":"s"}.`};
 const ACTIVITY_SCOPE_LIMIT=50000;
+const ANNOTATION_DROP_LIMIT=5000;
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
 const bytes = n => {n=Number(n||0); if(!n)return "-"; const u=["B","KB","MB","GB"]; let i=0; while(n>=1024&&i<u.length-1){n/=1024;i++} return `${n>=10?n.toFixed(0):n.toFixed(1)} ${u[i]}`};
+const usd = n => {n=Number(n||0); return n>=1000?`$${n.toLocaleString(undefined,{maximumFractionDigits:0})}`:n>=100?`$${n.toFixed(0)}`:n>=10?`$${n.toFixed(2)}`:`$${n.toFixed(4)}`};
 const dur = s => {s=Math.round(Number(s||0)); if(!s)return "-"; const h=Math.floor(s/3600), m=Math.floor((s%3600)/60), x=s%60; return h?`${h}:${String(m).padStart(2,"0")}:${String(x).padStart(2,"0")}`:`${m}:${String(x).padStart(2,"0")}`};
 const media = (p, view="") => `${API}/api/palimpsest/media?path=${encodeURIComponent(p)}${view?`&view=${encodeURIComponent(view)}`:""}`;
 const ddmmyy = v => {const t=String(v||"").slice(0,10); const m=t.match(/^(\d{4})-(\d{2})-(\d{2})$/); return m?`${m[3]}-${m[2]}-${m[1].slice(2)}`:t;};
@@ -155,7 +170,6 @@ async function boot(){
     loadHealth().then(render).catch(()=>{});
     loadStreams().then(()=>{renderStreams();render()}).catch(()=>renderStreams());
     loadScopeActivities().then(render).catch(()=>loadActivities().then(render).catch(()=>render()));
-    loadRefs().then(()=>{if(st.page==="sources")renderSources()}).catch(()=>{});
     loadActions().then(()=>{if(st.page==="tools")renderTools()}).catch(()=>{});
     loadNewspaper().then(()=>{if(st.page==="newspaper")renderNewspaper()}).catch(()=>{});
   });
@@ -236,12 +250,15 @@ function humanDate(value){
 }
 
 function render(){
+  if(st.page==="sources") st.page="annotation";
   document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===st.page));
   if(st.page==="today") return renderToday();
   if(st.page==="tools") return renderTools();
   if(st.page==="newspaper") return renderNewspaper();
   if(st.page==="suite") return renderSuite();
-  return renderSources();
+  if(st.page==="annotation") return renderAnnotation();
+  st.page="today";
+  return renderToday();
 }
 
 function newByStream(days){
@@ -251,7 +268,7 @@ function newByStream(days){
   return by;
 }
 function streamMetrics(){
-  if(!st.streams.length) return `<div class="grid4"><div class="metric"><b>loading</b><span>Streams</span></div><div class="metric"><b>loading</b><span>Events</span></div><div class="metric"><b>loading</b><span>Sources</span></div><div class="metric"><b>live</b><span>Read API</span></div></div>`;
+  if(!st.streams.length) return `<div class="grid4"><div class="metric"><b>loading</b><span>Streams</span></div><div class="metric"><b>loading</b><span>Events</span></div><div class="metric"><b>loading</b><span>Data refs</span></div><div class="metric"><b>live</b><span>Read API</span></div></div>`;
   const stale = st.health?.freshness?.status || "checking";
   const nw = newByStream(7);
   return `<div class="grid4">${st.streams.map(s=>{const n=nw[s.key]||0; return `<div class="metric"><b>${Number(s.count||0).toLocaleString()}</b><span>${icon(s.key)} ${esc(s.plain_name)}${n?` · <b class="green">+${n} new (7d)</b>`:` · ${esc(s.mode||"")}`}</span></div>`}).join("")}<div class="metric"><b class="${stale==="fresh"?"green":"yellow"}">${esc(stale)}</b><span>Freshness gate</span></div></div>`;
@@ -518,6 +535,7 @@ async function renderTools(){
 async function toolPayload(t){try{return await json(`/api/palimpsest/tool/${t}`)}catch{return {metrics:[]}}}
 function metricGrid(metrics){return `<div class="grid4">${(metrics||[]).map(m=>`<div class="metric"><b>${esc(m.value)}</b><span>${esc(m.label)}</span></div>`).join("")}</div>`}
 const kmTok=n=>{n=Number(n||0);return n>=1e9?(n/1e9).toFixed(2)+"B":n>=1e6?(n/1e6).toFixed(2)+"M":n>=1e3?(n/1e3).toFixed(1)+"K":n.toLocaleString()};
+const fmtMs=v=>Number(v||0)?`${Number(v).toFixed(Number(v)>100?0:1)} ms`:"0 ms";
 function aiChatShell(){
   return `<div class="card card-pad">
     <h2>💬 AI chats<span class="srctag">aichats ← palimpsest</span></h2>
@@ -526,18 +544,59 @@ function aiChatShell(){
     <div class="seg" style="margin-top:16px"><button id="localPull" class="primary">Local pull</button><button disabled>.47 pull 🔒</button></div>
   </div><div id="aiThreadShell" class="layout ai-chat-layout" style="margin-top:12px"><div class="empty">Loading recent threads…</div></div>${actionHistory("aichat")}`;
 }
+function openRouterWalletDropdown(wallet){
+  wallet=wallet||{};
+  const credits=wallet.credits||{}, key=wallet.key||{}, errors=wallet.errors||{};
+  const balance=credits.balance===null||credits.balance===undefined?"—":usd(credits.balance);
+  const keyRemain=key.limit_remaining===null||key.limit_remaining===undefined?"—":usd(key.limit_remaining);
+  const status=wallet.configured?`OpenRouter · ${esc(wallet.masked||"configured")}`:"OpenRouter · add key";
+  return `<details class="or-wallet">
+    <summary>${status}</summary>
+    <div class="or-wallet-menu">
+      <div class="or-wallet-grid">
+        <div class="metric"><b>${usd(wallet.local_estimated_spend_usd||0)}</b><span>Local AI spend</span></div>
+        <div class="metric"><b>${keyRemain}</b><span>Key remaining</span></div>
+        <div class="metric"><b>${balance}</b><span>Credits balance</span></div>
+      </div>
+      ${(errors.key||errors.credits)?`<div class="prov">${errors.key?`key: ${esc(errors.key)} · `:""}${errors.credits?`credits: ${esc(errors.credits)}`:""}</div>`:""}
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <input data-openrouter-key type="password" placeholder="OpenRouter API key" autocomplete="off" style="min-width:190px;flex:1">
+        <button data-openrouter-save>Save</button>
+        <button data-openrouter-clear>Clear</button>
+      </div>
+      <div class="prov">Stored locally only. Credits may require an OpenRouter management key.</div>
+    </div>
+  </details>`;
+}
+function bindOpenRouterConfig(root, refreshFn){
+  const save=root.querySelector("[data-openrouter-save]"), clear=root.querySelector("[data-openrouter-clear]"), key=root.querySelector("[data-openrouter-key]");
+  if(save) save.onclick=async()=>{
+    const apiKey=key&&key.value.trim(); if(!apiKey){ if(key) key.focus(); return; }
+    save.disabled=true; save.textContent="Saving…";
+    try{ await post("/api/openrouter/config",{api_key:apiKey}); save.textContent="Saved ✓"; if(key) key.value=""; setTimeout(refreshFn,500); }
+    catch(e){ save.textContent="Error"; setTimeout(()=>{save.disabled=false;save.textContent="Save key";},1200); }
+  };
+  if(clear) clear.onclick=async()=>{
+    clear.disabled=true; clear.textContent="Clearing…";
+    try{ await post("/api/openrouter/config",{action:"clear"}); clear.textContent="Cleared ✓"; setTimeout(refreshFn,500); }
+    catch(e){ clear.textContent="Error"; setTimeout(()=>{clear.disabled=false;clear.textContent="Clear saved key";},1200); }
+  };
+}
 function aiChatBreakdown(b){
   const t=b.totals; if(!t) return `<div class="empty">Breakdown unavailable.</div>`;
   const deltas=(b.last_pull&&b.last_pull.source_deltas)||b.source_deltas||{}, modelDeltas=(b.last_pull&&b.last_pull.model_deltas)||{}, tbl=esc(b.table||"aichats"), parent=esc(b.parent_table||"palimpsest");
   const srcs=b.by_source||[], maxI=Math.max(1,...srcs.map(s=>Number(s.count||0)));
-  const models=b.by_model||[], maxT=Math.max(1,...models.map(m=>Number(m.tokens||0)));
-  const head=[
-    ["Conversations",Number(t.conversations||0).toLocaleString()],
-    ["Responses",Number(t.responses||0).toLocaleString()],
-    ["Provider tokens",kmTok(t.provider_tokens)],
-    ["Tool calls",Number(t.tool_calls||0).toLocaleString()],
-    ["Models",Number(t.models||0)],
-  ];
+	  const models=b.by_model||[], maxT=Math.max(1,...models.map(m=>Number(m.tokens||0)));
+	  const insult=b.insultbench||{};
+	  const head=[
+	    ["Conversations",Number(t.conversations||0).toLocaleString()],
+	    ["Responses",Number(t.responses||0).toLocaleString()],
+	    ["Provider tokens",kmTok(t.provider_tokens)],
+	    ["Money spent",usd(t.estimated_cost_usd)],
+	    ["Insult messages",Number(t.insult_messages||insult.matched_messages||0).toLocaleString()],
+	    ["Tool calls",Number(t.tool_calls||0).toLocaleString()],
+	    ["Models",Number(t.models||0)],
+	  ];
   const srcRows=srcs.map(s=>{
     const w=Math.round((Number(s.count||0)/maxI)*100), d=Number(deltas[s.family]||0);
     const tip=`${s.family} · ${s.company||""}\n${s.captures||""}\nsource: ${s.provider||""} → ${s.table||"aichats"} (${s.editable?"editable web folder":"fixed local path"})`;
@@ -545,7 +604,7 @@ function aiChatBreakdown(b){
     return `<div class="brkrow">
       <div class="lab"><b title="${esc(tip)}">${esc(s.family)}</b><div class="prov">${esc(s.provider||"")} · ${esc(s.table||tbl)}${s.company?" · "+esc(s.company):""}</div>${edit}</div>
       <div class="track"><div class="fill" style="width:${w}%"></div></div>
-      <div class="stat"><b>${Number(s.count||0).toLocaleString()}</b>${d>0?` <span class="delta">+${Number(d).toLocaleString()} new</span>`:""}<div class="prov">${Number(s.responses||0).toLocaleString()} resp · ${kmTok(s.tokens)} tok</div></div>
+      <div class="stat"><b>${Number(s.count||0).toLocaleString()}</b>${d>0?` <span class="delta">+${Number(d).toLocaleString()} new</span>`:""}<div class="prov">${Number(s.responses||0).toLocaleString()} resp · ${kmTok(s.tokens)} tok · ${usd(s.cost_usd)}</div></div>
     </div>`;
   }).join("");
   const modelRows=models.map(m=>{
@@ -558,21 +617,26 @@ function aiChatBreakdown(b){
     return `<div class="brkrow">
       <div class="lab"><b>${esc(m.model)}</b></div>
       <div class="track"><div class="fill" style="width:${w}%"></div></div>
-      <div class="stat"><b>${kmTok(m.tokens)} tok</b>${delta}<div class="prov">${Number(m.chats||0).toLocaleString()} chats</div></div>
+      <div class="stat"><b>${kmTok(m.tokens)} tok · ${usd(m.cost_usd)}</b>${delta}<div class="prov">${Number(m.chats||0).toLocaleString()} chats · ${Number(m.priced_rows||0).toLocaleString()} priced</div></div>
     </div>`;
   }).join("");
-  return `<div class="grid4" style="grid-template-columns:repeat(5,minmax(0,1fr))">${head.map(x=>`<div class="metric"><b>${x[1]}</b><span>${x[0]}</span></div>`).join("")}</div>
-    ${aiPullStats(b.last_pull)}
-    <div class="grid2" style="margin-top:16px;align-items:start">
-      <section class="collsec card${st.aiSrcCollapsed?" collapsed":""}">
-        <div class="card-head" data-collapse="src"><strong><span class="caret">▾</span> Per source</strong><span class="prov">${tbl} ← ${parent}</span></div>
-        <div class="secbody card-pad"><div class="brk">${srcRows||`<div class="muted">No sources.</div>`}</div></div>
-      </section>
-      <section class="collsec card${st.aiModelCollapsed?" collapsed":""}">
-        <div class="card-head" data-collapse="model"><strong><span class="caret">▾</span> Per model</strong><span class="prov">${tbl} · model_usage</span></div>
-        <div class="secbody card-pad"><div class="brk">${modelRows||`<div class="muted">No model token data.</div>`}</div></div>
-      </section>
-    </div>`;
+	  return `<div class="grid4" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr))">${head.map(x=>`<div class="metric"><b>${x[1]}</b><span>${x[0]}</span></div>`).join("")}</div>
+	    <section class="collsec card${st.aiBreakdownCollapsed?" collapsed":""}" style="margin-top:16px">
+	      <div class="card-head" data-collapse="allai"><strong><span class="caret">▾</span> Pull + source/model breakdown</strong><span class="prov">${tbl} ← ${parent} · ${Number(insult.scanned_user_messages||0).toLocaleString()} user rows scanned</span></div>
+      <div class="secbody card-pad">
+        ${aiPullStats(b.last_pull)}
+        <div class="grid2" style="margin-top:16px;align-items:start">
+          <section class="collsec card${st.aiSrcCollapsed?" collapsed":""}">
+            <div class="card-head" data-collapse="src"><strong><span class="caret">▾</span> Per source</strong><span class="prov">${tbl} ← ${parent}</span></div>
+            <div class="secbody card-pad"><div class="brk">${srcRows||`<div class="muted">No sources.</div>`}</div></div>
+          </section>
+          <section class="collsec card${st.aiModelCollapsed?" collapsed":""}">
+            <div class="card-head" data-collapse="model"><strong><span class="caret">▾</span> Per model</strong><span class="prov">${tbl} · model_usage</span></div>
+            <div class="secbody card-pad"><div class="brk">${modelRows||`<div class="muted">No model token data.</div>`}</div></div>
+          </section>
+        </div>
+      </div>
+    </section>`;
 }
 async function renderToolAi(){
   $("toolBody").innerHTML=aiChatShell();
@@ -589,7 +653,9 @@ async function renderToolAi(){
     el.querySelectorAll("[data-collapse]").forEach(h=>h.onclick=()=>{
       const sec=h.closest(".collsec"); sec.classList.toggle("collapsed");
       const on=sec.classList.contains("collapsed");
-      if(h.dataset.collapse==="src") st.aiSrcCollapsed=on; else st.aiModelCollapsed=on;
+      if(h.dataset.collapse==="allai") st.aiBreakdownCollapsed=on;
+      else if(h.dataset.collapse==="src") st.aiSrcCollapsed=on;
+      else st.aiModelCollapsed=on;
     });
   }
 }
@@ -601,15 +667,85 @@ async function renderAiThreadShell(){
   let p; try{p=await json(`/api/palimpsest/aichat/recent-threads?${qs}`)}catch(e){shell.innerHTML=`<div class="empty">Thread list unavailable.</div>`;return}
   const threads=p.threads||[];
   const scope=drilled?`<div class="pill yellow" style="margin:0 0 10px">Viewing AI chats for ${esc(st.drill.year)}${st.drill.md ? ` · ${esc(st.drill.md)}` : ""}</div>`:"";
-  shell.innerHTML=`<div class="card"><div class="card-head"><strong>${drilled?"Scoped threads":"Recently updated threads"}</strong><span>${threads.length} shown</span></div><div class="card-pad list scroll">${scope}${threads.map(t=>`<button class="row thread-card ${st.selectedAiThread===t.thread_id?"active":""}" data-ath="${esc(t.thread_id)}"><div class="row-title">${esc(t.title||t.thread_id)}</div><div class="thread-id">${esc(t.thread_id)}</div><div class="row-meta"><span>${esc(humanDate(t.latest_at))}</span><span>${Number(t.messages||0).toLocaleString()} messages</span><span>${t.has_text?(Number(t.text_rows||0)?`${Number(t.text_rows||0).toLocaleString()} table text`:"local text"):"metadata only"}</span><span>${esc(t.source_lane_id||"")}</span>${Number(t.model_count||0)>1?`<span>${Number(t.model_count||0)} models seen</span>`:t.model?`<span>${esc(t.model)}</span>`:""}${Number(t.tokens||0)?`<span>${kmTok(t.tokens)} tok</span>`:""}</div>${t.preview?`<div class="muted" style="font-size:12px;line-height:1.35">${esc(t.preview)}</div>`:""}</button>`).join("")||`<div class="empty">No matching threads.</div>`}</div></div><div id="aiThreadReader" class="card card-pad"><div class="empty">Select a thread.</div></div>`;
+  shell.innerHTML=`<div class="card"><div class="card-head"><strong>${drilled?"Scoped threads":"Recently updated threads"}</strong><span>${threads.length} shown</span></div><div class="card-pad list scroll">${scope}${threads.map(t=>`<button class="row thread-card ${st.selectedAiThread===t.thread_id?"active":""}" data-ath="${esc(t.thread_id)}"><div class="row-title">${esc(t.title||t.thread_id)}</div><div class="thread-id">${esc(t.thread_id)}</div><div class="row-meta"><span>${esc(humanDate(t.latest_at))}</span><span>${Number(t.messages||0).toLocaleString()} messages</span><span>${t.has_text?(Number(t.text_rows||0)?`${Number(t.text_rows||0).toLocaleString()} table text`:"local text"):"metadata only"}</span><span>${esc(aiLaneLabel(t.source_lane_id,t.source_provider))}</span>${Number(t.model_count||0)>1?`<span>${Number(t.model_count||0)} models seen</span>`:t.model?`<span>${esc(t.model)}</span>`:""}${Number(t.tokens||0)?`<span>${kmTok(t.tokens)} tok</span>`:""}</div>${t.preview?`<div class="muted" style="font-size:12px;line-height:1.35">${esc(t.preview)}</div>`:""}</button>`).join("")||`<div class="empty">No matching threads.</div>`}</div></div><div id="aiThreadReader" class="card card-pad"><div class="empty">Select a thread.</div></div>`;
   document.querySelectorAll("[data-ath]").forEach(b=>b.onclick=()=>selectAiThread(b.dataset.ath));
   if(st.selectedAiThread && threads.some(t=>t.thread_id===st.selectedAiThread)) selectAiThread(st.selectedAiThread);
 }
 
+const AI_LANE_INFO={
+  codex_local:{label:"Codex local",shape:"session JSONL"},
+  claude_local:{label:"Claude local",shape:"Claude Code JSONL"},
+  chatgpt_web:{label:"ChatGPT web",shape:"export"},
+  claude_web:{label:"Claude web",shape:"export"},
+  llm_enrichment:{label:"LLM enrichment",shape:"runtime usage"}
+};
+function aiLaneLabel(lane, provider){
+  lane=String(lane||"");
+  const info=AI_LANE_INFO[lane]||{};
+  const label=info.label||lane||"AI chat";
+  const shape=info.shape||provider||"";
+  return shape ? `${label} · ${shape}` : label;
+}
+function aiIsToolCall(m){
+  const row=String(m.row_type||"").toLowerCase(), role=String(m.role||"").toLowerCase();
+  return row==="tool_call" || role==="tool";
+}
+function aiToolLabel(m){
+  return String(m.tool_name||m.summary||m.title||m.source_message_id||"tool call").replace(/^functions\./,"").trim() || "tool call";
+}
+function aiToolGroup(items){
+  const first=items[0]||{}, last=items[items.length-1]||first;
+  const counts={};
+  items.forEach(m=>{const label=aiToolLabel(m); counts[label]=(counts[label]||0)+1;});
+  const topTools=Object.entries(counts).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).slice(0,5).map(([name,count])=>({name,count}));
+  return {
+    group_type:"tool_group",
+    row_type:"tool_group",
+    role:"tool",
+    source_lane_id:first.source_lane_id||"",
+    source_provider:first.source_provider||"",
+    event_at:first.event_at||"",
+    latest_at:last.event_at||"",
+    tool_calls:items,
+    top_tools:topTools,
+    hidden_tool_kinds:Math.max(0,Object.keys(counts).length-topTools.length)
+  };
+}
+function aiDisplayItems(messages){
+  const out=[]; let pending=[];
+  const flush=()=>{if(pending.length){out.push(aiToolGroup(pending)); pending=[];}};
+  messages.forEach(m=>{
+    if(aiIsToolCall(m)){pending.push(m); return;}
+    flush(); out.push(m);
+  });
+  flush();
+  return out;
+}
+function aiIsConversationMessage(m){
+  const row=String(m.row_type||"").toLowerCase();
+  const role=String(m.role||"").toLowerCase();
+  const summary=String(m.summary||"").toLowerCase();
+  if(row!=="message" || m.context_noise || !m.content_text) return false;
+  if(summary.includes("reasoning")) return false;
+  return role.includes("user") || role==="human" || role.includes("assistant") || role==="agent";
+}
+function aiToolTop(m){
+  const tools=m.top_tools||[];
+  const extra=Number(m.hidden_tool_kinds||0);
+  return `<div class="tool-top">${tools.map(t=>`<span class="tool-pill">${esc(t.name)}${Number(t.count||0)>1?` x${Number(t.count||0)}`:""}</span>`).join("")}${extra?`<span class="tool-pill">+${extra} more</span>`:""}</div>`;
+}
+function aiToolGroupBody(m){
+  return (m.tool_calls||[]).map((tool,i)=>{
+    const bits=[`#${i+1}`, aiToolLabel(tool), humanDate(tool.event_at), tool.source_message_id||tool.source_record_id||""].filter(Boolean).join(" · ");
+    const body=aiMsgBody(tool);
+    return body && body!==aiToolLabel(tool) ? `${bits}\n${body}` : bits;
+  }).join("\n\n");
+}
 function aiMsgClass(m){
+  if(m.group_type==="tool_group") return "tool";
   const row=String(m.row_type||"").toLowerCase(), role=String(m.role||"").toLowerCase();
   if(m.context_noise) return "system";
-  if(row==="tool_call" || role==="tool") return "tool";
+  if(aiIsToolCall(m)) return "tool";
   if(row==="model_usage" || row==="token_receipt") return "usage";
   if(role.includes("user") || role==="human") return "user";
   if(role.includes("assistant") || role==="agent") return "assistant";
@@ -617,6 +753,7 @@ function aiMsgClass(m){
   return row==="message" ? "assistant" : "system";
 }
 function aiMsgBody(m){
+  if(m.group_type==="tool_group") return aiToolGroupBody(m);
   const row=String(m.row_type||"").toLowerCase();
   if(m.content_text) return m.content_text;
   if(row==="tool_call") return m.tool_name || m.summary || m.title || "tool call";
@@ -627,22 +764,33 @@ function aiMsgBody(m){
   return m.summary || m.title || m.tool_name || m.source_message_id || "metadata row";
 }
 function aiMsgMeta(m){
+  if(m.group_type==="tool_group"){
+    const calls=(m.tool_calls||[]).length;
+    return [`tool bundle`,`${Number(calls||0).toLocaleString()} call${calls===1?"":"s"}`,humanDate(m.event_at),aiLaneLabel(m.source_lane_id,m.source_provider)].filter(Boolean).join(" · ");
+  }
   const t=m.tokens||{};
-  return [m.row_type,m.role,m.model,humanDate(m.event_at),Number(t.total||0)?`${Number(t.total||0).toLocaleString()} tok`:"",m.source_lane_id,m.content_source==="local_source"?"local text":m.content_source==="metadata_only"?"metadata only":""].filter(Boolean).join(" · ");
+  return [m.row_type,m.role,m.model,humanDate(m.event_at),Number(t.total||0)?`${Number(t.total||0).toLocaleString()} tok`:"",aiLaneLabel(m.source_lane_id,m.source_provider),m.content_source==="local_source"?"local text":m.content_source==="metadata_only"?"metadata only":""].filter(Boolean).join(" · ");
 }
 async function selectAiThread(id){
   st.selectedAiThread=id;
   document.querySelectorAll("[data-ath]").forEach(b=>b.classList.toggle("active", b.dataset.ath===id));
   const reader=$("aiThreadReader"); if(reader)reader.innerHTML=`<div class="empty">Loading thread…</div>`;
   let p; try{p=await json(`/api/palimpsest/aichat/thread/${encodeURIComponent(id)}?limit=2500`)}catch(e){if(reader)reader.innerHTML=`<div class="empty">Thread unavailable.</div>`;return}
-  const messages=(p.messages||[]).filter(m=>m.content_text||m.role||m.row_type);
+  const raw=(p.messages||[]).filter(m=>m.content_text||m.role||m.row_type);
+  const chatRows=raw.filter(aiIsConversationMessage);
+  const dataRows=aiDisplayItems(raw);
+  const mode=st.aiThreadMode||"chat";
+  const messages=mode==="data"?dataRows:chatRows;
   const html=messages.map(m=>{
     const cls=aiMsgClass(m), meta=aiMsgMeta(m), body=aiMsgBody(m);
-    const shouldCollapse=Boolean(m.context_noise)||body.length>1200;
-    return `<div class="chat-bubble ${cls}${shouldCollapse?" collapsed":""}${m.context_noise?" context":""}"><div class="row-meta">${esc(meta)}</div><div class="body">${esc(body)}</div>${shouldCollapse?`<button class="read-more" data-expand-msg>Read more</button>`:""}</div>`;
+    const isBundle=m.group_type==="tool_group";
+    const shouldCollapse=isBundle||Boolean(m.context_noise)||body.length>1200;
+    return `<div class="chat-bubble ${cls}${isBundle?" bundle":""}${shouldCollapse?" collapsed":""}${m.context_noise?" context":""}"><div class="row-meta">${esc(meta)}</div>${isBundle?aiToolTop(m):""}<div class="body">${esc(body)}</div>${shouldCollapse?`<button class="read-more" data-expand-msg>Read more</button>`:""}</div>`;
   }).join("");
   const target=$("aiThreadReader"); if(target){
-    target.innerHTML=`<div class="card-head" style="margin:-14px -14px 12px"><div><strong>${esc(p.title||p.thread_id)}</strong><div class="thread-id">${esc(p.thread_id)}</div></div><span>${Number(p.row_count||0).toLocaleString()} rows · ${Number(p.message_count||0).toLocaleString()} messages · ${Number(p.readable_message_count||0).toLocaleString()} readable</span></div><div class="row-meta" style="margin-bottom:10px"><span>${esc(humanDate(p.latest_at))}</span><span>${esc(p.source_lane_id||"")}</span><span>${esc(p.source_provider||"")}</span>${Number(p.model_count||0)>1?`<span>${Number(p.model_count||0)} models seen</span>`:p.model?`<span>${esc(p.model)}</span>`:""}</div><div class="chat-stream">${html||`<div class="empty">No readable message text in this thread.</div>`}</div>`;
+    const hidden=Math.max(0,raw.length-chatRows.length);
+    target.innerHTML=`<div class="card-head chat-mode-head"><div><strong>${esc(p.title||p.thread_id)}</strong><div class="thread-id">${esc(p.thread_id)}</div></div><div class="seg"><button data-ai-mode="chat" class="${mode==="chat"?"primary":""}">Chat</button><button data-ai-mode="data" class="${mode==="data"?"primary":""}">Data</button></div></div><div class="row-meta" style="margin-bottom:10px"><span>${esc(humanDate(p.latest_at))}</span><span>${mode==="chat"?`${Number(chatRows.length).toLocaleString()} chat bubbles · ${Number(hidden).toLocaleString()} data rows hidden`:`${Number(dataRows.length).toLocaleString()} data cards from ${Number(raw.length).toLocaleString()} rows`}</span><span>${esc(aiLaneLabel(p.source_lane_id,p.source_provider))}</span>${p.source_provider?`<span>${esc(p.source_provider)}</span>`:""}${Number(p.model_count||0)>1?`<span>${Number(p.model_count||0)} models seen</span>`:p.model?`<span>${esc(p.model)}</span>`:""}</div><div class="chat-stream">${html||`<div class="empty">${mode==="chat"?"No user/assistant message text in this thread. Switch to Data to inspect raw rows.":"No readable data rows in this thread."}</div>`}</div>`;
+    target.querySelectorAll("[data-ai-mode]").forEach(btn=>btn.onclick=()=>{st.aiThreadMode=btn.dataset.aiMode||"chat"; selectAiThread(id);});
     target.querySelectorAll("[data-expand-msg]").forEach(btn=>btn.onclick=()=>{const bubble=btn.closest(".chat-bubble"); const collapsed=bubble.classList.toggle("collapsed"); btn.textContent=collapsed?"Read more":"Collapse";});
   }
 }
@@ -739,6 +887,10 @@ function financeRowTags(id){
   const store=financeTagsStore();
   return Array.isArray(store[id]) ? store[id] : [];
 }
+function financeSelectedTags(row){
+  if(row && Array.isArray(row.tags)) return row.tags;
+  return row ? financeRowTags(financeRowId(row)) : [];
+}
 function financeKnownTags(){
   let custom=[];
   try{custom=JSON.parse(localStorage.getItem("suiteFinanceKnownTags")||"[]")||[];}catch{}
@@ -830,7 +982,7 @@ function financeStatementCountCards(counts, statements, sources){
 function financeSelectedHtml(selected, selectedStatement){
   if(!selected) return `<div class="empty">Select a transaction.</div>`;
   const selectedId=financeRowId(selected);
-  const selectedTags=financeRowTags(selectedId);
+  const selectedTags=financeSelectedTags(selected);
   const amount=Number(selected.amount||0);
   const direction=amount<0?"out":"in";
   const ref=financeCompactValue(selected.ref||selected.utr||"none");
@@ -871,22 +1023,32 @@ function financeSelectedHtml(selected, selectedStatement){
   </div>`;
 }
 function bindFinanceSelected(selectedId, rows, statements){
+  const selected=rows.find(r=>financeRowId(r)===selectedId)||null;
+  const saveTags = async (payload, nextTags) => {
+    if(selected) selected.tags = nextTags;
+    updateFinanceSelected(rows, statements);
+    try{
+      const saved=await post("/api/finance/tags",payload);
+      if(selected) selected.tags = saved.tags||nextTags;
+      updateFinanceSelected(rows, statements);
+    }catch(e){
+      const shell=$("financeSelectedShell");
+      if(shell) shell.insertAdjacentHTML("afterbegin",`<div class="pill yellow" style="margin:10px">Tag save failed: ${esc(e.message)}</div>`);
+    }
+  };
   const addTag = tag => {
     tag=saveFinanceKnownTag(tag);
-    if(!tag || !selectedId) return;
-    const store=financeTagsStore();
-    const tags=new Set(Array.isArray(store[selectedId])?store[selectedId]:[]);
+    if(!tag || !selectedId || !selected) return;
+    const tags=new Set(financeSelectedTags(selected));
     tags.add(tag);
-    store[selectedId]=[...tags];
-    saveFinanceTagsStore(store);
-    updateFinanceSelected(rows, statements);
+    saveTags({source_record_id:selected.source_record_id,finance_id:selected.finance_id,palimpsest_id:selected.palimpsest_id,tag},[...tags]);
   };
   const tagAdd=$("financeTagAdd");
   if(tagAdd) tagAdd.onchange=()=>addTag(tagAdd.value);
   const create=$("financeCreateTag");
   if(create) create.onclick=()=>addTag($("financeNewTag")?.value);
   const clearTags=$("financeClearTags");
-  if(clearTags) clearTags.onclick=()=>{const store=financeTagsStore();delete store[selectedId];saveFinanceTagsStore(store);updateFinanceSelected(rows, statements);};
+  if(clearTags) clearTags.onclick=()=>selected&&saveTags({source_record_id:selected.source_record_id,finance_id:selected.finance_id,palimpsest_id:selected.palimpsest_id,action:"clear"},[]);
 }
 function updateFinanceSelected(rows, allStatements){
   const selected=rows.find(r=>financeRowId(r)===st.financeSelected)||rows[0]||null;
@@ -943,19 +1105,77 @@ function renderToolSwitchboard(){
   $("toolBody").innerHTML=`<div class="card card-pad" style="padding:10px 14px"><strong>🔀 Switchboard</strong><span class="srctag ext">switchboard_task_ledger · not palimpsest</span></div><div class="card" style="overflow:hidden;padding:0;margin-top:10px"><iframe src="${API}/switchboard" title="Switchboard" style="width:100%;height:76vh;border:0;display:block"></iframe></div>`;
 }
 async function renderToolCommunications(){
-  const reg=await json("/api/registry?table=communications").catch(()=>({children:[]}));
-  const c=(reg.children||[])[0]||{};
-  const lanes=c.source_lanes||[];
-  $("toolBody").innerHTML=`<div class="card card-pad"><h2>✉️ Communications<span class="srctag">communications ← palimpsest</span></h2>
-    <p class="muted">Matrix/Element messages are collected by a daemon. Synapse has a port; the collector itself is process/log tracked.</p>
-    <div class="grid4" style="grid-template-columns:repeat(3,minmax(0,1fr))">
-      <div class="metric"><b>${Number(c.row_count||0).toLocaleString()}</b><span>Rows</span></div>
-      <div class="metric"><b>${Number(c.source_lane_count||lanes.length||0)}</b><span>Source lanes</span></div>
-      <div class="metric"><b>8008</b><span>Matrix/Synapse health port</span></div>
+  if(st.commAutoTimer) clearTimeout(st.commAutoTimer);
+  const payload=await json("/api/data/table?table=communications&limit=200").catch(()=>({rows:[],row_count:0}));
+  const rows=(payload.rows||[]).map(commRow).sort((a,b)=>String(a.at).localeCompare(String(b.at)));
+  const latest=rows[rows.length-1];
+  const mediaRows=rows.filter(r=>Number(r.media_count||0)>0).length;
+  const transcribed=rows.filter(r=>r.transcription_status==="complete").length;
+  $("toolBody").innerHTML=`<div class="card comm-panel">
+    <div class="comm-head">
+      <div>
+        <h2>✉️ Communications<span class="srctag">Matrix private room</span></h2>
+        <div class="sub">${rows.length?`${esc(humanDate(rows[0].at))} → ${esc(humanDate(latest.at))}`:"No messages collected yet"}</div>
+      </div>
+      <div class="seg">
+        <span class="pill green">${Number(payload.row_count||rows.length||0).toLocaleString()} rows</span>
+        <span class="pill yellow">${mediaRows} media</span>
+        <span class="pill green">${transcribed} transcribed</span>
+      </div>
     </div>
-    <div class="card-head" style="margin:16px -14px 10px"><strong>Registered lanes</strong><span class="prov">mother registry + child file</span></div>
-    ${laneCards(lanes)}
+    <div class="comm-feed">${commFeed(rows)}</div>
   </div>${actionHistory("matrix")}`;
+  st.commAutoTimer=setTimeout(()=>{if(st.page==="tools"&&st.tool==="communications") renderToolCommunications();},10000);
+}
+function commJson(text){try{return JSON.parse(text||"{}")||{}}catch{return {}}}
+function commRow(row){
+  const meta=commJson(row.metadata_json);
+  const mediaItems=Array.isArray(meta.media_items)?meta.media_items:[];
+  const body=String(meta.transcript_text||meta.body||meta.formatted_body||row.summary||"").trim();
+  const sender=String(row.sender||meta.sender||"");
+  return {
+    at:row.happened_at||meta.happened_at||meta.captured_at||"",
+    sender,
+    sender_label:sender.includes("@pratik")?"You":(sender.split(":")[0]||"Agent").replace(/^@/,""),
+    side:sender.includes("@pratik")?"me":"agent",
+    type:row.message_type||meta.message_type||"message",
+    body:body || String(row.title||"Message"),
+    media_count:Number(row.media_count||meta.media_count||mediaItems.length||0),
+    media_items:mediaItems,
+    transcription_status:String(row.transcription_status||meta.transcription_status||"not_applicable"),
+    voice_note_status:String(row.voice_note_status||meta.voice_note_status||"not_applicable"),
+    source_record_id:row.source_record_id||meta.event_id||"",
+  };
+}
+function commFeed(rows){
+  if(!rows.length) return `<div class="empty">No Matrix messages collected.</div>`;
+  let lastDay="";
+  return rows.map(row=>{
+    const day=String(row.at||"").slice(0,10);
+    const dayBreak=day&&day!==lastDay?`<div class="comm-day">${esc(humanDate(day))}</div>`:"";
+    if(day) lastDay=day;
+    return `${dayBreak}${commBubble(row)}`;
+  }).join("");
+}
+function commBubble(row){
+  const mediaHtml=commMedia(row.media_items);
+  const body=row.body?`<div class="comm-body">${esc(row.body)}</div>`:"";
+  return `<article class="comm-bubble ${row.side}">
+    <div class="comm-meta"><b>${esc(row.sender_label)}</b><span>${esc(humanDate(row.at))}</span><span>${esc(row.type)}</span>${row.voice_note_status==="complete"?`<span>voice note</span>`:""}</div>
+    ${body}${mediaHtml}
+  </article>`;
+}
+function commMedia(items){
+  const safe=(items||[]).filter(x=>x&&typeof x==="object");
+  if(!safe.length) return "";
+  return `<div class="comm-media">${safe.map(item=>{
+    const path=String(item.stored_path||item.original_path||"");
+    const type=String(item.media_type||item.mime_type||"media");
+    const title=String(item.title||item.media_id||"attachment");
+    if(path&&type.includes("audio")) return `<audio controls src="${esc(media(path))}"></audio>`;
+    if(path&&type.includes("image")) return `<img src="${esc(media(path))}" alt="${esc(title)}" style="max-width:260px;border:1px solid var(--line);border-radius:7px">`;
+    return `<span>${esc(type)} · ${esc(title)}</span>`;
+  }).join("")}</div>`;
 }
 function renderToolMedia(){
   const items=st.activities.filter(a=>a.stream==="media"||a.record_kind==="media");
@@ -1244,37 +1464,6 @@ async function renderSuiteTable(t){
     <div class="card-head" style="margin:16px -14px 10px"><strong>Latency registration</strong><span class="prov">${esc((child.latency||{}).status||"")}</span></div>${laneCards(((child.latency||{}).trackers||[]).map(t=>({label:t.lane_id,lane_id:t.lane_id,mechanism:"latency.py",status:(child.latency||{}).status,storage_structure:t.source,data_points:t.metrics||[]})))}
     ${(reg.violations||[]).length?`<div class="pill yellow" style="margin-top:12px">${esc((reg.violations||[]).join("; "))}</div>`:""}`;
 }
-function renderSources(){
-  setTitle("Sources", "Live kanban — every card is a real captured event; lanes split by newness and annotation. · palimpsest");
-  const acts=filtered(st.activities,["title","detail","stream","status","date","record_kind","role","model"]);
-  const lanes = eventKanban(acts);
-  setContent(`${streamMetrics()}<div class="kanban">${Object.entries(lanes).map(([name,items])=>`
-    <section class="lane"><h3>${esc(name)} · ${items.length}</h3><div class="lane-body">${items.slice(0,40).map(eventCard).join("") || `<div class="muted">No cards</div>`}</div></section>
-  `).join("")}</div>`);
-  bindSourceCards();
-}
-function eventKanban(acts){
-  const lanes={"🆕 New · last 7 days":[], "✍️ Annotated":[], "○ Needs annotation":[]};
-  const cutoff=new Date(Date.now()-7*864e5).toISOString().slice(0,10);
-  for(const a of acts){
-    const d=String(a.date||a.event_at||"").slice(0,10);
-    const annotated=Array.isArray(a.tags)&&a.tags.length>0;
-    if(d && d>=cutoff) lanes["🆕 New · last 7 days"].push(a);
-    else if(annotated) lanes["✍️ Annotated"].push(a);
-    else lanes["○ Needs annotation"].push(a);
-  }
-  return lanes;
-}
-function eventCard(a){
-  const tags=(Array.isArray(a.tags)?a.tags:[]).slice(0,4);
-  return `<div class="source-card" data-open="${esc(a.open_target||a.external_url||a.source_path||"")}">
-    <b>${icon(a.stream)} ${esc(a.title||"untitled")}</b>
-    <div class="row-meta"><span>${esc(humanDate(a.date||a.event_at))}</span><span>${esc(label(a.stream)||a.record_kind||"")}</span></div>
-    ${tags.length?`<div>${tags.map(t=>`<span class="tag">#${esc(t)}</span>`).join(" ")}</div>`:`<span class="tag">unannotated</span>`}
-  </div>`;
-}
-function bindSourceCards(){document.querySelectorAll(".source-card[data-open]").forEach(c=>{if(c.dataset.open)c.onclick=()=>openTarget(c.dataset.open)})}
-
 async function renderNewspaper(){
   setTitle("Newspaper", "Private daily newspaper: tweet text, meeting summaries, AI usage, and Agent Ops. · palimpsest");
   if(!st.article){
@@ -1415,6 +1604,518 @@ function aiGroup(r){const t=r.source_type||""; if(t.startsWith("codex"))return"C
 function aiSummary(rows){const counts={}; rows.forEach(r=>counts[aiGroup(r)]=(counts[aiGroup(r)]||0)+1); const tokens=rows.reduce((a,r)=>a+Number(r.token_count||0),0); return `<div class="grid3"><div class="metric"><b>${rows.length.toLocaleString()}</b><span>sync rows</span></div><div class="metric"><b>${tokens.toLocaleString()}</b><span>provider tokens</span></div><div class="metric"><b>${Object.keys(counts).length}</b><span>sources</span></div></div><table><tbody>${Object.entries(counts).map(([k,v])=>`<tr><td>${esc(k)}</td><td>${v.toLocaleString()} rows</td></tr>`).join("")}</tbody></table>`}
 function group(rows,key){return rows.reduce((a,r)=>((a[r[key]||"unknown"]??=[]).push(r),a),{})}
 function label(k){return streamConfig(k).label||k}
+
+// ---- Annotation view (every card comes from the backend /api/annotation/overview config) ----
+async function loadAnnotation(){
+  const pageStart=performance.now();
+  const overviewStart=performance.now();
+  const walletStart=performance.now();
+  const [annotation, openrouterWallet] = await Promise.all([
+    json("/api/annotation/overview").then(p=>(p.client_latency_ms=performance.now()-overviewStart,p)),
+    json("/api/openrouter/wallet").then(p=>(p.client_latency_ms=performance.now()-walletStart,p)).catch(()=>({configured:false,local_estimated_spend_usd:0,errors:{wallet:"unavailable"},latency:{total_ms:0},client_latency_ms:performance.now()-walletStart})),
+  ]);
+  annotation.page_client_latency_ms=performance.now()-pageStart;
+  st.annotation = annotation;
+  st.openrouterWallet = openrouterWallet;
+}
+function renderAnnotation(){
+  setTitle("Annotation","Inserted → metadata checked → annotated → relationships later.");
+  const a=st.annotation;
+  if(!a){ loadAnnotation().then(render).catch(e=>setContent(`<div class="empty">Annotation API error: ${esc(e.message)}</div>`)); return setContent(`<div class="empty">Loading annotation…</div>`); }
+  const cap=a.cap_usd||1, spent=a.spend_total_usd||0, over=spent>=cap;
+  const limits=(a.contract&&a.contract.limits)||{};
+  const lat=a.latency||{}, wlat=(st.openrouterWallet&&st.openrouterWallet.latency)||{};
+  const spendBar=`<div class="track" style="height:14px"><div class="fill" style="width:${Math.min(100,100*spent/cap)}%;background:${over?'rgba(239,68,68,.55)':'rgba(34,197,94,.3)'}"></div></div>`;
+  setContent(`
+    <div class="card card-pad ann-spend-card" style="margin-bottom:12px;display:grid;gap:8px">
+      <div class="ann-spend-head"><strong>Spend</strong>
+        <div class="ann-spend-actions">${openRouterWalletDropdown(st.openrouterWallet)}<span class="prov">$${spent.toFixed(4)} / $${cap.toFixed(2)} cap${over?' · CAP REACHED':''}</span></div></div>
+      ${spendBar}
+      <div class="prov">Envelope (fixed every lane): ${a.envelope_keys.join(" · ")}</div>
+      <div class="prov">Contract: lane-owned fields · dense tags capped at ${Number(limits.tags_max||32)} · relationships only after annotation completion</div>
+      <details>
+        <summary style="cursor:pointer;font-size:12px">Latency + run boundary</summary>
+        <div class="prov" style="margin-top:6px">overview ${fmtMs(lat.total_ms)} · db ${fmtMs(lat.db_connect_ms)} · query ${fmtMs(lat.overview_query_ms)} · wallet ${fmtMs(wlat.total_ms||st.openrouterWallet?.client_latency_ms)} · page ${fmtMs(a.page_client_latency_ms)}</div>
+        <div class="prov" style="margin-top:4px">Before a run: select targets, build packets, log the run, then write annotations. Prompt/input/output review stays visible per lane.</div>
+      </details>
+    </div>
+    ${annotationKanban(a.types||[])}
+    <div id="annViewer" style="margin-top:14px"></div>`);
+  bindAnnotation();
+}
+function annotationKanban(types){
+  const buckets={inserted:[],metadata:[],annotated:[],relationships:[]};
+  (types||[]).forEach(t=>{
+    const hasContract=t.model && (t.fields||[]).length;
+    const annotated=Number(t.annotated||0);
+    const pending=Number(t.unannotated||0);
+    if(!hasContract){
+      buckets.inserted.push(t);
+      return;
+    }
+    if(pending>0) buckets.metadata.push(t);
+    if(annotated>0) buckets.annotated.push(t);
+    if(t.relationship_ready) buckets.relationships.push(t);
+  });
+  const stages=[
+    ["inserted","Inserted","raw data is in Suite"],
+    ["metadata","Metadata checked","packet, prompt, fields, model"],
+    ["annotated","Annotated","annotation_json coverage"],
+    ["relationships","Relationships later","locked until annotation is complete"],
+  ];
+  return `<div class="kanban" style="grid-template-columns:repeat(4,minmax(220px,1fr));align-items:start">${stages.map(([stage,title,sub])=>`
+    <section class="lane" data-annstage="${esc(stage)}">
+      <h3>${esc(title)} · ${buckets[stage].length}</h3>
+      <div class="lane-sub">${esc(sub)}</div>
+      <div class="lane-body" data-anndrop="${esc(stage)}">${buckets[stage].map(t=>annStageCard(t,stage)).join("") || `<div class="muted">No cards</div>`}</div>
+    </section>`).join("")}</div>`;
+}
+function annCardAttrs(t,stage){
+  const canDrag=stage==="metadata" && Number(t.unannotated||0)>0 && t.status==="ready";
+  return `class="source-card" data-anncard="${esc(t.type)}" data-annstage="${esc(stage)}" data-annlabel="${esc(t.label)}" data-annpending="${Number(t.unannotated||0)}"${canDrag?` draggable="true" title="Drag to Annotated to start a real OpenRouter run for pending rows"`:""}`;
+}
+function annProgressHtml(t){
+  const run=(st.annRuns||{})[t.type];
+  if(!run) return "";
+  const planned=Number(run.planned_rows||run.limit||0);
+  const done=Number(run.completed_rows||run.annotated||0);
+  const failed=Number(run.failed_rows||run.failed||0);
+  const spend=Number(run.spend_usd||0);
+  const pct=planned?Math.min(100,Math.round(100*done/planned)):(run.complete?100:6);
+  const terminal=!!(run.complete||run.blocked_reason);
+  const tail=run.error?run.error:(run.poll_warning?run.poll_warning:(run.blocked_reason?run.blocked_reason:(run.complete?`review ready below`:(run.found===false?"waiting for run log":(run.last_event||"starting")))));
+  const cls=run.error?" error":(terminal?" done":(run.poll_warning?" warn":""));
+  const reviewLinks=run.run_id?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">
+    <a class="btn" href="${API}/annotation/review?type=${encodeURIComponent(t.type)}&run_id=${encodeURIComponent(run.run_id)}&limit=2000" target="_blank" rel="noreferrer">Live review</a>
+    <a class="btn" href="${API}/annotation/failures?run_id=${encodeURIComponent(run.run_id)}" target="_blank" rel="noreferrer">Failures</a>
+    <a class="btn" href="${API}/api/annotation/telemetry?type=${encodeURIComponent(t.type)}&limit=2000" target="_blank" rel="noreferrer">Telemetry</a>
+  </div>`:"";
+  return `<div class="ann-progress${cls}" data-annprogress="${esc(t.type)}">
+    <div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><span>${esc(done)}/${esc(planned||"?")} finished${failed?` · ${failed} failed`:""}</span><span>${esc(tail)}</span></div>
+    <div class="track"><div class="fill" style="width:${pct}%"></div></div>
+    <div class="prov">run ${esc(run.run_id||"")} · spend $${spend.toFixed(6)} · cap $${Number(st.annotation?.cap_usd||1).toFixed(2)}</div>
+    ${reviewLinks}
+  </div>`;
+}
+function annStageCard(t,stage){
+  const pill=t.status==="ready"?`<span class="tag" style="color:#4ade80">ready</span>`:`<span class="tag" style="color:#fbbf24">${esc(t.status)}</span>`;
+  const mm=t.multimodal?"🖼️ multimodal":"📝 text";
+  const title=`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><strong>${t.icon} ${esc(t.label)}</strong>${pill}</div>`;
+  if(stage==="inserted") return `<div ${annCardAttrs(t,stage)}>
+      ${title}
+      ${annProgressHtml(t)}
+      <div class="grid3" style="margin-top:8px">
+        <div class="metric"><b>${t.total.toLocaleString()}</b><span>total</span></div>
+        <div class="metric"><b>${t.new.toLocaleString()}</b><span>new</span></div>
+        <div class="metric"><b>${esc(t.grain)}</b><span>grain</span></div>
+      </div>
+      <div class="prov" style="margin-top:8px">child table captured · ${esc(t.type)}</div>
+    </div>`;
+  if(stage==="metadata") return `<div ${annCardAttrs(t,stage)}>
+      ${title}
+      ${annProgressHtml(t)}
+      <div class="prov" style="margin-top:8px">${esc(t.model)} · ${mm} · ${Number(t.fields?.length||0)} fields</div>
+      <details><summary style="cursor:pointer;font-size:12px">Prompt / input / output (review / edit)</summary>
+        <div style="display:grid;gap:6px;margin-top:6px">
+          <textarea data-prompt="${esc(t.type)}" style="width:100%;min-height:96px;font-size:12px;background:#0d130f;color:var(--ink);border:1px solid var(--line);border-radius:5px;padding:6px">${esc(t.prompt)}</textarea>
+          <div class="prov">fields: ${t.fields.map(esc).join(", ")||"—"}</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button data-saveprompt="${esc(t.type)}">Save prompt</button>
+            <button data-preview="${esc(t.type)}">Preview output</button>
+            <button data-packet="${esc(t.type)}">Model packet</button>
+          </div>
+          <pre data-previewout="${esc(t.type)}" style="display:none;white-space:pre-wrap;font-size:11px;background:#0d130f;border:1px solid var(--line);border-radius:5px;padding:8px;max-height:240px;overflow:auto"></pre>
+        </div>
+      </details>
+      ${t.annotated?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:2px"><button data-annview="${esc(t.type)}" data-annlimit="${Number(t.annotated||0)}">View ${t.annotated} annotated</button></div>`:''}
+    </div>`;
+  if(stage==="annotated") return `<div ${annCardAttrs(t,stage)}>
+      ${title}
+      ${annProgressHtml(t)}
+      <div class="grid3" style="margin-top:8px">
+        <div class="metric"><b class="green">${t.annotated.toLocaleString()}</b><span>annotated</span></div>
+        <div class="metric"><b>${t.unannotated.toLocaleString()}</b><span>left</span></div>
+        <div class="metric"><b>${t.coverage}%</b><span>coverage</span></div>
+      </div>
+      <div class="track" title="${t.coverage}% annotated" style="margin-top:8px"><div class="fill" style="width:${t.coverage}%"></div></div>
+      <div class="prov" style="margin-top:8px">spent $${(t.spend_usd||0).toFixed(4)} · ${t.coverage>=100?"all annotated":"not complete"}</div>
+      ${t.annotated?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:2px"><button data-annview="${esc(t.type)}" data-annlimit="${Number(t.annotated||0)}">View ${t.annotated} annotated</button></div>`:''}
+    </div>`;
+  return `<div ${annCardAttrs(t,stage)}>
+      ${title}
+      ${annProgressHtml(t)}
+      <div class="prov" style="margin-top:8px">${t.coverage>=100?"ready for relationship builder later":"waiting for full annotation"}</div>
+      <div class="track" title="${t.coverage}% annotated" style="margin-top:8px"><div class="fill" style="width:${t.coverage}%"></div></div>
+      <div class="row-meta" style="margin-top:8px"><span>${t.coverage}% annotated</span><span>relationships not built here yet</span></div>
+    </div>`;
+}
+function bindAnnotation(){
+  bindOpenRouterConfig(document, ()=>{ st.annotation=null; loadAnnotation().then(render); });
+  document.querySelectorAll("[data-saveprompt]").forEach(b=>b.onclick=async()=>{
+    const ty=b.dataset.saveprompt, prompt=document.querySelector(`[data-prompt="${ty}"]`).value;
+    b.disabled=true; b.textContent="Saving…";
+    try{ await post("/api/annotation/profile",{type:ty,prompt}); b.textContent="Saved ✓"; }
+    catch(e){ b.textContent="Error"; } finally{ setTimeout(()=>{b.disabled=false;b.textContent="Save prompt";},1200); }
+  });
+  document.querySelectorAll("[data-preview]").forEach(b=>b.onclick=async()=>{
+    const ty=b.dataset.preview, pre=document.querySelector(`[data-previewout="${ty}"]`);
+    try{ const p=await json(`/api/annotation/preview?type=${ty}`); pre.style.display="block"; pre.textContent=JSON.stringify({prompt:p.profile?.prompt,input_format:p.input_format,output_format:p.output_format,latency_log:p.latency_log,sample_output:p.envelope,latency:p.latency},null,1); }
+    catch(e){ pre.style.display="block"; pre.textContent="error: "+e.message; }
+  });
+  document.querySelectorAll("[data-packet]").forEach(b=>b.onclick=()=>showPacketPreview(b.dataset.packet));
+  document.querySelectorAll("[data-annview]").forEach(b=>b.onclick=()=>showAnnViewer(b.dataset.annview,"",Number(b.dataset.annlimit||20)));
+  bindAnnotationDragDrop();
+}
+async function showPacketPreview(ty){
+  showAnnSide(annSideHead(ty,"loading","building"), `<div class="empty">Building real packet preview…</div>`);
+  let p;
+  try{ p=await json(`/api/annotation/packet-preview?type=${encodeURIComponent(ty)}`); }
+  catch(e){ showAnnSide(annSideHead(ty,"blocked","error"), `<div class="ann-blk">Packet preview failed: ${esc(e.message)}</div>`); return; }
+  st.annSide={ty,preview:p};
+  annSideRender(ty);
+}
+// One source of truth for the side panel: render from the cached real preview + live run.
+function annSideRender(ty){
+  if(!st.annSide || st.annSide.ty!==ty) return;
+  const p=st.annSide.preview||{};
+  const run=(st.annRuns||{})[ty]||null;
+  const live=!!(run && !run.error && !run.complete && run.run_id);
+  const tag = run&&run.error ? "blocked" : (live ? "live" : ((p.preflight&&p.preflight.ready===false) ? "blocked" : ""));
+  const tagText = run&&run.error ? "blocked" : (live ? "running" : ((p.preflight&&p.preflight.ready===false) ? "blocked" : "next packet"));
+  showAnnSide(annSideHead(ty,tag,tagText), annSideBody(ty,p,run,live));
+}
+function annSideHead(ty,tag,tagText){
+  const lane=(st.annotation?.types||[]).find(x=>x.type===ty)||{type:ty,label:ty};
+  return `<div class="ann-side-title"><b>${esc(lane.icon||"")} ${esc(lane.label||ty)} — pipeline</b>${tagText?`<span class="ann-side-tag ${esc(tag||"")}">${esc(tagText)}</span>`:""}</div><button data-ann-side-close>Close</button>`;
+}
+function annSideBody(ty,p,run,live){
+  const s=p.packet_summary||{}, out=p.output_contract||{}, pf=p.preflight||{};
+  const parts=[];
+  if(run && (live || run.complete || run.error)) parts.push(annLiveStrip(run));
+  if(st.annSide?.packetError) parts.push(`<div class="ann-blk"><b>Live packet preview failed.</b> ${esc(st.annSide.packetError)}</div>`);
+  if(run && run.error) parts.push(`<div class="ann-blk"><b>Run blocked.</b> ${esc(run.error)}</div>`);
+  else if(pf && pf.ready===false) parts.push(`<div class="ann-blk"><b>Pre-data check failed:</b> ${esc(pf.blocker||"not ready")} — the run is blocked until this is fixed. No partial/fake data is annotated.</div>`);
+  if((pf.checks||[]).length) parts.push(annPreflightHtml(pf));
+  parts.push(annFlowHtml(ty,p,run,live));
+  parts.push(annPolicyHtml(out));
+  parts.push(`<details><summary style="cursor:pointer;font-size:12px">Exact packet sent to model</summary><pre style="white-space:pre-wrap;font-size:11px;max-height:300px;overflow:auto">${esc(JSON.stringify(p.packet_for_model||{},null,1))}</pre></details>`);
+  parts.push(`<div class="prov">packet ${fmtMs(p.latency?.packet_build_ms)} · preview ${fmtMs(p.latency?.total_ms)} · scanned ${Number(s.scanned_pending||0)} pending${Number(s.video_only_pending||0)?` · ${s.video_only_pending} video-only skipped`:""}</div>`);
+  return parts.join("");
+}
+function annLiveStrip(run){
+  const planned=Number(run.planned_rows||run.limit||0), done=Number(run.completed_rows||run.annotated||0);
+  const failed=Number(run.failed_rows||run.failed||0), spend=Number(run.spend_usd||0), cap=Number(st.annotation?.cap_usd||1);
+  const pct=planned?Math.min(100,Math.round(100*done/planned)):(run.complete?100:6);
+  const state=run.complete?(run.blocked_reason?`blocked: ${run.blocked_reason}`:"complete"):(run.error?"error":(run.last_event||"running"));
+  const tail=Array.isArray(run.events_tail)?run.events_tail:[];
+  const lastRow=[...tail].reverse().find(e=>e&&e.event==="row_written");
+  const lastCost=lastRow?Number(lastRow.usd||0):null;
+  const cancelling=!run.complete&&!run.error;
+  const row=(run.active_row&&run.active_row.row_id)?run.active_row:(run.last_row||{});
+  const ps=row.packet_summary||{};
+  const currentTitle=row.title||ps.title||row.row_id||"";
+  const currentData=row.data_id||ps.data_id||"";
+  return `<div class="ann-live">
+    <div style="display:flex;justify-content:space-between;gap:8px"><b>${done}/${planned||"?"} logical items written${failed?` · ${failed} failed`:""}</b><span>${esc(state)}</span></div>
+    <div class="track"><div class="fill" style="width:${pct}%"></div></div>
+    <div class="ann-live-grid"><span>total run $${spend.toFixed(6)} / $${cap.toFixed(2)} cap</span>${lastCost!=null?`<span>last item $${lastCost.toFixed(6)}</span>`:""}${run.latency&&run.latency.total_ms?`<span>latency ${fmtMs(run.latency.total_ms)}</span>`:""}</div>
+    ${currentTitle?`<div class="prov">current packet: ${esc(currentTitle)}${currentData?` · data_id ${esc(currentData)}`:""}</div>`:""}
+    ${run.run_id?`<div class="ann-live-grid" style="align-items:center"><span>${esc(run.run_id)}</span>${cancelling?`<button data-anncancel="${esc(run.run_id)}" style="font-size:11px;padding:2px 8px">Stop after current item</button>`:""}</div>`:""}
+  </div>`;
+}
+async function annCancelRun(runId,btn){
+  if(btn){btn.disabled=true;btn.textContent="Stopping…";}
+  try{ await post("/api/annotation/cancel",{run_id:runId}); if(btn) btn.textContent="Will stop after current item"; }
+  catch(e){ if(btn){btn.disabled=false;btn.textContent="Stop failed";} }
+}
+const ANN_CHECK_LABELS={one_canonical_row:"One canonical row per item",father_row_exists:"Father row exists",canonical_identity_complete:"Canonical identity complete",evidence_refs_have_mother_ids:"Evidence refs carry mother ids",child_rows_have_mother_ids:"Child rows carry mother ids",media_resolves:"Media resolves (no dead refs)",prompt_present:"Prompt present",output_fields_lane_owned:"Output fields lane-owned",openrouter_key_present:"OpenRouter key present",spend_cap_ok:"Spend cap not exceeded",real_only_writer:"Real-only writer (no mock)",pending_rows_exist:"Pending rows exist"};
+function annPreflightHtml(pf){
+  const checks=pf.checks||[], okN=checks.filter(c=>c.ok).length, cls=pf.ready?"ok":"bad";
+  return `<div class="ann-pre"><div class="ann-pre-head"><span>Pre-data check</span><span class="${cls}">${okN}/${checks.length} ${pf.ready?"ready":"blocked"}</span></div>
+    ${checks.map(c=>`<div class="ann-pre-row ${c.ok?"ok":"bad"}"><i>${c.ok?"✓":"✕"}</i><div><b>${esc(ANN_CHECK_LABELS[c.check]||c.check)}</b><span>${esc(c.detail||"")}</span></div></div>`).join("")}</div>`;
+}
+function annPolicyHtml(out){
+  const vocab=(out.label_vocab||[]);
+  return `<div class="ann-pre"><div class="ann-pre-head"><span>Labeling contract</span><span>${esc(out.label_field||"type")}</span></div>
+    <div class="ann-pre-row ok"><i>🏷️</i><div><b>Label · ${esc(out.label_field||"type")}</b><span>${esc(out.label_policy||"")}</span>${vocab.length?`<div class="ann-chips">${vocab.map(v=>`<span class="ann-chip f">${esc(v)}</span>`).join("")}</div>`:""}</div></div>
+    <div class="ann-pre-row ok"><i>#</i><div><b>Tags</b><span>${esc(out.tag_policy||"dense tags")}</span></div></div>
+    <div class="ann-pre-row ok"><i>◆</i><div><b>Entities</b><span>${esc(out.entity_policy||"{kind,value} pairs")}</span></div></div>
+    <div class="ann-pre-row ok"><i>▦</i><div><b>Lane fields</b><span>${(out.lane_fields||[]).map(esc).join(", ")||"—"}</span></div></div>
+    ${out.quality_gate?`<div class="ann-pre-row ok"><i>✓</i><div><b>V1 quality gate</b><span>${esc(out.quality_gate)}</span></div></div>`:""}
+    <div class="ann-pre-row ok"><i>⛓</i><div><b>Relationships</b><span>${esc(out.relationship_policy||"not built in annotation")}</span></div></div>
+  </div>`;
+}
+function annLiveState(run){
+  if(!run || run.error || !run.run_id) return {done:new Set(),active:null,live:false};
+  if(run.complete && !run.blocked_reason) return {done:new Set([1,2,3,4,5,6,7,8]),active:null,live:false};
+  const done=new Set([1,2,3,4,5]);                 // packet stages settle once a run is in flight
+  const wrote=Number(run.completed_rows||0)>0;
+  if(wrote){done.add(6);done.add(7);}
+  return {done, active: wrote?8:6, live:true};       // model→envelope→write are what's happening now
+}
+function annFlowHtml(ty,p,run,live){
+  const s=p.packet_summary||{}, out=p.output_contract||{}, prompt=p.prompt||{}, target=p.target||{};
+  const id=p.canonical_identity||{};
+  const counts=Object.entries(s.child_counts||{}).map(([k,v])=>`${esc(k)} ${Number(v||0)}`).join(" · ")||"—";
+  const mediaRefs=(s.media_refs||[]).slice(0,3);
+  const env=(out.fixed_envelope_keys||[]);
+  const wrote=Number(run&&run.completed_rows||0);
+  const evRefs=Number(s.raw_evidence_ref_count||s.child_evidence_rows||0);
+  const stages=[
+    {t:"Father row · ONE canonical row", d:esc(target.title||s.father_id||"pending item"), extra:`<div class="prov" style="margin-top:4px">${esc(s.father_id||"")}</div>`},
+    {t:"Identity", d:`type ${esc(id.row_type||s.row_type||"")} · source ${esc(id.source_type||s.source_type||"")} · data_id ${esc(id.data_id||"—")} · mother ${esc(id.mother_registry_id||"—")}`},
+    {t:"Evidence · nested in this one row", d:`${Number(s.nested_comment_count||0)} comments · ${Number(s.external_ref_count||0)} links · ${evRefs} provenance refs — NOT separate rows`, extra:`<div class="prov" style="margin-top:4px">${esc(counts)}</div>`},
+    {t:"Media", d:`${mediaRefs.length} image${mediaRefs.length===1?"":"s"} resolved (broken refs filtered)`, extra: mediaRefs.length?`<div class="ann-preview-media">${mediaRefs.map(x=>`<img src="${esc(annMediaSrc(x))}" data-annmedia="${esc(x)}" loading="lazy" alt="" onerror="this.style.display='none'">`).join("")}</div>`:""},
+    {t:"Prompt", d:esc((prompt.lane||"").slice(0,200))},
+    {t:"OpenRouter model · one call per logical item", d:`${esc(p.model||"")} · ~${Number(s.token_estimate||0).toLocaleString()} text tokens + images`},
+    {t:"Fixed envelope", d:"same keys for every lane", extra:`<div class="ann-chips">${env.map(k=>`<span class="ann-chip k">${esc(k)}</span>`).join("")}</div>`},
+    {t:"annotation_json → review", d: (live||run)?`${wrote} canonical row${wrote===1?"":"s"} written → review table below (one row per item)`:`writes one annotation_json on this canonical row → review table below`},
+  ];
+  const ls=annLiveState(run);
+  return `<div class="ann-flow${ls.live?" live":""}">${stages.map((stg,i)=>{
+    const n=i+1, cls=ls.done.has(n)?"done":(ls.active===n?"active":"");
+    return `<div class="ann-step ${cls}"><i>${ls.done.has(n)?"✓":n}</i><div><b>${esc(stg.t)}</b>${stg.d?`<span>${stg.d}</span>`:""}${stg.extra||""}</div></div>`;
+  }).join("")}</div>`;
+}
+function refreshAnnSideIfOpen(ty){
+  const side=document.querySelector(".ann-side");
+  if(side && !side.hasAttribute("hidden") && st.annSide && st.annSide.ty===ty) annSideRender(ty);
+}
+function showAnnSide(headInner, bodyInner){
+  let side=document.querySelector(".ann-side");
+  if(!side){
+    document.body.insertAdjacentHTML("beforeend",`<aside class="ann-side"><div class="ann-side-head"></div><div class="ann-side-body"></div></aside>`);
+    side=document.querySelector(".ann-side");
+  }
+  side.removeAttribute("hidden");
+  side.querySelector(".ann-side-head").innerHTML=headInner;
+  side.querySelector(".ann-side-body").innerHTML=bodyInner;
+  const close=side.querySelector("[data-ann-side-close]"); if(close) close.onclick=()=>side.setAttribute("hidden","");
+  side.querySelectorAll("[data-annmedia]").forEach(img=>{img.onclick=()=>showMediaOverlay(img.dataset.annmedia);});
+  side.querySelectorAll("[data-anncancel]").forEach(b=>{b.onclick=()=>annCancelRun(b.dataset.anncancel,b);});
+}
+function annRunId(ty){return `ann-${ty}-${Date.now().toString(36)}-${Math.random().toString(16).slice(2,8)}`;}
+function updateAnnProgressNode(ty){
+  const node=document.querySelector(`[data-annprogress="${ty}"]`);
+  if(!node) return;
+  const t=(st.annotation?.types||[]).find(x=>x.type===ty)||{type:ty,label:ty};
+  const tmp=document.createElement("div");
+  tmp.innerHTML=annProgressHtml(t).trim();
+  if(tmp.firstElementChild) node.replaceWith(tmp.firstElementChild);
+}
+async function pollAnnotationRunStatus(ty,runId){
+  const p=await json(`/api/annotation/run-status?run_id=${encodeURIComponent(runId)}`);
+  const clearTransient=p.complete||p.blocked_reason;
+  st.annRuns[ty]={...(st.annRuns[ty]||{}),...p,run_id:runId,poll_warning:clearTransient?"":((st.annRuns[ty]||{}).poll_warning||""),error:clearTransient?"":((st.annRuns[ty]||{}).error||"")};
+  await refreshAnnSidePacketForRun(ty,p);
+  updateAnnProgressNode(ty);
+  refreshAnnSideIfOpen(ty);
+  return p;
+}
+function annLiveRowId(run){
+  const active=run&&run.active_row&&run.active_row.row_id?String(run.active_row.row_id):"";
+  const last=run&&run.last_row&&run.last_row.row_id?String(run.last_row.row_id):"";
+  return active||last;
+}
+async function refreshAnnSidePacketForRun(ty,run){
+  if(!st.annSide || st.annSide.ty!==ty) return;
+  const rowId=annLiveRowId(run);
+  if(!rowId || st.annSide.liveRowId===rowId) return;
+  try{
+    const p=await json(`/api/annotation/packet-preview?type=${encodeURIComponent(ty)}&row_id=${encodeURIComponent(rowId)}`);
+    st.annSide={ty,preview:p,liveRowId:rowId};
+  }catch(e){
+    st.annSide={...(st.annSide||{}),ty,liveRowId:rowId,packetError:e.message};
+  }
+}
+async function runAnnotationDrop(ty){
+  const type=(st.annotation?.types||[]).find(x=>x.type===ty)||{};
+  const label=type.label||ty;
+  const pending=Number(type.unannotated||0);
+  if(!pending){return;}
+  const existing=st.annRuns?.[ty];
+  if(existing && !existing.complete && !existing.error && existing.run_id){
+    st.annSide={ty,preview:st.annSide?.ty===ty?st.annSide.preview:null};
+    await pollAnnotationRunStatus(ty,existing.run_id).catch(()=>{});
+    annSideRender(ty);
+    return;
+  }
+  // Pre-data check BEFORE the model loop: fetch the real packet + preflight, open the panel.
+  let preview=null;
+  try{ preview=await json(`/api/annotation/packet-preview?type=${encodeURIComponent(ty)}`); }
+  catch(e){
+    st.annRuns[ty]={run_id:"",limit:0,error:`${label}: packet preview failed — ${e.message}`};
+    st.annSide={ty,preview:{}}; annSideRender(ty); updateAnnProgressNode(ty); return;
+  }
+  st.annSide={ty,preview};
+  const pf=preview.preflight||{};
+  if(pf.ready===false){
+    st.annRuns[ty]={run_id:"",limit:0,error:`${label}: pre-data check failed — ${pf.blocker||"not ready"}`};
+    annSideRender(ty); updateAnnProgressNode(ty); return;   // block: do not start a paid run
+  }
+  if(!st.openrouterWallet?.configured){
+    st.annRuns[ty]={run_id:"",limit:0,error:`${label}: OpenRouter key is not configured`};
+    annSideRender(ty); updateAnnProgressNode(ty); return;
+  }
+  const limit=Math.min(ANNOTATION_DROP_LIMIT,pending);
+  const runId=annRunId(ty);
+  st.annRuns[ty]={run_id:runId,limit,planned_rows:limit,completed_rows:0,last_event:"queued",found:false};
+  renderAnnotation();
+  annSideRender(ty);                                          // show the live pipeline panel
+  try{
+    await pollAnnotationRunStatus(ty,runId).catch(()=>{});
+    const result=await post("/api/annotation/run",{type:ty,mode:"real",limit,run_id:runId});
+    const activeRunId=result.run_id||runId;
+    st.annRuns[ty]={...(st.annRuns[ty]||{}),...result,run_id:activeRunId,limit,planned_rows:limit,last_event:result.status==="already_running"?"already running":"started"};
+    annSideRender(ty);
+    await followAnnotationRun(ty,activeRunId,limit);
+  }catch(e){
+    st.annRuns[ty]={...(st.annRuns[ty]||{}),run_id:runId,limit,error:`${label}: ${e.message}`};
+    updateAnnProgressNode(ty); annSideRender(ty);
+  }
+}
+const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+async function followAnnotationRun(ty,runId,limit){
+  let misses=0;
+  while(true){
+    await sleep(Math.min(5000,1200+(misses*300)));
+    let status=null;
+    try{
+      status=await pollAnnotationRunStatus(ty,runId);
+      misses=0;
+    }catch(e){
+      misses++;
+      const msg=`poll retry ${misses}; backend may still be active`;
+      st.annRuns[ty]={...(st.annRuns[ty]||{}),run_id:runId,limit,planned_rows:(st.annRuns[ty]||{}).planned_rows||limit,poll_warning:msg,error:""};
+      updateAnnProgressNode(ty);
+      refreshAnnSideIfOpen(ty);
+      continue;
+    }
+    if(status.complete || status.blocked_reason){
+      st.annRuns[ty]={...(st.annRuns[ty]||{}),...status,run_id:runId,limit,planned_rows:status.planned_rows||limit,poll_warning:"",error:""};
+      st.annotation=null;
+      await loadAnnotation();
+      renderAnnotation();
+      annSideRender(ty);
+      if(Number(status.completed_rows||0)>0) await showAnnViewer(ty,runId,Math.min(2000,Math.max(20,Number(status.completed_rows||0))));
+      return;
+    }
+  }
+}
+function clearAnnDropState(){
+  document.querySelectorAll(".lane-body").forEach(x=>x.classList.remove("drop-ready","drop-hot"));
+  document.querySelectorAll("[data-anncard]").forEach(x=>x.classList.remove("dragging"));
+}
+function bindAnnotationDragDrop(){
+  document.querySelectorAll("[data-anncard][draggable=true]").forEach(card=>{
+    card.ondragstart=e=>{
+      e.dataTransfer.setData("text/plain", card.dataset.anncard||"");
+      e.dataTransfer.effectAllowed="move";
+      card.classList.add("dragging");
+      document.querySelectorAll('[data-anndrop="annotated"]').forEach(x=>x.classList.add("drop-ready"));
+    };
+    card.ondragend=clearAnnDropState;
+    card.onpointerdown=e=>{
+      if(e.button!==0 || e.target.closest("button,textarea,input,summary,details")) return;
+      st.annPointer={ty:card.dataset.anncard||"",startX:e.clientX,startY:e.clientY,dragging:false};
+    };
+  });
+  document.querySelectorAll("[data-anndrop]").forEach(zone=>{
+    zone.ondragover=e=>{
+      if(zone.dataset.anndrop==="annotated"){e.preventDefault();zone.classList.add("drop-hot");}
+    };
+    zone.ondragleave=()=>zone.classList.remove("drop-hot");
+    zone.ondrop=e=>{
+      e.preventDefault();
+      const ty=e.dataTransfer.getData("text/plain");
+      clearAnnDropState();
+      if(zone.dataset.anndrop==="annotated" && ty) runAnnotationDrop(ty);
+    };
+  });
+  document.onpointermove=e=>{
+    const p=st.annPointer;
+    if(!p) return;
+    if(!p.dragging && Math.hypot(e.clientX-p.startX,e.clientY-p.startY)<8) return;
+    p.dragging=true;
+    document.querySelectorAll('[data-anndrop="annotated"]').forEach(x=>x.classList.add("drop-ready"));
+    document.querySelectorAll(".lane-body").forEach(x=>x.classList.remove("drop-hot"));
+    const zone=document.elementFromPoint(e.clientX,e.clientY)?.closest("[data-anndrop]");
+    if(zone?.dataset.anndrop==="annotated") zone.classList.add("drop-hot");
+  };
+  document.onpointerup=e=>{
+    const p=st.annPointer;
+    if(!p) return;
+    st.annPointer=null;
+    const zone=document.elementFromPoint(e.clientX,e.clientY)?.closest("[data-anndrop]");
+    clearAnnDropState();
+    if(p.dragging && zone?.dataset.anndrop==="annotated" && p.ty) runAnnotationDrop(p.ty);
+  };
+}
+function annMediaHtml(refs){
+  refs=(refs||[]).filter(Boolean).slice(0,4);
+  return refs.length?`<div class="ann-media">${refs.map(p=>`<img class="ann-thumb" src="${esc(annMediaSrc(p))}" alt="" loading="lazy" data-annmedia="${esc(p)}" onerror="this.style.display='none'">`).join("")}</div>`:`<span class="muted">—</span>`;
+}
+function annMediaSrc(path){
+  return String(path||"").includes("/children/x/runtime/screenshots/") ? media(path,"x-post-left") : media(path);
+}
+function annColValue(obj,path){
+  let cur=obj;
+  for(const part of String(path||"").split(".")){
+    if(!part) continue;
+    if(cur && typeof cur==="object" && !Array.isArray(cur)) cur=cur[part];
+    else return "";
+  }
+  return cur;
+}
+function annLatestTelemetry(row){
+  const telemetry=row&&row.annotation_telemetry&&typeof row.annotation_telemetry==="object"?row.annotation_telemetry:{};
+  if(telemetry.latest&&typeof telemetry.latest==="object") return telemetry.latest;
+  const history=Array.isArray(telemetry.history)?telemetry.history:[];
+  return history.length&&typeof history[history.length-1]==="object"?history[history.length-1]:{};
+}
+function annTelemetryCells(row){
+  const latest=annLatestTelemetry(row);
+  const cost=latest.cost&&typeof latest.cost==="object"?latest.cost:{};
+  const latency=latest.latency&&typeof latest.latency==="object"?latest.latency:{};
+  const stats=latest.model_stats&&typeof latest.model_stats==="object"?latest.model_stats:{};
+  const status=latest.status||"";
+  const run=latest.run_id||"";
+  const input=Number(cost.input_tokens||0), output=Number(cost.output_tokens||0), total=Number(cost.total_tokens||0);
+  const model=cost.model||stats.model||"";
+  return `<td><b>${usd(cost.usd||0)}</b><div class="prov">${esc(status)}${run?` · ${esc(run)}`:""}</div></td>
+    <td><b>${fmtMs(latency.total_ms||0)}</b><div class="prov">model ${fmtMs(latency.model_ms||0)}</div></td>
+    <td><b>${total?kmTok(total):"—"} tok</b><div class="prov">in ${kmTok(input)} · out ${kmTok(output)}${model?` · ${esc(model)}`:""}</div></td>`;
+}
+function showMediaOverlay(path){
+  const old=document.querySelector(".media-overlay"); if(old) old.remove();
+  document.body.insertAdjacentHTML("beforeend",`<div class="media-overlay" data-media-close><button data-media-close>Close</button><img src="${esc(annMediaSrc(path))}" alt=""></div>`);
+  document.querySelectorAll("[data-media-close]").forEach(el=>el.onclick=()=>{const o=document.querySelector(".media-overlay"); if(o)o.remove();});
+  const img=document.querySelector(".media-overlay img"); if(img) img.onclick=e=>e.stopPropagation();
+}
+async function showAnnViewer(ty,runId="",limit=20){
+  const v=$("annViewer"); v.innerHTML=`<div class="empty">Loading ${esc(ty)} annotations…</div>`;
+  const runQuery=runId?`&run_id=${encodeURIComponent(runId)}`:"";
+  const safeLimit=Math.min(2000,Math.max(1,Number(limit||20)));
+  let p; try{ p=await json(`/api/annotation/rows?type=${ty}&limit=${safeLimit}${runQuery}`); }catch(e){ v.innerHTML=`<div class="empty">${esc(e.message)}</div>`; return; }
+  const cols=p.viewer_columns||[];
+  const lat=p.latency||{};
+  const head=cols.map(c=>`<th>${esc(c)}</th>`).join("");
+  const body=(p.rows||[]).map(r=>{
+    const a=r.annotation||{};
+    const mediaCell=annMediaHtml(r.media||[]);
+    const cells=cols.map(c=>{ let val=annColValue(a,c);
+      if(Array.isArray(val)) val=val.map(x=>x&&typeof x==="object"?(x.value||JSON.stringify(x)):x).join(", ");
+      else if(val&&typeof val==="object") val=JSON.stringify(val);
+      return `<td>${esc(String(val??""))}</td>`; }).join("");
+    return `<tr><td>${mediaCell}</td><td class="thread-id">${esc(String(r.title||r.palimpsest_id||"").slice(0,44))}</td>${annTelemetryCells(r)}${cells}</tr>`;
+  }).join("");
+  const runDone=Number(lat.run_completed_rows||0);
+  const runFailed=Number(lat.run_failed_rows||0);
+  const title=runId?`Review: ${ty} — ${(p.rows||[]).length}/${runDone||((p.rows||[]).length)} finished${runFailed?` · ${runFailed} failed`:""}`:`${ty} — ${(p.rows||[]).length} annotated`;
+  v.innerHTML=`<div class="card ann-viewer-card"><div class="card-head"><strong>${esc(title)}</strong><span class="prov" style="text-align:right;white-space:normal;overflow-wrap:anywhere">rows ${fmtMs(lat.total_ms)} · query ${fmtMs(lat.query_ms)} · media ${Number(lat.media_refs||0)}${runId?` · ${esc(runId)}`:""}</span></div>
+    <div class="ann-viewer-scroll"><table class="ann-table"><thead><tr><th>media</th><th>entity</th><th>cost</th><th>latency</th><th>tokens/model</th>${head}</tr></thead><tbody>${body||`<tr><td colspan="${cols.length+5}">No annotated rows yet.</td></tr>`}</tbody></table></div></div>`;
+  v.querySelectorAll("[data-annmedia]").forEach(img=>img.onclick=()=>showMediaOverlay(img.dataset.annmedia));
+}
 
 document.querySelectorAll(".nav button").forEach(b=>b.onclick=()=>{st.page=b.dataset.page;st.drill=null;render()});
 $("globalSearch").oninput=render;

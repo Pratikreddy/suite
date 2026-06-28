@@ -32,8 +32,11 @@ this baseline. If a future change does not match this, it was not requested.
 - 1 father timeline spine: `palimpsest`.
 - 12 typed child tables: `aichats`, `x`, `meetings`, `switchboard`, `agentops`,
   `maps`, `charts`, `articles`, `youtube`, `notes`, `media`, `communications`.
-- Current live shape: 14 product tables, 522 product columns, 208 registry rows,
-  6,271 Palimpsest rows, 269,311 AI Chat typed rows.
+- Historical live shape at this lock-in date: 14 product tables, 522 product
+  columns, 208 registry rows, 6,271 Palimpsest rows, 269,311 AI Chat typed
+  rows. Current 2026-06-28 shape is documented in
+  `documentation/2026-06-21-suite-current-data-system.md` and includes 15
+  product tables / 13 child tables after `finances` joined the typed child set.
 - All child tables are `palimpsest_id` indexed, row-type/source-lane ready, and
   one-to-many capable. `aichats` is the first detailed typed mirror; the other
   11 child tables are typed-ready and await explicit table-scoped syncs.

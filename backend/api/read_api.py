@@ -12,6 +12,7 @@ import argparse
 import calendar as cal
 import hashlib
 import html
+import http.client
 import io
 import importlib.util
 import json
@@ -31,7 +32,7 @@ from datetime import UTC, date, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
-from urllib.parse import parse_qs, unquote, urlparse
+from urllib.parse import parse_qs, quote, unquote, urlparse
 from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -57,9 +58,17 @@ from backend.mother.schema import (
 LIVE_DATA_ROOT = Path(os.environ.get("SUITE_LIVE_DATA_ROOT", "/Users/p/Desktop/suite"))
 LOCAL_TZ = ZoneInfo("Asia/Kolkata")
 ACTIVITY_QUERY_LIMIT_MAX = 50000
+OPENROUTER_SECRET_PATH = ROOT / "runtime" / "secrets" / "openrouter.json"
+OPENROUTER_KEY_URL = "https://openrouter.ai/api/v1/key"
+OPENROUTER_CREDITS_URL = "https://openrouter.ai/api/v1/credits"
+DOWNLOADS_MEDIA_ROOTS = (
+    Path("/Users/p/Downloads/Charts"),
+    Path("/Users/p/Downloads/Maps"),
+)
 
 from backend.mother.registry import registry_payload as suite_registry_payload
 from backend.mother.registry import tools_payload as suite_tools_payload
+from backend.children._shared import annotation as ann
 
 
 def _local_day(value: Any) -> str:
@@ -301,6 +310,8 @@ PAYLOAD_SOURCES = {
     "source_refs": SOURCE_REFS_PATH,
 }
 DB_WRITE_LOCK = threading.Lock()
+ANNOTATION_THREAD_LOCK = threading.Lock()
+ANNOTATION_THREADS: dict[str, threading.Thread] = {}
 PALIMPSEST_JSON_CACHE: dict[str, dict[str, list[dict[str, Any]]]] = {}
 PALIMPSEST_JSON_CACHE_ACTIVE = False
 
@@ -1244,6 +1255,8 @@ def _insert_media_items(conn: sqlite3.Connection) -> None:
         width, height = int(entry.get("image_width") or 0), int(entry.get("image_height") or 0)
         orig, stored = int(entry.get("original_size_bytes") or 0), int(entry.get("stored_size_bytes") or 0)
         saved = f", {round(100 * (orig - stored) / orig)}% smaller" if orig else ""
+        description = str(entry.get("description") or "").strip()
+        tags = ["media", str(entry.get("media_type") or "image"), *[str(tag).strip() for tag in (entry.get("tags") if isinstance(entry.get("tags"), list) else []) if str(tag).strip()]]
         _insert_external_item(
             conn,
             item_type="media",
@@ -1252,12 +1265,12 @@ def _insert_media_items(conn: sqlite3.Connection) -> None:
             source_id=str(entry["id"]),
             source_path=MEDIA_INDEX,
             title=str(entry.get("title") or f"media {entry['id']}"),
-            summary=f"{entry.get('media_type', 'image')} {width}x{height}{saved}",
-            body="",
+            summary=description or f"{entry.get('media_type', 'image')} {width}x{height}{saved}",
+            body=description,
             happened_at=str(entry.get("happened_at") or ""),
             captured_at=str(entry.get("captured_at") or ""),
             privacy_level="private",
-            tags=["media", str(entry.get("media_type") or "image")],
+            tags=tags,
             links=[
                 ("stored", "Compressed", str(entry.get("stored_path") or ""), 1, 1),
                 ("source", "Original", str(entry.get("original_path") or ""), 1, 1),
@@ -3734,6 +3747,238 @@ def _float_value(value: Any) -> float:
         return 0.0
 
 
+def _positive_float(value: Any) -> float:
+    return max(0.0, _float_value(value))
+
+
+def _elapsed_ms(start: float) -> float:
+    return round((time.perf_counter() - start) * 1000, 2)
+
+
+def _mask_secret(value: str) -> str:
+    text = str(value or "").strip()
+    if not text:
+        return ""
+    if len(text) <= 10:
+        return "****"
+    return f"{text[:6]}...{text[-4:]}"
+
+
+def _openrouter_file_key() -> str:
+    try:
+        payload = json.loads(OPENROUTER_SECRET_PATH.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return ""
+    return str(payload.get("api_key") or "").strip() if isinstance(payload, dict) else ""
+
+
+def openrouter_config_payload() -> dict[str, Any]:
+    env_key = str(os.environ.get("OPENROUTER_API_KEY") or "").strip()
+    file_key = _openrouter_file_key()
+    source = "env" if env_key else ("runtime_file" if file_key else "")
+    key = env_key or file_key
+    return {
+        "schema_version": "suite-openrouter-config-v1",
+        "configured": bool(key),
+        "source": source,
+        "masked": _mask_secret(key),
+        "path": _relative(OPENROUTER_SECRET_PATH),
+        "env_present": bool(env_key),
+        "file_present": bool(file_key),
+    }
+
+
+def _openrouter_api_key() -> str:
+    return str(os.environ.get("OPENROUTER_API_KEY") or "").strip() or _openrouter_file_key()
+
+
+def _openrouter_get(url: str, api_key: str) -> tuple[dict[str, Any] | None, str]:
+    parsed = urlparse(url)
+    if parsed.scheme != "https" or not parsed.netloc:
+        return None, "invalid OpenRouter URL"
+    conn: http.client.HTTPSConnection | None = None
+    try:
+        conn = http.client.HTTPSConnection(parsed.netloc, timeout=4)
+        conn.request(
+            "GET",
+            parsed.path,
+            headers={
+                "Authorization": f"Bearer {api_key}",
+                "Accept": "application/json",
+                "User-Agent": "suite-local-read-api",
+            },
+        )
+        res = conn.getresponse()
+        raw = res.read(512_000)
+        if res.status >= 400:
+            return None, f"HTTP {res.status}"
+        payload = json.loads(raw.decode("utf-8"))
+        return payload if isinstance(payload, dict) else {"data": payload}, ""
+    except Exception as exc:
+        return None, str(exc)[:160]
+    finally:
+        if conn is not None:
+            try:
+                conn.close()
+            except Exception:
+                pass
+
+
+def _ai_chat_local_estimated_spend(conn: sqlite3.Connection) -> dict[str, Any]:
+    started = time.perf_counter()
+    priced_predicate = "cost_confidence = 'openrouter_catalog_estimate' OR COALESCE(estimated_cost_usd, '') <> ''"
+    try:
+        if suite_db.is_postgres():
+            row = conn.execute(
+                f"""
+                SELECT
+                    COALESCE(SUM(CASE
+                        WHEN ({priced_predicate}) AND estimated_cost_usd ~ '^[0-9]+(\\.[0-9]+)?$'
+                        THEN estimated_cost_usd::double precision ELSE 0 END), 0) AS spend,
+                    COALESCE(SUM(CASE WHEN ({priced_predicate}) THEN 1 ELSE 0 END), 0) AS priced_rows,
+                    COALESCE(SUM(CASE WHEN NOT ({priced_predicate}) THEN 1 ELSE 0 END), 0) AS missing_cost_rows
+                FROM aichats
+                WHERE row_type = 'model_usage'
+                """
+            ).fetchone()
+        else:
+            row = conn.execute(
+                f"""
+                SELECT
+                    COALESCE(SUM(CASE WHEN ({priced_predicate}) THEN CAST(estimated_cost_usd AS REAL) ELSE 0 END), 0) AS spend,
+                    COALESCE(SUM(CASE WHEN ({priced_predicate}) THEN 1 ELSE 0 END), 0) AS priced_rows,
+                    COALESCE(SUM(CASE WHEN NOT ({priced_predicate}) THEN 1 ELSE 0 END), 0) AS missing_cost_rows
+                FROM aichats
+                WHERE row_type = 'model_usage'
+                """
+            ).fetchone()
+        return {
+            "estimated_cost_usd": round(_positive_float(row["spend"]), 6) if row else 0.0,
+            "priced_model_usage_rows": int(row["priced_rows"] or 0) if row else 0,
+            "missing_cost_rows": int(row["missing_cost_rows"] or 0) if row else 0,
+            "query_ms": _elapsed_ms(started),
+            "source": "aichats.model_usage.estimated_cost_usd.aggregate",
+        }
+    except Exception:
+        pass
+    spend = 0.0
+    priced_rows = 0
+    missing_cost_rows = 0
+    try:
+        rows = conn.execute(
+            """
+            SELECT estimated_cost_usd, cost_confidence
+            FROM aichats
+            WHERE row_type = 'model_usage'
+            """
+        ).fetchall()
+    except Exception:
+        rows = []
+    for row in rows:
+        try:
+            cost_raw = row["estimated_cost_usd"]
+            confidence_raw = row["cost_confidence"]
+        except Exception:
+            cost_raw = row[0]
+            confidence_raw = row[1]
+        cost = _positive_float(cost_raw)
+        confidence = str(confidence_raw or "")
+        is_priced = confidence == "openrouter_catalog_estimate" or bool(str(cost_raw or "").strip())
+        if is_priced:
+            spend += cost
+            priced_rows += 1
+        else:
+            missing_cost_rows += 1
+    return {
+        "estimated_cost_usd": round(spend, 6),
+        "priced_model_usage_rows": priced_rows,
+        "missing_cost_rows": missing_cost_rows,
+        "query_ms": _elapsed_ms(started),
+        "source": "aichats.model_usage.estimated_cost_usd",
+    }
+
+
+def openrouter_wallet_payload() -> dict[str, Any]:
+    started = time.perf_counter()
+    config = openrouter_config_payload()
+    key = _openrouter_api_key()
+    local_spend = {"estimated_cost_usd": 0.0, "priced_model_usage_rows": 0, "missing_cost_rows": 0, "query_ms": 0.0, "source": ""}
+    try:
+        with db_connect() as conn:
+            local_spend = _ai_chat_local_estimated_spend(conn)
+    except Exception:
+        local_spend = {"estimated_cost_usd": 0.0, "priced_model_usage_rows": 0, "missing_cost_rows": 0, "query_ms": 0.0, "source": ""}
+    out: dict[str, Any] = {
+        "schema_version": "suite-openrouter-wallet-v1",
+        "configured": bool(key),
+        "source": config.get("source", ""),
+        "masked": config.get("masked", ""),
+        "local_estimated_spend_usd": round(float(local_spend.get("estimated_cost_usd") or 0.0), 6),
+        "local_spend_source": local_spend.get("source", ""),
+        "priced_model_usage_rows": int(local_spend.get("priced_model_usage_rows") or 0),
+        "missing_cost_rows": int(local_spend.get("missing_cost_rows") or 0),
+        "latency": {"local_spend_ms": local_spend.get("query_ms", 0.0)},
+        "key": {},
+        "credits": {},
+        "errors": {},
+    }
+    if not key:
+        out["latency"]["total_ms"] = _elapsed_ms(started)
+        return out
+    key_started = time.perf_counter()
+    key_payload, key_error = _openrouter_get(OPENROUTER_KEY_URL, key)
+    out["latency"]["key_ms"] = _elapsed_ms(key_started)
+    if key_error:
+        out["errors"]["key"] = key_error
+    else:
+        data = (key_payload or {}).get("data") if isinstance((key_payload or {}).get("data"), dict) else key_payload or {}
+        out["key"] = {
+            "label": data.get("label") or data.get("name") or "",
+            "usage": _positive_float(data.get("usage")),
+            "limit": data.get("limit"),
+            "limit_remaining": data.get("limit_remaining"),
+            "is_free_tier": bool(data.get("is_free_tier")) if "is_free_tier" in data else None,
+        }
+    credits_started = time.perf_counter()
+    credits_payload, credits_error = _openrouter_get(OPENROUTER_CREDITS_URL, key)
+    out["latency"]["credits_ms"] = _elapsed_ms(credits_started)
+    if credits_error:
+        out["errors"]["credits"] = credits_error
+    else:
+        data = (credits_payload or {}).get("data") if isinstance((credits_payload or {}).get("data"), dict) else credits_payload or {}
+        total = _positive_float(data.get("total_credits"))
+        used = _positive_float(data.get("total_usage"))
+        out["credits"] = {
+            "total_credits": total,
+            "total_usage": used,
+            "balance": round(total - used, 6) if total or used else None,
+        }
+    out["latency"]["total_ms"] = _elapsed_ms(started)
+    return out
+
+
+def openrouter_config_post(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+    action = str(body.get("action") or "save").strip().lower()
+    if action == "clear":
+        try:
+            OPENROUTER_SECRET_PATH.unlink()
+        except FileNotFoundError:
+            pass
+        except OSError as exc:
+            return 500, {"error": f"failed to clear OpenRouter key: {exc}"}
+        return 200, openrouter_config_payload()
+    key = str(body.get("api_key") or body.get("key") or "").strip()
+    if not key:
+        return 400, {"error": "missing api_key"}
+    OPENROUTER_SECRET_PATH.parent.mkdir(parents=True, exist_ok=True)
+    OPENROUTER_SECRET_PATH.write_text(json.dumps({"api_key": key}, indent=1) + "\n", encoding="utf-8")
+    try:
+        OPENROUTER_SECRET_PATH.chmod(0o600)
+    except OSError:
+        pass
+    return 200, openrouter_config_payload()
+
+
 def _date_from_slug(value: str) -> str:
     text = _clean_text(value)
     if not text:
@@ -5702,14 +5947,17 @@ def _finance_source_payload() -> dict[str, Any]:
             preview = []
             for row in preview_rows:
                 raw = _json_payload(row["raw_json"], {})
+                statement_id = str(row["statement_id"] or "")
+                txn_id = str(row["txn_id"] or "")
                 preview.append(
                     {
-                        "txn_id": str(row["txn_id"] or ""),
+                        "txn_id": txn_id,
+                        "source_record_id": f"finance:transaction:{statement_id}:{txn_id}",
                         "date": str(row["finance_date"] or "")[:10],
                         "time": str(raw.get("time_text") or ""),
                         "source_kind": str(row["source_kind"] or ""),
                         "extraction_tool": str(row["extraction_tool"] or ""),
-                        "statement_id": str(row["statement_id"] or ""),
+                        "statement_id": statement_id,
                         "statement_file": str(row["storage_relpath"] or row["filename"] or ""),
                         "txn_key": str(row["txn_key"] or ""),
                         "amount": float(row["amount"] or 0),
@@ -5738,8 +5986,53 @@ def _finance_suite_row_count(conn: Any | None) -> int:
         return 0
 
 
+def _finance_metadata_tags(metadata_json: Any) -> list[str]:
+    meta = _json_payload(metadata_json, {})
+    raw = meta.get("user_tags") if isinstance(meta, dict) else []
+    if not isinstance(raw, list):
+        return []
+    return sorted({str(tag).strip() for tag in raw if str(tag).strip()}, key=str.lower)
+
+
+def _finance_enrich_preview(conn: Any | None, source: dict[str, Any]) -> None:
+    if conn is None:
+        return
+    preview = source.get("preview_transactions")
+    if not isinstance(preview, list) or not preview:
+        return
+    ids = [str(row.get("source_record_id") or "") for row in preview if isinstance(row, dict) and row.get("source_record_id")]
+    if not ids:
+        return
+    try:
+        placeholders = ",".join("?" for _ in ids)
+        rows = conn.execute(
+            f"""
+            SELECT finance_id, palimpsest_id, source_record_id, metadata_json
+            FROM finances
+            WHERE source_record_id IN ({placeholders})
+            """,
+            ids,
+        ).fetchall()
+        by_source = {str(row["source_record_id"]): row for row in rows}
+        for item in preview:
+            if not isinstance(item, dict):
+                continue
+            match = by_source.get(str(item.get("source_record_id") or ""))
+            if not match:
+                item.setdefault("tags", [])
+                continue
+            item["finance_id"] = str(match["finance_id"] or "")
+            item["palimpsest_id"] = str(match["palimpsest_id"] or "")
+            item["tags"] = _finance_metadata_tags(match["metadata_json"])
+    except Exception:
+        for item in preview:
+            if isinstance(item, dict):
+                item.setdefault("tags", [])
+
+
 def _finance_tool_payload(conn: Any | None = None) -> dict[str, Any]:
     source = _finance_source_payload()
+    _finance_enrich_preview(conn, source)
     counts = source.get("counts", {})
     suite_rows = _finance_suite_row_count(conn)
     return {
@@ -6164,7 +6457,95 @@ def switchboard_add_project(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
     return 200, {"status": "added", "project_id": project_id, "company_id": company_id, "project": project}
 
 
+def finance_tags_post(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+    source_record_id = str(body.get("source_record_id") or "").strip()
+    finance_id = str(body.get("finance_id") or "").strip()
+    palimpsest_id = str(body.get("palimpsest_id") or "").strip()
+    action = str(body.get("action") or "add").strip().lower()
+    tag = str(body.get("tag") or "").strip()
+    incoming_tags = body.get("tags") if isinstance(body.get("tags"), list) else None
+    if not any((source_record_id, finance_id, palimpsest_id)):
+        return 400, {"error": "finance_id, palimpsest_id, or source_record_id is required"}
+    if action == "add" and not tag:
+        return 400, {"error": "tag is required"}
+    where = []
+    values: list[Any] = []
+    if finance_id:
+        where.append("finance_id = ?")
+        values.append(finance_id)
+    if palimpsest_id:
+        where.append("palimpsest_id = ?")
+        values.append(palimpsest_id)
+    if source_record_id:
+        where.append("source_record_id = ?")
+        values.append(source_record_id)
+    now = datetime.now(UTC).isoformat()
+    with db_connect() as conn:
+        row = conn.execute(
+            f"SELECT finance_id, palimpsest_id, source_record_id, metadata_json FROM finances WHERE {' OR '.join(where)} LIMIT 1",
+            values,
+        ).fetchone()
+        if row is None:
+            return 404, {"error": "finance row not found"}
+        meta = _json_payload(row["metadata_json"], {})
+        if not isinstance(meta, dict):
+            meta = {}
+        current = _finance_metadata_tags(row["metadata_json"])
+        if action == "clear":
+            tags: list[str] = []
+        elif action == "set" and incoming_tags is not None:
+            tags = sorted({str(x).strip() for x in incoming_tags if str(x).strip()}, key=str.lower)
+        else:
+            tags = sorted({*current, tag}, key=str.lower)
+        meta["user_tags"] = tags
+        meta["user_tags_updated_at"] = now
+        conn.execute(
+            "UPDATE finances SET metadata_json = ?, updated_at = ? WHERE finance_id = ?",
+            (json.dumps(meta, sort_keys=True), now, row["finance_id"]),
+        )
+        parent = conn.execute("SELECT tags_json FROM palimpsest WHERE palimpsest_id = ? LIMIT 1", (row["palimpsest_id"],)).fetchone()
+        if parent is not None:
+            parent_tags = _json_payload(parent["tags_json"], [])
+            if not isinstance(parent_tags, list):
+                parent_tags = []
+            parent_tags = [
+                item for item in parent_tags
+                if not (isinstance(item, dict) and item.get("source_system") == "suite_finance_manual" and item.get("tag_key") == "tag")
+            ]
+            parent_tags.extend(
+                {
+                    "tag_key": "tag",
+                    "tag_value": value[:240],
+                    "tag_version": "v1",
+                    "source_system": "suite_finance_manual",
+                }
+                for value in tags
+            )
+            conn.execute(
+                "UPDATE palimpsest SET tags_json = ?, updated_at = ? WHERE palimpsest_id = ?",
+                (json.dumps(parent_tags, sort_keys=True), now, row["palimpsest_id"]),
+            )
+        conn.commit()
+        return 200, {
+            "status": "saved",
+            "finance_id": row["finance_id"],
+            "palimpsest_id": row["palimpsest_id"],
+            "source_record_id": row["source_record_id"],
+            "tags": tags,
+        }
+
+
 def action_post_payload(path: str, body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+    if path == "/api/openrouter/config":
+        return openrouter_config_post(body)
+    if path == "/api/finance/tags":
+        return finance_tags_post(body)
+    if path == "/api/annotation/profile":
+        return annotation_profile_post(body)
+    if path == "/api/annotation/run":
+        return annotation_run_post(body)
+    if path == "/api/annotation/cancel":
+        return annotation_cancel_post(body)
     if path == "/api/switchboard/company/add":
         return switchboard_add_company(body)
     if path == "/api/switchboard/project/add":
@@ -6277,8 +6658,15 @@ def action_post_payload(path: str, body: dict[str, Any]) -> tuple[int, dict[str,
         raw = Path(str(body.get("path") or "")).expanduser()
         if not str(raw) or not raw.exists():
             return 400, {"error": "path does not exist", "path": str(raw)}
+        description = str(body.get("description") or body.get("reason") or "").strip()
+        tags = [str(tag).strip() for tag in (body.get("tags") if isinstance(body.get("tags"), list) else []) if str(tag).strip()]
+        cmd = [sys.executable, str(MEDIA_INGEST), "--path", str(raw)]
+        if description:
+            cmd.extend(["--description", description])
+        for tag in tags:
+            cmd.extend(["--tag", tag])
         proc = subprocess.run(
-            [sys.executable, str(MEDIA_INGEST), "--path", str(raw)],
+            cmd,
             capture_output=True, text=True,
         )
         try:
@@ -10988,10 +11376,935 @@ def data_relationships_payload() -> tuple[int, dict[str, Any]]:
         }
 
 
+def annotation_overview_payload() -> dict[str, Any]:
+    started = time.perf_counter()
+    connect_started = time.perf_counter()
+    with db_connect() as conn:
+        connect_ms = _elapsed_ms(connect_started)
+        overview_started = time.perf_counter()
+        payload = ann.overview(conn)
+    payload["latency"] = {
+        "total_ms": _elapsed_ms(started),
+        "db_connect_ms": connect_ms,
+        "overview_query_ms": _elapsed_ms(overview_started),
+        "source": "read_api.annotation_overview_payload",
+    }
+    return payload
+
+
+def annotation_preview_payload(params: dict[str, list[str]]) -> tuple[int, dict[str, Any]]:
+    started = time.perf_counter()
+    type_key = (params.get("type") or [""])[0]
+    if type_key not in ann.LANES:
+        return 400, {"error": "unknown type", "type": type_key}
+    payload = ann.preview(type_key)
+    payload["latency"] = {"total_ms": _elapsed_ms(started), "source": "read_api.annotation_preview_payload"}
+    return 200, payload
+
+
+def _annotation_child_has_mother(child: dict[str, Any]) -> bool:
+    """A child row is mother/father-findable when it carries its row-type registry id
+    and a resolvable mother_registry.registry_id (the suite_data_registry mother row)."""
+    meta = _json_payload(child.get("metadata_json"), {})
+    if not isinstance(meta, dict):
+        return False
+    mother = meta.get("mother_registry") if isinstance(meta.get("mother_registry"), dict) else {}
+    return bool(str(meta.get("row_type_registry_id") or "").strip()) and bool(str(mother.get("registry_id") or "").strip())
+
+
+def annotation_packet_preview_payload(params: dict[str, list[str]]) -> tuple[int, dict[str, Any]]:
+    started = time.perf_counter()
+    type_key = (params.get("type") or [""])[0]
+    if type_key not in ann.LANES:
+        return 400, {"error": "unknown type", "type": type_key}
+    L = ann.LANES[type_key]
+    exact_row_id = str((params.get("row_id") or params.get("palimpsest_id") or [""])[0] or "").strip()
+    # For charts/maps the image IS the content: prefer the most-recent pending row that
+    # resolves to a real still image; video-only rows must not be the first preview.
+    image_first = type_key in {"charts", "maps"}
+    scanned = 0
+    video_only = 0
+    packet_ms = 0.0
+    chosen: tuple[dict[str, Any], dict[str, Any], list[str]] | None = None
+    fallback: tuple[dict[str, Any], dict[str, Any], list[str]] | None = None
+    with db_connect() as conn:
+        profile = ann.effective_profile(conn, type_key)
+        if exact_row_id:
+            row = conn.execute(
+                "SELECT palimpsest_id, title, happened_at FROM palimpsest WHERE kind=? AND palimpsest_id=?",
+                (L["kind"], exact_row_id),
+            ).fetchone()
+            rows = [row] if row else []
+        else:
+            rows = conn.execute(
+                "SELECT palimpsest_id, title, happened_at FROM palimpsest "
+                "WHERE kind=? AND annotation_json='{}' ORDER BY happened_at DESC LIMIT ?",
+                (L["kind"], 48),
+            ).fetchall()
+        for row in rows:
+            if row is None:
+                continue
+            rd = dict(row) if isinstance(row, dict) else {
+                "palimpsest_id": row[0], "title": row[1], "happened_at": row[2]}
+            scanned += 1
+            pstart = time.perf_counter()
+            try:
+                packet = ann.build_packet(conn, str(rd["palimpsest_id"]), type_key)
+            except Exception:
+                continue
+            packet_ms += _elapsed_ms(pstart)
+            resolved = [ref for ref in (_resolve_annotation_image_ref(x) for x in (packet.get("media_refs") or [])) if ref]
+            if fallback is None:
+                fallback = (rd, packet, resolved)
+            if exact_row_id or resolved or not image_first:
+                chosen = (rd, packet, resolved)
+                break
+            video_only += 1
+        if chosen is None:
+            chosen = fallback
+    if chosen is None:
+        blocker = "row_not_found" if exact_row_id else "no_pending_rows"
+        detail = f"no row {exact_row_id} for lane {type_key}" if exact_row_id else "no unannotated rows for this lane"
+        return 200, {
+            "schema_version": "suite-annotation-packet-preview-v1",
+            "type": type_key, "target": {}, "model": L["model"],
+            "preflight": {"ready": False, "blocker": blocker,
+                          "checks": [{"check": "pending_rows_exist", "ok": False,
+                                      "detail": detail}]},
+            "latency": {"total_ms": _elapsed_ms(started), "packet_build_ms": round(packet_ms, 2),
+                        "source": "read_api.annotation_packet_preview_payload"},
+        }
+    row_dict, packet, media_refs = chosen
+    ev = packet.get("evidence_counts") if isinstance(packet.get("evidence_counts"), dict) else {}
+    raw_refs = packet.get("raw_evidence_refs") if isinstance(packet.get("raw_evidence_refs"), list) else []
+    refs_with_mother = sum(1 for r in raw_refs if isinstance(r, dict) and str(r.get("mother_registry_id") or "").strip())
+    mother_ok = bool(str(packet.get("mother_registry_id") or "").strip()) and (not raw_refs or refs_with_mother == len(raw_refs))
+    child_counts = Counter(str(r.get("row_type") or "unknown") for r in raw_refs if isinstance(r, dict))
+    # --- pre-data check (must pass before any paid run) -------------------------------
+    key_present = bool(ann._openrouter_api_key())
+    cap_under = ann.cap_ok()
+    prompt_text = str(profile.get("prompt") or "")
+    lane_fields = profile.get("fields", []) or []
+    fields_ok = set(lane_fields).issubset(set(L["fields"]))
+    identity_ok = all(str(packet.get(f) or "").strip() for f in
+                      ("row_id", "row_type", "source_type", "data_id", "mother_registry_id", "father_id"))
+    one_row = int(ev.get("logical_item_count") or 0) == 1
+    media_ok = bool(media_refs) if image_first else True
+    media_detail = (f"{len(media_refs)} image(s) resolved" if media_ok
+                    else f"no resolvable still image (scanned {scanned} pending, {video_only} video-only)")
+    preflight_checks = [
+        {"check": "one_canonical_row", "ok": one_row,
+         "detail": f"logical_item_count={ev.get('logical_item_count')} — evidence nested, not separate rows"},
+        {"check": "father_row_exists", "ok": bool(packet.get("father_id")), "detail": str(packet.get("father_id") or "")},
+        {"check": "canonical_identity_complete", "ok": identity_ok,
+         "detail": f"type={packet.get('row_type')} · source={packet.get('source_type')} · data_id={packet.get('data_id')} · mother={packet.get('mother_registry_id')}"},
+        {"check": "evidence_refs_have_mother_ids", "ok": mother_ok,
+         "detail": f"{refs_with_mother}/{len(raw_refs)} nested evidence refs carry mother registry ids"},
+        {"check": "media_resolves", "ok": media_ok, "detail": media_detail},
+        {"check": "prompt_present", "ok": bool(prompt_text), "detail": f"{len(prompt_text)} chars"},
+        {"check": "output_fields_lane_owned", "ok": fields_ok, "detail": ", ".join(lane_fields)},
+        {"check": "openrouter_key_present", "ok": key_present,
+         "detail": "configured" if key_present else "runtime/secrets/openrouter.json missing"},
+        {"check": "spend_cap_ok", "ok": cap_under, "detail": f"under ${ann.SPEND_CAP_USD:.2f} cap"},
+        {"check": "real_only_writer", "ok": True, "detail": "mock/dry_run disabled; by:mock never written"},
+    ]
+    ready = all(c["ok"] for c in preflight_checks)
+    blocker = "" if ready else "; ".join(c["check"] for c in preflight_checks if not c["ok"])
+    packet_for_model = _compact_annotation_packet(packet)
+    return 200, {
+        "schema_version": "suite-annotation-packet-preview-v2",
+        "type": type_key,
+        "target": row_dict,
+        "model": profile.get("model"),
+        "prompt": {"system": ann.PROMPT_ENVELOPE, "lane": prompt_text},
+        "preflight": {"ready": ready, "blocker": blocker, "checks": preflight_checks},
+        "canonical_identity": {f: packet.get(f) for f in ann.CANONICAL_IDENTITY_FIELDS},
+        "output_contract": {
+            "fixed_envelope_keys": list(ann.ENVELOPE_KEYS),
+            "label_field": L.get("label_field", "type"),
+            "label_vocab": list(L.get("label_vocab", [])),
+            "label_policy": _annotation_label_policy(type_key),
+            "tag_policy": f"dense, evidence-grounded tags capped at {ann.ENVELOPE_LIMITS['tags_max']}",
+            "entity_policy": "{kind,value} pairs grounded in the canonical row",
+            "lane_fields": lane_fields,
+            "relationship_policy": "not built in annotation; blocked until review",
+            "row_contract": "one logical item = one canonical row; comments/links/metrics nested",
+            "quality_gate": (
+                "x-v1 media rows must include annotation_version, extracted_text, "
+                "media_descriptions, media_ocr, evidence_summary, visual_detail_score, "
+                "packet_coverage_score; shallow outputs are rejected before write"
+                if type_key == "x" else ""
+            ),
+        },
+        "packet_summary": {
+            "father_id": packet.get("father_id"),
+            "row_type": packet.get("row_type"),
+            "source_type": packet.get("source_type"),
+            "kind": packet.get("source_type"),  # back-compat alias
+            "logical_item_count": int(ev.get("logical_item_count") or 1),
+            "evidence_ref_count": int(ev.get("raw_evidence_ref_count") or len(raw_refs)),
+            "child_evidence_rows": int(ev.get("child_evidence_rows") or len(raw_refs)),
+            "media_ref_count": int(ev.get("media_ref_count") or len(media_refs)),
+            "external_ref_count": int(ev.get("external_ref_count") or 0),
+            "raw_evidence_ref_count": int(ev.get("raw_evidence_ref_count") or len(raw_refs)),
+            "nested_comment_count": int(ev.get("nested_comment_count") or 0),
+            "child_counts": dict(sorted(child_counts.items())),
+            "media_refs": media_refs,
+            "token_estimate": packet.get("token_estimate", 0),
+            "has_mother_registry": mother_ok,
+            "scanned_pending": scanned,
+            "video_only_pending": video_only,
+        },
+        "packet_for_model": packet_for_model,
+        "latency": {
+            "total_ms": _elapsed_ms(started),
+            "packet_build_ms": round(packet_ms, 2),
+            "source": "read_api.annotation_packet_preview_payload",
+        },
+    }
+
+
+def _annotation_label_policy(type_key: str) -> str:
+    """Single source of truth: the controlled label vocab declared on the lane."""
+    lane = ann.LANES.get(type_key, {})
+    vocab = lane.get("label_vocab") or []
+    field = lane.get("label_field", "type")
+    if vocab:
+        return f"{field}: exactly one of {', '.join(vocab)}"
+    return "lane-owned class label"
+
+
+def _compact_annotation_packet(packet: dict[str, Any]) -> dict[str, Any]:
+    """Compact view of the ONE canonical row that goes to the model (evidence nested)."""
+    out: dict[str, Any] = {}
+    for key in ("row_id", "row_type", "source_type", "source_id", "source_uri", "data_id",
+                "mother_registry_id", "father_id", "title_or_entity", "source_created_at",
+                "text_body", "metadata_json", "media_refs", "external_refs",
+                "evidence_counts", "token_estimate"):
+        if key in packet:
+            out[key] = _truncate_packet_value(packet[key])
+    raw_refs = packet.get("raw_evidence_refs") if isinstance(packet.get("raw_evidence_refs"), list) else []
+    out["raw_evidence_refs_preview"] = [_truncate_packet_value(item) for item in raw_refs[:6]]
+    out["raw_evidence_refs_total"] = len(raw_refs)
+    return out
+
+
+def _truncate_packet_value(value: Any, *, depth: int = 0) -> Any:
+    if isinstance(value, str):
+        return value[:1200] + ("...[truncated]" if len(value) > 1200 else "")
+    if isinstance(value, list):
+        return [_truncate_packet_value(item, depth=depth + 1) for item in value[:10]]
+    if isinstance(value, dict):
+        if depth > 3:
+            return {str(k): _truncate_packet_value(v, depth=depth + 1) for k, v in list(value.items())[:12]}
+        return {str(k): _truncate_packet_value(v, depth=depth + 1) for k, v in list(value.items())[:30]}
+    return value
+
+
+def annotation_rows_payload(params: dict[str, list[str]]) -> tuple[int, dict[str, Any]]:
+    started = time.perf_counter()
+    type_key = (params.get("type") or [""])[0]
+    run_id = (params.get("run_id") or [""])[0].strip()
+    raw_limit = max(1, int((params.get("limit") or ["20"])[0]))
+    # Review buttons may ask for the full annotated count. Keep a hard ceiling,
+    # but do not silently cap non-run review at 100.
+    limit = min(2000, raw_limit)
+    if type_key not in ann.LANES:
+        return 400, {"error": "unknown type", "type": type_key}
+    kind = ann.LANES[type_key]["kind"]
+    cols = ("palimpsest_id", "title", "happened_at", "annotation_json", "source_path", "metadata_json", "events_json")
+    query_ms = 0.0
+    media_ms = 0.0
+    packet_ms = 0.0
+    packet_fetches = 0
+    media_ref_count = 0
+    with db_connect() as conn:
+        query_started = time.perf_counter()
+        run_status = ann.run_status(run_id) if run_id else {}
+        if run_id:
+            run_rows = (run_status.get("row_ids") or [])[:limit]
+            if run_rows:
+                run_order = {str(pid): i for i, pid in enumerate(run_rows)}
+                placeholders = ",".join("?" for _ in run_rows)
+                rows = conn.execute(
+                    "SELECT palimpsest_id, title, happened_at, annotation_json, source_path, metadata_json, events_json "
+                    f"FROM palimpsest WHERE kind=? AND palimpsest_id IN ({placeholders}) "
+                    "ORDER BY happened_at DESC LIMIT ?",
+                    (kind, *run_rows, limit),
+                ).fetchall()
+                rows = sorted(rows, key=lambda r: run_order.get(str(r["palimpsest_id"]), len(run_order)))
+            else:
+                rows = []
+        else:
+            rows = conn.execute(
+                "SELECT palimpsest_id, title, happened_at, annotation_json, source_path, metadata_json, events_json "
+                "FROM palimpsest WHERE kind=? AND annotation_json <> '{}' "
+                "ORDER BY happened_at DESC LIMIT ?",
+                (kind, limit),
+            ).fetchall()
+        query_ms = _elapsed_ms(query_started)
+        out = []
+        for r in rows:
+            d = dict(r) if isinstance(r, dict) else {k: r[i] for i, k in enumerate(cols)}
+            try:
+                annobj = json.loads(d.get("annotation_json") or "{}")
+            except Exception:
+                annobj = {}
+            meta = _json_payload(d.get("metadata_json"), {})
+            telemetry = meta.get("annotation_telemetry") if isinstance(meta, dict) else {}
+            telemetry = telemetry if isinstance(telemetry, dict) else {}
+            event_rows = _json_payload(d.get("events_json"), [])
+            annotation_events = [
+                item for item in (event_rows if isinstance(event_rows, list) else [])
+                if isinstance(item, dict) and str(item.get("event_type") or "").startswith("llm.annotation.")
+            ][-10:]
+            media_started = time.perf_counter()
+            media_refs = _annotation_media_refs(d, [])
+            media_ms += _elapsed_ms(media_started)
+            if not media_refs:
+                packet_fetches += 1
+                packet_started = time.perf_counter()
+                packet_refs: list[str] = []
+                try:
+                    packet_refs = ann.build_packet(conn, str(d["palimpsest_id"]), type_key).get("media_refs", [])
+                except Exception:
+                    packet_refs = []
+                packet_ms += _elapsed_ms(packet_started)
+                media_refs = _annotation_media_refs(d, packet_refs)
+            media_ref_count += len(media_refs)
+            out.append({"palimpsest_id": d["palimpsest_id"], "title": d["title"],
+                        "happened_at": d["happened_at"], "annotation": annobj,
+                        "source_path": d.get("source_path"), "media": media_refs,
+                        "annotation_telemetry": telemetry,
+                        "annotation_events": annotation_events})
+    return 200, {"schema_version": "suite-annotation-rows-v1", "type": type_key,
+                 "viewer_columns": ann.LANES[type_key]["viewer_columns"], "rows": out,
+                 "latency": {
+                     "total_ms": _elapsed_ms(started),
+                     "query_ms": query_ms,
+                     "media_ref_ms": round(media_ms, 2),
+                     "packet_fallback_ms": round(packet_ms, 2),
+                     "packet_fallbacks": packet_fetches,
+                     "row_count": len(out),
+                     "limit": limit,
+                     "run_id": run_id,
+                     "run_completed_rows": int(run_status.get("completed_rows") or 0) if run_id else 0,
+                     "run_failed_rows": int(run_status.get("failed_rows") or 0) if run_id else 0,
+                     "media_refs": media_ref_count,
+                     "source": "read_api.annotation_rows_payload",
+                 }}
+
+
+def annotation_run_status_payload(params: dict[str, list[str]]) -> tuple[int, dict[str, Any]]:
+    run_id = (params.get("run_id") or [""])[0].strip()
+    if not run_id:
+        return 400, {"error": "run_id is required"}
+    return 200, ann.run_status(run_id)
+
+
+def _annotation_html_shell(title: str, body: str, *, refresh_seconds: int = 0) -> str:
+    refresh = f'<meta http-equiv="refresh" content="{int(refresh_seconds)}">' if refresh_seconds else ""
+    return f"""<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+{refresh}
+<title>{html.escape(title)}</title>
+<style>
+:root{{color-scheme:dark;--bg:#07100a;--panel:#101812;--line:#26382b;--ink:#e5eee7;--muted:#94a39a;--green:#4ade80;--red:#fca5a5;--gold:#facc15}}
+*{{box-sizing:border-box}}body{{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}}main{{max-width:1280px;margin:0 auto;padding:16px;display:grid;gap:12px}}
+a{{color:#93c5fd}}.card{{border:1px solid var(--line);border-radius:8px;background:var(--panel);overflow:hidden}}.pad{{padding:12px}}.head{{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;border-bottom:1px solid var(--line);padding:12px;background:#0d160f}}
+.muted{{color:var(--muted)}}.grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}}.metric{{border:1px solid var(--line);border-radius:6px;padding:8px;background:#0b130d}}.metric b{{display:block;font-size:20px}}.ok{{color:var(--green)}}.bad{{color:var(--red)}}.warn{{color:var(--gold)}}
+table{{width:100%;border-collapse:collapse}}th,td{{border-top:1px solid var(--line);padding:8px;text-align:left;vertical-align:top}}th{{color:var(--muted);font-size:12px}}td{{overflow-wrap:anywhere}}pre{{white-space:pre-wrap;overflow:auto;max-height:70vh;background:#07100a;border:1px solid var(--line);border-radius:6px;padding:10px}}img{{max-width:120px;max-height:90px;object-fit:contain;border:1px solid var(--line);border-radius:5px;margin:2px}}.nav{{display:flex;gap:8px;flex-wrap:wrap}}.btn,button{{border:1px solid var(--line);background:#0b130d;color:var(--ink);border-radius:6px;padding:6px 10px;text-decoration:none;cursor:pointer}}form{{display:inline}}.event{{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}}
+</style></head><body><main>{body}</main></body></html>"""
+
+
+def _annotation_html_nav(run_id: str, type_key: str) -> str:
+    q = f"run_id={quote(run_id)}"
+    tq = quote(type_key)
+    return (
+        "<div class='nav'>"
+        f"<a class='btn' href='/annotation/live?{q}'>Live</a>"
+        f"<a class='btn' href='/annotation/review?type={tq}&{q}&limit=200'>Review rows</a>"
+        f"<a class='btn' href='/annotation/packet?{q}'>Current/latest packet</a>"
+        f"<a class='btn' href='/annotation/failures?{q}'>Failures</a>"
+        f"<a class='btn' href='/api/annotation/run-status?{q}'>JSON status</a>"
+        "</div>"
+    )
+
+
+def _annotation_run_id(params: dict[str, list[str]]) -> str:
+    return str((params.get("run_id") or [""])[0]).strip()[:96]
+
+
+def _annotation_run_status_or_message(params: dict[str, list[str]]) -> tuple[str, dict[str, Any]]:
+    run_id = _annotation_run_id(params)
+    if not run_id:
+        return "", {"error": "run_id is required"}
+    return run_id, ann.run_status(run_id)
+
+
+def annotation_live_page_html(params: dict[str, list[str]]) -> str:
+    run_id, status = _annotation_run_status_or_message(params)
+    if not run_id:
+        return _annotation_html_shell("Annotation live", "<div class='card pad bad'>run_id is required</div>")
+    type_key = str(status.get("type") or "")
+    complete = bool(status.get("complete"))
+    done = int(status.get("completed_rows") or 0)
+    failed = int(status.get("failed_rows") or 0)
+    planned = int(status.get("planned_rows") or 0)
+    spend = float(status.get("spend_usd") or 0.0)
+    blocked = str(status.get("blocked_reason") or "")
+    active = status.get("active_row") if isinstance(status.get("active_row"), dict) else {}
+    last = status.get("last_row") if isinstance(status.get("last_row"), dict) else {}
+    row = active if active.get("row_id") else last
+    state_cls = "bad" if blocked else ("ok" if complete else "warn")
+    cancel_form = ""
+    if not complete:
+        cancel_form = (
+            "<form method='post' action='/annotation/cancel'>"
+            f"<input type='hidden' name='run_id' value='{html.escape(run_id, quote=True)}'>"
+            "<button type='submit'>Stop after current item</button>"
+            "</form>"
+        )
+    body = f"""
+<section class='card'><div class='head'><div><h1>Annotation live - {html.escape(type_key or run_id)}</h1><div class='muted'>{html.escape(run_id)}</div></div><b class='{state_cls}'>{html.escape(blocked or ('complete' if complete else 'running'))}</b></div>
+<div class='pad'>{_annotation_html_nav(run_id,type_key)}
+<div class='grid' style='margin-top:10px'>
+<div class='metric'><b>{done}/{planned or '?'}</b><span>logical items written</span></div>
+<div class='metric'><b class='bad'>{failed}</b><span>failed</span></div>
+<div class='metric'><b>${spend:.6f}</b><span>run spend</span></div>
+<div class='metric'><b>{html.escape(str(status.get('last_event') or ''))}</b><span>last event</span></div>
+</div><div style='margin-top:10px'>{cancel_form}</div></div></section>
+<section class='card'><div class='head'><strong>Current / latest row</strong><span class='muted'>backend truth, not cached first packet</span></div>
+<div class='pad'><table><tbody>
+<tr><th>row_id</th><td>{html.escape(str(row.get('row_id') or ''))}</td></tr>
+<tr><th>title</th><td>{html.escape(str(row.get('title') or ''))}</td></tr>
+<tr><th>data_id</th><td>{html.escape(str(row.get('data_id') or ''))}</td></tr>
+<tr><th>source_type</th><td>{html.escape(str(row.get('source_type') or ''))}</td></tr>
+<tr><th>tokens/images</th><td>{html.escape(str(row.get('token_estimate') or ''))} / {html.escape(str(row.get('image_count') or ''))}</td></tr>
+</tbody></table></div></section>
+<section class='card'><div class='head'><strong>Recent events</strong><span class='muted'>refreshes every 2s while running</span></div><div class='pad'>
+{_annotation_events_table(status.get('events_tail') if isinstance(status.get('events_tail'), list) else [])}
+</div></section>"""
+    return _annotation_html_shell("Annotation live", body, refresh_seconds=0 if complete else 2)
+
+
+def _annotation_events_table(events: list[dict[str, Any]]) -> str:
+    rows = []
+    for event in events[-20:]:
+        rows.append(
+            "<tr>"
+            f"<td>{html.escape(str(event.get('ts') or ''))}</td>"
+            f"<td>{html.escape(str(event.get('event') or ''))}</td>"
+            f"<td>{html.escape(str(event.get('row_id') or ''))}</td>"
+            f"<td>{html.escape(str(event.get('error') or event.get('reason') or event.get('usd') or ''))}</td>"
+            "</tr>"
+        )
+    return "<table><thead><tr><th>time</th><th>event</th><th>row</th><th>detail</th></tr></thead><tbody>" + "".join(rows) + "</tbody></table>"
+
+
+def _annotation_latest_telemetry(row: dict[str, Any]) -> dict[str, Any]:
+    telemetry = row.get("annotation_telemetry") if isinstance(row.get("annotation_telemetry"), dict) else {}
+    latest = telemetry.get("latest") if isinstance(telemetry.get("latest"), dict) else {}
+    if latest:
+        return latest
+    history = telemetry.get("history") if isinstance(telemetry.get("history"), list) else []
+    for item in reversed(history):
+        if isinstance(item, dict):
+            return item
+    return {}
+
+
+def _annotation_telemetry_cells(row: dict[str, Any]) -> str:
+    latest = _annotation_latest_telemetry(row)
+    cost = latest.get("cost") if isinstance(latest.get("cost"), dict) else {}
+    latency = latest.get("latency") if isinstance(latest.get("latency"), dict) else {}
+    stats = latest.get("model_stats") if isinstance(latest.get("model_stats"), dict) else {}
+    run_id = str(latest.get("run_id") or "")
+    status = str(latest.get("status") or "")
+    model = str(cost.get("model") or stats.get("model") or "")
+    usd = float(cost.get("usd") or 0.0)
+    input_tokens = int(cost.get("input_tokens") or 0)
+    output_tokens = int(cost.get("output_tokens") or 0)
+    total_tokens = int(cost.get("total_tokens") or 0)
+    total_ms = float(latency.get("total_ms") or 0)
+    model_ms = float(latency.get("model_ms") or 0)
+    return (
+        f"<td>${usd:.6f}<div class='muted'>{html.escape(status)}"
+        f"{' · ' + html.escape(run_id) if run_id else ''}</div></td>"
+        f"<td>{total_ms:.0f} ms<div class='muted'>model {model_ms:.0f} ms</div></td>"
+        f"<td>{total_tokens:,} tok<div class='muted'>in {input_tokens:,} · out {output_tokens:,}"
+        f"{' · ' + html.escape(model) if model else ''}</div></td>"
+    )
+
+
+def annotation_review_page_html(params: dict[str, list[str]]) -> str:
+    type_key = str((params.get("type") or [""])[0]).strip()
+    run_id = _annotation_run_id(params)
+    status, payload = annotation_rows_payload(params)
+    if status != 200:
+        return _annotation_html_shell("Annotation review", f"<div class='card pad bad'>{html.escape(str(payload.get('error') or payload))}</div>")
+    cols = payload.get("viewer_columns") if isinstance(payload.get("viewer_columns"), list) else []
+    rows = payload.get("rows") if isinstance(payload.get("rows"), list) else []
+    lat = payload.get("latency") if isinstance(payload.get("latency"), dict) else {}
+    run_status = ann.run_status(run_id) if run_id else {}
+    complete = bool(run_status.get("complete")) if run_id else True
+    headers = "".join(f"<th>{html.escape(str(c))}</th>" for c in cols)
+    body_rows = []
+    for row in rows:
+        annobj = row.get("annotation") if isinstance(row.get("annotation"), dict) else {}
+        media = "".join(f"<img src='/api/palimpsest/media?path={quote(str(ref))}' loading='lazy'>" for ref in (row.get("media") or [])[:4])
+        cells = []
+        for col in cols:
+            value = _annotation_col_value(annobj, str(col))
+            if isinstance(value, (dict, list)):
+                value = json.dumps(value, ensure_ascii=False)
+            cells.append(f"<td>{html.escape(str(value or ''))}</td>")
+        body_rows.append(
+            f"<tr><td>{media}</td><td>{html.escape(str(row.get('title') or row.get('palimpsest_id') or ''))}</td>{_annotation_telemetry_cells(row)}{''.join(cells)}</tr>"
+        )
+    title = f"Annotation review - {type_key}"
+    body = f"""
+<section class='card'><div class='head'><div><h1>{html.escape(title)}</h1><div class='muted'>{html.escape(run_id)}</div></div><b>{len(rows)} rows shown</b></div>
+<div class='pad'>{_annotation_html_nav(run_id,type_key) if run_id else ''}<p class='muted'>run completed {int(lat.get('run_completed_rows') or 0)} · failed {int(lat.get('run_failed_rows') or 0)} · query {html.escape(str(lat.get('query_ms') or ''))} ms</p></div></section>
+<section class='card'><div class='pad' style='overflow:auto'><table><thead><tr><th>media</th><th>entity</th><th>cost</th><th>latency</th><th>tokens/model</th>{headers}</tr></thead><tbody>{''.join(body_rows) or '<tr><td colspan=\"20\">No rows yet.</td></tr>'}</tbody></table></div></section>"""
+    return _annotation_html_shell("Annotation review", body, refresh_seconds=0 if complete else 3)
+
+
+def _annotation_col_value(annotation_obj: dict[str, Any], col: str) -> Any:
+    cur: Any = annotation_obj
+    for part in str(col or "").split("."):
+        if isinstance(cur, dict):
+            cur = cur.get(part)
+        else:
+            return ""
+    return cur
+
+
+def _annotation_row_id_from_status(status: dict[str, Any]) -> str:
+    for key in ("active_row", "last_row"):
+        row = status.get(key) if isinstance(status.get(key), dict) else {}
+        rid = str(row.get("row_id") or "").strip()
+        if rid:
+            return rid
+    for event in reversed(status.get("events_tail") if isinstance(status.get("events_tail"), list) else []):
+        rid = str(event.get("row_id") or "").strip()
+        if rid:
+            return rid
+    return ""
+
+
+def annotation_packet_page_html(params: dict[str, list[str]]) -> str:
+    run_id, status = _annotation_run_status_or_message(params)
+    if not run_id:
+        return _annotation_html_shell("Annotation packet", "<div class='card pad bad'>run_id is required</div>")
+    type_key = str(status.get("type") or "")
+    row_id = str((params.get("row_id") or [""])[0]).strip() or _annotation_row_id_from_status(status)
+    if not row_id or type_key not in ann.LANES:
+        return _annotation_html_shell("Annotation packet", f"<div class='card pad'>{_annotation_html_nav(run_id,type_key)}<p>No current/latest row available yet.</p></div>", refresh_seconds=0 if status.get("complete") else 2)
+    try:
+        with db_connect() as conn:
+            packet = ann.build_packet(conn, row_id, type_key)
+        compact = _compact_annotation_packet(packet)
+        summary = {
+            "father_id": packet.get("father_id"),
+            "header": packet.get("header"),
+            "data_id": packet.get("data_id"),
+            "source_type": packet.get("source_type"),
+            "token_estimate": packet.get("token_estimate"),
+            "media_refs": packet.get("media_refs"),
+            "evidence_counts": packet.get("evidence_counts"),
+        }
+        packet_html = html.escape(json.dumps(compact, ensure_ascii=False, indent=2, default=str))
+        summary_rows = "".join(f"<tr><th>{html.escape(str(k))}</th><td>{html.escape(json.dumps(v, ensure_ascii=False, default=str) if isinstance(v,(dict,list)) else str(v or ''))}</td></tr>" for k,v in summary.items())
+        body = f"<section class='card'><div class='head'><h1>Annotation packet</h1><span>{html.escape(run_id)}</span></div><div class='pad'>{_annotation_html_nav(run_id,type_key)}<table>{summary_rows}</table><h2>Exact compact packet</h2><pre>{packet_html}</pre></div></section>"
+    except Exception as exc:
+        body = f"<section class='card pad bad'>Packet build failed: {html.escape(str(exc))}</section>"
+    return _annotation_html_shell("Annotation packet", body, refresh_seconds=0 if status.get("complete") else 2)
+
+
+def annotation_failures_page_html(params: dict[str, list[str]]) -> str:
+    run_id, status = _annotation_run_status_or_message(params)
+    if not run_id:
+        return _annotation_html_shell("Annotation failures", "<div class='card pad bad'>run_id is required</div>")
+    type_key = str(status.get("type") or "")
+    failures = []
+    if ann.RUN_LEDGER_PATH.exists():
+        for raw in ann.RUN_LEDGER_PATH.read_text(encoding="utf-8").splitlines():
+            try:
+                event = json.loads(raw)
+            except Exception:
+                continue
+            if str(event.get("run_id") or "") == run_id and event.get("event") == "row_failed":
+                failures.append(event)
+    rows = "".join(
+        f"<tr><td>{html.escape(str(e.get('ts') or ''))}</td><td>{html.escape(str(e.get('row_id') or ''))}</td><td class='bad'>{html.escape(str(e.get('error') or ''))}</td><td>{html.escape(str(e.get('latency_ms') or ''))}</td></tr>"
+        for e in failures
+    )
+    body = f"<section class='card'><div class='head'><h1>Annotation failures - {html.escape(type_key)}</h1><b class='bad'>{len(failures)}</b></div><div class='pad'>{_annotation_html_nav(run_id,type_key)}<table><thead><tr><th>time</th><th>row</th><th>error</th><th>latency ms</th></tr></thead><tbody>{rows or '<tr><td colspan=\"4\">No failures.</td></tr>'}</tbody></table></div></section>"
+    return _annotation_html_shell("Annotation failures", body, refresh_seconds=0 if status.get("complete") else 3)
+
+
+def _resolve_annotation_image_ref(ref: Any) -> str:
+    text = str(ref or "").strip()
+    if not text:
+        return ""
+    candidates: list[Path] = []
+    raw = Path(text).expanduser()
+    if raw.exists():
+        candidates.append(raw)
+    if text.startswith("/data/"):
+        candidates.append(PRATIKR_FRONTEND_ROOT / "public" / text.lstrip("/"))
+    name = Path(text).name
+    if name:
+        candidates.append(PRATIKR_PUBLIC_DATA_ROOT / "charts" / name)
+        candidates.append(PRATIKR_PUBLIC_DATA_ROOT / "maps" / name)
+        for root in DOWNLOADS_MEDIA_ROOTS:
+            candidates.append(root / name)
+        # Public assets are kebab/lowercase jpgs while source metadata often
+        # holds IMG_0673.PNG style filenames.
+        stem = Path(name).stem.lower().replace("_", "-").replace(" ", "-")
+        for root in (PRATIKR_PUBLIC_DATA_ROOT / "charts", PRATIKR_PUBLIC_DATA_ROOT / "maps"):
+            for ext in (".jpg", ".jpeg", ".png", ".webp"):
+                candidates.append(root / f"{stem}{ext}")
+    allowed_roots = [
+        MEDIA_ROOT.resolve(),
+        (COMMUNICATIONS_ROOT / "media").resolve(),
+        (DATA_ROOT / "children" / "x" / "runtime" / "screenshots").resolve(),
+        (DATA_ROOT / "children" / "x" / "runtime" / "media").resolve(),
+        (PRATIKR_PUBLIC_DATA_ROOT / "maps").resolve(),
+        (PRATIKR_PUBLIC_DATA_ROOT / "charts").resolve(),
+        *[root.resolve() for root in DOWNLOADS_MEDIA_ROOTS if root.exists()],
+    ]
+    for candidate in candidates:
+        try:
+            path = candidate.expanduser().resolve()
+        except OSError:
+            continue
+        if (
+            path.exists()
+            and path.is_file()
+            and path.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp", ".gif"}
+            and any(root == path or root in path.parents for root in allowed_roots)
+        ):
+            return str(path)
+    return ""
+
+
+def _annotation_media_refs(row: dict[str, Any], packet_refs: list[str]) -> list[str]:
+    refs: list[str] = []
+    meta = _json_payload(row.get("metadata_json"), {})
+    if isinstance(meta, dict):
+        media_refs = meta.get("media_refs")
+        if isinstance(media_refs, list):
+            preferred: list[str] = []
+            fallback: list[str] = []
+            for item in media_refs:
+                if not isinstance(item, dict):
+                    continue
+                value = str(item.get("path") or item.get("stored_path") or item.get("image_path") or "").strip()
+                if not value:
+                    continue
+                storage = str(item.get("storage") or "")
+                if storage in {"downloaded_image", "downloaded_video_poster"}:
+                    preferred.append(value)
+                else:
+                    fallback.append(value)
+            refs.extend(preferred + fallback)
+        for key in ("sourcePath", "stored_path", "image_path", "original_path"):
+            value = str(meta.get(key) or "").strip()
+            if value:
+                refs.append(value)
+        public_src = str(meta.get("publicSrc") or "").strip()
+        if public_src.startswith("/data/"):
+            refs.append(str((PRATIKR_FRONTEND_ROOT / "public" / public_src.lstrip("/")).resolve()))
+        file_name = str(meta.get("fileName") or meta.get("filename") or "").strip()
+        if file_name:
+            for folder in ("maps", "charts"):
+                candidate = (PRATIKR_PUBLIC_DATA_ROOT / folder / file_name).resolve()
+                if candidate.exists():
+                    refs.append(str(candidate))
+    refs.extend(str(ref) for ref in packet_refs if str(ref or "").strip())
+    out: list[str] = []
+    for ref in refs:
+        text = _resolve_annotation_image_ref(ref)
+        if text and text not in out:
+            out.append(text)
+    return out[:6]
+
+
+def annotation_profile_post(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+    type_key = str(body.get("type") or "")
+    if type_key not in ann.LANES:
+        return 400, {"error": "unknown type", "type": type_key}
+    patch = {k: body[k] for k in ("prompt", "model", "fields", "viewer_columns") if k in body}
+    with db_connect() as conn:
+        prof = ann.profile_set(conn, type_key, patch)
+    return 200, {"status": "saved", "type": type_key,
+                 "profile": {"prompt": prof.get("prompt"), "model": prof.get("model")}}
+
+
+def annotation_run_post(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+    type_key = str(body.get("type") or "")
+    if type_key not in ann.LANES:
+        return 400, {"error": "unknown type", "type": type_key}
+    mode = str(body.get("mode") or "real")
+    if mode != "real":
+        return 400, {"error": "mock/dry_run annotation writes are disabled", "mode": mode}
+    row_ids_raw = body.get("row_ids")
+    row_ids = [str(x).strip() for x in row_ids_raw if str(x or "").strip()] if isinstance(row_ids_raw, list) else []
+    if row_ids and len(row_ids) > 50:
+        return 400, {"error": "row_ids run is capped at 50 rows", "row_count": len(row_ids)}
+    limit = min(5000, max(1, int(body["limit"]) if "limit" in body else (len(row_ids) or 100)))
+    if row_ids:
+        limit = min(limit, len(row_ids))
+    save_as_version = bool(body.get("save_as_version") or body.get("retry_existing"))
+    if body.get("validate_only"):
+        try:
+            with db_connect() as conn:
+                targets = ann._select_annotation_targets(  # type: ignore[attr-defined]
+                    conn,
+                    type_key,
+                    limit=limit,
+                    target_ids=row_ids or None,
+                    save_as_version=save_as_version,
+                )
+        except Exception as exc:  # noqa: BLE001 - validation should return operator-readable blockers.
+            return 400, {"status": "blocked", "type": type_key, "target_mode": "row_ids" if row_ids else "pending",
+                         "reason": str(exc)[:1000], "save_as_version": save_as_version}
+        selected = [str(t.get("palimpsest_id") if isinstance(t, dict) else t[0]) for t in targets]
+        return 200, {"status": "validated", "mode": mode, "type": type_key,
+                     "target_mode": "row_ids" if row_ids else "pending",
+                     "limit": limit, "row_ids": selected,
+                     "planned_rows": len(selected),
+                     "save_as_version": save_as_version,
+                     "writes": False, "paid_calls": False}
+    run_id = str(body.get("run_id") or "")[:96] or None
+    if not run_id:
+        run_id = f"ann-{type_key}-{int(time.time())}-{uuid.uuid4().hex[:6]}"
+    lane_thread_name = f"suite-annotation-{type_key}"
+    with ANNOTATION_THREAD_LOCK:
+        existing = ANNOTATION_THREADS.get(run_id)
+        if existing and existing.is_alive():
+            return 200, {"status": "already_running", "mode": mode, "type": type_key,
+                         "limit": limit, "run_id": run_id}
+        # One active run per lane/type — never two concurrent runs on the same lane.
+        for rid, th in list(ANNOTATION_THREADS.items()):
+            if th.is_alive() and th.name == lane_thread_name:
+                return 200, {"status": "already_running", "mode": mode, "type": type_key,
+                             "limit": limit, "run_id": rid,
+                             "reason": "a run for this lane is already active"}
+        thread = threading.Thread(
+            target=_annotation_run_worker,
+            args=(type_key, limit, mode, run_id, row_ids, save_as_version),
+            daemon=True,
+            name=lane_thread_name,
+        )
+        ANNOTATION_THREADS[run_id] = thread
+        thread.start()
+    return 202, {"status": "started", "mode": mode, "type": type_key,
+                 "limit": limit, "run_id": run_id,
+                 "target_mode": "row_ids" if row_ids else "pending",
+                 "row_ids": row_ids[:50],
+                 "save_as_version": save_as_version}
+
+
+def annotation_cancel_post(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+    """Ask an active run to stop AFTER its current item (no in-flight interruption)."""
+    run_id = str(body.get("run_id") or "").strip()
+    if not run_id:
+        return 400, {"error": "run_id is required"}
+    ann.request_cancel(run_id)
+    return 200, {"status": "cancel_requested", "run_id": run_id,
+                 "note": "run will stop after the current item finishes"}
+
+
+def annotation_diagnostics_payload() -> dict[str, Any]:
+    started = time.perf_counter()
+    with db_connect() as conn:
+        payload = ann.diagnostics(conn)
+    payload["latency"] = {"total_ms": _elapsed_ms(started), "source": "read_api.annotation_diagnostics_payload"}
+    return payload
+
+
+def annotation_telemetry_payload(params: dict[str, list[str]]) -> tuple[int, dict[str, Any]]:
+    started = time.perf_counter()
+    type_key = (params.get("type") or ["x"])[0]
+    if type_key not in ann.LANES:
+        return 400, {"error": "unknown type", "type": type_key}
+    raw_limit = max(1, int((params.get("limit") or ["500"])[0]))
+    limit = min(5000, raw_limit)
+    kind = ann.LANES[type_key]["kind"]
+    rows_out: list[dict[str, Any]] = []
+    latencies: list[int] = []
+    totals = {
+        "rows": 0,
+        "ok": 0,
+        "failed": 0,
+        "usd": 0.0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "images": 0,
+    }
+    by_model: Counter[str] = Counter()
+    by_run: Counter[str] = Counter()
+    seen_event_ids: set[str] = set()
+    with db_connect() as conn:
+        query_started = time.perf_counter()
+        db_rows = conn.execute(
+            "SELECT palimpsest_id, title, happened_at, metadata_json, events_json "
+            "FROM palimpsest WHERE kind=? AND COALESCE(metadata_json,'') LIKE '%annotation_telemetry%' "
+            "ORDER BY updated_at DESC LIMIT ?",
+            (kind, limit),
+        ).fetchall()
+        query_ms = _elapsed_ms(query_started)
+    for row in db_rows:
+        d = dict(row) if isinstance(row, dict) else {
+            "palimpsest_id": row[0], "title": row[1], "happened_at": row[2],
+            "metadata_json": row[3], "events_json": row[4],
+        }
+        meta = _json_payload(d.get("metadata_json"), {})
+        telemetry = meta.get("annotation_telemetry") if isinstance(meta, dict) else {}
+        telemetry = telemetry if isinstance(telemetry, dict) else {}
+        latest = telemetry.get("latest") if isinstance(telemetry.get("latest"), dict) else {}
+        cost = latest.get("cost") if isinstance(latest.get("cost"), dict) else {}
+        latency = latest.get("latency") if isinstance(latest.get("latency"), dict) else {}
+        model_stats = latest.get("model_stats") if isinstance(latest.get("model_stats"), dict) else {}
+        status = str(latest.get("status") or "")
+        run_id = str(latest.get("run_id") or "")
+        event_rows = _json_payload(d.get("events_json"), [])
+        annotation_events = [
+            item for item in (event_rows if isinstance(event_rows, list) else [])
+            if isinstance(item, dict) and str(item.get("event_type") or "").startswith("llm.annotation.")
+        ]
+        for event in annotation_events:
+            event_id = str(event.get("event_id") or "")
+            if event_id and event_id in seen_event_ids:
+                continue
+            if event_id:
+                seen_event_ids.add(event_id)
+            event_cost = event.get("cost") if isinstance(event.get("cost"), dict) else {}
+            event_latency = event.get("latency") if isinstance(event.get("latency"), dict) else {}
+            event_status = str(event.get("status") or "")
+            event_model_stats = event.get("model_stats") if isinstance(event.get("model_stats"), dict) else {}
+            totals["rows"] += 1
+            totals["usd"] += float(event_cost.get("usd") or 0.0)
+            totals["input_tokens"] += int(event_cost.get("input_tokens") or 0)
+            totals["output_tokens"] += int(event_cost.get("output_tokens") or 0)
+            totals["total_tokens"] += int(event_cost.get("total_tokens") or 0)
+            totals["images"] += int(event_cost.get("images") or 0)
+            if event_status == "ok":
+                totals["ok"] += 1
+            elif event_status == "failed":
+                totals["failed"] += 1
+            total_ms = int(float(event_latency.get("total_ms") or 0))
+            if total_ms:
+                latencies.append(total_ms)
+            event_model = str(event_cost.get("model") or event_model_stats.get("model") or "")
+            if event_model:
+                by_model[event_model] += 1
+            event_run_id = str((event.get("workflow") or {}).get("run_id") or "")
+            if event_run_id:
+                by_run[event_run_id] += 1
+        rows_out.append({
+            "palimpsest_id": d.get("palimpsest_id"),
+            "title": d.get("title"),
+            "happened_at": d.get("happened_at"),
+            "run_id": run_id,
+            "status": status,
+            "event_type": latest.get("event_type"),
+            "occurred_at": latest.get("occurred_at"),
+            "cost": cost,
+            "latency": latency,
+            "model_stats": model_stats,
+            "error": latest.get("error") or "",
+            "annotation_event_count": len(annotation_events),
+        })
+    summary = {
+        **{key: (round(value, 8) if key == "usd" else value) for key, value in totals.items()},
+        "palimpsest_rows": len(rows_out),
+        "events": totals["rows"],
+        "avg_usd_per_event": round(totals["usd"] / totals["rows"], 8) if totals["rows"] else 0.0,
+        "latency_ms": {
+            "avg": round(sum(latencies) / len(latencies), 2) if latencies else 0,
+            "p50": _percentile(latencies, 50) if latencies else 0,
+            "p95": _percentile(latencies, 95) if latencies else 0,
+            "max": max(latencies) if latencies else 0,
+        },
+        "success_rate": round(totals["ok"] / totals["rows"], 4) if totals["rows"] else 0.0,
+        "failure_rate": round(totals["failed"] / totals["rows"], 4) if totals["rows"] else 0.0,
+        "by_model": dict(by_model.most_common()),
+        "by_run": dict(by_run.most_common()),
+    }
+    return 200, {
+        "schema_version": "suite-annotation-telemetry-v1",
+        "type": type_key,
+        "limit": limit,
+        "summary": summary,
+        "rows": rows_out,
+        "latency": {
+            "total_ms": _elapsed_ms(started),
+            "query_ms": query_ms,
+            "source": "read_api.annotation_telemetry_payload",
+        },
+    }
+
+
+def _annotation_run_worker(
+    type_key: str,
+    limit: int,
+    mode: str,
+    run_id: str,
+    row_ids: list[str] | None = None,
+    save_as_version: bool = False,
+) -> None:
+    try:
+        with db_connect() as conn:
+            ann.annotate(
+                conn,
+                type_key,
+                limit=limit,
+                mode=mode,
+                run_id=run_id,
+                target_ids=row_ids or None,
+                save_as_version=save_as_version,
+            )
+    except Exception as exc:  # noqa: BLE001 - surface background failures in run-status.
+        try:
+            ann._append_run_log({  # type: ignore[attr-defined]
+                "ts": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%S"),
+                "event": "run_error",
+                "run_id": run_id,
+                "type": type_key,
+                "mode": mode,
+                "error": str(exc)[:1000],
+            })
+        except Exception:
+            pass
+
+
 def build_response(path: str, params: dict[str, list[str]] | None = None) -> tuple[int, dict[str, Any]]:
     params = params or {}
     if path in {"/api", "/api/health"}:
         return 200, health_payload()
+    if path == "/api/annotation/overview":
+        return 200, annotation_overview_payload()
+    if path == "/api/annotation/preview":
+        return annotation_preview_payload(params)
+    if path == "/api/annotation/packet-preview":
+        return annotation_packet_preview_payload(params)
+    if path == "/api/annotation/rows":
+        return annotation_rows_payload(params)
+    if path == "/api/annotation/run-status":
+        return annotation_run_status_payload(params)
+    if path == "/api/annotation/diagnostics":
+        return 200, annotation_diagnostics_payload()
+    if path == "/api/annotation/telemetry":
+        return annotation_telemetry_payload(params)
+    if path == "/api/openrouter/config":
+        return 200, openrouter_config_payload()
+    if path == "/api/openrouter/wallet":
+        return 200, openrouter_wallet_payload()
     if path == "/api/status":
         return 200, status_payload()
     if path == "/api/registry":
@@ -11100,11 +12413,24 @@ class SuiteReadApiHandler(BaseHTTPRequestHandler):
 
     def _route_get(self) -> None:
         parsed = urlparse(self.path)
+        params = parse_qs(parsed.query)
         if parsed.path == "/palimpsest-fast":
             self._write_html_file(PALIMPSEST_FAST_HTML)
             return
         if parsed.path == "/api/palimpsest/media":
             self._write_media(parsed.query)
+            return
+        if parsed.path == "/annotation/live":
+            self._write_html(200, annotation_live_page_html(params))
+            return
+        if parsed.path == "/annotation/review":
+            self._write_html(200, annotation_review_page_html(params))
+            return
+        if parsed.path == "/annotation/packet":
+            self._write_html(200, annotation_packet_page_html(params))
+            return
+        if parsed.path == "/annotation/failures":
+            self._write_html(200, annotation_failures_page_html(params))
             return
         if parsed.path in {"/", "/status"}:
             self._write_html(200, status_page_html())
@@ -11118,7 +12444,7 @@ class SuiteReadApiHandler(BaseHTTPRequestHandler):
         if parsed.path == "/data":
             self._write_html(200, data_browser_page_html())
             return
-        status, payload = build_response(parsed.path, parse_qs(parsed.query))
+        status, payload = build_response(parsed.path, params)
         self._write_json(status, payload)
 
     def do_POST(self) -> None:
@@ -11132,6 +12458,18 @@ class SuiteReadApiHandler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
         length = int(self.headers.get("Content-Length") or 0)
         raw = self.rfile.read(length) if length else b"{}"
+        if parsed.path == "/annotation/cancel":
+            form = parse_qs(raw.decode("utf-8", "ignore"))
+            run_id = str((form.get("run_id") or [""])[0]).strip()
+            if not run_id:
+                self._write_html(400, _annotation_html_shell("Annotation cancel", "<div class='card pad bad'>run_id is required</div>"))
+                return
+            ann.request_cancel(run_id)
+            self.send_response(303)
+            self.send_header("Location", f"/annotation/live?run_id={quote(run_id)}")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
         try:
             body = json.loads(raw.decode("utf-8") or "{}")
         except json.JSONDecodeError:
@@ -11181,8 +12519,12 @@ class SuiteReadApiHandler(BaseHTTPRequestHandler):
             allowed_roots = [
                 (MEETING_EXTRACTOR_ROOT / "library").resolve(),
                 MEDIA_ROOT.resolve(),
+                (COMMUNICATIONS_ROOT / "media").resolve(),
                 (DATA_ROOT / "children" / "x" / "runtime" / "screenshots").resolve(),
                 (DATA_ROOT / "children" / "x" / "runtime" / "media").resolve(),
+                (PRATIKR_PUBLIC_DATA_ROOT / "maps").resolve(),
+                (PRATIKR_PUBLIC_DATA_ROOT / "charts").resolve(),
+                *[root.resolve() for root in DOWNLOADS_MEDIA_ROOTS if root.exists()],
             ]
             if not any(root == path or root in path.parents for root in allowed_roots):
                 raise ValueError("outside allowed media roots")
@@ -11560,7 +12902,22 @@ AI_CHAT_LANES = {
     "claude_local": {"family": "Claude local",       "company": "Anthropic", "kind": "local", "default_path": "~/.claude/projects", "captures": "Claude Code local sessions — conversations, messages, tool calls and token receipts."},
     "chatgpt_web":  {"family": "ChatGPT web export", "company": "OpenAI",    "kind": "web",   "default_path": "~/Downloads",        "captures": "ChatGPT account export folder — conversations and messages (export carries no token usage)."},
     "claude_web":   {"family": "Claude web export",  "company": "Anthropic", "kind": "web",   "default_path": "~/Downloads",        "captures": "Claude account export folder — conversations and messages (export carries no token usage)."},
+    "llm_enrichment": {"family": "LLM enrichment",   "company": "Mixed",     "kind": "local", "default_path": "data/children/aichats/runtime", "captures": "Specialist transcription, OCR, extraction, and RAG-answer model usage rows, with refreshable estimated cost fields."},
 }
+
+
+AI_CHAT_INSULT_TERMS = (
+    "fuck",
+    "wtf",
+    "cunt",
+    "motherfucker",
+    "bullshit",
+    "dumb",
+    "stupid",
+    "idiot",
+    "garbage",
+    "slop",
+)
 
 
 def _ai_chat_source_deltas() -> dict[str, int]:
@@ -11612,6 +12969,46 @@ def _ai_chat_model_deltas(conn: sqlite3.Connection | None, latest_action: dict[s
         slot["records"] += int(row["records"] or 0)
         slot["chats"] += int(row["chats"] or 0)
     return deltas
+
+
+def _ai_chat_insultbench_counter(conn: sqlite3.Connection | None) -> dict[str, Any]:
+    """Small live counter for the aichats tool. It intentionally counts only totals
+    from current user-message rows so it updates after each local pull without
+    running the full insultbench scanner."""
+    if conn is None:
+        return {}
+    text_expr = "LOWER(COALESCE(content_text, '') || ' ' || COALESCE(conversation_text, ''))"
+    match_sql = " OR ".join(f"{text_expr} LIKE ?" for _ in AI_CHAT_INSULT_TERMS)
+    params = tuple(f"%{term}%" for term in AI_CHAT_INSULT_TERMS)
+    try:
+        scanned = conn.execute(
+            """
+            SELECT COUNT(*) AS c
+            FROM aichats
+            WHERE row_type = 'message'
+              AND LOWER(COALESCE(role, '')) IN ('user', 'human')
+            """
+        ).fetchone()
+        matched = conn.execute(
+            f"""
+            SELECT COUNT(*) AS messages,
+                   COUNT(DISTINCT COALESCE(NULLIF(source_chat_id,''), NULLIF(aichat_chat_id,''), source_record_id)) AS threads
+            FROM aichats
+            WHERE row_type = 'message'
+              AND LOWER(COALESCE(role, '')) IN ('user', 'human')
+              AND ({match_sql})
+            """,
+            params,
+        ).fetchone()
+    except Exception:
+        return {}
+    return {
+        "matched_messages": int(matched["messages"] or 0) if matched else 0,
+        "matched_threads": int(matched["threads"] or 0) if matched else 0,
+        "scanned_user_messages": int(scanned["c"] or 0) if scanned else 0,
+        "source": "live_aichats_user_message_terms",
+        "terms": list(AI_CHAT_INSULT_TERMS),
+    }
 
 
 def _parse_x_pull_output(text: str) -> dict[str, Any]:
@@ -11772,20 +13169,51 @@ def _ai_chat_breakdown(conn: sqlite3.Connection | None = None) -> dict[str, Any]
             lane = str(row["lane"] or "")
             rt = str(row["row_type"] or "")
             count = int(row["c"] or 0)
-            entry = sources.setdefault(lane, {"lane": lane, "chats": 0, "responses": 0, "count": 0, "tokens": 0})
+            entry = sources.setdefault(lane, {"lane": lane, "chats": 0, "responses": 0, "count": 0, "tokens": 0, "cost_usd": 0.0, "priced_rows": 0})
             entry["count"] += count
             if rt == "chat":
                 entry["chats"] += count
             elif rt == "message":
                 entry["responses"] += count
-        # per-source tokens (indexed model_usage scan) + total.
+        # model_usage is the provider-token authority. Cost comes from the OpenRouter
+        # catalog estimate fields populated by the sync manager, not from receipts.
         provider_tokens = 0
+        estimated_cost_usd = 0.0
+        priced_rows = 0
+        missing_cost_rows = 0
+        models: dict[str, dict[str, Any]] = {}
         for row in conn.execute(
-            "SELECT source_lane_id AS lane, COALESCE(SUM(total_tokens), 0) AS tok FROM aichats WHERE row_type = 'model_usage' GROUP BY source_lane_id"
+            """
+            SELECT source_lane_id AS lane, model, COALESCE(total_tokens, 0) AS tokens,
+                   estimated_cost_usd, cost_confidence
+            FROM aichats
+            WHERE row_type = 'model_usage' AND COALESCE(total_tokens, 0) > 0
+            """
         ).fetchall():
-            tok = int(row["tok"] or 0)
+            lane = str(row["lane"] or "")
+            tok = int(row["tokens"] or 0)
             provider_tokens += tok
-            sources.setdefault(str(row["lane"] or ""), {"lane": str(row["lane"] or ""), "chats": 0, "responses": 0, "count": 0})["tokens"] = tok
+            source_slot = sources.setdefault(lane, {"lane": lane, "chats": 0, "responses": 0, "count": 0, "tokens": 0, "cost_usd": 0.0, "priced_rows": 0})
+            source_slot["tokens"] = int(source_slot.get("tokens", 0)) + tok
+            cost = _positive_float(row["estimated_cost_usd"])
+            cost_confidence = str(row["cost_confidence"] or "")
+            is_priced = cost_confidence == "openrouter_catalog_estimate" or bool(str(row["estimated_cost_usd"] or "").strip())
+            if is_priced:
+                estimated_cost_usd += cost
+                priced_rows += 1
+                source_slot["cost_usd"] = float(source_slot.get("cost_usd", 0.0)) + cost
+                source_slot["priced_rows"] = int(source_slot.get("priced_rows", 0)) + 1
+            else:
+                missing_cost_rows += 1
+            name = (str(row["model"] or "").split(",")[0].strip()) or "(unknown)"
+            model_slot = models.setdefault(name, {"model": name, "tokens": 0, "chats": 0, "cost_usd": 0.0, "priced_rows": 0, "missing_cost_rows": 0})
+            model_slot["tokens"] += tok
+            model_slot["chats"] += 1
+            model_slot["cost_usd"] += cost
+            if is_priced:
+                model_slot["priced_rows"] += 1
+            else:
+                model_slot["missing_cost_rows"] += 1
         # dominant upstream provider per lane — live, the real source_provider on the rows.
         # Read from the 'chat' rows only (a few thousand) so it stays fast.
         provider_by_lane: dict[str, str] = {}
@@ -11795,15 +13223,6 @@ def _ai_chat_breakdown(conn: sqlite3.Connection | None = None) -> dict[str, Any]
             lane = str(row["lane"] or "")
             if lane not in provider_by_lane and row["prov"]:
                 provider_by_lane[lane] = str(row["prov"])
-        # per model (indexed model_usage scan).
-        models: dict[str, dict[str, int]] = {}
-        for row in conn.execute(
-            "SELECT model, COALESCE(SUM(total_tokens), 0) AS tokens, COUNT(*) AS chats FROM aichats WHERE row_type = 'model_usage' AND COALESCE(total_tokens, 0) > 0 GROUP BY model"
-        ).fetchall():
-            name = (str(row["model"] or "").split(",")[0].strip()) or "(unknown)"
-            slot = models.setdefault(name, {"model": name, "tokens": 0, "chats": 0})
-            slot["tokens"] += int(row["tokens"] or 0)
-            slot["chats"] += int(row["chats"] or 0)
         by_source = []
         for lane, entry in sources.items():
             meta = AI_CHAT_LANES.get(lane, {})
@@ -11818,11 +13237,17 @@ def _ai_chat_breakdown(conn: sqlite3.Connection | None = None) -> dict[str, Any]
                 "chats": int(entry.get("chats", 0)),
                 "responses": int(entry.get("responses", 0)),
                 "tokens": int(entry.get("tokens", 0)),
+                "cost_usd": round(float(entry.get("cost_usd", 0.0)), 6),
+                "priced_rows": int(entry.get("priced_rows", 0)),
                 "count": int(entry.get("count", 0)),
                 "provider": provider_by_lane.get(lane, ""),
                 "table": "aichats",
             })
         by_source.sort(key=lambda item: -item["count"])
+        by_model = []
+        for item in sorted(models.values(), key=lambda row: -int(row["tokens"]))[:14]:
+            item["cost_usd"] = round(float(item.get("cost_usd", 0.0)), 6)
+            by_model.append(item)
         latest_day_row = conn.execute(
             "SELECT substr(event_at, 1, 10) AS day FROM aichats WHERE COALESCE(event_at, '') <> '' ORDER BY event_at DESC LIMIT 1"
         ).fetchone()
@@ -11833,6 +13258,7 @@ def _ai_chat_breakdown(conn: sqlite3.Connection | None = None) -> dict[str, Any]
             "messages": kind_counts.get("message", 0),
             "source_sessions": kind_counts.get("chat", 0),
         }
+        insultbench = _ai_chat_insultbench_counter(conn)
         return {
             "table": "aichats",
             "parent_table": "palimpsest",
@@ -11842,9 +13268,15 @@ def _ai_chat_breakdown(conn: sqlite3.Connection | None = None) -> dict[str, Any]
                 "tool_calls": kind_counts.get("tool_call", 0),
                 "provider_tokens": provider_tokens,
                 "models": len(models),
+                "estimated_cost_usd": round(estimated_cost_usd, 6),
+                "priced_model_usage_rows": priced_rows,
+                "missing_cost_rows": missing_cost_rows,
+                "cost_source": "openrouter_catalog_estimate",
+                "insult_messages": int(insultbench.get("matched_messages") or 0),
             },
+            "insultbench": insultbench,
             "by_source": by_source,
-            "by_model": sorted(models.values(), key=lambda item: -item["tokens"])[:14],
+            "by_model": by_model,
             "source_deltas": _ai_chat_source_deltas(),
             "last_pull": _ai_chat_pull_stats(conn, fast_db_stats),
             "db_daily_usage": [],

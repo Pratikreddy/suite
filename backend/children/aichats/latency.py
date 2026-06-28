@@ -34,5 +34,10 @@ LATENCY = {
             "metrics": AI_CHAT_LATENCY_METRICS,
             "source": "aichats_pull action + assistant_usage_index append",
         },
+        {
+            "lane_id": "llm_enrichment",
+            "metrics": [*AI_CHAT_LATENCY_METRICS, "cost_refresh_ms"],
+            "source": "Palimpsest specialist LLM usage rows + aichat cost refresh",
+        },
     ],
 }

@@ -23,6 +23,15 @@ WEB_DATA_POINTS = (
     "source_artifact_path + source_artifact_sha256 point back to the export file",
 )
 
+ENRICHMENT_DATA_POINTS = (
+    "thread_key groups one Palimpsest enrichment run, such as transcription, OCR, extraction, or DeepSeek answer synthesis",
+    "source_record_id links the usage row back to the source table row or retrieval packet",
+    "model stores the specialist model used for the intermediate artifact",
+    "token_receipt and model_usage rows store provider token totals for cost estimates",
+    "estimated_cost_usd, cost_source, and cost_confidence store refreshable OpenRouter-catalog estimates when available",
+    "metadata_json points back to the Palimpsest child table, row id, and generated artifact",
+)
+
 SPEC = {
     "table": TABLE,
     "label": "AI chats",
@@ -45,8 +54,8 @@ SPEC = {
         },
         {
             "label": "Model + token accounting",
-            "columns": ("model", "input_tokens", "output_tokens", "reasoning_tokens", "cached_input_tokens", "cache_creation_tokens", "cache_read_tokens", "tool_tokens", "total_tokens"),
-            "meaning": "Provider usage is stored here when the lane exposes it. Web exports can have message text with no tokens.",
+            "columns": ("model", "input_tokens", "output_tokens", "reasoning_tokens", "cached_input_tokens", "cache_creation_tokens", "cache_read_tokens", "tool_tokens", "total_tokens", "estimated_cost_usd", "cost_source", "cost_confidence"),
+            "meaning": "Provider usage is stored here when the lane exposes it. Cost fields are refreshable estimates, separate from actual subscription/finance spend.",
         },
         {
             "label": "Source proof",
@@ -59,10 +68,12 @@ SPEC = {
         source_lane("claude_local", label="Claude local", mechanism="simple_adapter", provider="claude_code_jsonl", storage="project JSONL -> assistant usage v2 rows -> aichats", current_path="~/.claude/projects", target_home="data/children/aichats/claude-local", data_points=LOCAL_DATA_POINTS, tool_ids=("aichats_pull",)),
         source_lane("chatgpt_web", label="ChatGPT web export", mechanism="simple_adapter", provider="chatgpt_web_export", storage="web export files -> assistant usage v2 rows -> aichats", current_path="~/Downloads", target_home="data/children/aichats/chatgpt-web", data_points=WEB_DATA_POINTS, tool_ids=("aichats_pull",)),
         source_lane("claude_web", label="Claude web export", mechanism="simple_adapter", provider="claude_web_export", storage="web export files -> assistant usage v2 rows -> aichats", current_path="~/Downloads", target_home="data/children/aichats/claude-web", data_points=WEB_DATA_POINTS, tool_ids=("aichats_pull",)),
+        source_lane("llm_enrichment", label="LLM enrichment", mechanism="controlled_adapter", provider="openrouter_or_local_llm_usage", storage="transcription/OCR/extraction/RAG answer usage rows -> aichats", current_path="data/children/aichats/runtime/enrichment-events.jsonl", target_home="data/children/aichats/llm-enrichment", data_points=ENRICHMENT_DATA_POINTS, tool_ids=("aichats_pull",)),
     ],
     "consumption_lanes": [
         consumption_lane("palimpsest_timeline", label="Timeline", consumer="palimpsest"),
         consumption_lane("chat_reader", label="Thread reader", consumer="tools_ui"),
         consumption_lane("usage_summary", label="Usage summary", consumer="tools_ui"),
+        consumption_lane("cost_meter", label="Cost meter", consumer="ops_reports"),
     ],
 }

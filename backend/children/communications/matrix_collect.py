@@ -269,7 +269,7 @@ def local_mxc_path(mxc_url: str) -> Path | None:
     _server, media_id = server_media.split("/", 1)
     if len(media_id) < 4 or "/" in media_id:
         return None
-    path = ROOT / "runtime" / "matrix" / "synapse-data" / "media_store" / "local_content" / media_id[:2] / media_id[2:4] / media_id[4:]
+    path = MATRIX_ENV.parent / "synapse-data" / "media_store" / "local_content" / media_id[:2] / media_id[2:4] / media_id[4:]
     return path if path.exists() else None
 
 
@@ -334,6 +334,65 @@ def download_attachment(
         append_jsonl(MEDIA_INDEX, [entry])
         known_media.add(media_id)
     return entry
+
+
+def matrix_event(homeserver: str, token: str, room_id: str, event_id: str) -> dict[str, Any]:
+    room_part = urllib.parse.quote(room_id, safe="")
+    event_part = urllib.parse.quote(event_id, safe="")
+    return request_json("GET", f"{homeserver}/_matrix/client/v3/rooms/{room_part}/event/{event_part}", token=token, timeout=20)
+
+
+def repair_missing_media(homeserver: str, token: str) -> dict[str, int]:
+    """Backfill media URLs for already-collected Matrix media messages.
+
+    Early communications rows sometimes captured an m.image/m.video/m.file event
+    before the attachment was stored. Keep the source event row, fetch the raw
+    Matrix event by id, and fill media_items so the Suite chat viewer can render it.
+    """
+    if not EVENTS_INDEX.exists():
+        return {"media_repaired": 0, "media_repair_failed": 0}
+    rows: list[dict[str, Any]] = []
+    known_media = existing_media_ids()
+    changed = False
+    repaired = 0
+    failed = 0
+    media_types = {"m.image", "m.video", "m.audio", "m.file", "image", "video", "audio", "file"}
+    for line in EVENTS_INDEX.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        row = json.loads(line)
+        msgtype = str(row.get("message_type") or "")
+        if msgtype in media_types and not row.get("media_items"):
+            room_id = str(row.get("room_id") or "")
+            event_id = str(row.get("event_id") or row.get("id") or "")
+            try:
+                raw_event = matrix_event(homeserver, token, room_id, event_id)
+                content = raw_event.get("content") if isinstance(raw_event.get("content"), dict) else {}
+                item = download_attachment(
+                    homeserver,
+                    token,
+                    event_id,
+                    content,
+                    str(row.get("happened_at") or ""),
+                    now_iso(),
+                    known_media,
+                )
+                if item and item.get("id"):
+                    row["media_items"] = [item]
+                    row["media_count"] = 1
+                    row["has_media"] = 1
+                    row["media_repaired_at"] = now_iso()
+                    row.pop("media_repair_error", None)
+                    repaired += 1
+                    changed = True
+            except Exception as exc:
+                row["media_repair_error"] = str(exc)[:240]
+                failed += 1
+                changed = True
+        rows.append(row)
+    if changed:
+        rewrite_jsonl(EVENTS_INDEX, rows)
+    return {"media_repaired": repaired, "media_repair_failed": failed}
 
 
 def transcribe_pending_events() -> dict[str, Any]:
@@ -555,6 +614,7 @@ def run_once(args: argparse.Namespace) -> dict[str, Any]:
         state.pop("access_token", None)
         token = token_for(homeserver, username, password, state)
         result = sync_once(homeserver, token, ensure_room_name=args.ensure_room or "", limit=args.limit)
+    result.update(repair_missing_media(homeserver, token))
     if args.transcribe:
         result.update(transcribe_pending_events())
     if args.materialize:

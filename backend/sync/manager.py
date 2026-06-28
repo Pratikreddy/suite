@@ -18,7 +18,9 @@ import sys
 import time
 import uuid
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import UTC, datetime
+from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping
 from urllib.request import Request, urlopen
@@ -32,6 +34,7 @@ if str(ROOT / "backend" / "father") not in sys.path:
 
 from backend.api import db as suite_db
 from backend.api import read_api as R
+from backend.children.shared import all_child_specs
 from backend.mother.schema import CHILD_TABLE_ID_COLUMNS, CHILD_TABLE_NAMES
 
 
@@ -120,6 +123,7 @@ AI_SOURCE_TO_LANE = {
     "Claude local": "claude_local",
     "ChatGPT web export": "chatgpt_web",
     "Claude web export": "claude_web",
+    "LLM enrichment": "llm_enrichment",
 }
 
 AI_PROVIDER_TO_LANE = {
@@ -129,6 +133,9 @@ AI_PROVIDER_TO_LANE = {
     "claude_code_jsonl": "claude_local",
     "chatgpt_web_export": "chatgpt_web",
     "claude_web_export": "claude_web",
+    "llm_enrichment_event": "llm_enrichment",
+    "openrouter_usage_event": "llm_enrichment",
+    "deepseek_openrouter": "llm_enrichment",
 }
 
 X_URL_TRAILING_CHARS = "`'\".,;:)]}?…"
@@ -164,6 +171,47 @@ X_CONTENT_TYPE_IDS = {
 X_MEDIA_ROOT = ROOT / "data" / "children" / "x" / "runtime" / "media"
 X_MEDIA_MAX_BYTES = 8 * 1024 * 1024
 X_VIDEO_MAX_BYTES = 8 * 1024 * 1024
+X_REQUIRED_ROW_TYPES = (
+    "post",
+    "comment",
+    "thread_context",
+    "image",
+    "video",
+    "github_repo",
+    "repo_snapshot",
+    "external_page",
+    "page_snapshot",
+    "screenshot",
+    "metric",
+)
+X_TYPED_PACKET_ROW_TYPES = {
+    "thread_context",
+    "image",
+    "video",
+    "github_repo",
+    "repo_snapshot",
+    "external_page",
+    "page_snapshot",
+}
+X_PRUNABLE_ROW_TYPES = {
+    "media_ref",
+    "screenshot",
+    "thread_context",
+    "image",
+    "video",
+    "github_repo",
+    "repo_snapshot",
+    "external_page",
+    "page_snapshot",
+    "metric",
+}
+X_SCREENSHOT_BAD_HEIGHT = 1200
+X_ENRICHMENT_DIR = ROOT / "data" / "children" / "x" / "runtime" / "enrichment"
+X_CANDIDATES_JSONL = X_ENRICHMENT_DIR / "candidates.jsonl"
+X_CANDIDATES_SUMMARY = X_ENRICHMENT_DIR / "summary.json"
+X_LINK_SNAPSHOTS = X_ENRICHMENT_DIR / "link-snapshots.json"
+X_PACKET_PROOFS_JSON = X_ENRICHMENT_DIR / "packet-proofs.json"
+X_PACKET_PROOF_IMAGE = ROOT / "agent-ops" / "proof" / "2026-06-28-x-pre-annotation-packet-proof.png"
 
 REQUIRED_CHILD_COLUMNS = (
     "palimpsest_id",
@@ -194,6 +242,9 @@ SOURCE_PATHS = {
     "communications": (R.MATRIX_EVENTS_INDEX,),
     "finances": (R.FINANCE_PROVIDER_DB,),
 }
+
+OPENROUTER_MODELS_URL = "https://openrouter.ai/api/v1/models"
+AICHAT_COST_SNAPSHOT = ROOT / "data" / "children" / "aichats" / "runtime" / "openrouter-model-prices.json"
 
 
 class SyncBlocked(RuntimeError):
@@ -282,6 +333,208 @@ def source_info(path: Path) -> dict[str, Any]:
 
 def source_inventory_for(table: str) -> list[dict[str, Any]]:
     return [source_info(path) for path in SOURCE_PATHS.get(table, ())]
+
+
+def stable_registry_id(
+    level: str,
+    child_table: str = "",
+    row_type: str = "",
+    source_lane_id: str = "",
+    consumption_lane_id: str = "",
+    id_field_name: str = "",
+    id_level: str = "",
+) -> str:
+    raw = "|".join(
+        str(part or "")
+        for part in (level, child_table, row_type, source_lane_id, consumption_lane_id, id_field_name, id_level)
+    )
+    return "reg_" + hashlib.sha256(raw.encode("utf-8")).hexdigest()[:32]
+
+
+def child_spec_row_types() -> dict[str, set[str]]:
+    row_types: dict[str, set[str]] = {table: set() for table in CHILD_TABLES}
+    try:
+        specs = all_child_specs()
+    except Exception:
+        specs = []
+    for spec in specs:
+        table = str(spec.get("table") or "")
+        if table not in row_types:
+            continue
+        for row_type in spec.get("row_types", ()) or ():
+            text = str(row_type or "").strip()
+            if text:
+                row_types[table].add(text)
+    for table, row_type in DEFAULT_ROW_TYPE.items():
+        if table in row_types and row_type:
+            row_types[table].add(row_type)
+    for row_type in X_REQUIRED_ROW_TYPES:
+        row_types["x"].add(row_type)
+    return row_types
+
+
+def registry_payload_for_row_type(table: str, row_type: str) -> dict[str, Any]:
+    pk = CHILD_TABLE_ID_COLUMNS[table]
+    row_type = row_type or DEFAULT_ROW_TYPE[table]
+    return {
+        "registry_id": stable_registry_id("row_type", table, row_type),
+        "registry_level": "row_type",
+        "parent_table": "palimpsest",
+        "child_table": table,
+        "row_type": row_type,
+        "source_lane_id": "",
+        "source_family": "",
+        "source_provider": "",
+        "consumption_lane_id": "",
+        "consumption_family": "",
+        "id_field_name": "",
+        "id_prefix": "",
+        "id_level": "",
+        "required_fields_json": json_text([pk, "palimpsest_id", "row_type", "source_lane_id", "source_record_id", "metadata_json"]),
+        "indexed_fields_json": json_text(["row_type", "source_lane_id", "source_record_id", "event_at"]),
+        "allowed_child_table": table,
+        "palimpsest_required": 1,
+        "machine_accessible": 1,
+        "privacy_level": "private",
+        "status": "active",
+        "cardinality": "one_to_many",
+        "parent_link_rule": "palimpsest_parent_required",
+        "row_scope": row_type,
+        "description": f"{table}.{row_type} typed row",
+        "metadata_json": json_text({"schema": "suite_row_type_registry_v1", "managed_by": "backend.sync.manager"}),
+    }
+
+
+def mother_registry_payload(table: str, row_type: str) -> dict[str, str]:
+    registry_id = stable_registry_id("row_type", table, row_type or DEFAULT_ROW_TYPE[table])
+    return {
+        "registry_id": registry_id,
+        "registry_level": "row_type",
+        "child_table": table,
+        "row_type": row_type or DEFAULT_ROW_TYPE[table],
+    }
+
+
+def ensure_row_type_registry(conn: Any, table: str, row_type: str) -> dict[str, str]:
+    if table not in CHILD_TABLES:
+        raise ValueError(f"unknown child table: {table}")
+    payload = registry_payload_for_row_type(table, row_type)
+    conn.execute(
+        """
+        INSERT INTO suite_data_registry(
+            registry_id,registry_level,parent_table,child_table,row_type,source_lane_id,source_family,source_provider,
+            consumption_lane_id,consumption_family,id_field_name,id_prefix,id_level,required_fields_json,indexed_fields_json,
+            allowed_child_table,palimpsest_required,machine_accessible,privacy_level,status,cardinality,parent_link_rule,row_scope,
+            description,metadata_json
+        )
+        VALUES(
+            :registry_id,:registry_level,:parent_table,:child_table,:row_type,:source_lane_id,:source_family,:source_provider,
+            :consumption_lane_id,:consumption_family,:id_field_name,:id_prefix,:id_level,:required_fields_json,:indexed_fields_json,
+            :allowed_child_table,:palimpsest_required,:machine_accessible,:privacy_level,:status,:cardinality,:parent_link_rule,:row_scope,
+            :description,:metadata_json
+        )
+        ON CONFLICT(registry_id) DO UPDATE SET
+            registry_level=excluded.registry_level,
+            parent_table=excluded.parent_table,
+            child_table=excluded.child_table,
+            row_type=excluded.row_type,
+            required_fields_json=excluded.required_fields_json,
+            indexed_fields_json=excluded.indexed_fields_json,
+            allowed_child_table=excluded.allowed_child_table,
+            palimpsest_required=excluded.palimpsest_required,
+            machine_accessible=excluded.machine_accessible,
+            privacy_level=excluded.privacy_level,
+            status=excluded.status,
+            cardinality=excluded.cardinality,
+            parent_link_rule=excluded.parent_link_rule,
+            row_scope=excluded.row_scope,
+            description=excluded.description,
+            updated_at=CURRENT_TIMESTAMP
+        """,
+        payload,
+    )
+    return mother_registry_payload(table, str(payload["row_type"]))
+
+
+def ensure_all_row_type_registries(conn: Any, table: str | None = None) -> dict[str, Any]:
+    tables = [table] if table else list(CHILD_TABLES)
+    wanted = child_spec_row_types()
+    inserted_or_updated = 0
+    row_types_by_table: dict[str, list[str]] = {}
+    for child_table in tables:
+        if child_table not in CHILD_TABLES:
+            raise ValueError(f"unknown child table: {child_table}")
+        row_types = set(wanted.get(child_table, set()))
+        try:
+            for row in conn.execute(
+                f"SELECT DISTINCT row_type FROM {quote_ident(child_table)} WHERE COALESCE(row_type,'')<>''"
+            ).fetchall():
+                row_type = str(row["row_type"] if isinstance(row, Mapping) else row[0]).strip()
+                if row_type:
+                    row_types.add(row_type)
+        except Exception:
+            try:
+                conn.rollback()
+            except Exception:
+                pass
+        for row_type in sorted(row_types):
+            ensure_row_type_registry(conn, child_table, row_type)
+            inserted_or_updated += 1
+        row_types_by_table[child_table] = sorted(row_types)
+    try:
+        conn.commit()
+    except Exception:
+        pass
+    return {
+        "status": "ok",
+        "tables": {child_table: {"row_types": values, "count": len(values)} for child_table, values in row_types_by_table.items()},
+        "row_type_registry_rows_touched": inserted_or_updated,
+    }
+
+
+def child_metadata_with_mother(record: Mapping[str, Any], palimpsest_id: str, child_id: str, registry: Mapping[str, str]) -> str:
+    metadata = x_json(record.get("metadata_json"), {}) if isinstance(record.get("metadata_json"), str) else dict(record.get("metadata_json") or {})
+    if not isinstance(metadata, dict):
+        metadata = {}
+    registry_id = str(registry["registry_id"])
+    metadata.update(
+        {
+            "row_type_registry_id": registry_id,
+            "mother_row_type_registry_id": registry_id,
+            "mother_registry": {
+                "registry_id": registry_id,
+                "registry_level": str(registry["registry_level"]),
+                "child_table": str(registry["child_table"]),
+                "row_type": str(registry["row_type"]),
+            },
+            "parent_palimpsest_id": palimpsest_id,
+            "source_fact_id": str(record.get("source_event_id") or record.get("source_record_id") or child_id),
+        }
+    )
+    return json_text(metadata)
+
+
+def metadata_has_mother(metadata_json: Any, registry_id: str = "") -> bool:
+    metadata = x_json(metadata_json, {}) if isinstance(metadata_json, str) else metadata_json
+    if not isinstance(metadata, Mapping):
+        return False
+    mother = metadata.get("mother_registry")
+    if not isinstance(mother, Mapping):
+        return False
+    required = (
+        "row_type_registry_id",
+        "mother_row_type_registry_id",
+        "parent_palimpsest_id",
+        "source_fact_id",
+    )
+    if any(not str(metadata.get(key) or "").strip() for key in required):
+        return False
+    mother_required = ("registry_id", "registry_level", "child_table", "row_type")
+    if any(not str(mother.get(key) or "").strip() for key in mother_required):
+        return False
+    if registry_id and str(metadata.get("row_type_registry_id") or "") != registry_id:
+        return False
+    return True
 
 
 def proof_for_table(conn: Any, table: str) -> dict[str, int]:
@@ -532,15 +785,16 @@ def resolve_child_id(conn: Any, record: Mapping[str, Any], palimpsest_id: str) -
 def child_unchanged(conn: Any, record: Mapping[str, Any]) -> bool:
     table = str(record["table"])
     pk = CHILD_TABLE_ID_COLUMNS[table]
+    registry_id = stable_registry_id("row_type", table, str(record.get("row_type") or DEFAULT_ROW_TYPE[table]))
     if record.get("child_id"):
         row = conn.execute(
-            f'SELECT content_hash FROM {quote_ident(table)} WHERE "{pk}" = ? LIMIT 1',
+            f'SELECT content_hash, metadata_json FROM {quote_ident(table)} WHERE "{pk}" = ? LIMIT 1',
             (str(record["child_id"]),),
         ).fetchone()
     else:
         row = conn.execute(
             f"""
-            SELECT content_hash
+            SELECT content_hash, metadata_json
             FROM {quote_ident(table)}
             WHERE source_record_id = ? AND row_type = ?
             ORDER BY updated_at DESC
@@ -548,19 +802,32 @@ def child_unchanged(conn: Any, record: Mapping[str, Any]) -> bool:
             """,
             (record["source_record_id"], record["row_type"]),
         ).fetchone()
-    return bool(row and str(row["content_hash"] or "") == str(record.get("content_hash") or ""))
+    return bool(
+        row
+        and str(row["content_hash"] or "") == str(record.get("content_hash") or "")
+        and metadata_has_mother(row["metadata_json"], registry_id)
+    )
 
 
-def prune_stale_x_media_refs(conn: Any, records: list[dict[str, Any]]) -> int:
-    valid = {str(record.get("source_record_id") or "") for record in records if record.get("row_type") == "media_ref"}
+def prune_stale_x_generated_rows(conn: Any, records: list[dict[str, Any]]) -> int:
+    valid = {
+        str(record.get("source_record_id") or "")
+        for record in records
+        if str(record.get("row_type") or "") in X_PRUNABLE_ROW_TYPES
+    }
     stale = []
-    for row in conn.execute("SELECT source_record_id FROM x WHERE row_type = 'media_ref'"):
+    placeholders = ",".join("?" for _ in X_PRUNABLE_ROW_TYPES)
+    for row in conn.execute(
+        f"SELECT source_record_id, row_type FROM x WHERE row_type IN ({placeholders})",
+        tuple(sorted(X_PRUNABLE_ROW_TYPES)),
+    ):
         source_record_id = str(row["source_record_id"] or "")
         if source_record_id not in valid:
-            stale.append(source_record_id)
-    for source_record_id in stale:
-        conn.execute("DELETE FROM x WHERE row_type = 'media_ref' AND source_record_id = ?", (source_record_id,))
-    return len(stale)
+            stale.append((source_record_id, str(row["row_type"] or "")))
+    # Audit-only for now. The sync manager must not silently delete generated
+    # evidence rows as part of a normal lane sync; stale rows need an explicit
+    # operator-approved cleanup task with backup/proof.
+    return 0
 
 
 def upsert_parent(conn: Any, record: dict[str, Any], palimpsest_id: str) -> None:
@@ -591,14 +858,21 @@ def upsert_parent(conn: Any, record: dict[str, Any], palimpsest_id: str) -> None
 def upsert_child(conn: Any, record: dict[str, Any], palimpsest_id: str, child_id: str) -> str:
     table = record["table"]
     pk = CHILD_TABLE_ID_COLUMNS[table]
+    registry = ensure_row_type_registry(conn, table, str(record.get("row_type") or DEFAULT_ROW_TYPE[table]))
+    record = dict(record)
+    record["metadata_json"] = child_metadata_with_mother(record, palimpsest_id, child_id, registry)
     existing = conn.execute(
-        f'SELECT content_hash FROM {quote_ident(table)} WHERE "{pk}" = ? LIMIT 1',
+        f'SELECT content_hash, metadata_json FROM {quote_ident(table)} WHERE "{pk}" = ? LIMIT 1',
         (child_id,),
     ).fetchone()
     row = dict(record)
     row["palimpsest_id"] = palimpsest_id
     row[pk] = child_id
-    if existing and str(existing["content_hash"] or "") == str(row.get("content_hash") or ""):
+    if (
+        existing
+        and str(existing["content_hash"] or "") == str(row.get("content_hash") or "")
+        and metadata_has_mother(existing["metadata_json"], str(registry["registry_id"]))
+    ):
         return "skipped"
     cols = table_columns(conn, table)
     insert_cols = [pk]
@@ -724,6 +998,7 @@ def sync_table(table: str, *, dry_run: bool = False) -> dict[str, Any]:
         pruned = 0
         errors: list[str] = []
         if not dry_run:
+            ensure_all_row_type_registries(conn, table)
             for record in records:
                 try:
                     if child_unchanged(conn, record):
@@ -744,7 +1019,7 @@ def sync_table(table: str, *, dry_run: bool = False) -> dict[str, Any]:
                 except Exception as exc:  # noqa: BLE001
                     errors.append(f"{record.get('source_record_id', '')}: {exc}"[:500])
             if table == "x" and not errors:
-                pruned = prune_stale_x_media_refs(conn, records)
+                pruned = prune_stale_x_generated_rows(conn, records)
             try:
                 conn.commit()
             except Exception:
@@ -783,6 +1058,365 @@ def sync_all(*, dry_run: bool = False) -> dict[str, Any]:
             results[table] = {"table": table, "status": "error", "error_summary": str(exc)[:500], "errors": [str(exc)[:500]]}
     status_value = "ok_with_errors" if any(item.get("status") in {"blocked", "error", "ok_with_errors"} for item in results.values()) else "ok"
     return {"status": status_value, "dry_run": dry_run, "generated_at": utc_now(), "tables": results}
+
+
+def _pg_json_text_expr(column: str, key: str) -> str:
+    return f"(NULLIF({column},'')::jsonb ->> '{key}')"
+
+
+def backfill_mother_metadata(table: str | None = None) -> dict[str, Any]:
+    tables = [table] if table else list(CHILD_TABLES)
+    with db_connect() as conn:
+        ensure_result = ensure_all_row_type_registries(conn, table)
+        results: dict[str, Any] = {}
+        for child_table in tables:
+            if child_table not in CHILD_TABLES:
+                raise ValueError(f"unknown child table: {child_table}")
+            pk = CHILD_TABLE_ID_COLUMNS[child_table]
+            default_row_type = DEFAULT_ROW_TYPE[child_table]
+            if suite_db.is_postgres():
+                updated = conn.execute(
+                    f"""
+                    UPDATE {quote_ident(child_table)} c
+                    SET metadata_json = (
+                            COALESCE(NULLIF(c.metadata_json,'')::jsonb, '{{}}'::jsonb)
+                            || jsonb_build_object(
+                                'row_type_registry_id', r.registry_id,
+                                'mother_row_type_registry_id', r.registry_id,
+                                'mother_registry', jsonb_build_object(
+                                    'registry_id', r.registry_id,
+                                    'registry_level', r.registry_level,
+                                    'child_table', r.child_table,
+                                    'row_type', r.row_type
+                                ),
+                                'parent_palimpsest_id', c.palimpsest_id,
+                                'source_fact_id', COALESCE(NULLIF(c.source_event_id,''), NULLIF(c.source_record_id,''), c."{pk}")
+                            )
+                        )::text,
+                        updated_at = CURRENT_TIMESTAMP
+                    FROM suite_data_registry r
+                    WHERE r.registry_level='row_type'
+                      AND r.child_table=?
+                      AND r.row_type=COALESCE(NULLIF(c.row_type,''), ?)
+                      AND (
+                        COALESCE(NULLIF({ _pg_json_text_expr('c.metadata_json', 'row_type_registry_id') },''),'') <> r.registry_id
+                        OR COALESCE(NULLIF({ _pg_json_text_expr('c.metadata_json', 'mother_row_type_registry_id') },''),'') <> r.registry_id
+                        OR COALESCE(NULLIF((NULLIF(c.metadata_json,'')::jsonb -> 'mother_registry' ->> 'registry_id'),''),'') <> r.registry_id
+                        OR COALESCE(NULLIF((NULLIF(c.metadata_json,'')::jsonb -> 'mother_registry' ->> 'registry_level'),''),'') <> 'row_type'
+                        OR COALESCE(NULLIF((NULLIF(c.metadata_json,'')::jsonb -> 'mother_registry' ->> 'child_table'),''),'') <> r.child_table
+                        OR COALESCE(NULLIF((NULLIF(c.metadata_json,'')::jsonb -> 'mother_registry' ->> 'row_type'),''),'') <> r.row_type
+                        OR COALESCE(NULLIF({ _pg_json_text_expr('c.metadata_json', 'parent_palimpsest_id') },''),'') <> c.palimpsest_id
+                        OR COALESCE(NULLIF({ _pg_json_text_expr('c.metadata_json', 'source_fact_id') },''),'') = ''
+                      )
+                    """,
+                    (child_table, default_row_type),
+                ).rowcount
+                results[child_table] = {"updated": int(updated if updated is not None and updated >= 0 else 0)}
+                continue
+
+            rows = conn.execute(
+                f"""
+                SELECT "{pk}" AS child_id, palimpsest_id, row_type, source_record_id, source_event_id, metadata_json
+                FROM {quote_ident(child_table)}
+                """
+            ).fetchall()
+            updated = 0
+            for row in rows:
+                row_type = str(row["row_type"] or default_row_type)
+                registry = ensure_row_type_registry(conn, child_table, row_type)
+                record = {
+                    "metadata_json": row["metadata_json"],
+                    "source_event_id": row["source_event_id"],
+                    "source_record_id": row["source_record_id"],
+                }
+                metadata_json = child_metadata_with_mother(record, str(row["palimpsest_id"]), str(row["child_id"]), registry)
+                if metadata_json != str(row["metadata_json"] or "{}"):
+                    conn.execute(
+                        f"UPDATE {quote_ident(child_table)} SET metadata_json=?, updated_at=CURRENT_TIMESTAMP WHERE \"{pk}\"=?",
+                        (metadata_json, row["child_id"]),
+                    )
+                    updated += 1
+            results[child_table] = {"updated": updated}
+        try:
+            conn.commit()
+        except Exception:
+            pass
+    verification = verify_mother_metadata(table=table)
+    return {
+        "status": "ok" if verification["status"] == "ok" else "ok_with_errors",
+        "generated_at": utc_now(),
+        "registry": ensure_result,
+        "tables": results,
+        "verification": verification,
+    }
+
+
+def verify_mother_metadata(table: str | None = None) -> dict[str, Any]:
+    tables = [table] if table else list(CHILD_TABLES)
+    with db_connect() as conn:
+        results: dict[str, Any] = {}
+        for child_table in tables:
+            if child_table not in CHILD_TABLES:
+                raise ValueError(f"unknown child table: {child_table}")
+            qtable = quote_ident(child_table)
+            if suite_db.is_postgres():
+                total = int(conn.execute(f"SELECT COUNT(*) AS n FROM {qtable}").fetchone()["n"] or 0)
+                missing_metadata = int(
+                    conn.execute(
+                        f"""
+                        SELECT COUNT(*) AS n
+                        FROM {qtable}
+                        WHERE COALESCE(NULLIF({ _pg_json_text_expr('metadata_json', 'row_type_registry_id') },''),'')=''
+                           OR COALESCE(NULLIF({ _pg_json_text_expr('metadata_json', 'mother_row_type_registry_id') },''),'')=''
+                           OR COALESCE(NULLIF((NULLIF(metadata_json,'')::jsonb -> 'mother_registry' ->> 'registry_id'),''),'')=''
+                           OR COALESCE(NULLIF((NULLIF(metadata_json,'')::jsonb -> 'mother_registry' ->> 'registry_level'),''),'')=''
+                           OR COALESCE(NULLIF((NULLIF(metadata_json,'')::jsonb -> 'mother_registry' ->> 'child_table'),''),'')=''
+                           OR COALESCE(NULLIF((NULLIF(metadata_json,'')::jsonb -> 'mother_registry' ->> 'row_type'),''),'')=''
+                           OR COALESCE(NULLIF({ _pg_json_text_expr('metadata_json', 'parent_palimpsest_id') },''),'')=''
+                           OR COALESCE(NULLIF({ _pg_json_text_expr('metadata_json', 'source_fact_id') },''),'')=''
+                        """
+                    ).fetchone()["n"]
+                    or 0
+                )
+                missing_registry = int(
+                    conn.execute(
+                        f"""
+                        SELECT COUNT(*) AS n
+                        FROM {qtable} c
+                        LEFT JOIN suite_data_registry r
+                          ON r.registry_id = { _pg_json_text_expr('c.metadata_json', 'row_type_registry_id') }
+                         AND r.registry_level='row_type'
+                        WHERE r.registry_id IS NULL
+                        """
+                    ).fetchone()["n"]
+                    or 0
+                )
+                row_types_missing_mother = [
+                    dict(row)
+                    for row in conn.execute(
+                        f"""
+                        SELECT c.row_type, COUNT(*) AS rows
+                        FROM {qtable} c
+                        LEFT JOIN suite_data_registry r
+                          ON r.registry_level='row_type'
+                         AND r.child_table=?
+                         AND r.row_type=COALESCE(NULLIF(c.row_type,''), ?)
+                        WHERE r.registry_id IS NULL
+                        GROUP BY c.row_type
+                        ORDER BY rows DESC, c.row_type
+                        """,
+                        (child_table, DEFAULT_ROW_TYPE[child_table]),
+                    ).fetchall()
+                ]
+            else:
+                rows = conn.execute(f"SELECT row_type, metadata_json FROM {qtable}").fetchall()
+                total = len(rows)
+                missing_metadata = sum(0 if metadata_has_mother(row["metadata_json"]) else 1 for row in rows)
+                missing_registry = 0
+                row_types_missing_mother = []
+            results[child_table] = {
+                "rows": total,
+                "missing_mother_metadata": missing_metadata,
+                "missing_registry_rows": missing_registry,
+                "row_types_missing_registry": row_types_missing_mother,
+            }
+    bad = [
+        table_name
+        for table_name, item in results.items()
+        if item["missing_mother_metadata"] or item["missing_registry_rows"] or item["row_types_missing_registry"]
+    ]
+    return {
+        "status": "ok" if not bad else "failed",
+        "generated_at": utc_now(),
+        "tables_checked": len(results),
+        "bad_tables": bad,
+        "tables": results,
+    }
+
+
+def price_float(value: Any) -> float:
+    try:
+        return max(0.0, float(value or 0))
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def openrouter_api_key() -> str:
+    token = os.environ.get("OPENROUTER_API_KEY", "").strip()
+    if token:
+        return token
+    try:
+        payload = json.loads(R.OPENROUTER_SECRET_PATH.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return ""
+    return str(payload.get("api_key") or "").strip() if isinstance(payload, Mapping) else ""
+
+
+def fetch_openrouter_price_snapshot() -> dict[str, Any]:
+    headers = {"User-Agent": "Suite-Palimpsest/1.0"}
+    token = openrouter_api_key()
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    request = Request(OPENROUTER_MODELS_URL, headers=headers)
+    with urlopen(request, timeout=30) as response:
+        payload = json.loads(response.read().decode("utf-8"))
+    models = {}
+    for item in payload.get("data", []) if isinstance(payload, Mapping) else []:
+        if not isinstance(item, Mapping):
+            continue
+        model_id = str(item.get("id") or item.get("canonical_slug") or "").strip()
+        pricing = item.get("pricing") if isinstance(item.get("pricing"), Mapping) else {}
+        if model_id and pricing:
+            models[model_id.lower()] = {
+                "id": model_id,
+                "canonical_slug": str(item.get("canonical_slug") or model_id),
+                "name": str(item.get("name") or ""),
+                "pricing": dict(pricing),
+            }
+    snapshot = {
+        "schema": "openrouter-model-prices-v1",
+        "generated_at": utc_now(),
+        "source_url": OPENROUTER_MODELS_URL,
+        "model_count": len(models),
+        "models": models,
+    }
+    AICHAT_COST_SNAPSHOT.parent.mkdir(parents=True, exist_ok=True)
+    AICHAT_COST_SNAPSHOT.write_text(json_text(snapshot) + "\n", encoding="utf-8")
+    return snapshot
+
+
+def load_openrouter_price_snapshot(*, fetch: bool = True) -> tuple[dict[str, Any], str]:
+    if fetch:
+        try:
+            return fetch_openrouter_price_snapshot(), "fresh"
+        except Exception as exc:  # noqa: BLE001
+            if not AICHAT_COST_SNAPSHOT.exists():
+                raise SyncBlocked(f"OpenRouter price refresh failed and no local snapshot exists: {exc}") from exc
+    try:
+        return json.loads(AICHAT_COST_SNAPSHOT.read_text(encoding="utf-8")), "cached"
+    except OSError as exc:
+        raise SyncBlocked(f"OpenRouter price snapshot unavailable: {exc}") from exc
+
+
+def openrouter_price_for_model(models: Mapping[str, Any], model: Any) -> tuple[str, Mapping[str, Any] | None]:
+    raw = str(model or "").split(",")[0].strip().lower()
+    if not raw:
+        return "", None
+    raw = raw.replace("models/", "").strip()
+    if raw in models and isinstance(models[raw], Mapping):
+        item = models[raw]
+        pricing = item.get("pricing") if isinstance(item.get("pricing"), Mapping) else {}
+        return str(item.get("id") or raw), pricing
+    if "/" not in raw:
+        suffix = f"/{raw}"
+        matches = [key for key in models if key.endswith(suffix)]
+        if matches:
+            key = sorted(matches, key=len)[0]
+            item = models[key]
+            pricing = item.get("pricing") if isinstance(item.get("pricing"), Mapping) else {}
+            return str(item.get("id") or key), pricing
+    return raw, None
+
+
+def estimate_openrouter_cost(row: Mapping[str, Any], pricing: Mapping[str, Any]) -> float:
+    prompt = price_float(pricing.get("prompt"))
+    completion = price_float(pricing.get("completion"))
+    if not prompt and not completion:
+        raise ValueError("missing positive prompt/completion price")
+    cache_read_price = price_float(pricing.get("input_cache_read")) or prompt
+    cache_write_price = price_float(pricing.get("input_cache_write")) or prompt
+    reasoning_price = price_float(pricing.get("internal_reasoning")) or completion
+    input_tokens = int(row.get("input_tokens") or 0)
+    output_tokens = int(row.get("output_tokens") or 0)
+    reasoning_tokens = int(row.get("reasoning_tokens") or 0)
+    cache_read_tokens = int(row.get("cached_input_tokens") or 0) + int(row.get("cache_read_input_tokens") or 0)
+    cache_write_tokens = int(row.get("cache_creation_input_tokens") or 0)
+    billable_input = max(0, input_tokens - cache_read_tokens - cache_write_tokens)
+    return (
+        billable_input * prompt
+        + output_tokens * completion
+        + reasoning_tokens * reasoning_price
+        + cache_read_tokens * cache_read_price
+        + cache_write_tokens * cache_write_price
+    )
+
+
+def refresh_aichat_costs(*, fetch: bool = True) -> dict[str, Any]:
+    snapshot, snapshot_state = load_openrouter_price_snapshot(fetch=fetch)
+    models = snapshot.get("models") if isinstance(snapshot.get("models"), Mapping) else {}
+    source_stamp = str(snapshot.get("generated_at") or "")
+    with db_connect() as conn:
+        cols = table_columns(conn, "aichats")
+        required = {"aichat_id", "row_type", "model", "total_tokens", "estimated_cost_usd", "cost_source", "cost_confidence"}
+        missing = sorted(required - cols)
+        if missing:
+            raise SyncBlocked(f"aichats missing cost columns: {', '.join(missing)}")
+        rows = [
+            dict(row)
+            for row in conn.execute(
+                """
+                SELECT aichat_id, model, input_tokens, output_tokens, reasoning_tokens,
+                       cached_input_tokens, cache_creation_input_tokens, cache_read_input_tokens,
+                       tool_tokens, total_tokens
+                FROM aichats
+                WHERE row_type='model_usage' AND COALESCE(total_tokens, 0) > 0
+                """
+            ).fetchall()
+        ]
+        priced = missing_model = missing_price = 0
+        total_cost = 0.0
+        for row in rows:
+            row_id = str(row.get("aichat_id") or "")
+            model = str(row.get("model") or "").strip()
+            if not row_id:
+                continue
+            if not model:
+                missing_model += 1
+                conn.execute(
+                    "UPDATE aichats SET estimated_cost_usd='', cost_source=?, cost_confidence='missing_model', updated_at=CURRENT_TIMESTAMP WHERE aichat_id=?",
+                    (f"openrouter_models:{source_stamp}", row_id),
+                )
+                continue
+            model_id, pricing = openrouter_price_for_model(models, model)
+            if not pricing:
+                missing_price += 1
+                conn.execute(
+                    "UPDATE aichats SET estimated_cost_usd='', cost_source=?, cost_confidence='missing_openrouter_price', updated_at=CURRENT_TIMESTAMP WHERE aichat_id=?",
+                    (f"openrouter_models:{source_stamp}:{model_id}", row_id),
+                )
+                continue
+            try:
+                cost = estimate_openrouter_cost(row, pricing)
+            except ValueError:
+                missing_price += 1
+                conn.execute(
+                    "UPDATE aichats SET estimated_cost_usd='', cost_source=?, cost_confidence='missing_openrouter_price', updated_at=CURRENT_TIMESTAMP WHERE aichat_id=?",
+                    (f"openrouter_models:{source_stamp}:{model_id}", row_id),
+                )
+                continue
+            total_cost += cost
+            priced += 1
+            conn.execute(
+                "UPDATE aichats SET estimated_cost_usd=?, cost_source=?, cost_confidence='openrouter_catalog_estimate', updated_at=CURRENT_TIMESTAMP WHERE aichat_id=?",
+                (f"{cost:.10f}".rstrip("0").rstrip(".") or "0", f"openrouter_models:{source_stamp}:{model_id}", row_id),
+            )
+        try:
+            conn.commit()
+        except Exception:
+            pass
+    return {
+        "status": "ok",
+        "source": OPENROUTER_MODELS_URL,
+        "snapshot": snapshot_state,
+        "snapshot_path": str(AICHAT_COST_SNAPSHOT.relative_to(ROOT)),
+        "snapshot_generated_at": source_stamp,
+        "model_count": int(snapshot.get("model_count") or len(models)),
+        "rows_seen": len(rows),
+        "rows_priced": priced,
+        "missing_model": missing_model,
+        "missing_price": missing_price,
+        "estimated_cost_usd": round(total_cost, 6),
+    }
 
 
 def load_json(path: Path, default: Any) -> Any:
@@ -882,6 +1516,9 @@ def adapter_aichats() -> list[dict[str, Any]]:
                     "cache_read_input_tokens": int(row.get("cache_read_input_tokens") or 0),
                     "tool_tokens": int(row.get("tool_tokens") or 0),
                     "total_tokens": int(row.get("provider_total_tokens") or 0),
+                    "estimated_cost_usd": str(row.get("estimated_cost_usd") or row.get("cost_usd") or ""),
+                    "cost_source": str(row.get("cost_source") or ""),
+                    "cost_confidence": str(row.get("cost_confidence") or ""),
                 },
             )
         )
@@ -1085,6 +1722,195 @@ def x_raw_videos(raw: Mapping[str, Any]) -> list[dict[str, str]]:
     return out
 
 
+def x_is_x_url(url: str) -> bool:
+    return x_domain(url) in {"x.com", "www.x.com", "twitter.com", "www.twitter.com", "mobile.twitter.com"}
+
+
+def x_load_enrichment_snapshots() -> dict[str, Any]:
+    try:
+        payload = json.loads(X_LINK_SNAPSHOTS.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {"github_repos": {}, "external_pages": {}}
+    if not isinstance(payload, dict):
+        return {"github_repos": {}, "external_pages": {}}
+    payload.setdefault("github_repos", {})
+    payload.setdefault("external_pages", {})
+    return payload
+
+
+def x_repo_key(owner: str, repo: str) -> str:
+    return f"{owner.strip().lower()}/{repo.strip().lower()}"
+
+
+class XPageSummaryParser(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__()
+        self.in_title = False
+        self.title_parts: list[str] = []
+        self.meta: dict[str, str] = {}
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag.lower() == "title":
+            self.in_title = True
+            return
+        if tag.lower() != "meta":
+            return
+        attr = {str(key).lower(): str(value or "") for key, value in attrs}
+        name = (attr.get("name") or attr.get("property") or "").lower()
+        content = attr.get("content") or ""
+        if name and content and name in {"description", "og:description", "twitter:description", "og:title"}:
+            self.meta[name] = re.sub(r"\s+", " ", content).strip()[:500]
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag.lower() == "title":
+            self.in_title = False
+
+    def handle_data(self, data: str) -> None:
+        if self.in_title:
+            self.title_parts.append(data)
+
+    def summary(self) -> dict[str, str]:
+        title = re.sub(r"\s+", " ", " ".join(self.title_parts)).strip()[:240]
+        return {
+            "title": title or self.meta.get("og:title", ""),
+            "description": self.meta.get("description") or self.meta.get("og:description") or self.meta.get("twitter:description") or "",
+        }
+
+
+def x_fetch_json(url: str, *, timeout: int = 8) -> tuple[int, dict[str, Any], dict[str, str]]:
+    req = Request(url, headers={"User-Agent": "Suite-X-PreAnnotation/1.0", "Accept": "application/json"})
+    with urlopen(req, timeout=timeout) as response:
+        raw = response.read(256 * 1024)
+        headers = {key.lower(): value for key, value in response.headers.items()}
+        return int(getattr(response, "status", 0) or 0), json.loads(raw.decode("utf-8", errors="replace")), headers
+
+
+def x_fetch_github_snapshot(repo: Mapping[str, str]) -> dict[str, Any]:
+    owner = str(repo.get("owner") or "")
+    name = str(repo.get("repo") or "")
+    repo_url = str(repo.get("repo_url") or _x_repo_url(owner, name))
+    started = time.perf_counter()
+    snapshot: dict[str, Any] = {
+        "schema": "suite_x_github_repo_snapshot_v1",
+        "repo_url": repo_url,
+        "owner": owner,
+        "repo": name,
+        "fetched_at": utc_now(),
+        "fetch_ms": 0,
+        "fetch_status": "pending",
+    }
+    try:
+        status, payload, _headers = x_fetch_json(f"https://api.github.com/repos/{owner}/{name}")
+        snapshot.update(
+            {
+                "fetch_status": "ok" if 200 <= status < 300 else f"http_{status}",
+                "http_status": status,
+                "full_name": str(payload.get("full_name") or ""),
+                "description": str(payload.get("description") or "")[:500],
+                "html_url": str(payload.get("html_url") or repo_url),
+                "homepage": str(payload.get("homepage") or ""),
+                "default_branch": str(payload.get("default_branch") or ""),
+                "language": str(payload.get("language") or ""),
+                "stargazers_count": int(payload.get("stargazers_count") or 0),
+                "forks_count": int(payload.get("forks_count") or 0),
+                "open_issues_count": int(payload.get("open_issues_count") or 0),
+                "pushed_at": str(payload.get("pushed_at") or ""),
+                "updated_at": str(payload.get("updated_at") or ""),
+                "license": (payload.get("license") or {}).get("spdx_id", "") if isinstance(payload.get("license"), Mapping) else "",
+                "topics": [str(item)[:80] for item in payload.get("topics", [])[:20]] if isinstance(payload.get("topics"), list) else [],
+            }
+        )
+    except Exception as exc:  # noqa: BLE001
+        snapshot.update({"fetch_status": "error", "error_summary": str(exc)[:240]})
+    snapshot["fetch_ms"] = round((time.perf_counter() - started) * 1000, 2)
+    return snapshot
+
+
+def x_fetch_page_snapshot(url: str) -> dict[str, Any]:
+    started = time.perf_counter()
+    snapshot: dict[str, Any] = {
+        "schema": "suite_x_external_page_snapshot_v1",
+        "url": url,
+        "domain": x_domain(url),
+        "fetched_at": utc_now(),
+        "fetch_ms": 0,
+        "fetch_status": "pending",
+    }
+    try:
+        req = Request(url, headers={"User-Agent": "Suite-X-PreAnnotation/1.0", "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"})
+        with urlopen(req, timeout=8) as response:
+            content = response.read(192 * 1024)
+            headers = {key.lower(): value for key, value in response.headers.items()}
+            status = int(getattr(response, "status", 0) or 0)
+            final_url = str(response.geturl() or url)
+        content_type = headers.get("content-type", "")
+        snapshot.update(
+            {
+                "fetch_status": "ok" if 200 <= status < 400 else f"http_{status}",
+                "http_status": status,
+                "final_url": final_url,
+                "content_type": content_type[:160],
+                "content_length_header": headers.get("content-length", ""),
+            }
+        )
+        if "html" in content_type.lower() or content.lstrip().startswith((b"<!DOCTYPE", b"<html", b"<HTML")):
+            parser = XPageSummaryParser()
+            parser.feed(content.decode("utf-8", errors="replace"))
+            snapshot.update(parser.summary())
+    except Exception as exc:  # noqa: BLE001
+        snapshot.update({"fetch_status": "error", "error_summary": str(exc)[:240]})
+    snapshot["fetch_ms"] = round((time.perf_counter() - started) * 1000, 2)
+    return snapshot
+
+
+def x_fetch_link_snapshots(candidates: list[dict[str, Any]] | None = None, *, max_workers: int = 8) -> dict[str, Any]:
+    candidates = candidates or x_build_enrichment_candidates(write=False)["candidates"]
+    repos: dict[str, dict[str, str]] = {}
+    pages: dict[str, str] = {}
+    for item in candidates:
+        for repo in item.get("github_repos", []) if isinstance(item.get("github_repos"), list) else []:
+            if isinstance(repo, Mapping):
+                key = x_repo_key(str(repo.get("owner") or ""), str(repo.get("repo") or ""))
+                if key.strip("/"):
+                    repos[key] = {"owner": str(repo.get("owner") or ""), "repo": str(repo.get("repo") or ""), "repo_url": str(repo.get("repo_url") or "")}
+        for url in item.get("external_links", []) if isinstance(item.get("external_links"), list) else []:
+            url = x_clean_url(url)
+            if url and not x_is_x_url(url) and not X_GITHUB_RE.search(url):
+                pages[url] = url
+
+    existing = x_load_enrichment_snapshots()
+    github_out = dict(existing.get("github_repos", {}) if isinstance(existing.get("github_repos"), Mapping) else {})
+    page_out = dict(existing.get("external_pages", {}) if isinstance(existing.get("external_pages"), Mapping) else {})
+    repo_jobs = [repo for key, repo in repos.items() if key not in github_out or github_out[key].get("fetch_status") in {"pending", "error"}]
+    page_jobs = [url for url in pages if url not in page_out or page_out[url].get("fetch_status") in {"pending", "error"}]
+
+    with ThreadPoolExecutor(max_workers=max(1, min(max_workers, 12))) as executor:
+        future_to_key = {executor.submit(x_fetch_github_snapshot, repo): ("repo", x_repo_key(repo["owner"], repo["repo"])) for repo in repo_jobs}
+        future_to_key.update({executor.submit(x_fetch_page_snapshot, url): ("page", url) for url in page_jobs})
+        for future in as_completed(future_to_key):
+            kind, key = future_to_key[future]
+            try:
+                result = future.result()
+            except Exception as exc:  # noqa: BLE001
+                result = {"fetch_status": "error", "error_summary": str(exc)[:240], "fetched_at": utc_now()}
+            if kind == "repo":
+                github_out[key] = result
+            else:
+                page_out[key] = result
+
+    payload = {
+        "schema": "suite_x_pre_annotation_link_snapshots_v1",
+        "generated_at": utc_now(),
+        "github_repo_count": len(github_out),
+        "external_page_count": len(page_out),
+        "github_repos": github_out,
+        "external_pages": page_out,
+    }
+    X_ENRICHMENT_DIR.mkdir(parents=True, exist_ok=True)
+    X_LINK_SNAPSHOTS.write_text(json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    return payload
+
+
 def x_download_image_refs(status_id: str, images: list[dict[str, str]]) -> list[dict[str, Any]]:
     refs: list[dict[str, Any]] = []
     X_MEDIA_ROOT.mkdir(parents=True, exist_ok=True)
@@ -1260,7 +2086,30 @@ def x_screenshot_ref(row: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
-def adapter_x() -> list[dict[str, Any]]:
+def x_resolved_screenshot_path(value: Any) -> Path:
+    path = Path(str(value or ""))
+    if path.exists():
+        return path
+    if path.name:
+        migrated = ROOT / "data" / "children" / "x" / "runtime" / "screenshots" / path.name
+        if migrated.exists():
+            return migrated
+    return path
+
+
+def x_image_dimensions(path: Path) -> tuple[int, int]:
+    if not path.exists():
+        return 0, 0
+    try:
+        from PIL import Image
+
+        with Image.open(path) as image:
+            return int(image.width), int(image.height)
+    except Exception:
+        return 0, 0
+
+
+def x_source_snapshot() -> dict[str, Any]:
     if not R.TWIT_DB.exists():
         raise SyncBlocked("TWIT_DB missing")
     post_sql = """
@@ -1292,6 +2141,11 @@ def adapter_x() -> list[dict[str, Any]]:
         FROM post_screenshots s
         ORDER BY s.captured_at DESC, s.id DESC
     """
+    thread_sql = """
+        SELECT id, post_id, chunk_hash, chunk_text, search_text, comment_count, generated_at
+        FROM thread_chunks
+        ORDER BY id
+    """
     with sqlite3.connect(R.TWIT_DB) as x_conn:
         x_conn.row_factory = sqlite3.Row
         rows = [dict(row) for row in x_conn.execute(post_sql).fetchall()]
@@ -1301,6 +2155,433 @@ def adapter_x() -> list[dict[str, Any]]:
         screenshots_by_post: dict[int, list[dict[str, Any]]] = {}
         for row in x_conn.execute(screenshot_sql).fetchall():
             screenshots_by_post.setdefault(int(row["post_id"] or 0), []).append(dict(row))
+        thread_chunks_by_post: dict[int, list[dict[str, Any]]] = {}
+        try:
+            thread_rows = x_conn.execute(thread_sql).fetchall()
+        except sqlite3.Error:
+            thread_rows = []
+        for row in thread_rows:
+            thread_chunks_by_post.setdefault(int(row["post_id"] or 0), []).append(dict(row))
+    return {
+        "rows": rows,
+        "comments_by_post": comments_by_post,
+        "screenshots_by_post": screenshots_by_post,
+        "thread_chunks_by_post": thread_chunks_by_post,
+    }
+
+
+def x_candidate_material(row: Mapping[str, Any], comments: list[dict[str, Any]]) -> dict[str, Any]:
+    post_text = str(row.get("text") or "")
+    raw = x_json(row.get("raw_json"), {})
+    raw = raw if isinstance(raw, dict) else {}
+    self_comments = [
+        item
+        for item in comments
+        if str(item.get("author_handle") or "") == str(row.get("author_handle") or "") and bool(row.get("author_handle"))
+    ]
+    self_thread_text = "\n".join(str(item.get("text") or "") for item in self_comments if str(item.get("text") or "").strip())
+    self_comment_raw = []
+    for item in self_comments:
+        parsed = x_json(item.get("raw_json"), {})
+        if isinstance(parsed, dict):
+            self_comment_raw.append(parsed)
+    urls: list[str] = []
+    for url in [
+        *x_raw_urls(raw),
+        *x_extract_urls(post_text),
+        *[url for item in self_comment_raw for url in x_raw_urls(item)],
+        *x_extract_urls(self_thread_text),
+    ]:
+        if url and not x_is_x_url(url) and url not in urls:
+            urls.append(url)
+    raw_images = [*x_raw_images(raw), *[image for item in self_comment_raw for image in x_raw_images(item)]]
+    raw_videos = [*x_raw_videos(raw), *[video for item in self_comment_raw for video in x_raw_videos(item)]]
+    repos = x_github_repos(urls)
+    external_links = [url for url in urls if not X_GITHUB_RE.search(url)]
+    return {
+        "post_text": post_text,
+        "raw": raw,
+        "self_comments": self_comments,
+        "self_thread_text": self_thread_text,
+        "urls": urls,
+        "raw_images": raw_images,
+        "raw_videos": raw_videos,
+        "github_repos": repos,
+        "external_links": external_links,
+    }
+
+
+def x_suite_child_counts(conn: Any) -> dict[str, dict[str, int]]:
+    counts: dict[str, dict[str, int]] = {}
+    rows = conn.execute(
+        """
+        SELECT p.source_record_id AS status_id, c.row_type, COUNT(*) AS n
+        FROM palimpsest p
+        LEFT JOIN x c ON c.palimpsest_id=p.palimpsest_id
+        WHERE p.kind='tweet'
+        GROUP BY p.source_record_id, c.row_type
+        """
+    ).fetchall()
+    for row in rows:
+        status_id = str(row["status_id"] or "")
+        row_type = str(row["row_type"] or "")
+        if not status_id or not row_type:
+            continue
+        counts.setdefault(status_id, {})[row_type] = int(row["n"] or 0)
+    return counts
+
+
+def x_build_enrichment_candidates(*, write: bool = True) -> dict[str, Any]:
+    source = x_source_snapshot()
+    with db_connect() as conn:
+        suite_counts = x_suite_child_counts(conn)
+    candidates: list[dict[str, Any]] = []
+    totals = Counter()
+    for row in source["rows"]:
+        status_id = str(row.get("status_id") or "")
+        if not status_id:
+            continue
+        post_id = int(row.get("id") or 0)
+        comments = source["comments_by_post"].get(post_id, [])
+        screenshots = source["screenshots_by_post"].get(post_id, [])
+        thread_chunks = source["thread_chunks_by_post"].get(post_id, [])
+        material = x_candidate_material(row, comments)
+        bad_screenshots = []
+        for shot in screenshots:
+            path = x_resolved_screenshot_path(shot.get("image_path"))
+            width = int(shot.get("image_width") or 0)
+            height = int(shot.get("image_height") or 0)
+            if (not width or not height) and path.exists():
+                width, height = x_image_dimensions(path)
+            if height > X_SCREENSHOT_BAD_HEIGHT:
+                bad_screenshots.append(
+                    {
+                        "id": shot.get("id"),
+                        "path": str(path),
+                        "width": width,
+                        "height": height,
+                        "reason": f"height>{X_SCREENSHOT_BAD_HEIGHT}",
+                    }
+                )
+        current_counts = suite_counts.get(status_id, {})
+        planned_steps = []
+        if comments or thread_chunks:
+            planned_steps.append("materialize_thread_context")
+        if material["raw_images"]:
+            planned_steps.append("materialize_image_rows")
+        if material["raw_videos"]:
+            planned_steps.append("materialize_video_rows")
+        if material["github_repos"]:
+            planned_steps.extend(["materialize_github_repo_rows", "fetch_repo_snapshots"])
+        if material["external_links"]:
+            planned_steps.extend(["materialize_external_page_rows", "fetch_page_snapshots"])
+        if bad_screenshots:
+            planned_steps.append("delete_bad_legacy_screenshots")
+        item = {
+            "schema": "suite_x_pre_annotation_candidate_v1",
+            "parent_palimpsest_id": stable_item_id("tweet", status_id),
+            "status_id": status_id,
+            "post_id": post_id,
+            "post_url": row.get("post_url"),
+            "event_at": str(row.get("latest_post_timestamp") or row.get("first_seen_at") or ""),
+            "current_child_counts": current_counts,
+            "comment_count": len(comments),
+            "self_reply_count": int(row.get("self_reply_count") or 0),
+            "thread_chunk_count": len(thread_chunks),
+            "image_count": len(material["raw_images"]),
+            "video_count": len(material["raw_videos"]),
+            "github_repos": material["github_repos"],
+            "external_links": material["external_links"][:40],
+            "link_count": len(material["urls"]),
+            "screenshot_count": len(screenshots),
+            "bad_screenshots": bad_screenshots,
+            "planned_enrichment_steps": planned_steps,
+            "needs_enrichment": bool(planned_steps),
+        }
+        candidates.append(item)
+        totals["tweets"] += 1
+        totals["needs_enrichment"] += 1 if item["needs_enrichment"] else 0
+        totals["with_comments_or_thread"] += 1 if comments or thread_chunks else 0
+        totals["with_images"] += 1 if item["image_count"] else 0
+        totals["with_videos"] += 1 if item["video_count"] else 0
+        totals["with_github_repos"] += 1 if item["github_repos"] else 0
+        totals["with_external_links"] += 1 if item["external_links"] else 0
+        totals["with_bad_screenshots"] += 1 if item["bad_screenshots"] else 0
+        totals["bad_screenshot_rows"] += len(item["bad_screenshots"])
+    summary = {
+        "schema": "suite_x_pre_annotation_candidates_summary_v1",
+        "generated_at": utc_now(),
+        "source_db": str(R.TWIT_DB),
+        "candidate_count": len(candidates),
+        "totals": dict(totals),
+        "outputs": {
+            "candidates_jsonl": str(X_CANDIDATES_JSONL),
+            "summary_json": str(X_CANDIDATES_SUMMARY),
+        },
+    }
+    if write:
+        X_ENRICHMENT_DIR.mkdir(parents=True, exist_ok=True)
+        with X_CANDIDATES_JSONL.open("w", encoding="utf-8") as handle:
+            for item in candidates:
+                handle.write(json.dumps(item, ensure_ascii=False, sort_keys=True) + "\n")
+        X_CANDIDATES_SUMMARY.write_text(json.dumps(summary, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    return {"status": "ok", "summary": summary, "candidates": candidates}
+
+
+def x_safe_screenshot_delete_path(path: Path) -> bool:
+    if not path.exists():
+        return False
+    try:
+        resolved = path.resolve()
+    except OSError:
+        return False
+    allowed_roots = [
+        (ROOT / "data" / "children" / "x" / "runtime" / "screenshots").resolve(),
+        (ROOT / "runtime" / "twitter" / "screenshots").resolve(),
+    ]
+    return any(str(resolved).startswith(str(root) + os.sep) or resolved == root for root in allowed_roots)
+
+
+def x_cleanup_bad_screenshots(*, resync: bool = True) -> dict[str, Any]:
+    if not R.TWIT_DB.exists():
+        raise SyncBlocked("TWIT_DB missing")
+    bad: list[dict[str, Any]] = []
+    with sqlite3.connect(R.TWIT_DB) as x_conn:
+        x_conn.row_factory = sqlite3.Row
+        rows = x_conn.execute(
+            """
+            SELECT p.status_id, s.id, s.post_id, s.image_path, s.image_width, s.image_height,
+                   s.image_bytes, s.image_sha256, s.captured_at
+            FROM post_screenshots s
+            JOIN posts p ON p.id=s.post_id
+            ORDER BY s.id
+            """
+        ).fetchall()
+        for row in rows:
+            path = x_resolved_screenshot_path(row["image_path"])
+            width = int(row["image_width"] or 0)
+            height = int(row["image_height"] or 0)
+            if (not width or not height) and path.exists():
+                width, height = x_image_dimensions(path)
+            if height <= X_SCREENSHOT_BAD_HEIGHT:
+                continue
+            bad.append(
+                {
+                    "status_id": str(row["status_id"] or ""),
+                    "screenshot_id": int(row["id"] or 0),
+                    "post_id": int(row["post_id"] or 0),
+                    "path": str(path),
+                    "width": width,
+                    "height": height,
+                    "sha256": str(row["image_sha256"] or ""),
+                    "reason": f"height>{X_SCREENSHOT_BAD_HEIGHT}",
+                }
+            )
+    skipped_files: list[str] = []
+    for item in bad:
+        path = Path(item["path"])
+        if path.exists() and not x_safe_screenshot_delete_path(path):
+            skipped_files.append(str(path))
+    sync_result = {
+        "status": "skipped",
+        "reason": "audit_only_no_delete_or_resync",
+        "requested_resync": bool(resync),
+    }
+    return {
+        "status": "ok",
+        "generated_at": utc_now(),
+        "threshold_height": X_SCREENSHOT_BAD_HEIGHT,
+        "bad_screenshot_rows": len(bad),
+        "twit_rows_deleted": 0,
+        "suite_screenshot_rows_deleted_direct": 0,
+        "files_deleted": 0,
+        "files_skipped": skipped_files,
+        "delete_policy": "disabled_without_explicit_operator_approved_cleanup",
+        "candidates": bad[:200],
+        "resync": sync_result,
+    }
+
+
+def x_first_packet_parent(
+    conn: Any,
+    row_type: str,
+    extra_where: str = "",
+    params: tuple[Any, ...] = (),
+    exclude: set[str] | None = None,
+) -> str:
+    rows = conn.execute(
+        f"""
+        SELECT c.palimpsest_id
+        FROM x c
+        JOIN palimpsest p ON p.palimpsest_id=c.palimpsest_id
+        WHERE p.kind='tweet' AND c.row_type=? {extra_where}
+        ORDER BY p.happened_at DESC, c.updated_at DESC
+        LIMIT 50
+        """,
+        (row_type, *params),
+    ).fetchall()
+    exclude = exclude or set()
+    fallback = ""
+    for row in rows:
+        palimpsest_id = str(row["palimpsest_id"] or "")
+        fallback = fallback or palimpsest_id
+        if palimpsest_id and palimpsest_id not in exclude:
+            return palimpsest_id
+    return fallback
+
+
+def x_packet_proof_targets(conn: Any) -> dict[str, str]:
+    targets: dict[str, str] = {}
+    used: set[str] = set()
+    for label, row_type, extra in (
+        ("image_tweet", "image", ""),
+        ("video_tweet", "video", ""),
+        ("github_repo_tweet", "github_repo", ""),
+        (
+            "external_link_tweet",
+            "external_page",
+            "AND NOT EXISTS (SELECT 1 FROM x gx WHERE gx.palimpsest_id=c.palimpsest_id AND gx.row_type='github_repo')",
+        ),
+    ):
+        selected = x_first_packet_parent(conn, row_type, extra_where=extra, exclude=used)
+        targets[label] = selected
+        if selected:
+            used.add(selected)
+    plain_thread = conn.execute(
+        """
+        SELECT tc.palimpsest_id
+        FROM x tc
+        JOIN palimpsest p ON p.palimpsest_id=tc.palimpsest_id
+        WHERE p.kind='tweet' AND tc.row_type='thread_context'
+          AND NOT EXISTS (SELECT 1 FROM x x2 WHERE x2.palimpsest_id=tc.palimpsest_id AND x2.row_type IN ('image','video','github_repo','external_page'))
+        ORDER BY p.happened_at DESC, tc.updated_at DESC
+        LIMIT 1
+        """
+    ).fetchone()
+    plain_id = str(plain_thread["palimpsest_id"] or "") if plain_thread else ""
+    if plain_id in used:
+        plain_id = x_first_packet_parent(conn, "thread_context", exclude=used) or x_first_packet_parent(conn, "post", exclude=used)
+    targets["thread_or_plain_tweet"] = plain_id
+    return targets
+
+
+def x_packet_summary(label: str, packet: Mapping[str, Any]) -> dict[str, Any]:
+    quality = packet.get("packet_quality") if isinstance(packet.get("packet_quality"), Mapping) else {}
+    counts = quality.get("child_counts_by_type") if isinstance(quality.get("child_counts_by_type"), Mapping) else {}
+    children = packet.get("children") if isinstance(packet.get("children"), Mapping) else {}
+    post_rows = children.get("post", []) if isinstance(children.get("post"), list) else []
+    first_post = post_rows[0] if post_rows else {}
+    return {
+        "label": label,
+        "palimpsest_id": str(packet.get("palimpsest_id") or ""),
+        "title": str(packet.get("header", {}).get("title") if isinstance(packet.get("header"), Mapping) else "")[:120],
+        "token_estimate": int(packet.get("token_estimate") or 0),
+        "child_counts_by_type": dict(counts),
+        "selected_media_paths": list(quality.get("selected_media_paths") or [])[:6] if isinstance(quality.get("selected_media_paths"), list) else [],
+        "mother_row_type_ids_present": bool(quality.get("mother_row_type_ids_present")),
+        "post_row_type_registry_id": str(first_post.get("row_type_registry_id") or "") if isinstance(first_post, Mapping) else "",
+        "omitted_legacy_screenshots": int(quality.get("omitted_legacy_screenshots") or 0),
+    }
+
+
+def x_render_packet_proof_image(summaries: list[dict[str, Any]], path: Path) -> None:
+    from PIL import Image, ImageDraw, ImageFont
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    width = 1600
+    row_height = 190
+    height = 170 + row_height * max(1, len(summaries))
+    image = Image.new("RGB", (width, height), "#f8fafc")
+    draw = ImageDraw.Draw(image)
+    try:
+        title_font = ImageFont.truetype("/System/Library/Fonts/Supplemental/Arial Bold.ttf", 34)
+        head_font = ImageFont.truetype("/System/Library/Fonts/Supplemental/Arial Bold.ttf", 22)
+        body_font = ImageFont.truetype("/System/Library/Fonts/Supplemental/Arial.ttf", 18)
+        small_font = ImageFont.truetype("/System/Library/Fonts/Supplemental/Arial.ttf", 15)
+    except Exception:
+        title_font = head_font = body_font = small_font = ImageFont.load_default()
+    draw.text((36, 28), "Suite X Pre-Annotation Packet Proof", fill="#0f172a", font=title_font)
+    draw.text(
+        (38, 78),
+        f"Generated {utc_now()} | typed facts, mother row-type ids, selected media, and bad screenshot omission before real annotation",
+        fill="#334155",
+        font=body_font,
+    )
+    y = 130
+    for summary in summaries:
+        draw.rounded_rectangle((30, y, width - 30, y + row_height - 18), radius=8, fill="#ffffff", outline="#cbd5e1")
+        draw.text((54, y + 18), str(summary["label"]).replace("_", " ").title(), fill="#0f172a", font=head_font)
+        draw.text((54, y + 50), f"palimpsest_id: {summary['palimpsest_id']}", fill="#334155", font=small_font)
+        draw.text((54, y + 78), f"mother ids present: {summary['mother_row_type_ids_present']} | post registry: {summary['post_row_type_registry_id']}", fill="#166534", font=small_font)
+        draw.text((54, y + 106), f"tokens est: {summary['token_estimate']} | selected media: {len(summary['selected_media_paths'])} | omitted bad screenshots: {summary['omitted_legacy_screenshots']}", fill="#334155", font=small_font)
+        counts = ", ".join(f"{key}:{value}" for key, value in summary["child_counts_by_type"].items() if value)
+        draw.text((520, y + 50), f"child counts: {counts[:130]}", fill="#334155", font=small_font)
+        media = " | ".join(Path(path_text).name for path_text in summary["selected_media_paths"][:4])
+        draw.text((520, y + 106), f"media: {media or 'none'}", fill="#334155", font=small_font)
+        y += row_height
+    image.save(path)
+
+
+def x_packet_proofs() -> dict[str, Any]:
+    from backend.children._shared import annotation as ann
+
+    with db_connect() as conn:
+        targets = x_packet_proof_targets(conn)
+        proofs: dict[str, Any] = {}
+        summaries: list[dict[str, Any]] = []
+        for label, palimpsest_id in targets.items():
+            if not palimpsest_id:
+                proofs[label] = {"status": "missing_target"}
+                continue
+            packet = ann.build_packet(conn, palimpsest_id, "x")
+            summary = x_packet_summary(label, packet)
+            proofs[label] = {"status": "ok", "summary": summary, "packet": packet}
+            summaries.append(summary)
+    X_ENRICHMENT_DIR.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "schema": "suite_x_pre_annotation_packet_proofs_v1",
+        "generated_at": utc_now(),
+        "targets": targets,
+        "proofs": proofs,
+        "proof_image": str(X_PACKET_PROOF_IMAGE),
+    }
+    X_PACKET_PROOFS_JSON.write_text(json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True, default=str) + "\n", encoding="utf-8")
+    x_render_packet_proof_image(summaries, X_PACKET_PROOF_IMAGE)
+    payload["proof_image_exists"] = X_PACKET_PROOF_IMAGE.exists()
+    payload["proof_json"] = str(X_PACKET_PROOFS_JSON)
+    return payload
+
+
+def x_preannotation_enrich() -> dict[str, Any]:
+    candidate_payload = x_build_enrichment_candidates(write=True)
+    snapshot_payload = x_fetch_link_snapshots(candidate_payload["candidates"])
+    sync_payload = sync_table("x")
+    backfill_payload = backfill_mother_metadata(table="x")
+    return {
+        "status": "ok" if sync_payload.get("status") in {"ok", "blocked_no_source_rows"} and backfill_payload.get("verification", {}).get("status") == "ok" else "ok_with_errors",
+        "generated_at": utc_now(),
+        "candidates": candidate_payload["summary"],
+        "snapshots": {
+            "path": str(X_LINK_SNAPSHOTS),
+            "github_repo_count": snapshot_payload.get("github_repo_count", 0),
+            "external_page_count": snapshot_payload.get("external_page_count", 0),
+        },
+        "sync": sync_payload,
+        "backfill": backfill_payload,
+    }
+
+
+def adapter_x() -> list[dict[str, Any]]:
+    if not R.TWIT_DB.exists():
+        raise SyncBlocked("TWIT_DB missing")
+    source = x_source_snapshot()
+    rows = source["rows"]
+    comments_by_post = source["comments_by_post"]
+    screenshots_by_post = source["screenshots_by_post"]
+    thread_chunks_by_post = source["thread_chunks_by_post"]
+    enrichment_snapshots = x_load_enrichment_snapshots()
+    repo_snapshots = enrichment_snapshots.get("github_repos") if isinstance(enrichment_snapshots.get("github_repos"), Mapping) else {}
+    page_snapshots = enrichment_snapshots.get("external_pages") if isinstance(enrichment_snapshots.get("external_pages"), Mapping) else {}
     out = []
     for row in rows:
         status_id = str(row["status_id"] or "")
@@ -1437,6 +2718,150 @@ def adapter_x() -> list[dict[str, Any]]:
                 child_extra={"post_text": post_text, "comments_text": thread_text},
             )
         )
+        thread_chunks = thread_chunks_by_post.get(post_id, [])
+        thread_context_text = "\n\n".join(
+            part
+            for part in [
+                self_thread_text,
+                "\n\n".join(str(chunk.get("chunk_text") or "") for chunk in thread_chunks if str(chunk.get("chunk_text") or "").strip()),
+                "\n\n".join(
+                    f"{str(comment.get('author_handle') or '').strip()}: {str(comment.get('text') or '').strip()}".strip(": ")
+                    for comment in comments[:80]
+                    if str(comment.get("text") or "").strip()
+                ),
+            ]
+            if part.strip()
+        )
+        if thread_context_text or comments or thread_chunks:
+            thread_metadata = {
+                "status_id": status_id,
+                "parent_status_id": status_id,
+                "comment_count": len(comments),
+                "self_reply_count": len(self_comments),
+                "thread_chunk_count": len(thread_chunks),
+                "thread_text_sha256": sha_text(thread_context_text) if thread_context_text else "",
+                "preview": x_preview(thread_context_text, 300),
+                "chunk_hashes": [str(chunk.get("chunk_hash") or "") for chunk in thread_chunks[:40]],
+                "storage": "twit.comments_and_thread_chunks",
+            }
+            out.append(
+                base_record(
+                    "x",
+                    source_record_id=f"{status_id}:thread-context",
+                    title="X thread context",
+                    summary=x_preview(thread_context_text, 240) or f"{len(comments)} comments",
+                    source_system="x_scraper",
+                    source_table="twit.thread_context",
+                    source_path=str(R.TWIT_DB),
+                    event_at=event_at,
+                    captured_at=str(row["first_seen_at"] or event_at),
+                    row_type="thread_context",
+                    source_lane_id="x_scraper",
+                    source_provider="twit_db",
+                    metadata=thread_metadata,
+                    parent_source_record_id=status_id,
+                    parent_title=parent_title,
+                    parent_summary=parent_summary,
+                    parent_metadata=metadata,
+                    parent_content_hash=parent_hash,
+                    content_hash=short_hash({"row_type": "thread_context", "status_id": status_id, "thread_text": sha_text(thread_context_text), "metadata": thread_metadata}),
+                    child_extra={"comments_text": thread_context_text[:20000]},
+                )
+            )
+        typed_image_refs = [ref for ref in image_refs if ref.get("source_url") or ref.get("path")]
+        if not typed_image_refs and image_signal["present"]:
+            typed_image_refs = [
+                {
+                    "kind": "image",
+                    "exists": False,
+                    "storage": "image_signal_only",
+                    "signals": image_signal["signals"],
+                }
+            ]
+        for index, ref in enumerate(typed_image_refs[:8], start=1):
+            source_url = str(ref.get("source_url") or "")
+            path_text = str(ref.get("path") or "")
+            image_metadata = {
+                "status_id": status_id,
+                "parent_status_id": status_id,
+                "image_index": index,
+                "media_ref": ref,
+                "source_url": source_url,
+                "path": path_text,
+                "storage": str(ref.get("storage") or ""),
+                "exists": bool(ref.get("exists")),
+                "alt": str(ref.get("alt") or ""),
+            }
+            out.append(
+                base_record(
+                    "x",
+                    source_record_id=f"{status_id}:image:{short_hash(source_url or path_text or index)}",
+                    title="X image",
+                    summary="downloaded image" if path_text else ", ".join(image_signal["signals"]),
+                    source_system="x_scraper",
+                    source_table="twit.image_refs",
+                    source_path=path_text or str(R.TWIT_DB),
+                    event_at=event_at,
+                    captured_at=str(row["first_seen_at"] or event_at),
+                    row_type="image",
+                    source_lane_id="x_scraper",
+                    source_provider="twit_db",
+                    metadata=image_metadata,
+                    parent_source_record_id=status_id,
+                    parent_title=parent_title,
+                    parent_summary=parent_summary,
+                    parent_metadata=metadata,
+                    parent_content_hash=parent_hash,
+                    content_hash=short_hash(image_metadata),
+                    child_extra={"source_artifact_path": path_text},
+                )
+            )
+        for index, video in enumerate(raw_videos[:8], start=1):
+            video_src = str(video.get("src") or "")
+            poster_url = str(video.get("poster") or "")
+            related_refs = [
+                ref for ref in [*video_poster_refs, *video_file_refs, *external_video_refs]
+                if ref.get("source_url") in {video_src, poster_url} or ref.get("poster_url") == poster_url
+            ]
+            local_paths = [str(ref.get("path") or "") for ref in related_refs if ref.get("path")]
+            video_metadata = {
+                "status_id": status_id,
+                "parent_status_id": status_id,
+                "video_index": index,
+                "source_url": video_src,
+                "poster_url": poster_url,
+                "width": str(video.get("width") or ""),
+                "height": str(video.get("height") or ""),
+                "duration_millis": str(video.get("duration_millis") or ""),
+                "aria_label": str(video.get("aria_label") or ""),
+                "refs": related_refs,
+                "local_paths": local_paths,
+                "size_cap_bytes": X_VIDEO_MAX_BYTES,
+            }
+            out.append(
+                base_record(
+                    "x",
+                    source_record_id=f"{status_id}:video:{short_hash(video_src or poster_url or index)}",
+                    title="X video",
+                    summary=" · ".join(part for part in (str(video.get("duration_millis") or ""), str(video.get("width") or ""), str(video.get("height") or "")) if part) or "video metadata",
+                    source_system="x_scraper",
+                    source_table="twit.video_refs",
+                    source_path=local_paths[0] if local_paths else str(R.TWIT_DB),
+                    event_at=event_at,
+                    captured_at=str(row["first_seen_at"] or event_at),
+                    row_type="video",
+                    source_lane_id="x_scraper",
+                    source_provider="twit_db",
+                    metadata=video_metadata,
+                    parent_source_record_id=status_id,
+                    parent_title=parent_title,
+                    parent_summary=parent_summary,
+                    parent_metadata=metadata,
+                    parent_content_hash=parent_hash,
+                    content_hash=short_hash(video_metadata),
+                    child_extra={"source_artifact_path": local_paths[0] if local_paths else ""},
+                )
+            )
         for comment in comments:
             comment_text = str(comment.get("text") or "")
             comment_id = str(comment.get("id") or comment.get("reply_hash") or short_hash(comment.get("comment_url") or comment_text))
@@ -1518,6 +2943,8 @@ def adapter_x() -> list[dict[str, Any]]:
                 )
             )
         for url in urls[:40]:
+            if x_is_x_url(url):
+                continue
             domain = x_domain(url)
             repo_match = X_GITHUB_RE.search(url)
             content_type = "github_repo" if repo_match else "link"
@@ -1554,6 +2981,137 @@ def adapter_x() -> list[dict[str, Any]]:
                     content_hash=short_hash(link_metadata),
                 )
             )
+            if repo_match:
+                owner = repo_match.group(1)
+                repo_name = repo_match.group(2).rstrip(".")
+                repo_url = _x_repo_url(owner, repo_name)
+                repo_key = x_repo_key(owner, repo_name)
+                snapshot = repo_snapshots.get(repo_key, {}) if isinstance(repo_snapshots, Mapping) else {}
+                repo_metadata = {
+                    "status_id": status_id,
+                    "parent_status_id": status_id,
+                    "url": repo_url,
+                    "domain": domain,
+                    "owner": owner,
+                    "repo": repo_name,
+                    "repo_key": repo_key,
+                }
+                out.append(
+                    base_record(
+                        "x",
+                        source_record_id=f"{status_id}:github-repo:{short_hash(repo_url)}",
+                        title=f"GitHub repo · {owner}/{repo_name}",
+                        summary=repo_url,
+                        source_system="x_scraper",
+                        source_table="twit.github_repo_refs",
+                        source_path=str(R.TWIT_DB),
+                        event_at=event_at,
+                        captured_at=str(row["first_seen_at"] or event_at),
+                        row_type="github_repo",
+                        source_lane_id="x_scraper",
+                        source_provider="twit_db",
+                        metadata=repo_metadata,
+                        parent_source_record_id=status_id,
+                        parent_title=parent_title,
+                        parent_summary=parent_summary,
+                        parent_metadata=metadata,
+                        parent_content_hash=parent_hash,
+                        content_hash=short_hash(repo_metadata),
+                    )
+                )
+                snapshot_metadata = {
+                    "status_id": status_id,
+                    "parent_status_id": status_id,
+                    "url": repo_url,
+                    "repo_key": repo_key,
+                    "snapshot": snapshot if snapshot else {"fetch_status": "pending_fetch", "repo_url": repo_url},
+                    "snapshot_source": str(X_LINK_SNAPSHOTS if snapshot else R.TWIT_DB),
+                }
+                out.append(
+                    base_record(
+                        "x",
+                        source_record_id=f"{status_id}:repo-snapshot:{short_hash(repo_url)}",
+                        title=f"Repo snapshot · {owner}/{repo_name}",
+                        summary=str(snapshot.get("description") or snapshot.get("fetch_status") or repo_url)[:500] if isinstance(snapshot, Mapping) else repo_url,
+                        source_system="x_scraper",
+                        source_table="x.enrichment.github_repo_snapshot",
+                        source_path=str(X_LINK_SNAPSHOTS if snapshot else R.TWIT_DB),
+                        event_at=event_at,
+                        captured_at=str(snapshot.get("fetched_at") or row["first_seen_at"] or event_at) if isinstance(snapshot, Mapping) else str(row["first_seen_at"] or event_at),
+                        row_type="repo_snapshot",
+                        source_lane_id="x_scraper",
+                        source_provider="github_api_or_http",
+                        metadata=snapshot_metadata,
+                        parent_source_record_id=status_id,
+                        parent_title=parent_title,
+                        parent_summary=parent_summary,
+                        parent_metadata=metadata,
+                        parent_content_hash=parent_hash,
+                        content_hash=short_hash(snapshot_metadata),
+                    )
+                )
+            else:
+                snapshot = page_snapshots.get(url, {}) if isinstance(page_snapshots, Mapping) else {}
+                page_metadata = {
+                    "status_id": status_id,
+                    "parent_status_id": status_id,
+                    "url": url,
+                    "domain": domain,
+                }
+                out.append(
+                    base_record(
+                        "x",
+                        source_record_id=f"{status_id}:external-page:{short_hash(url)}",
+                        title=f"External page · {domain or 'link'}",
+                        summary=url[:300],
+                        source_system="x_scraper",
+                        source_table="twit.external_page_refs",
+                        source_path=str(R.TWIT_DB),
+                        event_at=event_at,
+                        captured_at=str(row["first_seen_at"] or event_at),
+                        row_type="external_page",
+                        source_lane_id="x_scraper",
+                        source_provider="twit_db",
+                        metadata=page_metadata,
+                        parent_source_record_id=status_id,
+                        parent_title=parent_title,
+                        parent_summary=parent_summary,
+                        parent_metadata=metadata,
+                        parent_content_hash=parent_hash,
+                        content_hash=short_hash(page_metadata),
+                    )
+                )
+                snapshot_metadata = {
+                    "status_id": status_id,
+                    "parent_status_id": status_id,
+                    "url": url,
+                    "domain": domain,
+                    "snapshot": snapshot if snapshot else {"fetch_status": "pending_fetch", "url": url},
+                    "snapshot_source": str(X_LINK_SNAPSHOTS if snapshot else R.TWIT_DB),
+                }
+                out.append(
+                    base_record(
+                        "x",
+                        source_record_id=f"{status_id}:page-snapshot:{short_hash(url)}",
+                        title=f"Page snapshot · {domain or 'link'}",
+                        summary=str(snapshot.get("title") or snapshot.get("description") or snapshot.get("fetch_status") or url)[:500] if isinstance(snapshot, Mapping) else url[:300],
+                        source_system="x_scraper",
+                        source_table="x.enrichment.page_snapshot",
+                        source_path=str(X_LINK_SNAPSHOTS if snapshot else R.TWIT_DB),
+                        event_at=event_at,
+                        captured_at=str(snapshot.get("fetched_at") or row["first_seen_at"] or event_at) if isinstance(snapshot, Mapping) else str(row["first_seen_at"] or event_at),
+                        row_type="page_snapshot",
+                        source_lane_id="x_scraper",
+                        source_provider="http_metadata",
+                        metadata=snapshot_metadata,
+                        parent_source_record_id=status_id,
+                        parent_title=parent_title,
+                        parent_summary=parent_summary,
+                        parent_metadata=metadata,
+                        parent_content_hash=parent_hash,
+                        content_hash=short_hash(snapshot_metadata),
+                    )
+                )
         if image_signal["present"] and not screenshots:
             signal_metadata = {
                 "status_id": status_id,
@@ -1917,12 +3475,17 @@ def adapter_communications() -> list[dict[str, Any]]:
         message_type = str(entry.get("message_type") or entry.get("msgtype") or entry.get("event_type") or "m.room.message")
         media_items = entry.get("media_items") if isinstance(entry.get("media_items"), list) else []
         media_count = int(entry.get("media_count") or len(media_items) or 0)
+        body_text = str(entry.get("transcript_text") or entry.get("body") or entry.get("formatted_body") or entry.get("summary") or "").strip()
+        summary = body_text[:1000] if body_text else f"{message_type} event"
         metadata = safe_metadata(
             {
                 **entry,
                 "source_ref_id": "source_palimpsest_matrix_element_001",
                 "source_tool": "matrix_element",
                 "event_id": source_id,
+                "body": entry.get("body") or body_text,
+                "formatted_body": entry.get("formatted_body") or "",
+                "transcript_text": entry.get("transcript_text") or "",
                 "media_count": media_count,
             }
         )
@@ -1931,7 +3494,7 @@ def adapter_communications() -> list[dict[str, Any]]:
                 "communications",
                 source_record_id=source_id,
                 title=" · ".join(part for part in (str(entry.get("sender") or ""), message_type, source_id[-8:]) if part),
-                summary=f"{message_type} event",
+                summary=summary,
                 source_system="matrix_element",
                 source_table="matrix-events.jsonl",
                 source_path=str(R.MATRIX_EVENTS_INDEX),
@@ -1941,6 +3504,7 @@ def adapter_communications() -> list[dict[str, Any]]:
                 source_lane_id="matrix_element",
                 source_provider="matrix-events.jsonl",
                 metadata=metadata,
+                content_hash=short_hash({"source_id": source_id, "summary": summary, "body_text": body_text, "media_count": media_count, "summary_strategy": "body_or_transcript_v1"}),
                 child_extra={
                     "conversation_id": str(entry.get("conversation_id") or entry.get("room_id") or entry.get("roomId") or ""),
                     "room_id": str(entry.get("room_id") or entry.get("roomId") or ""),
@@ -2182,6 +3746,7 @@ def aichat_pull_sync(web_export_dir: str, index_root: str) -> dict[str, Any]:
         "latency": {
             "child_sync_seconds": child_seconds,
             "index_append_seconds": 0,
+            "cost_refresh_seconds": 0,
             "total_seconds": 0,
         },
         "child_stderr_tail": child_proc.stderr[-2000:],
@@ -2219,6 +3784,14 @@ def aichat_pull_sync(web_export_dir: str, index_root: str) -> dict[str, Any]:
         "stderr_tail": proc.stderr[-2000:],
     })
     result["latency"]["index_append_seconds"] = index_seconds
+    if proc.returncode == 0:
+        action_progress("cost refresh", 88, lane="aichats", tool="aichats_pull", child_sync_seconds=child_seconds, index_append_seconds=index_seconds)
+        cost_started = time.perf_counter()
+        try:
+            result["cost_refresh"] = refresh_aichat_costs(fetch=True)
+        except Exception as exc:  # noqa: BLE001
+            result["cost_refresh"] = {"status": "error", "error_summary": str(exc)[:500]}
+        result["latency"]["cost_refresh_seconds"] = round(time.perf_counter() - cost_started, 3)
     result["latency"]["total_seconds"] = round(time.perf_counter() - started, 3)
     action_progress("complete" if proc.returncode == 0 else "index failed", 100 if proc.returncode == 0 else 35, lane="aichats", tool="aichats_pull", **result["latency"])
     return result
@@ -2238,10 +3811,28 @@ def main(argv: list[str] | None = None) -> int:
     sync.add_argument("--all", action="store_true")
     sync.add_argument("--table", choices=CHILD_TABLES)
     sync.add_argument("--json", action="store_true")
+    backfill = sub.add_parser("backfill-mother")
+    backfill.add_argument("--table", choices=CHILD_TABLES)
+    backfill.add_argument("--json", action="store_true")
+    verify = sub.add_parser("verify-mother")
+    verify.add_argument("--table", choices=CHILD_TABLES)
+    verify.add_argument("--json", action="store_true")
+    x_candidates = sub.add_parser("x-enrichment-candidates")
+    x_candidates.add_argument("--json", action="store_true")
+    x_enrich = sub.add_parser("x-enrich-preannotation")
+    x_enrich.add_argument("--json", action="store_true")
+    x_clean = sub.add_parser("x-clean-screenshots")
+    x_clean.add_argument("--no-resync", action="store_true")
+    x_clean.add_argument("--json", action="store_true")
+    x_proofs = sub.add_parser("x-packet-proofs")
+    x_proofs.add_argument("--json", action="store_true")
     pull = sub.add_parser("aichat-pull-sync")
     pull.add_argument("--web-export-dir", default=str(Path.home() / "Downloads"))
     pull.add_argument("--index-root", default=str(R.ASSISTANT_USAGE_INDEX_ROOT))
     pull.add_argument("--json", action="store_true")
+    costs = sub.add_parser("aichat-cost-refresh")
+    costs.add_argument("--no-fetch", action="store_true", help="Use the cached OpenRouter price snapshot instead of refreshing it")
+    costs.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
 
     command = args.command or "status"
@@ -2263,8 +3854,23 @@ def main(argv: list[str] | None = None) -> int:
             result = sync_table(args.table, dry_run=False)
         else:
             result = {"status": "error", "error_summary": "sync requires --all or --table"}
+    elif command == "backfill-mother":
+        result = backfill_mother_metadata(table=args.table)
+    elif command == "verify-mother":
+        result = verify_mother_metadata(table=args.table)
+    elif command == "x-enrichment-candidates":
+        result = x_build_enrichment_candidates(write=True)
+        result = {"status": result["status"], "summary": result["summary"]}
+    elif command == "x-enrich-preannotation":
+        result = x_preannotation_enrich()
+    elif command == "x-clean-screenshots":
+        result = x_cleanup_bad_screenshots(resync=not args.no_resync)
+    elif command == "x-packet-proofs":
+        result = x_packet_proofs()
     elif command == "aichat-pull-sync":
         result = aichat_pull_sync(args.web_export_dir, args.index_root)
+    elif command == "aichat-cost-refresh":
+        result = refresh_aichat_costs(fetch=not args.no_fetch)
     else:
         result = {"status": "error", "error_summary": f"unknown command {command}"}
     print(json.dumps(result, indent=2, sort_keys=True))

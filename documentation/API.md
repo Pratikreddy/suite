@@ -12,8 +12,8 @@ Requests use no body. `/` and `/status` return the HTML Suite Status page.
 `/api/*` endpoints return JSON with `Content-Type:
 application/json; charset=utf-8`. `OPTIONS` returns `204` for CORS preflight.
 There are no sync, login, deploy, runner, or private-data upload endpoints in
-this API. The only current POST helpers are small Switchboard project-tree
-edits and local-open helpers listed below.
+this API. Current POST helpers are explicit local actions only, including
+Annotation run/cancel and small local-open/config helpers listed below.
 
 The Suite status page is served by the read API at `http://127.0.0.1:8790/`.
 Switchboard is served by the read API at `/switchboard`; Palimpsest UI is served separately on port 8788. Product UIs do not own the full Suite lane table.
@@ -22,6 +22,70 @@ Live storage is selected by `runtime/suite-db.json`. The current live path is
 `postgres://suite`. `suite-data-gate.json` remains the lane/port/control file.
 JSON files are source/control material; read routes do not run source syncs or
 database rebuilds.
+
+## Annotation Surfaces
+
+Annotation has two surfaces:
+
+- JSON API under `/api/annotation/*` for controllers and tests.
+- Backend-rendered HTML under `/annotation/*` for lightweight live monitoring
+  and review without a custom JavaScript polling viewer.
+
+Current rule: one model call annotates one canonical logical item. Evidence
+such as comments, links, media, metrics, OCR, transcripts, and page snapshots
+is nested/referenced in the packet; children are provenance/assets, not product
+rows to annotate one by one.
+
+HTML pages:
+
+| Path | Method | Purpose |
+|---|---|---|
+| `/annotation/live?run_id=<run_id>` | GET | Live/stopped run summary, current/latest row, recent events, plain HTML refresh while active |
+| `/annotation/review?type=<lane>&run_id=<run_id>&limit=200` | GET | Run-specific annotated rows, ordered by the run ledger row order |
+| `/annotation/packet?run_id=<run_id>` | GET | Current/latest compact model packet for the run |
+| `/annotation/failures?run_id=<run_id>` | GET | Row-level model/JSON failures for the run |
+| `/annotation/cancel` | POST form | Plain HTML form cancel; requests stop after current item |
+
+JSON endpoints:
+
+| Path | Method | Purpose |
+|---|---|---|
+| `/api/annotation/overview` | GET | Lane counts, readiness, spend cap, wallet state |
+| `/api/annotation/preview?type=<lane>` | GET | Prompt, input format, output envelope, sample output |
+| `/api/annotation/packet-preview?type=<lane>` | GET | Real next packet preview plus preflight checks |
+| `/api/annotation/rows?type=<lane>&run_id=<run_id>&limit=2000` | GET | Annotated row data; run-specific calls may return up to 2000 rows |
+| `/api/annotation/run-status?run_id=<run_id>` | GET | Run ledger status, row ids, spend, failures, active/latest row |
+| `/api/annotation/diagnostics` | GET | Storage/canonical diagnostics for logical rows and child evidence counts |
+| `/api/annotation/run` | POST JSON | Start real-only annotation run; mock/dry-run writes are rejected |
+| `/api/annotation/cancel` | POST JSON | Stop after current item |
+
+Known current run proof:
+
+| Run | Current truth |
+|---|---|
+| `ann-x-mqwyvll0-6d593a` | stopped by operator after current item |
+| Written rows | 140 |
+| Failed rows | 22 |
+| Review endpoint | `/annotation/review?type=x&run_id=ann-x-mqwyvll0-6d593a&limit=200` |
+
+Model response contract:
+
+```json
+{
+  "confidence": 0.0,
+  "gist": "",
+  "type": "",
+  "tags": [],
+  "entities": [{"kind": "", "value": ""}],
+  "safety": {"privacy": "", "nsfw": false, "flags": []},
+  "fields": {}
+}
+```
+
+The model request uses OpenRouter JSON object response format and the backend
+also runs a small JSON repair/salvage pass before marking a row failed. Visual
+lanes must extract visible text/OCR and structured chart/map/image details, not
+only a generic gist.
 
 ## Common Fields
 
@@ -882,8 +946,8 @@ Unknown tool example:
 Body: none.
 
 Returns the product-table list from live storage. Current live storage is
-Postgres and exposes 14 product tables: `suite_data_registry`, `palimpsest`,
-and the 12 child tables.
+Postgres and exposes 15 product tables: `suite_data_registry`, `palimpsest`,
+and the 13 child tables.
 
 Core fields: `schema_version`, `db`, `db_label`, `path`, `tables`, and
 `relationship_hints`.
@@ -913,6 +977,7 @@ Allowed product tables:
 - `notes`
 - `media`
 - `communications`
+- `finances`
 
 Core fields: `schema_version`, `db`, `table`, `row_count`, `columns`, and
 `rows`.

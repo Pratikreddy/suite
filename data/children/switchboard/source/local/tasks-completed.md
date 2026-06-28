@@ -99,11 +99,11 @@ This clean branch records only Suite v1 backend brics. Historical full-suite arc
 - Notes:
   - Commit `287b539f73124ecd0cafe8ea5555340947f46923` added `suite_data_sync.py`, patched read-only AI-chat/meeting paths, and turned `sync_meetings_direct.py` into a compatibility shim.
   - Backup was taken before DB writes; first and second `sync --all` completed with only `notes` blocked for missing source rows.
-  - Second sync inserted zero rows. Final DB proof: duplicate PK groups, missing required fields, and orphan child rows were zero for all 12 child tables.
+  - Second sync inserted zero rows. Final DB proof: duplicate PK groups, missing required fields, and orphan child rows were zero for the then-current child tables. Current 2026-06-28 truth is 13 child tables after `finances` joined the typed child set.
   - Live read API port 8790 now runs PID 18359 with the absolute service path tracked by `runtime/pids/read-api.pid`.
   - Broken edges observed: canonical Agent Ops writes are allowlisted but not schema-gated; Agent Ops/Switchboard file writes still require explicit sync to reach Postgres; `start.sh` can lose ownership of manually started read-api processes; `/api/health` still reports stale data gate when Postgres is fresh; `notes` has no OCR source rows.
 - Brick Entries:
-  - suite-v1-universal-explicit-data-sync-manager | data-sync | programmatic | done | suite-universal-sync-manager-20260623 | One explicit backend sync manager covers all 12 child tables with per-table adapters and read-only status/inventory/dry-run commands | wall_id=suite-v1-palimpsest-data-sync | parent_wall_id=suite-v1-backend | evidence_path=runtime/services/suite_data_sync.py | closeout_state=green | wall_membership=palimpsest,data-sync,backend
+  - suite-v1-universal-explicit-data-sync-manager | data-sync | programmatic | done | suite-universal-sync-manager-20260623 | One explicit backend sync manager covered all then-current child tables with per-table adapters and read-only status/inventory/dry-run commands; current 2026-06-28 child count is 13 including finances | wall_id=suite-v1-palimpsest-data-sync | parent_wall_id=suite-v1-backend | evidence_path=runtime/services/suite_data_sync.py | closeout_state=green | wall_membership=palimpsest,data-sync,backend
   - suite-v1-read-api-ai-chat-db-backed | read-api | programmatic | done | suite-universal-sync-manager-20260623 | AI-chat activity/token/usage routes now read typed `aichats` rows and expose June 21/22 DB-backed activity with fallback_used=false | wall_id=suite-v1-palimpsest-read-api | parent_wall_id=suite-v1-backend | depends_on=suite-v1-universal-explicit-data-sync-manager | evidence_path=runtime/services/suite_read_api.py | closeout_state=green | wall_membership=palimpsest,read-api,aichats
   - suite-v1-agentops-closeout-feedback | manager-feedback | manual | active | suite-universal-sync-manager-20260623 | Operator feedback recorded for canonical writer schema gating, Switchboard structured task append, read-api PID ownership, stale gate health, and notes source blocker | wall_id=suite-v1-agent-ops | parent_wall_id=suite-v1-backend | evidence_path=agent-ops/research.md | closeout_state=amber | wall_membership=agent-ops,feedback,follow-up
 - Follow-up Tasks:
@@ -268,3 +268,518 @@ This clean branch records only Suite v1 backend brics. Historical full-suite arc
   - suite-x-link-cleaner-health-pass-20260624 | x-scraper | programmatic | done | suite-x-link-cleaner-20260624 | X child/palimpsest link metadata now normalizes swallowed punctuation and GitHub glue; all stored links retested with zero local malformed shapes | wall_id=suite-v1-palimpsest-x | parent_wall_id=suite-v1-backend | evidence_path=backend/sync/manager.py | closeout_state=green | wall_membership=palimpsest,x-scraper,data-health
 - Follow-up Tasks:
   - suite-x-github-anchor-recovery | x-scraper | pending | Recover exact GitHub repos for remaining short/truncated visible repo names from richer source anchors or an approved GitHub lookup, without guessing.
+
+## 2026-06-27T17:06:58+05:30 | Claude export/aichats delegated coordination state
+- Tags: suite, switchboard, claude-web-export, aichats, coordination, no-ingest
+- Summary: Recorded the delegated wake-up state for the Claude export/aichats work without ingesting any new private export data. This entry points back to the already verified child-first Claude web sync and keeps the open edges visible for the next operator.
+- State:
+  - This wake-up is coordination only.
+  - No new Claude export payload was opened or ingested in this wake-up.
+  - The already verified Claude web work stays the current source of truth: child table first, then parent projection, not rebuild-everything.
+  - If a new Claude web export arrives again, do the outside-Suite structure check first, then only run the lane-scoped child sync after explicit approval.
+- Owner:
+  - Current coordination owner: Codex in delegated thread `019f08b9-edbf-74f3-a9ca-eb39f7e45369`.
+  - Next ingest decision owner: Pratik must approve using any new private export path before Suite reads it.
+  - Next implementation owner, if approved: Codex should use the existing `aichats` child-first lane path, not a new importer.
+- Human Read Back:
+  - Do not treat a fresh zip in Downloads as permission to ingest it.
+  - First check whether Claude changed the export structure.
+  - The expected inner files are still the important part: `conversations.json`, `users.json`, `memories.json`, and `projects/*.json`.
+  - The outer filename can be generic like `data-*.zip`, so filename-only detection is the bad path.
+  - Child data lands in `aichats` first.
+  - Father/Palimpsest rows are linked through `palimpsest_id`.
+  - Mother is `suite_data_registry`: ids, contracts, and rules, not the message body.
+  - Assistant usage v2 is a projection/read index for this lane, not the primary ingest truth.
+- Verification Evidence Already On Record:
+  - Old Claude web export: 257 conversations and 4,631 messages.
+  - New verified Claude web export from the prior run: 268 conversations and 4,706 messages.
+  - Delta from that approved run: +11 conversations and +75 messages, with no old conversation IDs disappearing.
+  - New-only range from that approved run: 2026-05-20 through 2026-06-21.
+  - Claude web source row after sync: 5,499 `aichats` rows, 4,706 responses, 0 tokens.
+  - Claude web distinct chats after sync: 268.
+  - Claude web model usage rows after sync: 268.
+  - Latest Claude web event after sync: 2026-06-21T15:39:57.729284Z.
+  - Steady-state Claude-only rerun after the fix: 5,242 rows skipped unchanged, 0 inserted, 0 updated.
+  - Palimpsest UI screenshot proof: `/Users/p/Desktop/suite/runtime/claude-web-sync-20260624.png`.
+  - Regression proof from the prior run: assistant usage v2 tests passed, 5 tests OK.
+- Blocked / Open Edges:
+  - Blocked on explicit approval before any fresh private Claude export is read or ingested.
+  - The UI Local Pull button is still global across AI lanes; do not read its big global delta as the Claude web delta.
+  - Historical Claude web chat projection duplicates remain visible as 525 chat rows vs 268 distinct chats; this coordination note does not delete or rewrite them.
+  - The old `runtime/services/suite_bootstrap.py agent-ops-write` path is absent in this reformatted tree, so current closeout updates use the Switchboard source markdown plus explicit sync-manager projection.
+- Do Not Do:
+  - Do not ingest a new zip just because it is in Downloads.
+  - Do not rebuild mother/father/child rows for this lane.
+  - Do not touch unrelated Suite files.
+  - Do not commit or push from this wake-up.
+- Next Action:
+  - If Pratik approves a new Claude export path, run the outside-structure compare first, then lane-scoped append/dedupe sync for `claude_web`, then verify child rows, parent links, and UI/API proof before calling it done.
+
+## 2026-06-27T17:06:33+05:30 | Finance Tools transaction viewer coordination update
+- Tags: suite, finance, tools-ui, switchboard, coordination, verification
+- Summary: Recorded the current finance/tools task state from thread `019f08b9-edbf-74f3-a9ca-eb39f7e45369`. The Finance tool page has a narrow local UI pass in `frontend/suite.html`: compact fixed-height ledger rows, rolling spend/income charts, a cleaner selected-transaction panel, dropdown plus custom transaction tags, and no finance Source lanes panel inside Tools.
+- Current State:
+  - State: implemented locally and smoke-verified, not committed or pushed from this coordination step.
+  - Owner: Codex for the Finance Tools UI cleanup and this Switchboard update.
+  - Scope boundary: Finance Tools section only; Wiki view, Calendar view, Suite source-lane registry, backend finance ingest, and unrelated Suite files are not part of this update.
+  - Branch/repo truth from the implementation thread: cwd under `agent-ops`, Git toplevel `/Users/p/Desktop/suite`, branch `main`, remote `https://github.com/Pratikreddy/suite.git`.
+- User Request Captured:
+  - Ledger transaction cards were too large and slow to select.
+  - Month/quarter/year charts should be dynamic rolling windows, not calendar-bucket labels.
+  - Tags should allow both existing dropdown choices and new tag creation.
+  - The selected-transaction viewer needed to be less primitive and more elegant.
+  - Source lanes belong in Suite/source surfaces, not the Finance Tools detail page.
+- Implementation State:
+  - Transaction click no longer calls the full Finance renderer; it updates `#financeSelectedShell` and active row state only.
+  - Charts are labelled as rolling windows: Month = rolling 31 days, Quarter = rolling 4 months, Year = rolling 12 months.
+  - Tags are browser-local for now through `localStorage`: saved dropdown tags plus a new-tag input. This avoids mutating finance ingest or schema.
+  - Selected transaction now shows a hero-style amount/description area, source chips, grouped details, and tag controls instead of the earlier raw metric grid.
+  - Tools-page finance Source lanes panel was removed; counts remain visible and source-lane detail remains in Suite.
+- Verification Evidence:
+  - Frontend JavaScript extraction passed `node --check`.
+  - Live Finance API check returned 11,502 transactions, 11,502 preview rows, and 62 months.
+  - Browser smoke on `http://127.0.0.1:8788/`: Finance page rendered 120 visible ledger rows; charts showed Month rolling 31 days, Quarter rolling 4 months, Year rolling 12 months; `Source lanes` was false inside the tool body.
+  - Browser smoke clicked a different transaction; selected detail changed while visible ledger rows stayed at 120, proving the click path no longer refetches/rebuilds the whole tool.
+  - Browser smoke created and then cleared a temporary custom tag from the selected transaction.
+  - Before screenshot: `/Users/p/Desktop/suite/agent-ops/proof/2026-06-24-finance-tool-before.jpg`.
+  - After screenshot: `/Users/p/Desktop/suite/agent-ops/proof/2026-06-24-finance-tool-after.png`.
+- Open / Blocked Edges:
+  - Tags are currently local browser state, not synced to Suite finance rows. If tags need to survive across browsers or become searchable in Wiki/Calendar, this needs an approved backend/storage design.
+  - The finance UI work is still in the dirty worktree and was not committed/pushed here.
+  - Other unrelated dirty files exist in the Suite worktree; this coordination entry does not claim ownership of them.
+  - No backend finance ingest/schema changes were made for this viewer polish pass.
+- Changed Paths For This Coordination Update:
+  - data/children/switchboard/source/local/tasks-completed.md
+## 2026-06-27T17:06:34+05:30 | Annotation and labelling requirement coordination update
+- Tags: suite, switchboard, agent-ops, palimpsest, annotation, labelling, coordination
+- Summary: Updated Switchboard with the current state of the annotation/labelling research thread. The durable Agent Ops record now treats the strongest finding as a requirement story: Palimpsest data must keep Metadata, Annotation, and Labels as separate lanes, with annotation split between system and human work and label/title cleanup handled proposal-first.
+- Source Thread: 019f08b9-edbf-74f3-a9ca-eb39f7e45369
+- Changed Paths:
+  - data/children/switchboard/source/local/tasks-completed.md
+- Agent: Codex
+- Owner:
+  - Current coordination owner: Codex manager.
+  - Product/story owner for approval: Pratik.
+- Current Task State:
+  - Agent Ops requirement story captured as `suite-palimpsest-annotation-three-lane-requirement-20260624`.
+  - Story status is `draft_captured`, not implementation-approved.
+  - No schema, API, UI, or automation implementation is approved from this coordination update.
+  - Raw private chat bodies remain out of Git-facing artifacts; the story stores short evidence refs and summarized requirements only.
+- Requirement Read Back:
+  - Metadata is stable source/system evidence: ids, timestamps, source, parent/child links, modality, row type, provider, provenance, and ingest state.
+  - Annotation is interpretation layered over evidence: proposed title, summary, label, confidence, reason, evidence refs, run metadata, token/cost/time, and review status.
+  - Labels are controlled human-facing buckets for navigation, filtering, Kanban, and manual correction memory.
+  - Annotation must distinguish system annotation from human annotation.
+  - Collected data can remain `collected_not_annotated` until a real annotation pass exists.
+  - Title and label cleanup must write proposals first and must not blindly overwrite source truth.
+- Verification Evidence:
+  - Agent Ops canonical record exists at `agent-ops/canonical-edits/suite-edit-log.jsonl` with id `suite-palimpsest-annotation-three-lane-requirement-20260624`.
+  - Agent Ops JSONL validation passed after capture; the last record was the new `requirement_story`.
+  - Suite agentops sync used the project venv and inserted 1 row, moving `agentops` from 161 to 162 rows.
+  - Sync proof for agentops was clean: 0 duplicate id groups, 0 missing required rows, 0 orphans.
+  - Live search proof: `/api/search?q=Metadata%20Annotation%20Labels&limit=5` returned the new `requirement_story`.
+- Blocked / Open Edges:
+  - Need Pratik to choose which sister story becomes first implementation work.
+  - Candidate 1: Annotation status board with collected, parsed, source-linked, system annotated, human reviewed, finalised.
+  - Candidate 2: Annotation run ledger with one row per model or human pass, including cost, time, token, and provenance.
+  - Candidate 3: Manual correction memory for user labels/corrections as explicit human decisions.
+  - Candidate 4: Proposal-first title cleanup for generated titles, labels, and summaries.
+  - Current reformat removed the old `runtime/services/suite_bootstrap.py agent-ops-write` command, so current evidence was written through the canonical JSONL and synced through `backend/sync/manager.py`.
+- Scope Check:
+  - Switchboard coordination update only.
+  - No unrelated Suite edits.
+  - No raw private chat dumps.
+  - No commit or push.
+- Brick Entries:
+  - suite-palimpsest-annotation-three-lane-requirement-20260624 | palimpsest-annotation | requirement_story | draft_captured | annotation-labelling-three-lane-story | Metadata, Annotation, and Labels separated as the durable Palimpsest annotation requirement | wall_id=suite-v1-palimpsest | parent_wall_id=suite-v1 | evidence_path=agent-ops/canonical-edits/suite-edit-log.jsonl | closeout_state=amber | wall_membership=palimpsest,agent-ops,switchboard
+- Follow-up Tasks:
+  - suite-palimpsest-annotation-first-sister-story | palimpsest-annotation | pending | Pick and scope the first implementation story from status board, run ledger, manual correction memory, or proposal-first title cleanup before changing schema/API/UI.
+## 2026-06-27T17:07:48+05:30 | AI-chat insultbench sidecar coordination state
+- Tags: suite, aichats, insultbench, sidecar, coordination
+- Source Thread: 019f08b9-edbf-74f3-a9ca-eb39f7e45369
+- Summary: Recorded the current state of the AI-chat insultbench sidecar work for Switchboard coordination. This is a sidecar prototype and evidence packet, not a Suite production lane yet.
+- Changed Paths: data/children/switchboard/source/local/tasks-completed.md
+- Owner:
+  - Current owner: Codex coordination / sidecar prototype.
+  - Future owner before production: `aichats` backend lane, with an approved consumption-lane contract.
+- Current Task State:
+  - Sidecar scanner exists outside Suite at `/Users/p/Desktop/insultbench-sidecar/insultbench.py`.
+  - Latest outputs live outside Suite at `/Users/p/Desktop/insultbench-sidecar/results-postgres/`.
+  - Dashboard HTML lives at `/Users/p/Desktop/insultbench-sidecar/results-postgres/insultbench_dashboard.html`.
+  - Charts live under `/Users/p/Desktop/insultbench-sidecar/results-postgres/charts/`.
+  - Agent Ops contract note exists at `agent-ops/insultbench.md`.
+- Verification Evidence:
+  - Latest read-only Postgres sidecar scan used `aichats` message rows, `role='user'`, `content_text` first, `conversation_text` fallback.
+  - Messages scanned: 30,653.
+  - Messages with hits: 3,193.
+  - Total hits: 8,277.
+  - Per-thread rollups: 983.
+  - Hits missing thread key: 0.
+  - Corrected charts generated:
+    - `/Users/p/Desktop/insultbench-sidecar/results-postgres/charts/insult_hits_by_month_source.svg`
+    - `/Users/p/Desktop/insultbench-sidecar/results-postgres/charts/insult_hits_by_model_share.svg`
+- Open / Blocked Edges:
+  - Not approved as a Suite schema/table/UI lane yet.
+  - Must not run as a direct full-table scan while Palimpsest UI needs to stay responsive; production should run in small batches after AI-chat pulls.
+  - Pattern registry must be visible before productizing so users can see the families, aliases, regexes, severities, enabled flags, and versions being searched.
+  - Model tie-back is mostly available through `aichat_id` / thread keys, but some hits remain `unknown/no model on row`; that needs a proper model-attribution rule before dashboards are treated as final.
+  - Raw private snippets must stay out of GitHub-facing artifacts.
+- Scope Guard:
+  - No Suite UI change requested here.
+  - No production lane implementation requested here.
+  - No commit or push requested here.
+- Follow-up Tasks:
+  - suite-aichat-insultbench-pattern-registry | aichats | pending | Convert sidecar regex/alias families into an approved visible pattern registry before integrating into aichat tools.
+  - suite-aichat-insultbench-materializer-design | aichats | pending | Design an incremental post-pull materializer keyed by `aichat_id`, `chat_id`, `turn_id`, `source_message_id`, `pattern_id`, match offsets, pattern version, and run id.
+  - suite-aichat-insultbench-ui-safe-batching | aichats | pending | Keep scan work batched/off the UI read path so Palimpsest remains responsive.
+
+## 2026-06-27T17:06:54+05:30 | Union Bank finances child-table coordination update
+- Tags: suite, finances, unionbank, liteparse, palimpsest, calendar, tools-ui, switchboard
+- Source Thread: 019f08b9-edbf-74f3-a9ca-eb39f7e45369
+- Summary: Recorded the current Switchboard state for the Union Bank / finances child-table work. Finance is now a registered Suite child and Palimpsest stream with LiteParse as the active extractor, stored Union Bank historical rows imported as backfill, and Today/Calendar finance drill-through verified.
+- Changed Paths For This Coordination Update:
+  - data/children/switchboard/source/local/tasks-completed.md
+- Owner:
+  - Current coordination owner: Codex.
+  - Runtime/data owner: Suite finance child lane under `backend/children/finances`.
+  - Review owner before commit/push: Pratik.
+- Current Task State:
+  - Finance child table is present in the Suite registry: `backend/children/finances/lanes.py`, `tools.py`, and `latency.py` are tracked.
+  - Mother/father path is wired: finance rows enter the `finances` child and project to `palimpsest.kind = finance`.
+  - Active extraction remains LiteParse v2 only. No OpenAI scraping/extraction action is registered in Suite.
+  - Stored historical Union Bank rows remain source-tagged for provenance as backfill; they are imported, not re-scraped.
+  - Today Wiki and Calendar scopes now include Finance and Finance cards open the Finance tool scoped to the clicked day/month/year.
+  - Finance Tools UI remains compact: fixed ledger preview, selected transaction panel, source filters, and no table-column expansion.
+  - This wake-up update did not commit or push.
+- Verification Evidence:
+  - Live `/api/health` was OK on Postgres during this coordination pass.
+  - Live Finance tool payload returned 11,502 Suite finance rows.
+  - Stored finance transactions: 11,502.
+  - LiteParse transactions: 4,389.
+  - Timed transactions: 4,244.
+  - Finance months span from 2021-03 through 2026-06.
+  - Earlier sync proof for the finance insertion reported 11,502 source rows seen, 7,113 inserted, 4,389 updated, 0 duplicate id groups, 0 missing required rows, and 0 orphans.
+  - Earlier live range proof showed all-years Finance across 2021-2026, June 24 On This Day finance rows across 2022/2023/2025, and Calendar date 2023-06-24 with 9 finance rows.
+  - Proof screenshots exist under `/Users/p/Desktop/suite/agent-ops/proof/finance-timeline-ui-2026-06-24/`, including all-years range, On This Day drill, Calendar day, Calendar drill, and mobile Finance ledger frames.
+- Open / Blocked Edges:
+  - Worktree still has uncommitted Suite changes; this coordination update does not claim a clean branch or a pushed commit.
+  - Some unrelated dirty files exist in the Suite checkout; this note only owns the finance coordination ledger update.
+  - Historical Union Bank backfill rows are preserved with original extraction provenance. If the policy changes to relabel or suppress that provenance, that needs an explicit approved migration.
+  - New transaction tags from the Finance UI polish are browser-local unless a future approved backend/storage design makes them searchable or durable across browsers.
+  - No new PDF extraction was run from this wake-up note.
+- Scope Guard:
+  - Switchboard coordination update only.
+  - No unrelated Suite files edited.
+  - No UI redesign beyond the existing finance task scope.
+  - No commit or push.
+- Brick Entries:
+  - suite-finances-child-unionbank-liteparse-20260624 | finances | child-table | verified_live | finance-child-unionbank-liteparse | Union Bank and PhonePe finance rows are registered through the finances child and Palimpsest, active extraction remains LiteParse v2, historical Union Bank rows are stored backfill, and Today/Calendar Finance drill-through is verified | wall_id=suite-v1-finances | parent_wall_id=suite-v1-palimpsest | evidence_path=backend/children/finances/lanes.py | closeout_state=green | wall_membership=palimpsest,finances,tools-ui,calendar
+- Follow-up Tasks:
+  - suite-finance-backfill-provenance-policy | finances | pending | Decide whether stored historical Union Bank backfill should keep original extraction labels forever or receive an additional product-facing provenance label.
+  - suite-finance-tags-durable-design | finances | pending | If transaction tags need to become searchable/cross-browser, design a small approved storage path before changing schema or sync.
+## 2026-06-27T17:06:10+05:30 | Suite thread coordination checkpoint
+- Tags: suite, switchboard, agent-ops, coordination, backend-split, runtime
+- Summary: Recorded the current branch/runtime/backend split state for delegated thread `019f08b9-edbf-74f3-a9ca-eb39f7e45369`. This is a coordination checkpoint only; no service restart, commit, or push was performed.
+- Changed Paths: agent-ops/canonical-edits/suite-edit-log.jsonl, data/children/switchboard/source/local/tasks-completed.md
+- Agent: Codex
+- Tool: git status, runtime health/status checks, backend split inspection, Agent Ops/Switchboard projection sync
+- Branch State:
+  - Repo: `/Users/p/Desktop/suite`
+  - Branch: `main`
+  - Worktree is dirty from active implementation work.
+  - Tracked dirty paths seen before this bookkeeping write: `agent-ops/research.md`, `backend/api/read_api.py`, `backend/children/aichats/lanes.py`, `backend/children/aichats/latency.py`, `backend/children/aichats/sync.py`, `backend/sync/manager.py`, `frontend/suite.html`.
+  - Untracked paths seen before this bookkeeping write: `agent-ops/generated/prior-art-from-x.json`, `backend/children/_shared/`.
+  - No commit or push was performed.
+- Runtime State:
+  - `/api/health` on `8790` returned ok with Postgres storage: `postgres://suite`.
+  - `./start.sh status` showed read API/Switchboard listening on `8790`, Palimpsest UI alive on `8788`, Metabase alive on `3030`, Postgres alive on `5433`, Matrix Synapse alive on `8008`, Matrix collector alive, and portchecker alive.
+  - No services were restarted.
+  - Open runtime edge: `suite-data-gate.json` freshness is stale while the database is fresh.
+  - Open runtime edge: read API and Switchboard share the `8790` listener; status showed listening yes but no direct pid for those two rows.
+- Backend Split Findings:
+  - Current backend shape is split into `backend/api`, `backend/mother`, `backend/father`, `backend/children`, and `backend/sync`.
+  - Child folders now follow the intended pattern: `lanes.py`, `tools.py`, and `latency.py`.
+  - Observed child folders with that pattern include `agentops`, `aichats`, `articles`, `charts`, `communications`, `finances`, `maps`, `media`, `meetings`, `notes`, `switchboard`, `x`, and `youtube`.
+  - `aichats/lanes.py` records Codex local, Claude local, ChatGPT web, Claude web, and LLM enrichment lanes, including the data points that enter the child table.
+  - `aichats/latency.py` registers scan/index/sync row metrics per lane.
+  - `backend/children/_shared/annotation.py` exists as a shared annotation controller for X, charts, maps, and AI chats. It writes `palimpsest.annotation_json` and keeps a spend ledger/cap.
+- Current Task State:
+  - This pass only recorded coordination truth into Agent Ops and Switchboard.
+  - It did not certify the broader uncommitted implementation as done.
+  - It did not run browser screenshots, UI QA, action pulls, service reloads, commits, or pushes.
+- Open Edges:
+  - Dirty implementation work remains active and should be reviewed by owner before any commit.
+  - `backend/children/_shared` and `agent-ops/generated/prior-art-from-x.json` are untracked and need explicit owner decision.
+  - Agent Ops UI tool slot still appears as reserved/not built from inspected UI text.
+  - Stale data gate needs an owning runtime refresh if gate truth matters for release.
+- Verification:
+  - `git status --short --branch`
+  - `git diff --stat`
+  - `curl http://127.0.0.1:8790/api/health`
+  - `./start.sh status`
+  - `runtime/venv/bin/python -m py_compile backend/sync/manager.py backend/api/read_api.py backend/children/aichats/sync.py backend/children/aichats/lanes.py backend/children/aichats/latency.py`
+  - `find backend/children -maxdepth 2 -name lanes.py -o -name tools.py -o -name latency.py`
+- Brick Entries:
+  - suite-thread-019f08b9-coordination-state-20260627 | coordination | programmatic | recorded | suite-thread-019f08b9-20260627 | Current branch/runtime/backend split state recorded into Agent Ops and Switchboard without restart, commit, or push | wall_id=suite-v1-switchboard-control | parent_wall_id=suite-v1-backend | evidence_path=agent-ops/canonical-edits/suite-edit-log.jsonl | closeout_state=amber | wall_membership=suite,coordination,agent-ops,switchboard
+- Follow-up Tasks:
+  - suite-data-gate-freshness-review | runtime | pending | Refresh or explain stale `suite-data-gate.json` before treating gate state as release truth.
+  - suite-untracked-shared-annotation-review | backend | pending | Decide whether `backend/children/_shared` and `agent-ops/generated/prior-art-from-x.json` should be tracked, archived, or removed.
+
+## 2026-06-27T17:07:53+05:30 | Metabase and Suite runtime coordination checkpoint
+- Tags: suite, metabase, runtime, switchboard, agent-ops, postgres, coordination
+- Summary: Recorded the current Metabase/runtime state after the Metabase rescue thread without rebuilding Docker, downloading Metabase again, restarting services, or touching unrelated Suite files.
+- Agent: Codex manager
+- Owner: Suite runtime / `start.sh` owner for service lifecycle; this entry is coordination only.
+- Source Thread: `019f08b9-edbf-74f3-a9ca-eb39f7e45369`
+- Human Read Back:
+  - Metabase was already on disk and is now under `runtime/metabase` after the Suite reformat.
+  - Metabase is up at `http://127.0.0.1:3030`.
+  - Suite backend truth is still Postgres through the read API, not Metabase.
+  - The mother table is visible in Metabase now as `Suite Data Registry`.
+  - The father table is visible as `Palimpsest`.
+  - All live public base tables are visible in Metabase, including the newer `finances` table.
+  - No Docker pull, Docker rebuild, Metabase rebuild, commit, or push happened in this coordination pass.
+- Live Runtime Proof:
+  - `curl http://127.0.0.1:3030/api/health` returned `{"status":"ok"}`.
+  - Metabase process: PID `66959`, command `/opt/homebrew/opt/openjdk/bin/java --add-modules jdk.zipfs -jar /Users/p/Desktop/suite/runtime/metabase/metabase/metabase.jar`.
+  - `curl http://127.0.0.1:8790/api/health` returned `ok: true`, storage engine `postgres`, path `postgres://suite`, suite version `1.5`.
+  - `./start.sh status` showed read API `8790`, Palimpsest UI `8788`, Metabase `3030`, Postgres `5433`, Matrix/Synapse `8008`, Matrix collector, and portchecker alive/listening where applicable.
+  - Live Postgres public base tables: `15`.
+  - Live Postgres counts: `suite_data_registry=213`, `palimpsest=21181`, `switchboard=114`, `agentops=162`.
+- Metabase Metadata Proof:
+  - Database: `Suite Postgres`, Metabase DB ID `2`.
+  - Visible tables: `agentops`, `aichats`, `articles`, `charts`, `communications`, `finances`, `maps`, `media`, `meetings`, `notes`, `palimpsest`, `suite_data_registry`, `switchboard`, `x`, `youtube`.
+  - `Suite Data Registry` table ID: `29`.
+  - `Finances` table ID: `30`.
+  - Metabase metadata schedule is still hourly at minute `53`; value cache schedule is daily at `19:00`.
+  - Latest log proof found: `2026-06-27 16:53:01 FINISHED Sync metadata for postgres Database 2 Suite Postgres`.
+- Open Edges:
+  - The old 30-second Metabase schema watcher PID file points to `19704`, but no watcher process is running. Current table-list freshness comes from Metabase's own hourly metadata sync, not the custom watcher.
+  - `runtime/metabase/metabase/metabase.pid` still points to stale PID `10315`; `runtime/pids/metabase.pid` points to live PID `66959`.
+  - `start.sh status` shows read API listening on `8790` but no managed read-api PID, even though process `44495` is live.
+  - Metabase is listening on TCP `*:3030`; the intended local URL is still `http://127.0.0.1:3030`. Confirm exposure policy before changing bind behavior.
+  - Metabase schema navigation is cached by design. Data queries are live SQL, but table discovery waits for metadata sync unless an approved watcher/service is managed.
+- Next Action:
+  - If near-live Metabase schema navigation is still required, approve a `start.sh`-owned schema-sync watcher or a Metabase schedule change.
+  - Otherwise leave runtime alone: Metabase is up, Suite Postgres is the source of truth, and mother/father/child tables are visible.
+- Changed Paths:
+  - `agent-ops/canonical-edits/suite-edit-log.jsonl`
+  - `data/children/switchboard/source/local/tasks-completed.md`
+
+## 2026-06-27T17:08:17+05:30 | Odysseus OpenRouter provider setup coordination
+- Tags: suite, switchboard, agentops, odysseus, openrouter, provider-setup, coordination
+- Source Thread: 019f08b9-edbf-74f3-a9ca-eb39f7e45369
+- Summary: Recorded the current Odysseus/OpenRouter setup state for Switchboard. Odysseus is installed separately from Codex, runs locally on port `7010`, and has OpenRouter configured as the default provider with OpenAI/Anthropic/Claude model IDs hidden. No API key value is stored in this ledger.
+- Changed Paths: agent-ops/canonical-edits/suite-edit-log.jsonl, data/children/switchboard/source/local/tasks-completed.md
+- Owner:
+  - Current owner: Codex coordination for state recording and verification only.
+  - Runtime owner: local Odysseus admin/operator.
+  - Future owner before Suite productization: approved provider-lane owner, if this becomes a Suite-managed provider lane.
+- Current Task State:
+  - Odysseus repo: `/Users/p/Desktop/main/odysseus`.
+  - Install source: `https://github.com/pewdiepie-archdaemon/odysseus`.
+  - Runtime: Docker Compose.
+  - Local URL: `http://127.0.0.1:7010`.
+  - Containers: `odysseus`, `chromadb`, `searxng`, and `ntfy` are up; `searxng` is healthy.
+  - HTTP route `/` returns `302`, meaning the app is live and auth/login is required.
+  - OpenRouter endpoint id: `openrouter`.
+  - Endpoint name: `OpenRouter (no OpenAI/Claude)`.
+  - Endpoint base URL: `https://openrouter.ai/api/v1`.
+  - Default, utility, task, and research roles all point to endpoint `openrouter`.
+  - Default model: `deepseek/deepseek-v4-flash`.
+  - Current model cache: 331 cached models, 81 hidden IDs, 256 visible models, 0 visible OpenAI/Anthropic/Claude violations.
+- Verification Evidence:
+  - `/Users/p/Desktop/main/odysseus` exists.
+  - `docker compose ps` in the Odysseus repo shows all four services up for 5 days.
+  - `curl http://127.0.0.1:7010/` returned `302`.
+  - SQLite `model_endpoints` has row `id=openrouter`, enabled, base URL `https://openrouter.ai/api/v1`.
+  - SQLite raw `api_key` value starts with encrypted-at-rest prefix `enc:gA`, not plaintext `sk-or-v1`.
+  - Odysseus `.env` contains no OpenRouter key literal and no `OPENROUTER` variable.
+  - Odysseus `data/settings.json` maps default, utility, task, and research endpoints to `openrouter`.
+  - `/Applications/Codex-OpenRouter.app` and `/Users/p/.codex-openrouter` are absent.
+  - `/Users/p/.codex/config.toml` has no OpenRouter/Codex-OpenRouter references.
+- Open / Blocked Edges:
+  - Odysseus auth is on. Login depends on the generated admin credentials unless the operator changed them.
+  - OpenRouter catalog changes over time. Current DB cache has 6 stale hidden IDs from catalog drift, but the visible list currently has zero OpenAI/Anthropic/Claude violations.
+  - Endpoint refresh mode is manual from setup. Refresh should be an explicit operator action or approved maintenance step.
+  - This is not a Suite production provider lane yet.
+  - No commit or push was requested or performed.
+- Scope Guard:
+  - Do not store API keys in Agent Ops, Switchboard, Git, or notes.
+  - Do not route the default Codex app through this Odysseus/OpenRouter setup.
+  - Do not turn this into a Suite schema/UI/provider-lane change without explicit approval.
+- Follow-up Tasks:
+  - odysseus-openrouter-refresh-policy | provider-setup | pending | Decide whether to keep manual model refresh or add a small approved refresh command that re-hides OpenAI/Anthropic/Claude IDs without exposing secrets.
+  - odysseus-openrouter-suite-lane-decision | provider-setup | pending | Decide whether Odysseus/OpenRouter remains a standalone local tool or becomes a managed Suite provider lane.
+
+## 2026-06-27T22:04:42+05:30 | Annotation latency, contract, and wrap-up
+- Tags: suite, annotation, palimpsest, aichats, openrouter, latency, research, coordination
+- Summary: Captured and implemented the current Annotation boundary. The Annotation page stays a four-stage Kanban: inserted, metadata checked, annotated, relationships later. Annotation must stay bounded: fixed envelope, lane-owned fields, dense tags capped, and no relationship building until annotation completion.
+- Implementation:
+  - Removed the slow coupling where the Annotation wallet path called the full aichats breakdown and insult counter.
+  - OpenRouter wallet now reads local spend through a cheap `aichats.model_usage.estimated_cost_usd` aggregate and returns timing fields.
+  - Annotation overview, preview, and rows APIs now return latency breakdowns.
+  - Annotation rows use metadata media refs first and only build full packets when media is missing.
+  - Annotation preview shows prompt, input packet format, output envelope format, sample output, and run log path.
+  - The annotation controller logs targets and built packets before entering the write loop, then logs per-row and run-complete timings in `runtime/annotation/run-ledger.jsonl`.
+  - `agent-ops/research.md` now has the complete canonical GitHub repo inventory extracted from `agent-ops/generated/prior-art-from-x.json`; verification found 47 unique repos and 0 missing from research.
+- Mental Notes:
+  - Communications is a future multimodal chat lane, not a static table viewer.
+  - The future Matrix agent should retrieve stored Palimpsest artifacts like maps/charts/images/text packets and send them back into chat with source links.
+  - Every viewer should prepare to show annotation summary, tags, labels, entities, confidence, evidence refs, and media preview for human review.
+  - AI usage and cost counting belongs in aichats/usage accounting; the OpenRouter API key belongs only in the Annotation wallet/config surface and must not be stored in Agent Ops or Git.
+  - Read routes must stay read-only and should not trigger rebuilds or long materialization work.
+- Changed Paths:
+  - `backend/api/read_api.py`
+  - `backend/children/_shared/annotation.py`
+  - `frontend/suite.html`
+  - `agent-ops/research.md`
+  - `agent-ops/canonical-edits/suite-edit-log.jsonl`
+  - `data/children/switchboard/source/local/tasks-completed.md`
+
+## 2026-06-27T22:12:14+05:30 | Annotation screenshot proof ingested
+- Tags: suite, annotation, screenshot-proof, media, maps
+- Summary: Captured browser proof after the Annotation latency/controller wrap-up and ingested it through the media action so the screenshot has a media row with description/tags.
+- Proof:
+  - Media id: `c1a94631790f3967`
+  - Original path: `/Users/p/Desktop/suite/agent-ops/proof/2026-06-27-annotation-latency-maps-proof-wide.png`
+  - Stored path: `/Users/p/Desktop/suite/data/children/media/runtime/c1a94631790f3967.webp`
+  - What it shows: four-stage Annotation Kanban, compact OpenRouter wallet, prompt/input/output controls, and Maps envelope viewer with real thumbnails plus row latency.
+- Changed Paths:
+  - `agent-ops/proof/2026-06-27-annotation-latency-maps-proof-wide.png`
+  - `data/children/media/runtime/c1a94631790f3967.webp`
+  - `data/children/media/runtime/media-index.jsonl`
+  - `agent-ops/canonical-edits/suite-edit-log.jsonl`
+  - `data/children/switchboard/source/local/tasks-completed.md`
+
+## 2026-06-28T05:04:19+05:30 | Annotation canonical monitor and docs reset
+- Tags: suite, annotation, backend-html, canonical-row, x-posts, docs, switchboard
+- Summary: Closed the current Annotation trust break. The stopped X run now has backend-rendered live/review/packet/failure pages, all 140 written rows are visible through the run review path, malformed JSON failures are inspectable, and docs now mark old mock/dead-image/capped-viewer notes as historical.
+- Current Run:
+  - run_id: `ann-x-mqwyvll0-6d593a`
+  - type: `x`
+  - written logical items: `140`
+  - failed rows: `22`
+  - stop reason: cancelled by operator after current item
+  - review: `/annotation/review?type=x&run_id=ann-x-mqwyvll0-6d593a&limit=200`
+  - failures: `/annotation/failures?run_id=ann-x-mqwyvll0-6d593a`
+- Implementation:
+  - Added Python-rendered Annotation pages: live, review, packet, failures.
+  - Added plain HTML form cancel at `/annotation/cancel`.
+  - Fixed run-specific row review to preserve run ledger order and return up to 2000 rows.
+  - Tightened JSON object output contract and kept JSON repair/salvage before row failure.
+  - Removed the recent per-poll JavaScript row-viewer loop; backend-rendered pages are the live-truth surface.
+  - Updated docs to say 15 product tables and 13 child tables including `finances`.
+- Verification:
+  - `runtime/venv/bin/python -m py_compile backend/children/_shared/annotation.py backend/api/read_api.py` passed.
+  - Frontend inline script `node --check` passed after reverting the recent live-viewer polling loop.
+  - `./start.sh reload` made live `8790` serve the patched routes.
+  - Live `/api/annotation/run-status?run_id=ann-x-mqwyvll0-6d593a` returned `completed_rows=140`, `failed_rows=22`, `row_ids=140`, `complete=true`.
+  - Live `/api/annotation/rows?type=x&run_id=ann-x-mqwyvll0-6d593a&limit=2000` returned `140` rows.
+  - Live `/annotation/live`, `/annotation/review`, `/annotation/packet`, and `/annotation/failures` returned HTML and included the run id.
+  - Screenshot proof ingested:
+    - review media id `7e9fb1949277dbd6`, original `agent-ops/proof/2026-06-28-annotation-backend-review-140-rows.png`
+    - failures media id `50189523b96a5421`, original `agent-ops/proof/2026-06-28-annotation-backend-failures-22.png`
+- Broken Edges Recorded:
+  - Cached first-packet side panels are unacceptable during moving runs.
+  - Hardcoded 20/50-row review caps hide completed paid work.
+  - Visual annotation must require OCR, visible text, data extraction, and detailed media description.
+  - Malformed model JSON needs visible failure review before another large run.
+  - Future live monitoring should use backend-rendered/API surfaces first; avoid adding more custom JavaScript to the monolithic HTML unless explicitly approved.
+- Brick Entries:
+  - suite-annotation-backend-html-monitor | annotation | programmatic | done | ann-x-mqwyvll0-6d593a | Python-rendered live/review/packet/failure pages expose run truth without cached JS panel state | wall_id=suite-v1-annotation | parent_wall_id=suite-v1-palimpsest | evidence_path=backend/api/read_api.py | closeout_state=green | wall_membership=annotation,backend,operator-ui
+  - suite-annotation-run-review-all-rows | annotation | programmatic | done | ann-x-mqwyvll0-6d593a | Run-specific review returns all 140 written X rows and preserves ledger order | wall_id=suite-v1-annotation | parent_wall_id=suite-v1-palimpsest | evidence_path=/annotation/review?type=x&run_id=ann-x-mqwyvll0-6d593a&limit=200 | closeout_state=green | wall_membership=annotation,x-posts,review
+  - suite-annotation-json-failure-review | annotation | programmatic | active | ann-x-mqwyvll0-6d593a | 22 malformed JSON row failures are exposed through a backend failure page and should be reviewed before another large paid run | wall_id=suite-v1-annotation | parent_wall_id=suite-v1-palimpsest | evidence_path=/annotation/failures?run_id=ann-x-mqwyvll0-6d593a | closeout_state=amber | wall_membership=annotation,failures,openrouter
+- Follow-up Tasks:
+  - suite-annotation-failure-retry-small-batch | annotation | pending | Review the 22 failed X rows and retry a tiny sample only after confirming JSON failure behavior.
+  - suite-annotation-js-retirement-plan | frontend | pending | Move Annotation live/review controls out of the monolithic JavaScript path where practical; prefer backend-rendered pages and simple API contracts.
+  - suite-annotation-all-lane-packet-proof | annotation | pending | Re-check all lanes after docs reset: X, charts, maps, aichats, meetings, communications, finances, media, articles, youtube, switchboard, agentops, notes-blocked.
+  - suite-finance-tag-persistence-proof | finances | pending | Prove manual transaction tags persist on refresh and are visible in the row/context data used for annotation.
+
+## 2026-06-28T05:10:00+05:30 | Annotation backend HTML proof media ingested
+- Tags: suite, annotation, proof-media, backend-html, x-posts
+- Summary: Captured and ingested proof screenshots for the backend-rendered Annotation review/failure pages after live reload.
+- Proof:
+  - Review proof media id: `7e9fb1949277dbd6`
+  - Review original path: `agent-ops/proof/2026-06-28-annotation-backend-review-140-rows.png`
+  - Failures proof media id: `50189523b96a5421`
+  - Failures original path: `agent-ops/proof/2026-06-28-annotation-backend-failures-22.png`
+- Verification:
+  - Review page screenshot shows `140 rows shown`.
+  - Failures page screenshot shows `22` failures and row-level malformed JSON errors.
+  - `backend/sync/manager.py sync --table media --json` returned status ok with duplicate_id_groups `0`, missing_required `0`, and orphans `0`.
+- Brick Entries:
+  - suite-annotation-backend-html-proof-media | proof-media | programmatic | done | ann-x-mqwyvll0-6d593a | Backend review/failure screenshot proof is stored in the media table and referenced from Switchboard | wall_id=suite-v1-annotation | parent_wall_id=suite-v1-palimpsest | evidence_path=agent-ops/proof/2026-06-28-annotation-backend-review-140-rows.png | closeout_state=green | wall_membership=annotation,proof,media
+
+## 2026-06-28T09:49:23+05:30 | Annotation X v1 dense visual contract live
+- Tags: suite, annotation, x-posts, visual-extraction, prompt-contract, media-proof
+- Summary: Marked the existing 205 X annotations as v0 first-pass rows and made `x-v1-dense-visual-20260628` the current contract for future X annotation runs/retries.
+- Changed Paths: backend/children/_shared/annotation.py, backend/api/read_api.py, frontend/suite.html, documentation/2026-06-28-annotation-canonical-readiness.md, documentation/2026-06-16-suite-cleanup-and-polling-changelog.md, agent-ops/research.md, agent-ops/canonical-edits/suite-edit-log.jsonl, data/children/switchboard/source/local/tasks-completed.md
+- Agent: Codex manager
+- Tool: runtime/venv Python, live 8790 packet-preview API, headless Chrome, media ingest
+- Read Back: X v1 sends the full canonical packet together and requires dense visual/OCR/data extraction; the side panel now refreshes exact active/latest packets by row id instead of showing a stale initial packet.
+- Scope Check: No paid annotation run started in this closeout; existing v0 rows were not deleted; proof screenshot was ingested as media id `713df11e9502f34b`.
+- Verification:
+  - Backend compile passed for `backend/children/_shared/annotation.py` and `backend/api/read_api.py`.
+  - Frontend inline script `node --check` passed.
+  - Live `/api/annotation/packet-preview?type=x` reported 17 v1 fields, prompt examples, v1 quality gate, and canonical packet keys.
+  - Headless Chrome showed v1 side panel with `annotation_version`, `visual_detail_score`, exact packet details, and no console errors.
+- Brick Entries:
+  - suite-annotation-x-v1-dense-visual-contract | annotation | programmatic | done | x-v1-dense-visual-20260628 | X prompt/output contract now requires dense visual/OCR/data extraction and rejects shallow media-backed rows before write | wall_id=suite-v1-annotation | parent_wall_id=suite-v1-palimpsest | evidence_path=backend/children/_shared/annotation.py | closeout_state=green | wall_membership=annotation,x-posts,visual-extraction
+  - suite-annotation-dynamic-exact-packet-panel | annotation-ui | programmatic | done | x-v1-dense-visual-20260628 | Annotation side panel fetches active/latest row packets by row_id so the packet view changes as the run advances | wall_id=suite-v1-annotation | parent_wall_id=suite-v1-palimpsest | evidence_path=frontend/suite.html | closeout_state=green | wall_membership=annotation,operator-ui,packet-preview
+  - suite-annotation-v0-retry-boundary | qa | manual | active | x-v1-dense-visual-20260628 | Existing 205 X rows are v0 first-pass annotations and should be retried selectively under v1 after a small sample passes review | wall_id=suite-v1-annotation | parent_wall_id=suite-v1-palimpsest | evidence_path=agent-ops/generated/2026-06-28-annotation-x-205-random25-quality-audit.md | closeout_state=amber | wall_membership=annotation,qa,retry
+- Follow-up Tasks:
+  - suite-annotation-x-v1-small-sample-run | annotation | pending | Run a tiny paid X v1 sample, review dense fields in the fixed scroll viewer, then decide whether to bulk-retry weak v0 rows.
+  - suite-annotation-v0-weak-row-selector | annotation | pending | Add a selector for v0 rows missing media/OCR/evidence fields so retries target weak rows instead of already-good first-pass rows.
+
+## 2026-06-28T17:07:29+05:30 | Annotation polling and telemetry hardening
+- Tags: suite, annotation, polling, telemetry, x-posts, operator-ui, cost-control
+- Summary: Fixed the false polling timeout seen during the X annotation run and made per-row cost/latency/token telemetry visible in the review surfaces.
+- Run Diagnosed:
+  - run_id: `ann-x-mqxhwn6a-ef45c5`
+  - written logical items: `321`
+  - failed rows: `16`
+  - stop reason: spend cap would be exceeded before the next row
+  - current X coverage: `526 / 1432`
+  - total annotation spend: `$0.9982 / $1.00`
+- Implementation:
+  - Removed the fixed frontend poll timeout and replaced it with keep-polling-until-backend-terminal-state behavior.
+  - Poll fetch misses now appear as retry warnings, not false terminal failures.
+  - X v1 required-field omissions are recovered from the canonical packet with `auto_recovered_missing_*` quality flags and lower confidence.
+  - Backend and in-page annotation review tables now show cost, latency, tokens/model, run id, and row status.
+  - Reloaded Suite with `./start.sh reload`; live read-api PID `21328`, UI PID `21331`.
+- Verification:
+  - Backend compile passed for `backend/children/_shared/annotation.py` and `backend/api/read_api.py`.
+  - Frontend inline script `node --check` passed.
+  - Live `/api/annotation/rows?type=x&limit=3` returns row telemetry.
+  - Live `/annotation/review?type=x&limit=20` renders cost/latency/tokens columns.
+  - Live `/api/annotation/telemetry?type=x&limit=2000` reports `705` events, `660` ok, `45` failed, `$0.9982128`.
+  - Screenshot proof: `agent-ops/proof/2026-06-28-annotation-review-telemetry-proof.png`.
+- Broken Edges Recorded:
+  - A fixed polling loop is not acceptable for long paid runs.
+  - Per-row telemetry must be visible next to the annotation content, not hidden in raw ledgers.
+  - The review table is functionally complete but visually dense.
+  - The spend cap is exhausted; no more bulk annotation should run until cap reset/raise.
+- Brick Entries:
+  - suite-annotation-poll-timeout-hardening | annotation-ui | programmatic | done | ann-x-mqxhwn6a-ef45c5 | Run cards keep polling until backend terminal state and no longer report false poll timeout | wall_id=suite-v1-annotation | parent_wall_id=suite-v1-palimpsest | evidence_path=frontend/suite.html | closeout_state=green | wall_membership=annotation,polling,operator-ui
+  - suite-annotation-row-telemetry-review | annotation | programmatic | done | ann-x-mqxhwn6a-ef45c5 | Review surfaces show per-row cost, latency, tokens/model, run id, and status from Palimpsest telemetry | wall_id=suite-v1-annotation | parent_wall_id=suite-v1-palimpsest | evidence_path=/annotation/review?type=x&limit=20 | closeout_state=green | wall_membership=annotation,telemetry,cost-control
+  - suite-annotation-x-v1-recoverable-required-fields | annotation | programmatic | done | x-v1-dense-visual-20260628 | Recoverable X v1 missing fields are filled from the canonical packet with quality flags instead of wasting paid responses | wall_id=suite-v1-annotation | parent_wall_id=suite-v1-palimpsest | evidence_path=backend/children/_shared/annotation.py | closeout_state=green | wall_membership=annotation,x-posts,validation
+- Follow-up Tasks:
+  - suite-annotation-reset-or-raise-cap | annotation | pending | Decide whether to reset/raise the $1 cap before any additional paid annotation.
+  - suite-annotation-failed-row-retry-selector | annotation | pending | Select failed rows and weak v0/v1 rows explicitly for retry instead of bulk-running all pending rows.
+  - suite-annotation-review-table-scan-polish | frontend | pending | Make the now-complete review table easier to scan without hiding cost/media/evidence columns.
+
+## 2026-06-28T18:12:00+05:30 | Data lane story and annotation board clarification
+- Tags: suite-v1, annotation, data-lanes, registry, product-contract, agent-guide
+- Summary: Clarified why partial X annotations were not visible as an Annotated card and documented the full mother/father/child progression for every data type.
+- Changed Paths: frontend/suite.html, documentation/2026-06-28-data-lane-stories-and-agent-guide.md, documentation/2026-06-21-suite-current-data-system.md, documentation/2026-06-28-annotation-canonical-readiness.md, documentation/README.md, documentation/2026-06-16-suite-cleanup-and-polling-changelog.md
+- Agent: Codex manager
+- Tool: direct docs patch, frontend board patch, canonical Agent Ops writer
+- Read Back: Partial annotation is valid. A lane with pending rows remains in Metadata checked for more paid runs, and the same lane now appears in Annotated for reviewing completed rows. New data must progress source lane -> mother registry -> father palimpsest row -> child row -> metadata checked -> annotation -> relationships.
+- Scope Check: No paid annotation run started. This is a UI visibility and documentation/product-contract update.
+- Brick Entries:
+  - suite-v1-annotation-partial-review-card | annotation-ui | programmatic | done | annotation-board-partial-review-20260628 | Show lanes with any completed annotations in the Annotated column while keeping pending runnable lanes in Metadata checked | wall_id=suite-v1-annotation | parent_wall_id=suite-v1 | evidence_path=frontend/suite.html | closeout_state=green | wall_membership=annotation,ui,review
+  - suite-v1-data-lane-agent-guide | data-contract | programmatic | done | annotation-board-partial-review-20260628 | Document unique data stories, mother/father/child IDs, new data progression, row type additions, and annotation versioning for future agents | wall_id=suite-v1-data-system | parent_wall_id=suite-v1 | evidence_path=documentation/2026-06-28-data-lane-stories-and-agent-guide.md | closeout_state=green | wall_membership=data-contract,agent-guide,registry
+- Follow-up Tasks:
+  - annotation-relationships-column-design | annotation-ui | pending | Define when a lane earns Relationships later cards and what proof relationship extraction must show.
+  - data-lane-contract-linter | data-contract | pending | Add a lightweight linter for missing mother/father/type/source ids before a new lane can be called ready.

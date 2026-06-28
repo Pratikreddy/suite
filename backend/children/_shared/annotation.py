@@ -1,0 +1,2400 @@
+"""Annotation controller for Suite — one thin module (no daemon, no bloat).
+
+Owns four things and nothing else:
+  1. The FIXED annotation envelope (same for every lane).
+  2. The LANES config map (per-type label/icon/model/grain/prompt/fields/viewer) —
+     the single place a data-type is defined. Overrides persist in the existing
+     `suite_data_registry.metadata_json` (table-level row), NOT a new registry_level.
+  3. The per-entity packet builder (the "max data dump" for one palimpsest_id).
+  4. The on-demand annotator (OpenRouter real mode only) + the spend ledger
+     with a hard < $1 cap.
+
+It writes annotation output plus Palimpsest-local telemetry. Runtime JSONL ledgers
+remain append-only audit files, but the row itself gets queryable events/metadata so
+agents and UI do not depend on sidecar logs.
+"""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import http.client
+import json
+import os
+import re
+import time
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlparse
+
+# ----------------------------------------------------------------------------- envelope
+ENVELOPE_VERSION = 1
+ENVELOPE_KEYS = ("v", "by", "model", "at", "confidence", "gist", "type",
+                 "tags", "entities", "safety", "fields")
+ENVELOPE_LIMITS = {
+    "gist_chars": 280,
+    "tags_max": 32,
+    "entities_max": 48,
+    "field_value_chars": 4000,
+}
+ANNOTATION_CONTRACT = {
+    "stage_order": ["inserted", "metadata_checked", "annotated", "relationships_later"],
+    "writes": [
+        "palimpsest.annotation_json",
+        "palimpsest.events_json",
+        "palimpsest.metadata_json.annotation_telemetry",
+        "runtime/annotation/spend-ledger.jsonl",
+        "runtime/annotation/run-ledger.jsonl",
+    ],
+    "fixed_envelope": list(ENVELOPE_KEYS),
+    "limits": ENVELOPE_LIMITS,
+    "field_boundary": "lane_owned_fields_only",
+    "relationship_boundary": "blocked_until_annotation_complete",
+    "operator_review_gate": "review_prompt_input_output_before_runs",
+    "loop_boundary": "select_and_log_targets_before_annotation_loop",
+}
+
+SPEND_CAP_USD = 1.00
+ROOT = Path(__file__).resolve().parents[3]
+RUNTIME_DIR = ROOT / "runtime" / "annotation"
+LEDGER_PATH = RUNTIME_DIR / "spend-ledger.jsonl"
+RUN_LEDGER_PATH = RUNTIME_DIR / "run-ledger.jsonl"
+SUMMARY_PATH = RUNTIME_DIR / "spend-summary.json"
+OPENROUTER_SECRET_PATH = ROOT / "runtime" / "secrets" / "openrouter.json"
+OPENROUTER_CHAT_URL = "https://openrouter.ai/api/v1/chat/completions"
+OPENROUTER_PRICE_SNAPSHOT = ROOT / "data" / "children" / "aichats" / "runtime" / "openrouter-model-prices.json"
+MAX_MODEL_TEXT_CHARS = 180_000
+MAX_MODEL_IMAGES = 3
+MAX_IMAGE_BYTES = 2_500_000
+MAX_OUTPUT_TOKENS = 2200
+MAX_OUTPUT_TOKENS_BY_TYPE = {
+    "x": 5000,
+    "charts": 4200,
+    "maps": 3600,
+    "media": 3600,
+}
+X_PROMPT_VERSION = "x-v1-dense-visual-20260628"
+
+# ----------------------------------------------------------------------------- prompts
+# Dynamic part per type. Fixed envelope instructions are shared (PROMPT_ENVELOPE).
+PROMPT_ENVELOPE = (
+    "You are a precise annotator running in JSON mode. Return ONLY one valid JSON object. "
+    "Do not use markdown fences, prose, comments, trailing commas, single quotes, or Python literals. "
+    "The JSON object MUST have exactly this shape: "
+    "{\"confidence\":0.0,\"gist\":\"\",\"type\":\"\",\"tags\":[],"
+    "\"entities\":[{\"kind\":\"\",\"value\":\"\"}],"
+    "\"safety\":{\"privacy\":\"\",\"nsfw\":false,\"flags\":[]},\"fields\":{}}. "
+    "Use dense but relevant tags, capped at 32. Keep fields to the lane schema. "
+    "Never invent facts; if unknown, leave empty. Base every value on the supplied data. "
+    "Extract visible/OCR text and structured data whenever the source is visual; do not stop "
+    "at a generic gist."
+)
+X_V1_EXAMPLES = r"""
+V1 QUALITY BAR:
+- Treat the canonical row as ONE full packet: post text + comments + thread + media + links/repos + metrics together.
+- Inspect every attached image/video frame and every nested evidence block before writing the JSON.
+- If media exists, `media_descriptions`, `media_ocr`, `extracted_text`, and `evidence_summary` must be non-empty.
+- If an image has no readable text, write `media_ocr:["no legible text visible"]`, not an empty array.
+- `confidence` is not a decoration. Use <0.85 when visual details are weak or uncertain.
+- Set `needs_retry:true` only when the packet is insufficient; otherwise explain quality limits in `quality_flags`.
+
+EXAMPLE 1 - text-heavy tool screenshot:
+Input pattern: tweet announces a GitHub tool; image is a README/page screenshot.
+Output shape:
+{"confidence":0.92,"gist":"Monty is a Pydantic/Rust Python interpreter for safely running LLM-generated code without Docker.","type":"tool","tags":["AI agents","Python","Rust","sandboxing","Pydantic","Docker alternative"],"entities":[{"kind":"product","value":"Monty"},{"kind":"organization","value":"Pydantic"},{"kind":"github_repo","value":"pydantic/monty"}],"safety":{"privacy":"none","nsfw":false,"flags":[]},"fields":{"annotation_version":"x-v1-dense-visual-20260628","content_type":"tool","key_points":["Runs LLM-generated Python in-process instead of in Docker containers.","Uses a small Rust interpreter to control filesystem, network and environment access.","Claims microsecond startup and snapshot/resume support."],"claim":"Pydantic's Monty offers a Docker-free local sandbox path for agent-written Python code.","extracted_text":["tweet: Docker for AI Agents is officially over...","image: Monty - A minimal, secure Python interpreter written in Rust for use by AI."],"media_descriptions":["README screenshot for Monty with project title, CI/status badges, Python/Rust positioning, and feature list."],"media_ocr":["Monty","A minimal, secure Python interpreter written in Rust for use by AI","CI passing"],"visual_data":{},"repos":["pydantic/monty"],"domains":["github.com"],"evidence_summary":"Post text introduces Monty; the image confirms README/project identity; comments discuss sandboxing and Docker tradeoffs.","visual_detail_score":0.90,"ocr_present":true,"packet_coverage_score":0.88,"quality_flags":[],"needs_retry":false,"retry_reason":""}}
+
+EXAMPLE 2 - chart/diagram image inside an X post:
+Input pattern: tweet includes a chart, sankey, architecture diagram, benchmark table, or paper figure.
+Output shape:
+{"confidence":0.88,"gist":"The image explains how a graph-based code-review tool reduces token use by narrowing review context.","type":"tool","tags":["developer tools","LLM coding","token optimization","code review","Tree-sitter","SQLite"],"entities":[{"kind":"github_repo","value":"tirth8205/code-review-graph"},{"kind":"product","value":"Claude Code"}],"safety":{"privacy":"none","nsfw":false,"flags":[]},"fields":{"annotation_version":"x-v1-dense-visual-20260628","content_type":"tool","key_points":["Without a graph the assistant reads the whole codebase.","With a structural graph it computes blast radius and reads a minimal review set.","The diagram claims 71.4x fewer tokens and 100% impact recall."],"claim":"A structural code graph can reduce review-token usage while preserving impact recall.","extracted_text":["tweet: how to reduce your bill by 38 times?","image title: The Token Problem","image: Without Graph -> Entire Codebase -> 125,022 tokens","image: With Graph -> Graph -> Minimal Review Set -> 1,986 tokens"],"media_descriptions":["Two-column diagram comparing full-codebase review against graph-guided review, with colored boxes and a bottom summary band."],"media_ocr":["The Token Problem","Without Graph","Entire Codebase","125,022 tokens","With Graph","Minimal Review Set","1,986 tokens","71.4x fewer tokens","100% impact recall"],"visual_data":{"kind":"diagram","values":[{"label":"without_graph_tokens","value":"125,022"},{"label":"with_graph_tokens","value":"1,986"},{"label":"reduction","value":"71.4x"},{"label":"impact_recall","value":"100%"}]},"repos":["tirth8205/code-review-graph"],"domains":["github.com"],"evidence_summary":"Post text gives the repo and mechanism; image supplies the before/after token numbers; comments are supporting context only.","visual_detail_score":0.94,"ocr_present":true,"packet_coverage_score":0.90,"quality_flags":[],"needs_retry":false,"retry_reason":""}}
+
+EXAMPLE 3 - photo/video frame with little or no visible text:
+Input pattern: tweet includes a real-world photo/video frame, product prototype, phone setup, robot scene, or 3D render.
+Output shape:
+{"confidence":0.82,"gist":"The post shows an old phone connected to a Raspberry Pi and describes using ADB to automate Instagram posting.","type":"tool","tags":["Raspberry Pi","Android automation","ADB","Instagram automation","Python","phone bot"],"entities":[{"kind":"product","value":"Raspberry Pi"},{"kind":"technology","value":"ADB"}],"safety":{"privacy":"low","nsfw":false,"flags":[]},"fields":{"annotation_version":"x-v1-dense-visual-20260628","content_type":"tool","key_points":["The setup uses an old Android phone connected by USB to a Raspberry Pi.","The author says ADB controls the phone UI programmatically.","A Telegram bot is mentioned as control/notification layer in the thread."],"claim":"The author built a phone-and-Raspberry-Pi automation rig to post images without relying on a paid API.","extracted_text":["tweet: I hooked up my old phone to a Raspberry Pi and turned it into a bot..."],"media_descriptions":["Photo of a smartphone connected by cable to a small board or hub with Ethernet and USB cables; the phone screen shows app icons."],"media_ocr":["no legible text visible"],"visual_data":{"objects":["smartphone","USB cable","Raspberry Pi or USB hub","Ethernet cable"]},"repos":[],"domains":[],"evidence_summary":"The photo verifies the physical phone/Raspberry Pi setup; the post/thread supplies the ADB automation details.","visual_detail_score":0.78,"ocr_present":false,"packet_coverage_score":0.84,"quality_flags":["visual scene supports hardware setup but not the software claim by itself"],"needs_retry":false,"retry_reason":""}}
+"""
+PROMPTS = {
+    # X — one full post entity, evidence-grounded, taxonomy (arXiv 2402.13446 / 2510.26172).
+    "x": "Annotate ONE full X post entity: the post text PLUS its comments, thread context, "
+         "images, videos, linked GitHub repos, repo/page snapshots and metrics in the packet "
+         "— never the bare post text alone.\n"
+         "VERSION: this is x-v1 dense visual annotation. Existing older rows are v0 first-pass; "
+         "this run must produce v1 fields and pass the visual quality gate.\n"
+         "LABEL: set `type` to the post's content_type, exactly one of: "
+         "news, tool, opinion, thread, promo, personal.\n"
+         "TAGS: dense, evidence-grounded topic / tech / domain tags taken from the actual text "
+         "and media.\n"
+         "ENTITIES: {kind,value} for people, orgs, products, github repos, domains.\n"
+         "FIELDS = {annotation_version, key_points[], content_type (= the label), extracted_text[] "
+         "(tweet text + important quoted/OCR text), media_descriptions[] (what every attached "
+         "media item shows), media_ocr[] (visible text in attached media, or 'no legible text "
+         "visible'), visual_data (chart/table/diagram/object data extracted from the image), repos[] "
+         "(github owner/name), domains[], claim (the single main verifiable claim, else empty), "
+         "evidence_summary, visual_detail_score (0-1), ocr_present (boolean), "
+         "packet_coverage_score (0-1), quality_flags[], needs_retry (boolean), retry_reason}.\n"
+         "Quote from the supplied text; flag nsfw in safety if present; never invent facts.\n\n"
+         + X_V1_EXAMPLES,
+    # Charts — Charts-of-Thought: extract -> verify -> analyse (arXiv 2508.04842 / 2510.04514).
+    # Label vocab is the live charts-annotations.json chartType set (see inventory doc).
+    "charts": "Read this chart image: extract chart_type/axes/legend/ticks, verify them, then "
+              "summarise.\n"
+              "LABEL: set `type` to the chartType, exactly one of: "
+              "screenshot, bar-chart, line-chart, photo-of-chart, diagram, scientific-figure, "
+              "market-chart, map-like-chart, dashboard. If the shape is pie/scatter/bubble/radar/"
+              "candlestick, pick the closest label and add a precise tag.\n"
+              "TAGS: dense subject + geography + form tags grounded in the image.\n"
+              "ENTITIES: {kind,value} for metric, org, place, asset, time_range.\n"
+              "FIELDS = {chart_type (= the label), visible_text[] (OCR every title/axis/legend/"
+              "caption/source label), visual_description (detailed description of the chart), "
+              "axes (x/y/other axes), legend, units, data_points[] (series/value/time points "
+              "or close visual approximations), key_finding, signal (one of: trend, comparison, "
+              "reference, distribution, workflow), trend, source_text}.\n"
+              "Extract the chart data in text as far as the image permits; if no real image is "
+              "supplied, return low confidence.",
+    # Maps — OCR + spatial context, then describe->classify (arXiv 2505.24340).
+    # Label vocab is the live maps-annotations.json mapForm set (see inventory doc).
+    "maps": "Read this map image: OCR the visible labels, use spatial context, then classify.\n"
+            "LABEL: set `type` to the mapForm, exactly one of: map/visualization, "
+            "thematic infographic map, physical/topographic map, route/planning map, "
+            "satellite/screenshot map, historical map.\n"
+            "TAGS: dense region + theme + subject tags grounded in the image.\n"
+            "ENTITIES: {kind,value} for place, region, feature, metric.\n"
+            "FIELDS = {visible_text[] (OCR every title/legend/label/source text), "
+            "visual_description (detailed description of the map), legend, regions[], symbols[], "
+            "inferred_place, map_form (= the label), subject (one of: general map interest, "
+            "economics, demographics, water, terrain, resources, infrastructure, real estate, "
+            "history, culture, cost of living, climate), features[] (legend, scale bar, "
+            "choropleth, pins)}.\n"
+            "Describe only what is visible; infer place only when supported by labels/context.",
+    # AI chats (later, text-only) — topic threading + intent + action tags (arXiv 2308.15022 / 2511.17813).
+    "aichats": "Summarise this conversation.\n"
+               "LABEL: set `type` to the conversation intent, exactly one of: "
+               "planning, debugging, research, decision, rant.\n"
+               "TAGS: dense topic / tool / outcome tags grounded in the messages.\n"
+               "ENTITIES: {kind,value} for tools, people, projects, files.\n"
+               "FIELDS = {key_points[], intent (= the label), decisions[], action_items[], "
+               "tools_mentioned[], files_mentioned[], cost_summary, open_questions[]}.",
+    "meetings": "Annotate ONE meeting from its transcript/artifacts. Do NOT ask for raw video; "
+                "use the Whisper/speaker transcript, meeting breakdown, screenshots and artifact "
+                "metadata supplied in the canonical row.\n"
+                "LABEL: set `type` to exactly one of: planning, review, debugging, decision, "
+                "demo, operations.\n"
+                "TAGS: project, topic, system, person, and workflow tags grounded in transcript text.\n"
+                "ENTITIES: {kind,value} for people, projects, repos, files, systems.\n"
+                "FIELDS = {transcript_summary, topics[], decisions[], action_items[], "
+                "participants[], notable_quotes[], artifacts[], risks[]}.\n"
+                "Use transcript evidence; never pretend to inspect full video.",
+    "communications": "Annotate ONE communications message/thread unit from Matrix. Include "
+                      "message text, sender/time, room context and attachments/media refs.\n"
+                      "LABEL: set `type` to exactly one of: request, update, question, command, "
+                      "reply, note.\n"
+                      "TAGS: topic, data object, project, and urgency tags.\n"
+                      "ENTITIES: {kind,value} for people, projects, files, links, data topics.\n"
+                      "FIELDS = {conversation_summary, user_requests[], response_needed, "
+                      "attachments[], referenced_items[], action_items[], sentiment}.",
+    "finances": "Annotate ONE finance transaction. Preserve manual user tags exactly; do not "
+                "overwrite or invent accounting truth.\n"
+                "LABEL: set `type` to exactly one of: food, travel, housing, transfer, income, "
+                "subscription, shopping, cash, fees, unknown.\n"
+                "TAGS: merchant/category/context tags grounded in transaction metadata.\n"
+                "ENTITIES: {kind,value} for merchant, bank, app, counterparty, location.\n"
+                "FIELDS = {merchant, category, cashflow, manual_tags[], recurring_signal, "
+                "notes, anomaly, related_people_orgs[]}.\n"
+                "Use amount/date/source fields; do not group unrelated transactions.",
+    "media": "Annotate ONE media asset. If image/screenshot: describe visual content and OCR "
+             "visible text. If audio/video proxy: use available transcript/keyframe metadata; do "
+             "not claim full video inspection unless frames/transcript are supplied.\n"
+             "LABEL: set `type` to exactly one of: screenshot, photo, diagram, chart, map, "
+             "document, audio, video, proof.\n"
+             "TAGS: object/topic/source/context tags.\n"
+             "ENTITIES: {kind,value} for people, products, places, files, UI apps.\n"
+             "FIELDS = {visible_text[], visual_description, media_type, subjects[], objects[], "
+             "location_hints[], source_context, quality_flags[]}.",
+    "articles": "Annotate ONE article/card. Extract claims, source text, links and entities.\n"
+                "LABEL: set `type` to exactly one of: essay, reference, news, profile, timeline, "
+                "guide, note.\n"
+                "TAGS: topic/domain/source tags grounded in the article.\n"
+                "ENTITIES: {kind,value} for people, orgs, places, products, projects.\n"
+                "FIELDS = {title, source_text, claims[], entities_mentioned[], topic, summary, "
+                "links[], stance}.",
+    "youtube": "Annotate ONE YouTube/video record using title, description, transcript/captions "
+               "if present, thumbnail/keyframes and links.\n"
+               "LABEL: set `type` to exactly one of: demo, tutorial, talk, news, reference, "
+               "entertainment.\n"
+               "TAGS: topic/tool/person/channel tags.\n"
+               "ENTITIES: {kind,value} for people, channels, products, orgs, links.\n"
+               "FIELDS = {transcript_summary, key_points[], topics[], people_orgs[], links[], "
+               "visual_context, action_items[]}.",
+    "switchboard": "Annotate ONE Switchboard task/ledger entry.\n"
+                   "LABEL: set `type` to exactly one of: done, active, pending, blocked, decision, "
+                   "follow_up.\n"
+                   "TAGS: project/system/status tags.\n"
+                   "ENTITIES: {kind,value} for files, repos, services, tasks.\n"
+                   "FIELDS = {task_summary, status, decisions[], blockers[], dependencies[], "
+                   "next_steps[], owner_context}.",
+    "agentops": "Annotate ONE Agent Ops note/log/proof row.\n"
+                "LABEL: set `type` to exactly one of: closeout, audit, plan, proof, bug, "
+                "decision, feedback.\n"
+                "TAGS: subsystem, lane, file, status, and operator-friction tags.\n"
+                "ENTITIES: {kind,value} for files, services, commits, tasks, tools.\n"
+                "FIELDS = {note_summary, decision, broken_edges[], tasks[], affected_files[], "
+                "evidence_refs[], follow_up[]}.",
+    "notes": "Annotate ONE note/OCR item when source rows exist.\n"
+             "LABEL: set `type` to exactly one of: handwritten, typed, screenshot_note, document, "
+             "unknown.\n"
+             "TAGS: topic/context/source tags.\n"
+             "ENTITIES: {kind,value} for people, projects, dates, files.\n"
+             "FIELDS = {visible_text[], handwriting_confidence, visual_description, topics[], "
+             "action_items[], source_context}.",
+}
+
+# ----------------------------------------------------------------------------- LANES config
+def _lane(
+    *,
+    label: str,
+    icon: str,
+    kind: str,
+    child_table: str,
+    model: str,
+    fields: list[str],
+    label_field: str,
+    label_vocab: list[str],
+    grain: str,
+    multimodal: bool = False,
+    status: str = "ready",
+    fallback_model: str = "",
+    viewer_columns: list[str] | None = None,
+) -> dict[str, Any]:
+    """Common lane declaration. Adding a new annotatable data type should be one entry."""
+    return {
+        "label": label,
+        "icon": icon,
+        "kind": kind,
+        "child_table": child_table,
+        "model": model,
+        "fallback_model": fallback_model or model,
+        "multimodal": multimodal,
+        "grain": grain,
+        "status": status,
+        "fields": fields,
+        "label_field": label_field,
+        "label_vocab": label_vocab,
+        "viewer_columns": viewer_columns or ["gist", "type", "tags", "entities", "confidence"],
+    }
+
+
+TEXT_MODEL = "deepseek/deepseek-v4-flash"
+MULTIMODAL_MODEL = "google/gemini-2.5-flash-lite"
+MULTIMODAL_FALLBACK = "google/gemini-3.1-flash-lite"
+
+
+# The one config map. Add a data-type = one entry here. status 'ready' = build now.
+LANES: dict[str, dict[str, Any]] = {
+    "x": {
+        "label": "X posts", "icon": "𝕏", "kind": "tweet", "child_table": "x",
+        "model": MULTIMODAL_MODEL, "fallback_model": MULTIMODAL_FALLBACK,
+        "multimodal": True, "grain": "post", "status": "ready",
+        "fields": ["annotation_version", "key_points", "content_type", "extracted_text",
+                   "media_descriptions", "media_ocr", "visual_data", "repos", "domains",
+                   "claim", "evidence_summary", "visual_detail_score", "ocr_present",
+                   "packet_coverage_score", "quality_flags", "needs_retry", "retry_reason"],
+        "label_field": "content_type",
+        "label_vocab": ["news", "tool", "opinion", "thread", "promo", "personal"],
+        "viewer_columns": ["gist", "type", "fields.evidence_summary", "fields.media_descriptions",
+                           "fields.media_ocr", "fields.extracted_text",
+                           "fields.visual_detail_score", "confidence"],
+    },
+    "charts": {
+        "label": "Charts", "icon": "📊", "kind": "chart", "child_table": "charts",
+        "model": MULTIMODAL_MODEL, "fallback_model": MULTIMODAL_FALLBACK,
+        "multimodal": True, "grain": "chart", "status": "ready",
+        "fields": ["chart_type", "visible_text", "visual_description", "axes", "legend",
+                   "units", "data_points", "key_finding", "signal", "trend", "source_text"],
+        "label_field": "chart_type",
+        "label_vocab": ["screenshot", "bar-chart", "line-chart", "photo-of-chart", "diagram",
+                        "scientific-figure", "market-chart", "map-like-chart", "dashboard"],
+        "viewer_columns": ["gist", "type", "tags", "confidence"],
+    },
+    "maps": {
+        "label": "Maps", "icon": "🗺️", "kind": "map", "child_table": "maps",
+        "model": MULTIMODAL_MODEL, "fallback_model": MULTIMODAL_FALLBACK,
+        "multimodal": True, "grain": "map", "status": "ready",
+        "fields": ["visible_text", "visual_description", "legend", "regions", "symbols",
+                   "inferred_place", "map_form", "subject", "features"],
+        "label_field": "map_form",
+        "label_vocab": ["map/visualization", "thematic infographic map", "physical/topographic map",
+                        "route/planning map", "satellite/screenshot map", "historical map"],
+        "viewer_columns": ["gist", "type", "tags", "entities", "confidence"],
+    },
+    "aichats": {
+        "label": "AI chats", "icon": "💬", "kind": "agent_session", "child_table": "aichats",
+        "model": TEXT_MODEL, "fallback_model": "deepseek/deepseek-v3.2",
+        "multimodal": False, "grain": "chat", "status": "ready",
+        "fields": ["key_points", "intent", "decisions", "action_items", "tools_mentioned",
+                   "files_mentioned", "cost_summary", "open_questions"],
+        "label_field": "intent",
+        "label_vocab": ["planning", "debugging", "research", "decision", "rant"],
+        "viewer_columns": ["gist", "type", "tags", "confidence"],
+    },
+    "meetings": _lane(
+        label="Meetings", icon="🎬", kind="meeting", child_table="meetings",
+        model=TEXT_MODEL, grain="meeting",
+        fields=["transcript_summary", "topics", "decisions", "action_items",
+                "participants", "notable_quotes", "artifacts", "risks"],
+        label_field="meeting_type",
+        label_vocab=["planning", "review", "debugging", "decision", "demo", "operations"],
+    ),
+    "communications": _lane(
+        label="Communications", icon="✉️", kind="communication", child_table="communications",
+        model=TEXT_MODEL, grain="message/thread",
+        fields=["conversation_summary", "user_requests", "response_needed", "attachments",
+                "referenced_items", "action_items", "sentiment"],
+        label_field="communication_type",
+        label_vocab=["request", "update", "question", "command", "reply", "note"],
+    ),
+    "finances": _lane(
+        label="Finances", icon="💳", kind="finance", child_table="finances",
+        model=TEXT_MODEL, grain="transaction",
+        fields=["merchant", "category", "cashflow", "manual_tags", "recurring_signal",
+                "notes", "anomaly", "related_people_orgs"],
+        label_field="transaction_type",
+        label_vocab=["food", "travel", "housing", "transfer", "income", "subscription",
+                     "shopping", "cash", "fees", "unknown"],
+    ),
+    "media": _lane(
+        label="Media", icon="🖼️", kind="media", child_table="media",
+        model=MULTIMODAL_MODEL, fallback_model=MULTIMODAL_FALLBACK, multimodal=True, grain="asset",
+        fields=["visible_text", "visual_description", "media_type", "subjects", "objects",
+                "location_hints", "source_context", "quality_flags"],
+        label_field="media_type",
+        label_vocab=["screenshot", "photo", "diagram", "chart", "map", "document",
+                     "audio", "video", "proof"],
+    ),
+    "articles": _lane(
+        label="Articles", icon="📰", kind="article", child_table="articles",
+        model=TEXT_MODEL, grain="article",
+        fields=["title", "source_text", "claims", "entities_mentioned", "topic",
+                "summary", "links", "stance"],
+        label_field="article_type",
+        label_vocab=["essay", "reference", "news", "profile", "timeline", "guide", "note"],
+    ),
+    "youtube": _lane(
+        label="YouTube", icon="▶️", kind="youtube", child_table="youtube",
+        model=TEXT_MODEL, grain="video",
+        fields=["transcript_summary", "key_points", "topics", "people_orgs", "links",
+                "visual_context", "action_items"],
+        label_field="video_type",
+        label_vocab=["demo", "tutorial", "talk", "news", "reference", "entertainment"],
+    ),
+    "switchboard": _lane(
+        label="Switchboard", icon="🔀", kind="task", child_table="switchboard",
+        model=TEXT_MODEL, grain="task",
+        fields=["task_summary", "status", "decisions", "blockers", "dependencies",
+                "next_steps", "owner_context"],
+        label_field="task_type",
+        label_vocab=["done", "active", "pending", "blocked", "decision", "follow_up"],
+    ),
+    "agentops": _lane(
+        label="Agent Ops", icon="🛠️", kind="agentops_note", child_table="agentops",
+        model=TEXT_MODEL, grain="ops note",
+        fields=["note_summary", "decision", "broken_edges", "tasks", "affected_files",
+                "evidence_refs", "follow_up"],
+        label_field="ops_type",
+        label_vocab=["closeout", "audit", "plan", "proof", "bug", "decision", "feedback"],
+    ),
+    "notes": _lane(
+        label="Notes", icon="🖊️", kind="note", child_table="notes",
+        model=MULTIMODAL_MODEL, fallback_model=MULTIMODAL_FALLBACK, multimodal=True,
+        grain="note", status="later",
+        fields=["visible_text", "handwriting_confidence", "visual_description",
+                "topics", "action_items", "source_context"],
+        label_field="note_type",
+        label_vocab=["handwritten", "typed", "screenshot_note", "document", "unknown"],
+    ),
+}
+
+
+# ----------------------------------------------------------------------------- profiles
+def _registry_override(conn, child_table: str) -> dict[str, Any]:
+    """Read the per-type annotation override stored in the table-level registry row."""
+    try:
+        row = conn.execute(
+            "SELECT metadata_json FROM suite_data_registry "
+            "WHERE registry_level='table' AND child_table=?",
+            (child_table,),
+        ).fetchone()
+    except Exception:
+        return {}
+    if not row:
+        return {}
+    raw = row[0] if not isinstance(row, dict) else row.get("metadata_json")
+    try:
+        return (json.loads(raw or "{}") or {}).get("annotation_profile", {}) or {}
+    except Exception:
+        return {}
+
+
+def effective_profile(conn, type_key: str) -> dict[str, Any]:
+    base = dict(LANES[type_key])
+    base["prompt"] = PROMPTS.get(type_key, "")
+    base.update(_registry_override(conn, base["child_table"]))
+    if type_key == "x" and X_PROMPT_VERSION not in str(base.get("prompt") or ""):
+        base["prompt"] = PROMPTS["x"]
+        base["fields"] = list(LANES["x"]["fields"])
+    return base
+
+
+def profile_set(conn, type_key: str, patch: dict[str, Any]) -> dict[str, Any]:
+    """Persist an override (prompt/model/...) into the table-level registry metadata_json."""
+    if type_key not in LANES:
+        raise KeyError(type_key)
+    child_table = LANES[type_key]["child_table"]
+    row = conn.execute(
+        "SELECT metadata_json FROM suite_data_registry "
+        "WHERE registry_level='table' AND child_table=?",
+        (child_table,),
+    ).fetchone()
+    raw = (row[0] if row and not isinstance(row, dict) else (row or {}).get("metadata_json")) if row else "{}"
+    meta = {}
+    try:
+        meta = json.loads(raw or "{}") or {}
+    except Exception:
+        meta = {}
+    prof = meta.get("annotation_profile", {}) or {}
+    prof.update(_profile_patch(type_key, patch))
+    meta["annotation_profile"] = prof
+    conn.execute(
+        "UPDATE suite_data_registry SET metadata_json=?, updated_at=? "
+        "WHERE registry_level='table' AND child_table=?",
+        (json.dumps(meta), _now(), child_table),
+    )
+    try:
+        conn.commit()
+    except Exception:
+        pass
+    return effective_profile(conn, type_key)
+
+
+def _profile_patch(type_key: str, patch: dict[str, Any]) -> dict[str, Any]:
+    """Keep profile edits inside the annotation contract: no ad-hoc field sprawl."""
+    out: dict[str, Any] = {}
+    if "prompt" in patch:
+        out["prompt"] = str(patch.get("prompt") or "")[:6000]
+    if "model" in patch:
+        out["model"] = str(patch.get("model") or "").strip()
+    if "fields" in patch and isinstance(patch["fields"], list):
+        allowed = set(LANES[type_key]["fields"])
+        out["fields"] = [str(field) for field in patch["fields"] if str(field) in allowed]
+    if "viewer_columns" in patch and isinstance(patch["viewer_columns"], list):
+        allowed_view = set(LANES[type_key]["viewer_columns"]) | set(ENVELOPE_KEYS)
+        out["viewer_columns"] = [str(col) for col in patch["viewer_columns"] if str(col) in allowed_view]
+    return out
+
+
+# ----------------------------------------------------------------------------- overview
+def overview(conn) -> dict[str, Any]:
+    kinds = [L["kind"] for L in LANES.values()]
+    threshold = (datetime.now(UTC) - timedelta(days=7)).isoformat()
+    placeholders = ",".join("?" for _ in kinds)
+    rows = conn.execute(
+        f"SELECT kind, count(*) AS total, "
+        f"SUM(CASE WHEN annotation_json <> '{{}}' THEN 1 ELSE 0 END) AS annotated, "
+        f"SUM(CASE WHEN annotation_json = '{{}}' AND happened_at >= ? THEN 1 ELSE 0 END) AS new_count "
+        f"FROM palimpsest WHERE kind IN ({placeholders}) GROUP BY kind",
+        (threshold, *kinds),
+    ).fetchall()
+    by_kind = {}
+    for r in rows:
+        d = r if isinstance(r, dict) else {"kind": r[0], "total": r[1], "annotated": r[2], "new_count": r[3]}
+        by_kind[d["kind"]] = d
+    spend = ledger_summary()
+    types = []
+    for key, L in LANES.items():
+        d = by_kind.get(L["kind"], {})
+        total = int(d.get("total") or 0)
+        annotated = int(d.get("annotated") or 0)
+        new_count = int(d.get("new_count") or 0)
+        prof = effective_profile(conn, key)
+        types.append({
+            "type": key, "label": L["label"], "icon": L["icon"], "status": L["status"],
+            "model": prof.get("model"), "multimodal": L["multimodal"], "grain": L["grain"],
+            "total": total, "annotated": annotated, "unannotated": total - annotated,
+            "new": new_count, "coverage": round(100.0 * annotated / total, 1) if total else 0.0,
+            "prompt": prof.get("prompt", ""), "fields": prof.get("fields", []),
+            "viewer_columns": prof.get("viewer_columns", []),
+            "label_field": L.get("label_field", "type"),
+            "label_vocab": L.get("label_vocab", []),
+            "spend_usd": round(float(spend.get("by_type", {}).get(key, 0.0)), 4),
+        })
+    return {
+        "schema_version": "suite-annotation-overview-v1",
+        "generated_at": _now(),
+        "envelope_keys": list(ENVELOPE_KEYS),
+        "contract": ANNOTATION_CONTRACT,
+        "cap_usd": SPEND_CAP_USD,
+        "spend_total_usd": round(float(spend.get("total", 0.0)), 4),
+        "types": types,
+    }
+
+
+def diagnostics(conn) -> dict[str, Any]:
+    """Read-only storage audit: prove one logical item = one canonical (father) row, and
+    surface where the child evidence table is over-exploded. No writes, no model calls."""
+    excessive_threshold = 12
+    lanes = []
+    for type_key, L in LANES.items():
+        kind, tbl = L["kind"], L["child_table"]
+        father_n = _scalar(conn, "SELECT count(*) FROM palimpsest WHERE kind=?", (kind,))
+        try:
+            rows = conn.execute(
+                f"SELECT palimpsest_id, count(*) AS c FROM {tbl} GROUP BY palimpsest_id",
+            ).fetchall()
+        except Exception:
+            rows = []
+        counts = [int((r["c"] if isinstance(r, dict) else r[1]) or 0) for r in rows]
+        total_children = sum(counts)
+        try:
+            missing_type_id = _scalar(
+                conn,
+                f"SELECT count(*) FROM {tbl} WHERE COALESCE(metadata_json,'') NOT LIKE '%row_type_registry_id%'",
+            )
+        except Exception:
+            missing_type_id = -1
+        lanes.append({
+            "type": type_key,
+            "logical_father_rows": father_n,
+            "child_evidence_rows": total_children,
+            "fathers_with_children": len(counts),
+            "children_per_father_avg": round(total_children / len(counts), 2) if counts else 0.0,
+            "children_per_father_max": max(counts) if counts else 0,
+            "excessive_children_fathers": sum(1 for c in counts if c > excessive_threshold),
+            "child_rows_missing_type_id": missing_type_id,
+        })
+    return {
+        "schema_version": "suite-annotation-diagnostics-v1",
+        "generated_at": _now(),
+        "contract": "father=one canonical row per logical item; children=bounded evidence; raw=provenance only",
+        "excessive_children_threshold": excessive_threshold,
+        "lanes": lanes,
+    }
+
+
+def _scalar(conn, sql: str, params: tuple = ()) -> int:
+    row = (conn.execute(sql, params) if params else conn.execute(sql)).fetchone()
+    if row is None:
+        return 0
+    value = row[0] if not isinstance(row, dict) else list(row.values())[0]
+    try:
+        return int(value or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def _sample_field_value(field: str) -> Any:
+    array_names = {
+        "key_points", "repos", "domains", "visible_text", "data_points", "regions",
+        "symbols", "features", "decisions", "action_items", "tools_mentioned",
+        "files_mentioned", "open_questions", "topics", "participants", "notable_quotes",
+        "artifacts", "risks", "user_requests", "attachments", "referenced_items",
+        "manual_tags", "related_people_orgs", "subjects", "objects", "location_hints",
+        "quality_flags", "claims", "entities_mentioned", "links", "people_orgs",
+        "blockers", "dependencies", "next_steps", "broken_edges", "tasks",
+        "affected_files", "evidence_refs", "follow_up",
+    }
+    if field in array_names or field.endswith("s"):
+        return [f"<{field} item>"]
+    if field in {"cost_summary", "legend", "axes"}:
+        return {"summary": f"<{field}>"}
+    return f"<{field}>"
+
+
+def preview(type_key: str) -> dict[str, Any]:
+    """A sample of the envelope this type's pass will produce (illustrative, no model call)."""
+    L = LANES[type_key]
+    sample = {
+        "v": ENVELOPE_VERSION, "by": "sample", "model": L["model"], "at": _now(),
+        "confidence": 0.0, "gist": f"<one-line {L['label'].lower()} summary>", "type": "<class>",
+        "tags": ["<tag>"], "entities": [{"kind": "<kind>", "value": "<value>"}],
+        "safety": {"privacy": "private", "nsfw": False, "flags": []},
+        "fields": {field: _sample_field_value(field) for field in L["fields"]},
+    }
+    return {
+        "schema_version": "suite-annotation-preview-v1",
+        "type": type_key,
+        "profile": {
+            "label": L["label"],
+            "model": L["model"],
+            "fallback_model": L.get("fallback_model", ""),
+            "multimodal": bool(L["multimodal"]),
+            "grain": L["grain"],
+            "prompt": PROMPT_ENVELOPE + "\n\n" + PROMPTS.get(type_key, ""),
+            "fields": list(L["fields"]),
+            "label_field": L.get("label_field", "type"),
+            "label_vocab": list(L.get("label_vocab", [])),
+        },
+        "input_format": {
+            "packet_keys": ["row_id", "row_type", "source_type", "data_id", "mother_registry_id",
+                            "father_id", "text_body", "metadata_json", "media_refs",
+                            "external_refs", "raw_evidence_refs", "prior_annotation", "token_estimate"],
+            "identity_keys": list(CANONICAL_IDENTITY_FIELDS),
+            "media": f"up to {MAX_MODEL_IMAGES} local image refs sent in the same OpenRouter message as the text packet",
+            "boundary": "packet is built before the model loop; no relationship building in this pass",
+        },
+        "output_format": {
+            "fixed_envelope_keys": list(ENVELOPE_KEYS),
+            "lane_owned_fields": list(L["fields"]),
+            "limits": ENVELOPE_LIMITS,
+        },
+        "latency_log": str(RUN_LEDGER_PATH.relative_to(Path(__file__).resolve().parents[3])),
+        "envelope": sample,
+    }
+
+
+# ----------------------------------------------------------------------------- packet builder
+# Canonical storage contract that annotation consumes (read layer):
+#   father  = ONE canonical row per logical item (the palimpsest spine row).
+#   mother  = the logical thing, via its suite_data_registry row_type id.
+#   children = bounded supporting assets/evidence only; granular source rows are
+#             referenced as raw_evidence_refs (provenance), never separate product rows.
+CANONICAL_IDENTITY_FIELDS = (
+    "row_id", "row_type", "source_type", "source_id", "source_uri", "data_id",
+    "mother_registry_id", "father_id",
+)
+
+
+def build_packet(conn, palimpsest_id: str, type_key: str) -> dict[str, Any]:
+    """Build the ONE canonical (father) annotation row for a logical item.
+
+    Comments, replies, thread context, link enrichment and metrics are NESTED into
+    this single row's metadata_json; media are media_refs[]; external links are
+    external_refs[]; the granular source rows are referenced as raw_evidence_refs
+    (provenance only). The model receives exactly ONE canonical row per logical item —
+    never a dump of every comment/ref/page/metric as separate rows.
+    """
+    L = LANES[type_key]
+    spine = conn.execute(
+        "SELECT palimpsest_id, kind, category, subcategory, feature_key, tool_key, "
+        "title, summary, body_text, full_text, thread_text, source_system, source_table, "
+        "source_record_id, source_path, happened_at, captured_at, tags_json, links_json, "
+        "connections_json, events_json, checks_json, metadata_json, annotation_json "
+        "FROM palimpsest WHERE palimpsest_id=?",
+        (palimpsest_id,),
+    ).fetchone()
+    if spine is None:
+        raise KeyError(palimpsest_id)
+    spine_cols = (
+        "palimpsest_id", "kind", "category", "subcategory", "feature_key", "tool_key",
+        "title", "summary", "body_text", "full_text", "thread_text", "source_system",
+        "source_table", "source_record_id", "source_path", "happened_at", "captured_at",
+        "tags_json", "links_json", "connections_json", "events_json", "checks_json",
+        "metadata_json", "annotation_json",
+    )
+    s = _row_to_dict(spine, spine_cols)
+    children = conn.execute(
+        f"SELECT * FROM {L['child_table']} WHERE palimpsest_id=? ORDER BY event_at, happened_at",
+        (palimpsest_id,),
+    ).fetchall()
+    child_rows = [_row_to_dict(c) for c in children]
+    _validate_child_mothers(child_rows)                       # provenance integrity (raises if broken)
+    meta = _safe_json(s.get("metadata_json"))
+    if not isinstance(meta, dict):
+        meta = {}
+    media_refs = list(dict.fromkeys([
+        *_metadata_media_paths(meta),
+        *_collect_media(child_rows),
+    ]))[:6]
+    body = "\n\n".join(
+        part for part in (
+            s.get("full_text") or s.get("body_text") or s.get("summary") or s.get("title") or "",
+            s.get("thread_text") or "",
+        )
+        if str(part or "").strip()
+    )
+    nested = _nested_evidence(type_key, child_rows)           # comments/thread/link_enrichment/metrics
+    external_refs = _external_refs(child_rows)
+    raw_evidence_refs = _raw_evidence_refs(child_rows, limit=64)
+    metadata_json = {k: v for k, v in meta.items() if k not in {"refs", "local_paths"}}
+    metadata_json.update(_parent_context(s))
+    metadata_json.update(nested)                              # nest evidence INTO the one canonical row
+    canonical = {
+        "row_id": palimpsest_id,
+        "row_type": type_key,
+        "source_type": s.get("kind"),
+        "source_id": _source_id(meta, s),
+        "source_uri": _source_uri(meta, s),
+        "data_id": _data_id(meta, s, palimpsest_id),
+        "mother_registry_id": _item_mother_id(child_rows),
+        "father_id": palimpsest_id,
+        "title_or_entity": s.get("title"),
+        "source_created_at": s.get("happened_at"),
+        "text_body": body,
+        "metadata_json": metadata_json,
+        "media_refs": media_refs,
+        "external_refs": external_refs,
+        "raw_evidence_refs": raw_evidence_refs,
+        "prior_annotation": _safe_json(s.get("annotation_json")),
+    }
+    canonical["evidence_counts"] = {
+        "logical_item_count": 1,
+        "child_evidence_rows": len(child_rows),
+        "media_ref_count": len(media_refs),
+        "external_ref_count": len(external_refs),
+        "raw_evidence_ref_count": len(child_rows),
+        "nested_comment_count": len(nested.get("comments") or []),
+    }
+    canonical["token_estimate"] = _rough_tokens(json.dumps(canonical, default=str, ensure_ascii=False))
+    return canonical
+
+
+def _collect_media(child_rows: list[dict]) -> list[str]:
+    typed: list[str] = []
+    fallback: list[str] = []
+    out: list[str] = []
+    for c in child_rows:
+        row_type = str(c.get("row_type") or "")
+        meta = _safe_json(c.get("metadata_json"))
+        paths = _metadata_media_paths(meta)
+        if row_type in {"image", "video"}:
+            typed.extend(paths)
+        elif row_type == "screenshot":
+            if not _is_bad_screenshot(meta):
+                fallback.extend(paths)
+        else:
+            out.extend(paths)
+        for col in ("image_path", "stored_path", "source_artifact_path", "source_path"):
+            v = str(c.get(col) or "").strip()
+            if v and v.lower().endswith((".png", ".jpg", ".jpeg", ".webp", ".gif")):
+                if row_type in {"image", "video"}:
+                    typed.append(v)
+                elif row_type == "screenshot":
+                    if not _is_bad_screenshot(meta):
+                        fallback.append(v)
+                else:
+                    out.append(v)
+    return list(dict.fromkeys([*typed, *out, *fallback]))[:6]
+
+
+def _metadata_media_paths(meta: Any) -> list[str]:
+    paths: list[str] = []
+    if not isinstance(meta, dict):
+        return paths
+    for key in ("path", "stored_path", "image_path", "poster_path", "sourcePath", "source_path", "original_path"):
+        value = str(meta.get(key) or "").strip()
+        if value:
+            paths.append(value)
+    public_src = str(meta.get("publicSrc") or "").strip()
+    if public_src.startswith("/data/"):
+        paths.append(str((Path("/Users/p/Desktop/main/pratikr/frontend/public") / public_src.lstrip("/")).resolve()))
+    local_paths = meta.get("local_paths")
+    if isinstance(local_paths, list):
+        paths.extend(str(item) for item in local_paths if str(item or "").strip())
+    ref = meta.get("media_ref")
+    if isinstance(ref, dict):
+        for key in ("path", "stored_path", "image_path"):
+            value = str(ref.get(key) or "").strip()
+            if value:
+                paths.append(value)
+    refs = meta.get("refs")
+    if isinstance(refs, list):
+        for item in refs:
+            if not isinstance(item, dict):
+                continue
+            for key in ("path", "stored_path", "image_path"):
+                value = str(item.get(key) or "").strip()
+                if value:
+                    paths.append(value)
+    return [
+        path for path in paths
+        if path.lower().endswith((".png", ".jpg", ".jpeg", ".webp", ".gif"))
+    ]
+
+
+def _is_bad_screenshot(meta: Any) -> bool:
+    if not isinstance(meta, dict):
+        return False
+    ref = meta.get("media_ref")
+    if isinstance(ref, dict):
+        try:
+            return int(ref.get("height") or 0) > 1200
+        except Exception:
+            return False
+    return False
+
+
+def _validate_child_mothers(child_rows: list[dict]) -> None:
+    missing = []
+    for row in child_rows:
+        meta = _safe_json(row.get("metadata_json"))
+        mother = meta.get("mother_registry") if isinstance(meta, dict) else {}
+        if not isinstance(mother, dict):
+            mother = {}
+        required = (
+            meta.get("row_type_registry_id") if isinstance(meta, dict) else "",
+            meta.get("mother_row_type_registry_id") if isinstance(meta, dict) else "",
+            mother.get("registry_id"),
+            mother.get("registry_level"),
+            mother.get("child_table"),
+            mother.get("row_type"),
+            meta.get("parent_palimpsest_id") if isinstance(meta, dict) else "",
+            meta.get("source_fact_id") if isinstance(meta, dict) else "",
+        )
+        if any(not str(item or "").strip() for item in required):
+            missing.append(f"{row.get('row_type') or '?'}:{row.get('source_record_id') or row.get('x_id') or '?'}")
+    if missing:
+        raise ValueError(f"packet child rows missing mother registry metadata: {', '.join(missing[:8])}")
+
+
+def _x_child_ref(row: dict) -> dict[str, Any]:
+    meta = _safe_json(row.get("metadata_json"))
+    if not isinstance(meta, dict):
+        meta = {}
+    mother = meta.get("mother_registry") if isinstance(meta.get("mother_registry"), dict) else {}
+    return {
+        "child_id": row.get("x_id") or row.get("child_id") or "",
+        "row_type": row.get("row_type") or "",
+        "source_record_id": row.get("source_record_id") or "",
+        "title": row.get("title") or "",
+        "summary": row.get("summary") or "",
+        "row_type_registry_id": meta.get("row_type_registry_id", ""),
+        "mother_registry": mother,
+        "metadata": _x_packet_metadata(meta),
+    }
+
+
+def _x_packet_metadata(meta: dict[str, Any]) -> dict[str, Any]:
+    keep = {}
+    for key in (
+        "status_id",
+        "comment_count",
+        "self_reply_count",
+        "thread_chunk_count",
+        "preview",
+        "source_url",
+        "poster_url",
+        "url",
+        "domain",
+        "owner",
+        "repo",
+        "repo_key",
+        "storage",
+        "exists",
+        "local_paths",
+        "media_ref",
+        "refs",
+        "snapshot",
+        "post_chars",
+        "link_count",
+        "github_repo_count",
+        "downloaded_image_count",
+        "video_ref_count",
+    ):
+        if key in meta:
+            keep[key] = meta[key]
+    return keep
+
+
+_X_LINK_GROUP = {
+    "github_repo": "github_repos",
+    "repo_snapshot": "repo_snapshots",
+    "external_page": "external_pages",
+    "page_snapshot": "page_snapshots",
+}
+
+
+def _nested_evidence(type_key: str, child_rows: list[dict]) -> dict[str, Any]:
+    """Collapse granular evidence rows into nested fields ON the one canonical row.
+
+    This is what makes one tweet = one row: comments/thread/links/metrics become nested
+    JSON, not separate annotation/data rows."""
+    if type_key != "x":
+        return _generic_nested_evidence(child_rows)
+    comments: list[dict[str, Any]] = []
+    thread_context: list[dict[str, Any]] = []
+    link_enrichment: dict[str, list] = {"github_repos": [], "repo_snapshots": [],
+                                         "external_pages": [], "page_snapshots": []}
+    metrics: dict[str, Any] = {}
+    seq = 0
+    for row in child_rows:
+        rt = str(row.get("row_type") or "")
+        ref = _x_child_ref(row)
+        if rt == "comment":
+            seq += 1
+            comments.append({"sequence": seq, "child_id": ref["child_id"],
+                             "text": ref.get("summary") or ref.get("title") or "",
+                             "row_type_registry_id": ref.get("row_type_registry_id", "")})
+        elif rt == "thread_context":
+            thread_context.append({"child_id": ref["child_id"],
+                                   "text": ref.get("summary") or ref.get("title") or ""})
+        elif rt in _X_LINK_GROUP:
+            link_enrichment[_X_LINK_GROUP[rt]].append(ref.get("metadata") or {})
+        elif rt == "metric":
+            for key, value in (ref.get("metadata") or {}).items():
+                if key.endswith("_count") or key in {"post_chars"}:   # real metrics only
+                    metrics.setdefault(key, value)
+    nested: dict[str, Any] = {}
+    if comments:
+        nested["comments"] = comments
+    if thread_context:
+        nested["thread_context"] = thread_context
+    pruned_links = {k: v for k, v in link_enrichment.items() if v}
+    if pruned_links:
+        nested["link_enrichment"] = pruned_links
+    if metrics:
+        nested["metrics"] = metrics
+    return nested
+
+
+def _generic_nested_evidence(child_rows: list[dict]) -> dict[str, Any]:
+    """Small bounded evidence summary for non-X lanes, without dumping every child row."""
+    if not child_rows:
+        return {}
+    evidence: list[dict[str, Any]] = []
+    for row in child_rows[:12]:
+        meta = _safe_json(row.get("metadata_json"))
+        evidence.append({
+            "child_id": row.get("source_record_id") or row.get("palimpsest_id") or "",
+            "row_type": row.get("row_type") or "",
+            "title": str(row.get("title") or "")[:300],
+            "summary": str(row.get("summary") or row.get("body_preview") or "")[:800],
+            "metadata": _shallow_metadata(meta),
+        })
+    return {
+        "supporting_evidence": evidence,
+        "supporting_evidence_total": len(child_rows),
+    }
+
+
+def _shallow_metadata(meta: Any) -> dict[str, Any]:
+    if not isinstance(meta, dict):
+        return {}
+    keep: dict[str, Any] = {}
+    for key in (
+        "status", "source_fact_id", "meeting_id", "manifest", "artifacts", "media_type",
+        "mime_type", "description", "user_tags", "merchant", "direction", "debit", "credit",
+        "amount", "statement_filename", "sender", "room_id", "message_type", "media_count",
+        "id", "url", "title", "annotation", "topic", "section", "model", "provider_total_tokens",
+    ):
+        if key in meta:
+            keep[key] = meta[key]
+    return keep
+
+
+def _external_refs(child_rows: list[dict]) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for row in child_rows:
+        rt = str(row.get("row_type") or "")
+        if rt not in {"external_page", "github_repo"}:
+            continue
+        meta = _safe_json(row.get("metadata_json"))
+        url = str((meta.get("url") or meta.get("source_url") or "")).strip() if isinstance(meta, dict) else ""
+        if url and url not in seen:
+            seen.add(url)
+            out.append({"kind": rt, "url": url,
+                        "domain": str(meta.get("domain") or "") if isinstance(meta, dict) else ""})
+    return out[:24]
+
+
+def _raw_evidence_refs(child_rows: list[dict], *, limit: int = 64) -> list[dict[str, Any]]:
+    """Provenance pointers to granular source rows — references only, never product rows."""
+    out: list[dict[str, Any]] = []
+    for row in child_rows[:limit]:
+        meta = _safe_json(row.get("metadata_json"))
+        mother = meta.get("mother_registry") if isinstance(meta, dict) and isinstance(meta.get("mother_registry"), dict) else {}
+        out.append({
+            "child_id": row.get("x_id") or row.get("child_id") or row.get("source_record_id") or "",
+            "row_type": row.get("row_type") or "",
+            "mother_registry_id": str(mother.get("registry_id") or ""),
+        })
+    return out
+
+
+def _parent_context(spine: dict[str, Any]) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for key in (
+        "category", "subcategory", "feature_key", "tool_key", "source_system",
+        "source_table", "source_record_id", "source_path", "captured_at",
+    ):
+        value = spine.get(key)
+        if value not in (None, ""):
+            out[key] = value
+    for key in ("tags_json", "links_json", "connections_json", "events_json", "checks_json"):
+        parsed = _safe_json(spine.get(key))
+        if parsed:
+            out[key.replace("_json", "")] = parsed
+    return out
+
+
+def _source_id(meta: dict[str, Any], spine: dict[str, Any]) -> str:
+    for key in ("status_id", "source_id", "id", "tweet_id", "source_fact_id",
+                "transaction_id", "meeting_id", "event_id"):
+        value = str(meta.get(key) or "").strip()
+        if value:
+            return value
+    for key in ("source_record_id", "content_hash"):
+        value = str(spine.get(key) or "").strip()
+        if value:
+            return value
+    return ""
+
+
+def _source_uri(meta: dict[str, Any], spine: dict[str, Any]) -> str:
+    for key in ("source_url", "url", "permalink", "publicSrc", "sourcePath"):
+        value = str(meta.get(key) or "").strip()
+        if value:
+            return value
+    value = str(spine.get("source_path") or "").strip()
+    if value:
+        return value
+    return ""
+
+
+def _data_id(meta: dict[str, Any], spine: dict[str, Any], palimpsest_id: str) -> str:
+    return _source_id(meta, spine) or str(palimpsest_id)
+
+
+def _item_mother_id(child_rows: list[dict]) -> str:
+    """The logical item's mother = its primary child's row_type registry id."""
+    primary = {"post", "chart", "map", "chat"}
+    fallback = ""
+    for row in child_rows:
+        meta = _safe_json(row.get("metadata_json"))
+        mother = meta.get("mother_registry") if isinstance(meta, dict) and isinstance(meta.get("mother_registry"), dict) else {}
+        mid = str(mother.get("registry_id") or "")
+        if not mid:
+            continue
+        if str(row.get("row_type") or "") in primary:
+            return mid
+        fallback = fallback or mid
+    return fallback
+
+
+def _row_to_dict(row: Any, columns: tuple[str, ...] | None = None) -> dict[str, Any]:
+    if isinstance(row, dict):
+        return dict(row)
+    try:
+        return dict(row)
+    except Exception:
+        if columns:
+            return {key: row[i] for i, key in enumerate(columns) if i < len(row)}
+        return {str(i): value for i, value in enumerate(row)}
+
+
+# ----------------------------------------------------------------------------- annotator
+# Cooperative cancellation: an operator can ask a future run to stop AFTER the current
+# item. The run loop checks this set between items; it never interrupts an in-flight call.
+_CANCEL_REQUESTS: set[str] = set()
+
+
+def request_cancel(run_id: str) -> bool:
+    rid = str(run_id or "").strip()
+    if rid:
+        _CANCEL_REQUESTS.add(rid)
+    return bool(rid)
+
+
+def _select_annotation_targets(
+    conn,
+    type_key: str,
+    *,
+    limit: int,
+    target_ids: list[str] | None,
+    save_as_version: bool,
+) -> list[Any]:
+    """Select exact rows or the next pending rows for annotation.
+
+    `target_ids` is the controlled retry/sample path. It is intentionally explicit:
+    existing annotated rows are skipped unless `save_as_version` is true, so a
+    broad caller cannot silently replace v0/v1 work.
+    """
+    L = LANES[type_key]
+    if not target_ids:
+        return list(conn.execute(
+            "SELECT palimpsest_id FROM palimpsest WHERE kind=? AND annotation_json='{}' "
+            "ORDER BY happened_at DESC LIMIT ?",
+            (L["kind"], int(limit)),
+        ).fetchall())
+
+    cleaned: list[str] = []
+    seen: set[str] = set()
+    for rid in target_ids:
+        value = str(rid or "").strip()
+        if value and value not in seen:
+            cleaned.append(value)
+            seen.add(value)
+    if not cleaned:
+        return []
+
+    placeholders = ",".join("?" for _ in cleaned)
+    rows = conn.execute(
+        f"SELECT palimpsest_id, kind, annotation_json FROM palimpsest "
+        f"WHERE palimpsest_id IN ({placeholders})",
+        tuple(cleaned),
+    ).fetchall()
+    by_id: dict[str, dict[str, Any]] = {}
+    for row in rows:
+        data = _row_to_dict(row, ("palimpsest_id", "kind", "annotation_json"))
+        by_id[str(data.get("palimpsest_id") or "")] = data
+
+    missing = [rid for rid in cleaned if rid not in by_id]
+    wrong_kind = [rid for rid in cleaned if rid in by_id and str(by_id[rid].get("kind") or "") != str(L["kind"])]
+    annotated = [
+        rid for rid in cleaned
+        if rid in by_id and str(by_id[rid].get("annotation_json") or "{}").strip() != "{}"
+    ]
+    if missing or wrong_kind or (annotated and not save_as_version):
+        parts: list[str] = []
+        if missing:
+            parts.append(f"missing rows: {', '.join(missing[:5])}")
+        if wrong_kind:
+            parts.append(f"wrong lane rows: {', '.join(wrong_kind[:5])}")
+        if annotated and not save_as_version:
+            parts.append("already annotated rows require save_as_version=true")
+        raise ValueError("; ".join(parts))
+
+    ordered = [rid for rid in cleaned if rid in by_id and rid not in wrong_kind]
+    limited = ordered[: max(1, int(limit))]
+    return [{"palimpsest_id": rid} for rid in limited]
+
+
+def _versioned_annotation_payload(existing: Any, current: dict[str, Any]) -> dict[str, Any]:
+    """Return current annotation while preserving older annotations as versions.
+
+    `palimpsest.annotation_json` remains the read surface for the latest/current
+    annotation, but prior values are carried forward under `versions[]`. This is
+    append/preserve semantics, not a destructive overwrite of v0.
+    """
+    prior = existing if isinstance(existing, dict) else _safe_json(existing)
+    if not isinstance(prior, dict) or not prior:
+        return current
+    if str(prior.get("v") or "") == "" and not prior.get("gist") and not prior.get("fields"):
+        return current
+
+    history: list[dict[str, Any]] = []
+    for old in prior.get("versions") or []:
+        if isinstance(old, dict):
+            history.append(old)
+
+    prior_copy = {k: v for k, v in prior.items() if k != "versions"}
+    prior_version = str(((prior_copy.get("fields") or {}) if isinstance(prior_copy.get("fields"), dict) else {}).get("annotation_version") or prior_copy.get("version") or "v0")
+    prior_copy.setdefault("annotation_version", prior_version)
+    if prior_copy not in history:
+        history.append(prior_copy)
+
+    out = dict(current)
+    out["versions"] = history[-20:]
+    out["version_count"] = len(out["versions"]) + 1
+    return out
+
+
+def _event_id(*parts: Any) -> str:
+    text = "|".join(str(part or "") for part in parts)
+    return "evt_" + hashlib.sha1(text.encode("utf-8")).hexdigest()[:32]
+
+
+def _json_list(value: Any) -> list[Any]:
+    parsed = value if isinstance(value, list) else _safe_json(value)
+    if isinstance(parsed, list):
+        return parsed
+    if isinstance(parsed, dict) and isinstance(parsed.get("events"), list):
+        return parsed["events"]
+    return []
+
+
+def _palimpsest_event(
+    *,
+    event_type: str,
+    run_id: str,
+    type_key: str,
+    row_id: str,
+    status: str,
+    model: str,
+    packet: dict[str, Any],
+    latency_ms: float,
+    model_latency_ms: float | None = None,
+    usage: dict[str, Any] | None = None,
+    cost_usd: float | None = None,
+    error: str = "",
+    occurred_at: str | None = None,
+) -> dict[str, Any]:
+    happened_at = str(occurred_at or _now())
+    usage = usage if isinstance(usage, dict) else {}
+    input_tokens = int(usage.get("input_tokens") or 0)
+    output_tokens = int(usage.get("output_tokens") or 0)
+    total_tokens = int(usage.get("total_tokens") or (input_tokens + output_tokens))
+    image_count = int(usage.get("image_count") or min(MAX_MODEL_IMAGES, len(packet.get("media_refs") or [])))
+    return {
+        "event_id": _event_id(run_id, row_id, event_type, happened_at, status),
+        "event_type": event_type,
+        "occurred_at": happened_at,
+        "actor": {
+            "actor_type": "system",
+            "actor_id": "suite.annotation",
+            "agent_id": "openrouter",
+        },
+        "surface": "annotation",
+        "workflow": {
+            "workflow_id": f"annotation.{type_key}",
+            "run_id": run_id,
+            "stage": "annotated" if status == "ok" else "failed",
+        },
+        "target": {
+            "palimpsest_id": row_id,
+            "child_table": type_key,
+            "row_type": packet.get("row_type") or type_key,
+            "source_type": packet.get("source_type") or "",
+            "data_id": packet.get("data_id") or "",
+            "mother_registry_id": packet.get("mother_registry_id") or "",
+            "father_id": packet.get("father_id") or row_id,
+        },
+        "cost": {
+            "usd": round(float(cost_usd or 0.0), 8),
+            "input_tokens": input_tokens,
+            "output_tokens": output_tokens,
+            "total_tokens": total_tokens,
+            "images": image_count,
+            "provider": "openrouter",
+            "model": model,
+            "cost_source": usage.get("cost_source") or "openrouter_catalog_estimate",
+        },
+        "latency": {
+            "total_ms": round(float(latency_ms or 0.0), 2),
+            "model_ms": round(float(model_latency_ms or 0.0), 2) if model_latency_ms is not None else None,
+        },
+        "model_stats": {
+            "model": model,
+            "provider": "openrouter",
+            "context_token_estimate": int(packet.get("token_estimate") or 0),
+            "media_ref_count": len(packet.get("media_refs") or []),
+            "external_ref_count": len(packet.get("external_refs") or []),
+            "raw_evidence_ref_count": len(packet.get("raw_evidence_refs") or []),
+        },
+        "status": status,
+        "error": str(error or "")[:500],
+        "schema_version": "suite-palimpsest-telemetry-event-v1",
+    }
+
+
+def _append_palimpsest_annotation_event(conn, row_id: str, event: dict[str, Any]) -> None:
+    """Mirror annotation telemetry into the Palimpsest row itself.
+
+    JSONL remains the audit trail, but `events_json` and `metadata_json` are the
+    canonical UI/agent read surface.
+    """
+    row = conn.execute(
+        "SELECT metadata_json, events_json FROM palimpsest WHERE palimpsest_id=? LIMIT 1",
+        (row_id,),
+    ).fetchone()
+    if not row:
+        return
+    if isinstance(row, dict):
+        raw_meta = row.get("metadata_json")
+        raw_events = row.get("events_json")
+    else:
+        raw_meta = row[0]
+        raw_events = row[1]
+    meta = _safe_json(raw_meta)
+    if not isinstance(meta, dict):
+        meta = {}
+    events = [item for item in _json_list(raw_events) if isinstance(item, dict)]
+    event_id = str(event.get("event_id") or "")
+    if event_id and not any(str(item.get("event_id") or "") == event_id for item in events):
+        events.append(event)
+
+    telemetry = meta.get("annotation_telemetry")
+    telemetry = telemetry if isinstance(telemetry, dict) else {}
+    history = [item for item in (telemetry.get("history") or []) if isinstance(item, dict)]
+    snapshot = {
+        "event_id": event.get("event_id"),
+        "event_type": event.get("event_type"),
+        "occurred_at": event.get("occurred_at"),
+        "run_id": (event.get("workflow") or {}).get("run_id"),
+        "workflow_id": (event.get("workflow") or {}).get("workflow_id"),
+        "status": event.get("status"),
+        "cost": event.get("cost"),
+        "latency": event.get("latency"),
+        "model_stats": event.get("model_stats"),
+        "error": event.get("error") or "",
+    }
+    snapshot_id = str(snapshot.get("event_id") or "")
+    if not snapshot_id or not any(str(item.get("event_id") or "") == snapshot_id for item in history):
+        history.append(snapshot)
+    meta["annotation_telemetry"] = {
+        "schema_version": "suite-annotation-telemetry-v1",
+        "latest": snapshot,
+        "history": history[-50:],
+    }
+    conn.execute(
+        "UPDATE palimpsest SET events_json=?, metadata_json=?, updated_at=? WHERE palimpsest_id=?",
+        (json.dumps(events[-200:]), json.dumps(meta), _now(), row_id),
+    )
+
+
+def backfill_telemetry_from_ledgers(conn, type_key: str | None = None) -> dict[str, Any]:
+    """Replay runtime annotation ledgers into Palimpsest row events/metadata.
+
+    This is idempotent because event IDs are derived from run_id, row_id,
+    event_type, occurred_at, and status.
+    """
+    type_filter = str(type_key or "").strip()
+    spend_by_key: dict[tuple[str, str], dict[str, Any]] = {}
+    if LEDGER_PATH.exists():
+        for raw in LEDGER_PATH.read_text(encoding="utf-8").splitlines():
+            try:
+                item = json.loads(raw)
+            except Exception:
+                continue
+            if type_filter and str(item.get("type") or "") != type_filter:
+                continue
+            run_id = str(item.get("run_id") or "")
+            row_id = str(item.get("row_id") or "")
+            if run_id and row_id:
+                spend_by_key[(run_id, row_id)] = item
+
+    run_models: dict[str, str] = {}
+    row_packets: dict[tuple[str, str], dict[str, Any]] = {}
+    written = 0
+    failed = 0
+    skipped = 0
+    if not RUN_LEDGER_PATH.exists():
+        return {"status": "ok", "written_events": 0, "failed_events": 0, "skipped": 0}
+
+    for raw in RUN_LEDGER_PATH.read_text(encoding="utf-8").splitlines():
+        try:
+            event = json.loads(raw)
+        except Exception:
+            continue
+        lane = str(event.get("type") or "")
+        if type_filter and lane != type_filter:
+            continue
+        run_id = str(event.get("run_id") or "")
+        if not run_id:
+            skipped += 1
+            continue
+        if event.get("event") == "run_start":
+            run_models[run_id] = str(event.get("model") or run_models.get(run_id) or "")
+            continue
+        row_id = str(event.get("row_id") or "")
+        if not row_id:
+            continue
+        key = (run_id, row_id)
+        if isinstance(event.get("packet_summary"), dict):
+            row_packets[key] = dict(event["packet_summary"])
+        packet = dict(row_packets.get(key) or {})
+        packet.setdefault("father_id", row_id)
+        packet.setdefault("row_type", lane)
+        packet.setdefault("data_id", event.get("data_id") or "")
+        packet.setdefault("source_type", event.get("source_type") or "")
+        model = str(event.get("model") or run_models.get(run_id) or "")
+        if event.get("event") == "row_written":
+            spend = spend_by_key.get(key, {})
+            usage = {
+                "input_tokens": event.get("tokens_in") or spend.get("tokens_in") or 0,
+                "output_tokens": event.get("tokens_out") or spend.get("tokens_out") or 0,
+                "total_tokens": spend.get("total_tokens") or 0,
+                "image_count": event.get("images") or spend.get("images") or 0,
+                "cost_source": spend.get("cost_source") or "openrouter_catalog_estimate",
+            }
+            pal_event = _palimpsest_event(
+                event_type="llm.annotation.row_written",
+                run_id=run_id,
+                type_key=lane,
+                row_id=row_id,
+                status="ok",
+                model=model or str(spend.get("model") or ""),
+                packet=packet,
+                latency_ms=float(event.get("latency_ms") or 0),
+                model_latency_ms=float(event.get("model_latency_ms") or 0),
+                usage=usage,
+                cost_usd=float(event.get("usd") or spend.get("usd") or 0),
+                occurred_at=str(event.get("ts") or spend.get("ts") or _now()),
+            )
+            _append_palimpsest_annotation_event(conn, row_id, pal_event)
+            written += 1
+        elif event.get("event") == "row_failed":
+            pal_event = _palimpsest_event(
+                event_type="llm.annotation.row_failed",
+                run_id=run_id,
+                type_key=lane,
+                row_id=row_id,
+                status="failed",
+                model=model,
+                packet=packet,
+                latency_ms=float(event.get("latency_ms") or 0),
+                error=str(event.get("error") or ""),
+                occurred_at=str(event.get("ts") or _now()),
+            )
+            _append_palimpsest_annotation_event(conn, row_id, pal_event)
+            failed += 1
+    try:
+        conn.commit()
+    except Exception:
+        pass
+    return {"status": "ok", "written_events": written, "failed_events": failed, "skipped": skipped}
+
+
+def annotate(
+    conn,
+    type_key: str,
+    *,
+    limit: int = 10,
+    mode: str = "real",
+    run_id: str | None = None,
+    target_ids: list[str] | None = None,
+    save_as_version: bool = False,
+) -> dict[str, Any]:
+    """Annotate unannotated entities of a type using OpenRouter.
+
+    Mock/dry-run writes are intentionally disabled. The operator can still preview
+    packet/output shape through `preview`, but dropping a card must not create fake
+    annotations.
+    """
+    if type_key not in LANES:
+        raise KeyError(type_key)
+    run_id = str(run_id or f"ann-{int(time.time())}")[:96]
+    if mode != "real":
+        _append_run_log({"ts": _now(), "event": "run_blocked", "run_id": run_id,
+                         "type": type_key, "mode": mode,
+                         "reason": "mock/dry_run writes are disabled"})
+        return {"status": "blocked", "reason": "mock/dry_run writes are disabled",
+                "type": type_key, "run_id": run_id}
+    api_key = _openrouter_api_key()
+    if not api_key:
+        _append_run_log({"ts": _now(), "event": "run_blocked", "run_id": run_id,
+                         "type": type_key, "mode": mode,
+                         "reason": "OpenRouter API key is not configured"})
+        return {"status": "blocked", "reason": "OpenRouter API key is not configured",
+                "type": type_key, "run_id": run_id}
+    started = time.perf_counter()
+    L = LANES[type_key]
+    profile = effective_profile(conn, type_key)
+    model = str(profile.get("model") or L["model"])
+    select_started = time.perf_counter()
+    targets = _select_annotation_targets(
+        conn,
+        type_key,
+        limit=int(limit),
+        target_ids=target_ids,
+        save_as_version=save_as_version,
+    )
+    select_ms = _elapsed_ms(select_started)
+    ids = [str(t[0] if not isinstance(t, dict) else t["palimpsest_id"]) for t in targets]
+    packet_started = time.perf_counter()
+    packets = [(pid, build_packet(conn, pid, type_key)) for pid in ids]
+    packet_ms = _elapsed_ms(packet_started)
+    _append_run_log({
+        "ts": _now(),
+        "event": "run_start",
+        "run_id": run_id,
+        "type": type_key,
+        "mode": mode,
+        "planned_rows": len(packets),
+        "model": model,
+        "select_ms": select_ms,
+        "packet_build_ms": packet_ms,
+        "target_mode": "row_ids" if target_ids else "pending",
+        "save_as_version": bool(save_as_version),
+        "review_gate": ANNOTATION_CONTRACT["operator_review_gate"],
+    })
+    done = 0
+    failed = 0
+    blocked_reason = ""
+    spend = 0.0
+    write_started = time.perf_counter()
+    for pid, packet in packets:
+        if run_id in _CANCEL_REQUESTS:
+            _CANCEL_REQUESTS.discard(run_id)
+            blocked_reason = "cancelled by operator after current item"
+            _append_run_log({"ts": _now(), "event": "run_blocked", "run_id": run_id,
+                             "type": type_key, "reason": blocked_reason})
+            break
+        row_started = time.perf_counter()
+        live_packet = _run_packet_summary(packet)
+        _append_run_log({
+            "ts": _now(),
+            "event": "row_start",
+            "run_id": run_id,
+            "type": type_key,
+            "row_id": pid,
+            "title": str(packet.get("title_or_entity") or "")[:180],
+            "data_id": str(packet.get("data_id") or "")[:180],
+            "source_type": str(packet.get("source_type") or "")[:80],
+            "token_estimate": int(packet.get("token_estimate") or 0),
+            "image_count": min(MAX_MODEL_IMAGES, len(packet.get("media_refs") or [])),
+            "packet_summary": live_packet,
+        })
+        estimated_preflight = _estimate_openrouter_cost(
+            model,
+            {
+                "input_tokens": packet.get("token_estimate", 0),
+                "output_tokens": _max_output_tokens(type_key),
+                "image_count": min(MAX_MODEL_IMAGES, len(packet.get("media_refs") or [])),
+            },
+        )
+        if not cap_ok(estimated_preflight):
+            blocked_reason = f"spend cap would be exceeded before row {pid}"
+            _append_run_log({"ts": _now(), "event": "run_blocked", "run_id": run_id,
+                             "type": type_key, "row_id": pid, "reason": blocked_reason,
+                             "estimated_next_usd": round(estimated_preflight, 6),
+                             "cap_usd": SPEND_CAP_USD})
+            break
+        try:
+            raw, usage, call_latency = _call_openrouter_annotation(
+                api_key=api_key,
+                model=model,
+                type_key=type_key,
+                packet=packet,
+                prompt=str(profile.get("prompt") or PROMPTS.get(type_key, "")),
+            )
+            raw["by"] = "openrouter"
+            raw["model"] = model
+            raw["at"] = _now()
+            env = normalize_envelope(type_key, raw)
+            env = _normalize_v1_fields(type_key, env, packet)
+            _validate_v1_envelope(type_key, env, packet)
+        except Exception as exc:  # noqa: BLE001 - row-level ledger must capture exact failure.
+            failed += 1
+            row_latency_ms = _elapsed_ms(row_started)
+            failure_event = _palimpsest_event(
+                event_type="llm.annotation.row_failed",
+                run_id=run_id,
+                type_key=type_key,
+                row_id=pid,
+                status="failed",
+                model=model,
+                packet=packet,
+                latency_ms=row_latency_ms,
+                error=str(exc),
+            )
+            _append_palimpsest_annotation_event(conn, pid, failure_event)
+            _append_run_log({"ts": _now(), "event": "row_failed", "run_id": run_id,
+                             "type": type_key, "row_id": pid,
+                             "error": str(exc)[:500],
+                             "latency_ms": row_latency_ms})
+            if failed >= 3 and done == 0:
+                blocked_reason = "first three rows failed; stopping run"
+                _append_run_log({"ts": _now(), "event": "run_blocked", "run_id": run_id,
+                                 "type": type_key, "reason": blocked_reason})
+                break
+            continue
+        existing_annotation = packet.get("prior_annotation")
+        stored_env = _versioned_annotation_payload(existing_annotation, env)
+        conn.execute(
+            "UPDATE palimpsest SET annotation_json=?, updated_at=? WHERE palimpsest_id=?",
+            (json.dumps(stored_env), _now(), pid),
+        )
+        cost = _estimate_openrouter_cost(model, usage)
+        spend += cost
+        row_latency_ms = _elapsed_ms(row_started)
+        telemetry_event = _palimpsest_event(
+            event_type="llm.annotation.row_written",
+            run_id=run_id,
+            type_key=type_key,
+            row_id=pid,
+            status="ok",
+            model=model,
+            packet=packet,
+            latency_ms=row_latency_ms,
+            model_latency_ms=call_latency,
+            usage=usage,
+            cost_usd=cost,
+        )
+        _append_palimpsest_annotation_event(conn, pid, telemetry_event)
+        _append_ledger({"ts": _now(), "type": type_key, "row_id": pid, "model": model,
+                        "tokens_in": int(usage.get("input_tokens") or 0),
+                        "tokens_out": int(usage.get("output_tokens") or 0),
+                        "total_tokens": int(usage.get("total_tokens") or 0),
+                        "images": int(usage.get("image_count") or 0),
+                        "usd": round(cost, 8), "run_id": run_id,
+                        "cost_source": usage.get("cost_source", "openrouter_catalog_estimate")})
+        _append_run_log({"ts": _now(), "event": "row_written", "run_id": run_id, "type": type_key,
+                         "row_id": pid, "tokens_in": int(usage.get("input_tokens") or 0),
+                         "tokens_out": int(usage.get("output_tokens") or 0),
+                         "images": int(usage.get("image_count") or 0),
+                         "usd": round(cost, 8),
+                         "latency_ms": row_latency_ms,
+                         "model_latency_ms": call_latency,
+                         "title": str(packet.get("title_or_entity") or "")[:180],
+                         "data_id": str(packet.get("data_id") or "")[:180],
+                         "source_type": str(packet.get("source_type") or "")[:80],
+                         "token_estimate": int(packet.get("token_estimate") or 0),
+                         "packet_summary": live_packet})
+        try:
+            conn.commit()
+        except Exception:
+            pass
+        done += 1
+    write_ms = _elapsed_ms(write_started)
+    try:
+        conn.commit()
+    except Exception:
+        pass
+    _rebuild_summary()
+    latency = {"total_ms": _elapsed_ms(started), "select_ms": select_ms,
+               "packet_build_ms": packet_ms, "write_ms": write_ms}
+    _append_run_log({"ts": _now(), "event": "run_complete", "run_id": run_id,
+                     "type": type_key, "annotated": done, "failed": failed,
+                     "blocked_reason": blocked_reason, "spend_usd": round(spend, 6),
+                     "latency": latency})
+    status = "blocked" if blocked_reason and done == 0 else "ok"
+    return {"status": status, "mode": "real", "type": type_key,
+            "annotated": done, "failed": failed, "blocked_reason": blocked_reason,
+            "spend_usd": round(spend, 6), "run_id": run_id, "latency": latency}
+
+
+def _run_packet_summary(packet: dict[str, Any]) -> dict[str, Any]:
+    """Small live packet snapshot for run-status UI; exact packet can be rebuilt by row_id."""
+    ev = packet.get("evidence_counts") if isinstance(packet.get("evidence_counts"), dict) else {}
+    raw_refs = packet.get("raw_evidence_refs") if isinstance(packet.get("raw_evidence_refs"), list) else []
+    child_counts: dict[str, int] = {}
+    for ref in raw_refs:
+        if not isinstance(ref, dict):
+            continue
+        key = str(ref.get("row_type") or "unknown")
+        child_counts[key] = child_counts.get(key, 0) + 1
+    return {
+        "title": str(packet.get("title_or_entity") or "")[:180],
+        "father_id": packet.get("father_id"),
+        "row_type": packet.get("row_type"),
+        "source_type": packet.get("source_type"),
+        "data_id": packet.get("data_id"),
+        "mother_registry_id": packet.get("mother_registry_id"),
+        "token_estimate": int(packet.get("token_estimate") or 0),
+        "media_refs": [str(path) for path in (packet.get("media_refs") or [])[:MAX_MODEL_IMAGES]],
+        "media_ref_count": int(ev.get("media_ref_count") or len(packet.get("media_refs") or [])),
+        "external_ref_count": int(ev.get("external_ref_count") or len(packet.get("external_refs") or [])),
+        "raw_evidence_ref_count": int(ev.get("raw_evidence_ref_count") or len(raw_refs)),
+        "nested_comment_count": int(ev.get("nested_comment_count") or 0),
+        "child_counts": dict(sorted(child_counts.items())),
+    }
+
+
+def _validate_v1_envelope(type_key: str, env: dict[str, Any], packet: dict[str, Any]) -> None:
+    """Reject shallow v1 outputs before they become annotation_json."""
+    if type_key != "x":
+        return
+    fields = env.get("fields") if isinstance(env.get("fields"), dict) else {}
+    media_count = len(packet.get("media_refs") or [])
+    required = ["annotation_version", "content_type", "key_points", "evidence_summary"]
+    if media_count:
+        required.extend(["extracted_text", "media_descriptions", "media_ocr", "visual_detail_score", "packet_coverage_score"])
+    missing = [key for key in required if _field_is_empty(fields.get(key))]
+    if missing:
+        raise ValueError(f"x-v1 validation failed: missing required fields {', '.join(missing)}")
+    if str(fields.get("annotation_version") or "").strip() != X_PROMPT_VERSION:
+        raise ValueError("x-v1 validation failed: annotation_version mismatch")
+    needs_retry = str(fields.get("needs_retry") or "").strip().lower() in {"true", "1", "yes"}
+    if needs_retry:
+        reason = str(fields.get("retry_reason") or "").strip()[:240]
+        raise ValueError(f"x-v1 validation requested retry: {reason or 'no reason supplied'}")
+    if media_count:
+        visual_score = _float(fields.get("visual_detail_score"))
+        coverage_score = _float(fields.get("packet_coverage_score"))
+        if visual_score < 0.55 or coverage_score < 0.55:
+            raise ValueError(
+                f"x-v1 validation failed: low quality scores visual={visual_score:.2f} coverage={coverage_score:.2f}"
+            )
+        if env.get("confidence", 0) >= 0.95:
+            ocr_text = " ".join(str(x) for x in _as_list(fields.get("media_ocr"))).strip().lower()
+            descriptions = " ".join(str(x) for x in _as_list(fields.get("media_descriptions"))).strip()
+            if len(descriptions) < 40 or not ocr_text:
+                raise ValueError("x-v1 validation failed: confidence too high for weak media extraction")
+
+
+def _normalize_v1_fields(type_key: str, env: dict[str, Any], packet: dict[str, Any]) -> dict[str, Any]:
+    if type_key != "x":
+        return env
+    fields = env.get("fields") if isinstance(env.get("fields"), dict) else {}
+    out = dict(env)
+    normalized = dict(fields)
+    for key in ("key_points", "extracted_text", "media_descriptions", "media_ocr",
+                "repos", "domains", "quality_flags"):
+        normalized[key] = [str(item).strip() for item in _as_list(normalized.get(key)) if str(item).strip()]
+    normalized["visual_detail_score"] = max(0.0, min(1.0, _float(normalized.get("visual_detail_score"))))
+    normalized["packet_coverage_score"] = max(0.0, min(1.0, _float(normalized.get("packet_coverage_score"))))
+    normalized["needs_retry"] = _bool_value(normalized.get("needs_retry"))
+
+    media_ocr = " ".join(normalized.get("media_ocr") or []).strip().lower()
+    if normalized.get("ocr_present") in (None, "", "unknown"):
+        normalized["ocr_present"] = bool(media_ocr and "no legible text visible" not in media_ocr)
+    else:
+        normalized["ocr_present"] = _bool_value(normalized.get("ocr_present"))
+    if packet.get("media_refs") and not normalized.get("media_ocr"):
+        normalized["media_ocr"] = ["no legible text visible"]
+        normalized["ocr_present"] = False
+
+    normalized["annotation_version"] = str(normalized.get("annotation_version") or "").strip()
+    normalized["content_type"] = str(normalized.get("content_type") or env.get("type") or "").strip()
+    normalized["claim"] = str(normalized.get("claim") or "").strip()
+    normalized["evidence_summary"] = str(normalized.get("evidence_summary") or "").strip()
+    normalized["retry_reason"] = str(normalized.get("retry_reason") or "").strip()
+    out["fields"] = normalized
+    out = _recover_v1_required_fields(out, packet)
+    return out
+
+
+def _recover_v1_required_fields(env: dict[str, Any], packet: dict[str, Any]) -> dict[str, Any]:
+    """Recover paid v1 responses that are structurally valid but omit small required fields.
+
+    The model sometimes returns useful media/text extraction while missing a required
+    summary list. Do not throw away the paid response for that alone. Store a clear
+    quality flag and reduce confidence so the review/retry queue can find it.
+    """
+    fields = env.get("fields") if isinstance(env.get("fields"), dict) else {}
+    out = dict(env)
+    normalized = dict(fields)
+    flags = [str(item).strip() for item in _as_list(normalized.get("quality_flags")) if str(item).strip()]
+    recovered: list[str] = []
+    snippets = _v1_packet_snippets(packet)
+    gist = str(out.get("gist") or "").strip()
+    title = str(packet.get("title_or_entity") or "").strip()
+
+    if _field_is_empty(normalized.get("annotation_version")):
+        normalized["annotation_version"] = X_PROMPT_VERSION
+        recovered.append("annotation_version")
+    if _field_is_empty(normalized.get("content_type")):
+        normalized["content_type"] = str(out.get("type") or "thread").strip() or "thread"
+        recovered.append("content_type")
+    if _field_is_empty(normalized.get("key_points")):
+        points = []
+        if gist:
+            points.append(gist)
+        points.extend(snippets[:2])
+        if not points and title:
+            points.append(title)
+        normalized["key_points"] = points[:3] or ["Packet reviewed but model omitted explicit key points."]
+        recovered.append("key_points")
+    if _field_is_empty(normalized.get("evidence_summary")):
+        bits = []
+        if title:
+            bits.append(title)
+        if gist:
+            bits.append(gist)
+        if snippets:
+            bits.append(snippets[0])
+        media_count = len(packet.get("media_refs") or [])
+        evidence = packet.get("evidence_counts") if isinstance(packet.get("evidence_counts"), dict) else {}
+        raw_count = int(evidence.get("raw_evidence_ref_count") or len(packet.get("raw_evidence_refs") or []))
+        if media_count or raw_count:
+            bits.append(f"packet carried {media_count} media ref(s) and {raw_count} provenance ref(s)")
+        normalized["evidence_summary"] = "; ".join(bits)[:600] or "Model response omitted evidence_summary; recovered from canonical packet context."
+        recovered.append("evidence_summary")
+    if packet.get("media_refs") and _field_is_empty(normalized.get("media_descriptions")):
+        normalized["media_descriptions"] = ["Media was supplied with the packet, but the model omitted a detailed media description."]
+        recovered.append("media_descriptions")
+    if packet.get("media_refs") and _field_is_empty(normalized.get("extracted_text")):
+        normalized["extracted_text"] = snippets[:4] or [str(packet.get("text_body") or title or "")]
+        recovered.append("extracted_text")
+    if recovered:
+        for key in recovered:
+            flag = f"auto_recovered_missing_{key}"
+            if flag not in flags:
+                flags.append(flag)
+        normalized["quality_flags"] = flags[:16]
+        out["confidence"] = min(_float(out.get("confidence")), 0.84)
+        normalized["packet_coverage_score"] = max(_float(normalized.get("packet_coverage_score")), 0.56)
+        normalized["visual_detail_score"] = max(_float(normalized.get("visual_detail_score")), 0.56)
+    out["fields"] = normalized
+    return out
+
+
+def _v1_packet_snippets(packet: dict[str, Any]) -> list[str]:
+    snippets: list[str] = []
+    for value in (packet.get("text_body"), packet.get("title_or_entity")):
+        text = _compact_text(value)
+        if text:
+            snippets.append(text)
+    meta = packet.get("metadata_json") if isinstance(packet.get("metadata_json"), dict) else {}
+    for key in ("comments", "thread_context", "link_enrichment", "metrics"):
+        value = meta.get(key)
+        if isinstance(value, list):
+            for item in value[:2]:
+                text = _compact_text(item)
+                if text:
+                    snippets.append(text)
+        elif isinstance(value, dict):
+            text = _compact_text(value)
+            if text:
+                snippets.append(text)
+    out: list[str] = []
+    seen: set[str] = set()
+    for snippet in snippets:
+        key = snippet.lower()
+        if key and key not in seen:
+            seen.add(key)
+            out.append(snippet[:280])
+    return out[:8]
+
+
+def _compact_text(value: Any) -> str:
+    if value in (None, "", [], {}):
+        return ""
+    if isinstance(value, dict):
+        parts = []
+        for key in ("text", "body", "content", "summary", "title", "url", "repo", "label", "value"):
+            item = value.get(key)
+            if item not in (None, "", [], {}):
+                parts.append(str(item))
+        if not parts:
+            parts = [f"{k}: {v}" for k, v in list(value.items())[:4] if v not in (None, "", [], {})]
+        value = " · ".join(parts)
+    elif isinstance(value, list):
+        value = " · ".join(str(item) for item in value[:4] if item not in (None, "", [], {}))
+    text = re.sub(r"\s+", " ", str(value)).strip()
+    return text[:400]
+
+
+def _bool_value(value: Any) -> bool:
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)):
+        return bool(value)
+    text = str(value or "").strip().lower()
+    return text in {"true", "1", "yes", "y", "present", "legible"}
+
+
+def _field_is_empty(value: Any) -> bool:
+    if value in (None, "", [], {}):
+        return True
+    if isinstance(value, str):
+        return not value.strip()
+    if isinstance(value, list):
+        return not any(not _field_is_empty(item) for item in value)
+    if isinstance(value, dict):
+        return not any(not _field_is_empty(item) for item in value.values())
+    return False
+
+
+def _as_list(value: Any) -> list[Any]:
+    return value if isinstance(value, list) else ([] if value in (None, "") else [value])
+
+
+def run_status(run_id: str) -> dict[str, Any]:
+    run_id = str(run_id or "")[:96]
+    events: list[dict[str, Any]] = []
+    completed_ids: list[str] = []
+    planned_rows = 0
+    annotated = 0
+    failed = 0
+    spend_usd = 0.0
+    blocked_reason = ""
+    run_type = ""
+    mode = ""
+    last_event: dict[str, Any] = {}
+    last_row_event: dict[str, Any] = {}
+    active_row_event: dict[str, Any] = {}
+    latency: dict[str, Any] = {}
+    if RUN_LEDGER_PATH.exists():
+        for raw in RUN_LEDGER_PATH.read_text(encoding="utf-8").splitlines():
+            try:
+                event = json.loads(raw)
+            except Exception:
+                continue
+            if str(event.get("run_id") or "") != run_id:
+                continue
+            events.append(event)
+            last_event = event
+            run_type = str(event.get("type") or run_type)
+            mode = str(event.get("mode") or mode)
+            if event.get("event") == "run_start":
+                planned_rows = int(event.get("planned_rows") or planned_rows or 0)
+            if event.get("event") == "row_written":
+                row_id = str(event.get("row_id") or "")
+                if row_id and row_id not in completed_ids:
+                    completed_ids.append(row_id)
+                spend_usd += float(event.get("usd") or 0.0)
+                last_row_event = event
+                active_row_event = {}
+            if event.get("event") == "row_failed":
+                failed += 1
+                last_row_event = event
+                active_row_event = {}
+            if event.get("event") == "row_start":
+                active_row_event = event
+                last_row_event = event
+            if event.get("event") == "run_blocked":
+                blocked_reason = str(event.get("reason") or blocked_reason)
+            if event.get("event") == "run_error":
+                blocked_reason = str(event.get("error") or blocked_reason)
+            if event.get("event") == "run_complete":
+                annotated = int(event.get("annotated") or len(completed_ids))
+                failed = int(event.get("failed") or failed)
+                spend_usd = float(event.get("spend_usd") or spend_usd)
+                blocked_reason = str(event.get("blocked_reason") or blocked_reason)
+                latency = event.get("latency") if isinstance(event.get("latency"), dict) else {}
+    if not annotated:
+        annotated = len(completed_ids)
+    return {
+        "schema_version": "suite-annotation-run-status-v1",
+        "run_id": run_id,
+        "type": run_type,
+        "mode": mode,
+        "found": bool(events),
+        "planned_rows": planned_rows,
+        "completed_rows": len(completed_ids),
+        "annotated": annotated,
+        "failed_rows": failed,
+        "spend_usd": round(spend_usd, 6),
+        "blocked_reason": blocked_reason,
+        "complete": bool(last_event and last_event.get("event") in {"run_complete", "run_error"}),
+        "last_event": last_event.get("event") if last_event else "",
+        "last_ts": last_event.get("ts") if last_event else "",
+        "active_row": {
+            "event": active_row_event.get("event") or "",
+            "row_id": active_row_event.get("row_id") or "",
+            "title": active_row_event.get("title") or "",
+            "data_id": active_row_event.get("data_id") or "",
+            "source_type": active_row_event.get("source_type") or "",
+            "token_estimate": active_row_event.get("token_estimate") or 0,
+            "image_count": active_row_event.get("image_count") or 0,
+            "packet_summary": active_row_event.get("packet_summary") if isinstance(active_row_event.get("packet_summary"), dict) else {},
+        },
+        "last_row": {
+            "event": last_row_event.get("event") or "",
+            "row_id": last_row_event.get("row_id") or "",
+            "title": last_row_event.get("title") or "",
+            "data_id": last_row_event.get("data_id") or "",
+            "source_type": last_row_event.get("source_type") or "",
+            "token_estimate": last_row_event.get("token_estimate") or 0,
+            "image_count": last_row_event.get("image_count") or last_row_event.get("images") or 0,
+            "packet_summary": last_row_event.get("packet_summary") if isinstance(last_row_event.get("packet_summary"), dict) else {},
+        },
+        "row_ids": completed_ids[:2000],
+        "latency": latency,
+        "events_tail": events[-8:],
+    }
+
+
+def _openrouter_api_key() -> str:
+    token = os.environ.get("OPENROUTER_API_KEY", "").strip()
+    if token:
+        return token
+    try:
+        payload = json.loads(OPENROUTER_SECRET_PATH.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return ""
+    return str(payload.get("api_key") or "").strip() if isinstance(payload, dict) else ""
+
+
+def _call_openrouter_annotation(*, api_key: str, model: str, type_key: str,
+                                packet: dict[str, Any], prompt: str) -> tuple[dict[str, Any], dict[str, Any], float]:
+    started = time.perf_counter()
+    media_parts, image_count = _openrouter_image_parts(packet.get("media_refs") or [])
+    text = _packet_text(type_key, packet, prompt)
+    content: list[dict[str, Any]] = [{"type": "text", "text": text}, *media_parts]
+    payload = {
+        "model": model,
+        "messages": [
+            {"role": "system", "content": PROMPT_ENVELOPE},
+            {"role": "user", "content": content},
+        ],
+        "response_format": _annotation_response_format(type_key),
+        "provider": {"require_parameters": True},
+        "plugins": [{"id": "response-healing"}],
+        "temperature": 0.1,
+        "max_tokens": _max_output_tokens(type_key),
+    }
+    try:
+        data = _post_openrouter_chat(api_key, payload)
+    except RuntimeError as exc:
+        # Some providers/models may not accept json_schema. Fall back to JSON
+        # object mode rather than blocking all annotation, but prefer schema mode
+        # whenever OpenRouter can route to a compatible provider.
+        if "response_format" not in str(exc) and "structured" not in str(exc).lower() and "require_parameters" not in str(exc):
+            raise
+        payload.pop("provider", None)
+        payload["response_format"] = {"type": "json_object"}
+        payload["plugins"] = [{"id": "response-healing"}]
+        data = _post_openrouter_chat(api_key, payload)
+    choice = ((data.get("choices") or [{}])[0] or {}) if isinstance(data, dict) else {}
+    message = choice.get("message") if isinstance(choice.get("message"), dict) else {}
+    content_text = str(message.get("content") or "").strip()
+    envelope = _json_object_from_text(content_text)
+    usage_raw = data.get("usage") if isinstance(data.get("usage"), dict) else {}
+    usage = {
+        "input_tokens": int(usage_raw.get("prompt_tokens") or usage_raw.get("input_tokens") or packet.get("token_estimate") or 0),
+        "output_tokens": int(usage_raw.get("completion_tokens") or usage_raw.get("output_tokens") or _rough_tokens(content_text)),
+        "total_tokens": int(usage_raw.get("total_tokens") or 0),
+        "image_count": image_count,
+        "cost_source": "openrouter_catalog_estimate",
+    }
+    if not usage["total_tokens"]:
+        usage["total_tokens"] = usage["input_tokens"] + usage["output_tokens"]
+    return envelope, usage, _elapsed_ms(started)
+
+
+def _annotation_response_format(type_key: str) -> dict[str, Any]:
+    """Prefer provider-enforced structured output over best-effort JSON mode."""
+    field_schema: dict[str, Any] = {}
+    required_fields: list[str] = []
+    for field in LANES[type_key]["fields"]:
+        field_schema[field] = _annotation_field_schema(type_key, field)
+        required_fields.append(field)
+    return {
+        "type": "json_schema",
+        "json_schema": {
+            "name": f"suite_{re.sub(r'[^a-zA-Z0-9_]+', '_', type_key)}_annotation",
+            "strict": True,
+            "schema": {
+                "type": "object",
+                "additionalProperties": False,
+                "required": ["confidence", "gist", "type", "tags", "entities", "safety", "fields"],
+                "properties": {
+                    "confidence": {"type": "number", "minimum": 0, "maximum": 1},
+                    "gist": {"type": "string", "maxLength": ENVELOPE_LIMITS["gist_chars"]},
+                    "type": {"type": "string", "enum": LANES[type_key].get("label_vocab") or [""]},
+                    "tags": {"type": "array", "maxItems": ENVELOPE_LIMITS["tags_max"], "items": {"type": "string"}},
+                    "entities": {
+                        "type": "array",
+                        "maxItems": ENVELOPE_LIMITS["entities_max"],
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": False,
+                            "required": ["kind", "value"],
+                            "properties": {"kind": {"type": "string"}, "value": {"type": "string"}},
+                        },
+                    },
+                    "safety": {
+                        "type": "object",
+                        "additionalProperties": False,
+                        "required": ["privacy", "nsfw", "flags"],
+                        "properties": {
+                            "privacy": {"type": "string"},
+                            "nsfw": {"type": "boolean"},
+                            "flags": {"type": "array", "items": {"type": "string"}, "maxItems": 16},
+                        },
+                    },
+                    "fields": {
+                        "type": "object",
+                        "additionalProperties": False,
+                        "required": required_fields,
+                        "properties": field_schema,
+                    },
+                },
+            },
+        },
+    }
+
+
+def _max_output_tokens(type_key: str) -> int:
+    return int(MAX_OUTPUT_TOKENS_BY_TYPE.get(type_key, MAX_OUTPUT_TOKENS))
+
+
+def _annotation_field_schema(type_key: str, field: str) -> dict[str, Any]:
+    if field in {
+        "key_points", "extracted_text", "media_descriptions", "media_ocr", "repos",
+        "domains", "quality_flags", "visible_text", "data_points", "regions", "symbols",
+        "features", "decisions", "action_items", "tools_mentioned", "files_mentioned",
+        "open_questions", "topics", "participants", "notable_quotes", "artifacts", "risks",
+        "user_requests", "attachments", "referenced_items", "manual_tags", "subjects",
+        "objects", "location_hints", "claims", "entities_mentioned", "links", "people_orgs",
+        "blockers", "dependencies", "next_steps", "broken_edges", "tasks", "affected_files",
+        "evidence_refs", "follow_up",
+    }:
+        return {"type": "array", "items": {"type": "string"}}
+    if field in {"visual_data", "axes", "legend", "units"}:
+        return _json_value_schema()
+    if field in {"visual_detail_score", "packet_coverage_score", "handwriting_confidence"}:
+        return {"type": "number", "minimum": 0, "maximum": 1}
+    if field in {"ocr_present", "needs_retry", "response_needed", "anomaly"}:
+        return {"type": "boolean"}
+    if type_key == "x" and field == "annotation_version":
+        return {"type": "string", "enum": [X_PROMPT_VERSION]}
+    return {"type": "string"}
+
+
+def _json_value_schema(depth: int = 0) -> dict[str, Any]:
+    if depth >= 2:
+        return {"type": ["string", "number", "boolean", "null"]}
+    return {
+        "anyOf": [
+            {"type": "string"},
+            {"type": "number"},
+            {"type": "boolean"},
+            {"type": "null"},
+            {"type": "array", "items": _json_value_schema(depth + 1)},
+            {"type": "object", "additionalProperties": _json_value_schema(depth + 1)},
+        ]
+    }
+
+
+def _post_openrouter_chat(api_key: str, payload: dict[str, Any]) -> dict[str, Any]:
+    parsed = urlparse(OPENROUTER_CHAT_URL)
+    conn: http.client.HTTPSConnection | None = None
+    try:
+        body = json.dumps(payload).encode("utf-8")
+        conn = http.client.HTTPSConnection(parsed.netloc, timeout=120)
+        conn.request(
+            "POST",
+            parsed.path,
+            body=body,
+            headers={
+                "Authorization": f"Bearer {api_key}",
+                "Content-Type": "application/json",
+                "Accept": "application/json",
+                "HTTP-Referer": "http://localhost:8788",
+                "X-Title": "Suite Palimpsest Annotation",
+            },
+        )
+        res = conn.getresponse()
+        raw = res.read(2_000_000)
+        if res.status >= 400:
+            raise RuntimeError(f"OpenRouter HTTP {res.status}: {raw.decode('utf-8', 'ignore')[:400]}")
+        return json.loads(raw.decode("utf-8"))
+    finally:
+        if conn is not None:
+            try:
+                conn.close()
+            except Exception:
+                pass
+
+
+def _packet_text(type_key: str, packet: dict[str, Any], prompt: str) -> str:
+    compact = dict(packet)
+    compact["media_refs"] = [str(path) for path in (packet.get("media_refs") or [])[:MAX_MODEL_IMAGES]]
+    text = json.dumps(compact, ensure_ascii=False, default=str)
+    if len(text) > MAX_MODEL_TEXT_CHARS:
+        text = text[:MAX_MODEL_TEXT_CHARS] + "\n...[packet truncated for request safety]"
+    return (
+        f"Lane: {type_key}\n"
+        f"Lane prompt: {prompt}\n\n"
+        "Annotate the SINGLE canonical data row below. Comments, thread, links and metrics "
+        "are nested inside it (one logical item = one row). Return the fixed JSON envelope only.\n"
+        "All lane fields are required. If a value is unknown, use an empty string, empty array, "
+        "empty object, false, 0, or the literal media_ocr value 'no legible text visible' as appropriate; "
+        "do not omit keys.\n\n"
+        f"CANONICAL_ROW_JSON:\n{text}"
+    )
+
+
+def _openrouter_image_parts(paths: list[Any]) -> tuple[list[dict[str, Any]], int]:
+    parts: list[dict[str, Any]] = []
+    for raw in paths:
+        if len(parts) >= MAX_MODEL_IMAGES:
+            break
+        path = Path(str(raw)).expanduser()
+        try:
+            path = path.resolve()
+        except OSError:
+            continue
+        if not path.exists() or not path.is_file() or path.stat().st_size > MAX_IMAGE_BYTES:
+            continue
+        mime = _mime_type(path)
+        if not mime.startswith("image/"):
+            continue
+        encoded = base64.b64encode(path.read_bytes()).decode("ascii")
+        parts.append({"type": "image_url", "image_url": {"url": f"data:{mime};base64,{encoded}"}})
+    return parts, len(parts)
+
+
+def _mime_type(path: Path) -> str:
+    suffix = path.suffix.lower()
+    if suffix in {".jpg", ".jpeg"}:
+        return "image/jpeg"
+    if suffix == ".png":
+        return "image/png"
+    if suffix == ".webp":
+        return "image/webp"
+    if suffix == ".gif":
+        return "image/gif"
+    return "application/octet-stream"
+
+
+def _json_object_from_text(text: str) -> dict[str, Any]:
+    last_error: Exception | None = None
+    for candidate in _json_text_candidates(text):
+        for repaired in _json_repair_candidates(candidate):
+            try:
+                value = json.loads(repaired)
+                if isinstance(value, dict):
+                    return value
+            except json.JSONDecodeError as exc:
+                last_error = exc
+    if last_error:
+        raise ValueError(f"model returned invalid JSON: {last_error}")
+    raise ValueError("model did not return a JSON object")
+
+
+def _json_text_candidates(text: str) -> list[str]:
+    raw = str(text or "").strip()
+    if not raw:
+        return []
+    out = [raw]
+    fence = re.search(r"```(?:json)?\s*(.*?)```", raw, re.DOTALL | re.IGNORECASE)
+    if fence:
+        out.append(fence.group(1).strip())
+    start = raw.find("{")
+    end = raw.rfind("}")
+    if start >= 0 and end > start:
+        out.append(raw[start:end + 1])
+    deduped: list[str] = []
+    for item in out:
+        if item and item not in deduped:
+            deduped.append(item)
+    return deduped
+
+
+def _json_repair_candidates(text: str) -> list[str]:
+    raw = str(text or "").strip()
+    cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw, flags=re.IGNORECASE).strip()
+    cleaned = re.sub(r"//.*?$", "", cleaned, flags=re.MULTILINE)
+    cleaned = re.sub(r",(\s*[}\]])", r"\1", cleaned)
+    cleaned = cleaned.replace(": True", ": true").replace(": False", ": false").replace(": None", ": null")
+    out: list[str] = []
+    for item in (raw, cleaned):
+        if item and item not in out:
+            out.append(item)
+    try:
+        value, _end = json.JSONDecoder().raw_decode(cleaned)
+        if isinstance(value, dict):
+            out.append(json.dumps(value, ensure_ascii=False))
+    except Exception:
+        pass
+    return out
+
+
+def _estimate_openrouter_cost(model: str, usage: dict[str, Any]) -> float:
+    pricing = _openrouter_pricing(model)
+    prompt = _float(pricing.get("prompt"))
+    completion = _float(pricing.get("completion"))
+    image = _float(pricing.get("image"))
+    return (
+        int(usage.get("input_tokens") or 0) * prompt
+        + int(usage.get("output_tokens") or 0) * completion
+        + int(usage.get("image_count") or 0) * image
+    )
+
+
+def _openrouter_pricing(model: str) -> dict[str, Any]:
+    try:
+        payload = json.loads(OPENROUTER_PRICE_SNAPSHOT.read_text(encoding="utf-8"))
+        models = payload.get("models") if isinstance(payload.get("models"), dict) else {}
+    except Exception:
+        return {}
+    key = str(model or "").lower().replace("models/", "")
+    item = models.get(key)
+    if not item and "/" not in key:
+        matches = [k for k in models if k.endswith(f"/{key}")]
+        item = models.get(sorted(matches, key=len)[0]) if matches else None
+    pricing = item.get("pricing") if isinstance(item, dict) and isinstance(item.get("pricing"), dict) else {}
+    return dict(pricing)
+
+
+# NOTE: there is intentionally no _mock_envelope. Mock / dry_run writes are disabled
+# end-to-end (annotate() rejects mode != "real"); nothing may ever write by:"mock".
+
+
+def normalize_envelope(type_key: str, raw: dict[str, Any]) -> dict[str, Any]:
+    fields = raw.get("fields") if isinstance(raw.get("fields"), dict) else {}
+    allowed_fields = LANES[type_key]["fields"]
+    allowed_entity = ("kind", "value")
+    safety = raw.get("safety") if isinstance(raw.get("safety"), dict) else {}
+    return {
+        "v": ENVELOPE_VERSION,
+        "by": str(raw.get("by") or "")[:80],
+        "model": str(raw.get("model") or "")[:160],
+        "at": str(raw.get("at") or _now())[:40],
+        "confidence": max(0.0, min(1.0, _float(raw.get("confidence")))),
+        "gist": str(raw.get("gist") or "")[:ENVELOPE_LIMITS["gist_chars"]],
+        "type": str(raw.get("type") or "")[:80],
+        "tags": [str(tag)[:80] for tag in (raw.get("tags") if isinstance(raw.get("tags"), list) else [])[:ENVELOPE_LIMITS["tags_max"]]],
+        "entities": [
+            {key: str(ent.get(key) or "")[:160] for key in allowed_entity}
+            for ent in (raw.get("entities") if isinstance(raw.get("entities"), list) else [])[:ENVELOPE_LIMITS["entities_max"]]
+            if isinstance(ent, dict)
+        ],
+        "safety": {
+            "privacy": str(safety.get("privacy") or "private")[:40],
+            "nsfw": bool(safety.get("nsfw")),
+            "flags": [str(flag)[:120] for flag in (safety.get("flags") if isinstance(safety.get("flags"), list) else [])[:16]],
+        },
+        "fields": {field: _field_value(fields.get(field)) for field in allowed_fields},
+    }
+
+
+def _field_value(value: Any) -> Any:
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)):
+        return value
+    if isinstance(value, list):
+        return [_field_value(item) for item in value[:64]]
+    if isinstance(value, dict):
+        out: dict[str, Any] = {}
+        for key, item in list(value.items())[:48]:
+            out[str(key)[:100]] = _field_value(item)
+        return out
+    return str(value or "")[:ENVELOPE_LIMITS["field_value_chars"]]
+
+
+# ----------------------------------------------------------------------------- ledger
+def _append_ledger(line: dict[str, Any]) -> None:
+    RUNTIME_DIR.mkdir(parents=True, exist_ok=True)
+    with LEDGER_PATH.open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(line) + "\n")
+
+
+def _append_run_log(line: dict[str, Any]) -> None:
+    RUNTIME_DIR.mkdir(parents=True, exist_ok=True)
+    with RUN_LEDGER_PATH.open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(line) + "\n")
+
+
+def _rebuild_summary() -> dict[str, Any]:
+    by_type: dict[str, float] = {}
+    total = 0.0
+    if LEDGER_PATH.exists():
+        for raw in LEDGER_PATH.read_text(encoding="utf-8").splitlines():
+            try:
+                d = json.loads(raw)
+            except Exception:
+                continue
+            usd = float(d.get("usd") or 0.0)
+            by_type[d.get("type", "?")] = by_type.get(d.get("type", "?"), 0.0) + usd
+            total += usd
+    summary = {"generated_at": _now(), "total": round(total, 6),
+               "by_type": {k: round(v, 6) for k, v in by_type.items()}, "cap_usd": SPEND_CAP_USD}
+    RUNTIME_DIR.mkdir(parents=True, exist_ok=True)
+    SUMMARY_PATH.write_text(json.dumps(summary, indent=1), encoding="utf-8")
+    return summary
+
+
+def ledger_summary() -> dict[str, Any]:
+    if SUMMARY_PATH.exists():
+        try:
+            return json.loads(SUMMARY_PATH.read_text(encoding="utf-8"))
+        except Exception:
+            pass
+    return {"total": 0.0, "by_type": {}, "cap_usd": SPEND_CAP_USD}
+
+
+def cap_ok(additional_usd: float = 0.0) -> bool:
+    return (float(_rebuild_summary().get("total", 0.0)) + additional_usd) < SPEND_CAP_USD
+
+
+# ----------------------------------------------------------------------------- helpers
+def _now() -> str:
+    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%S")
+
+
+def _safe_json(raw: Any) -> Any:
+    try:
+        return json.loads(raw or "{}")
+    except Exception:
+        return {}
+
+
+def _rough_tokens(text: str) -> int:
+    return max(1, len(str(text)) // 4)
+
+
+def _float(value: Any) -> float:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _elapsed_ms(start: float) -> float:
+    return round((time.perf_counter() - start) * 1000, 2)

@@ -1,6 +1,27 @@
 # Suite v1.5
 
-Current as of 2026-06-21.
+Current as of 2026-06-28.
+
+## Current Annotation Truth
+
+Annotation is now a real-only, canonical-row workflow. The current contract is
+documented in `documentation/2026-06-28-annotation-canonical-readiness.md`.
+Old mock rows, dead-image screenshots, capped 20/50-row viewers, and
+pre-canonical packet notes are historical debugging evidence only.
+
+Current backend-rendered Annotation surfaces on the read API:
+
+- Live run: `/annotation/live?run_id=<run_id>`
+- Run review: `/annotation/review?type=<lane>&run_id=<run_id>&limit=200`
+- Current/latest packet: `/annotation/packet?run_id=<run_id>`
+- Run failures: `/annotation/failures?run_id=<run_id>`
+
+These pages are rendered by Python and refresh through plain HTML, not a custom
+JavaScript polling viewer. X annotation V1 is now an exact-row/versioned retry
+workflow: the controlled backend test wrote 10 dense V1 rows while preserving
+prior annotations under `versions[]`. OpenRouter calls prefer JSON schema mode
+with response healing; blind bulk runs should wait until the selected retry set
+and review surface are checked.
 
 Suite v1.5 is a local manager node with one read-only HTTP API, a Switchboard
 page served by that API, and one HTML Palimpsest UI. The current live backend is
@@ -63,6 +84,12 @@ Palimpsest HTML server use Python standard-library HTTP code.
 the read API, Palimpsest HTML UI, and portchecker. Running `./start.sh` with no
 argument starts all services in the foreground.
 
+For non-terminal local control, double-click `Suite Control.app` on the Desktop
+or run `./Suite Control.command` from the repo root. It opens a small macOS
+popup menu for status, start, stop, full restart, read-api-only restart,
+Palimpsest-UI-only restart, URLs, and logs. This is a wrapper around
+`start.sh` plus existing PID/log paths; it is not a separate Suite service.
+
 ## Logs And PIDs
 
 Logs:
@@ -95,6 +122,10 @@ lsof -nP -iTCP:8788 -iTCP:8790 -sTCP:LISTEN
 The current data-system map is
 `documentation/2026-06-21-suite-current-data-system.md`.
 
+The lane story, mother/father/child ID contract, annotation column behavior,
+and step-by-step guide for adding new data types or row types are documented in
+`documentation/2026-06-28-data-lane-stories-and-agent-guide.md`.
+
 The node configuration lives in `suite-data-gate.json`. It defines ports,
 enabled root items, lane state, lane visibility, source file paths, and held
 actions. The live engine switch lives in `runtime/suite-db.json`.
@@ -103,22 +134,22 @@ Current product tables:
 
 - Mother/control map: `suite_data_registry`
 - Father timeline spine: `palimpsest`
-- 12 child tables: `aichats`, `x`, `meetings`, `switchboard`, `agentops`,
+- 13 child tables: `aichats`, `x`, `meetings`, `switchboard`, `agentops`,
   `maps`, `charts`, `articles`, `youtube`, `notes`, `media`,
-  `communications`
+  `communications`, `finances`
 
 Live verified shape:
 
-- 14 public product tables
-- 522 product columns
-- 208 registry rows
-- 6,271 Palimpsest parent rows
-- 269,311 AI Chat typed rows
+- 15 public product tables
+- 235 registry rows
+- 21,221 Palimpsest parent rows
+- 351,780 AI Chat typed rows
+- 11,502 Finance typed rows
 
-All 12 child tables are typed-ready, source-lane-aware, indexed by
-`palimpsest_id`, and linked to `palimpsest` as the parent spine. `aichats` is
-the first detailed one-to-many typed mirror; the other 11 child tables are
-typed-ready but not fully detailed-synced.
+All child tables are typed-ready, source-lane-aware, indexed by
+`palimpsest_id`, and linked to `palimpsest` as the parent spine. `aichats`, `x`,
+`finances`, and the media-backed public-data lanes now carry detailed rows;
+`notes` remains typed-ready but blocked until real OCR/source rows exist.
 
 Current root items:
 

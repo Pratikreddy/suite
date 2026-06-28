@@ -1,0 +1,3032 @@
+[
+ {
+  "handle": "@tom_doerr",
+  "stages": [
+   "annotate"
+  ],
+  "text": "Creates Gmail accounts with anti-detection and phone verification bypass https://github.com/ShadowHackrs/gmail-account-creator",
+  "post_url": "https://x.com/tom_doerr/status/2069460389788573874",
+  "repos": [
+   "https://github.com/ShadowHackrs/gmail-account-creator"
+  ]
+ },
+ {
+  "handle": "@nickbaumann_",
+  "stages": [
+   "multimodal",
+   "agents"
+  ],
+  "text": "OpenAI Developer's plugin is severely underrated It connects to your developer platform account and then creates & provisions keys to the right APIs for whatever you're building: - Responses API + built-in tools - Realtime API - image gener",
+  "post_url": "https://x.com/nickbaumann_/status/2069198222250352882",
+  "repos": []
+ },
+ {
+  "handle": "@sharbel",
+  "stages": [
+   "context_compress",
+   "viewing",
+   "multimodal"
+  ],
+  "text": "Google NotebookLM Plus costs $19.99/month. Locked to Google's models. Your research. Your ideas. Your thinking process. All of it sitting on Google's infrastructure. Someone built a full open source replacement. Runs locally. No account. No",
+  "post_url": "https://x.com/sharbel/status/2069017829731377518",
+  "repos": []
+ },
+ {
+  "handle": "@daniel_mac8",
+  "stages": [
+   "storage_memory",
+   "viewing",
+   "agents"
+  ],
+  "text": "This is one of the coolest open-source AI agent projects I've seen in a while: 'Understand Anything' It's a plugin for Claude Code, Codex, OpenCode etc. that analyzes your codebase and turns it into a knowledge base that you can interact wi",
+  "post_url": "https://x.com/daniel_mac8/status/2068384508077105538",
+  "repos": []
+ },
+ {
+  "handle": "@giswqs",
+  "stages": [
+   "viewing",
+   "agents"
+  ],
+  "text": "GeoLibre v1.5.0 is here! GeoLibre is a free and open-source, lightweight, cloud-native GIS platform for visualizing, exploring, and analyzing geospatial data. It runs everywhere you do, in the web browser, on the desktop, on mobile, and ins",
+  "post_url": "https://x.com/giswqs/status/2068327860838821942",
+  "repos": []
+ },
+ {
+  "handle": "@sickdotdev",
+  "stages": [
+   "agents"
+  ],
+  "text": "this is why i love Codex: you can \"duplicate\" the app and create your own custom version with any models you want. OpenAI is actually open.￼",
+  "post_url": "https://x.com/sickdotdev/status/2067849861987467270",
+  "repos": []
+ },
+ {
+  "handle": "@PINTO03091",
+  "stages": [
+   "viewing"
+  ],
+  "text": "作った。わりと気に入っている。動画は 31.5 inch ディスプレイでテスト。 \"Screen Eye Tracking: A desktop application that estimates where the user is looking on the selected display and renders a red gaze marker at the estimated hit position.\" https://github.com/PINTO0309",
+  "post_url": "https://x.com/PINTO03091/status/2067535441050624300",
+  "repos": [
+   "https://github.com/PINTO0309/screen-eye-tracking"
+  ]
+ },
+ {
+  "handle": "@Maheshbr4U",
+  "stages": [
+   "multimodal"
+  ],
+  "text": "■#Karnataka has released #Bengaluru Vision doc, aiming at Nearly Tripling of Economy in 10 Yrs. ■Focus on New growth hubs of #Devanahalli, #Doddaballapur, #Hoskote, Bidadi ,Nelamangala, Kanakapura is welcome. ■ Increase in #Green Coverage &",
+  "post_url": "https://x.com/Maheshbr4U/status/2067425700462899658",
+  "repos": []
+ },
+ {
+  "handle": "@Michael_J_Black",
+  "stages": [
+   "multimodal"
+  ],
+  "text": "The MetaHuman Animator Markerless Motion Capture (MCC) Plugin is now live in Unreal Engine 5.8. It takes a video and captures the 3D motion of the body, face, and hands. You can download it for free from",
+  "post_url": "https://x.com/Michael_J_Black/status/2067342601511141875",
+  "repos": []
+ },
+ {
+  "handle": "@nutlope",
+  "stages": [
+   "context_compress"
+  ],
+  "text": "This model is insane at design. I asked GLM 5.2 (left) and Opus 4.8 (right) to build me a landing page and you can't even tell the difference. GLM cost $0.06 while opus cost $0.49. More than 6x cheaper while being faster + more token effici",
+  "post_url": "https://x.com/nutlope/status/2067313679951941686",
+  "repos": []
+ },
+ {
+  "handle": "@ollama",
+  "stages": [
+   "agents"
+  ],
+  "text": "You can use GLM-5.2 and Kimi-K2.7-Code in Codex with Ollama! ollama launch codex ollama launch codex-app",
+  "post_url": "https://x.com/ollama/status/2067307179066224833",
+  "repos": []
+ },
+ {
+  "handle": "@Marcos12345rico",
+  "stages": [
+   "viewing",
+   "multimodal"
+  ],
+  "text": "today we're launching @Palmier_io, a video editor Claude can edit. use AI to edit, organize, and generate footage directly in the timeline. finally, a video editor built for AI. open-source. mac native. available now.",
+  "post_url": "https://x.com/Marcos12345rico/status/2067264877463261400",
+  "repos": []
+ },
+ {
+  "handle": "@UnrealEngine",
+  "stages": [
+   "agents"
+  ],
+  "text": "Unreal Engine 5.8 ships today with experimental MCP server support: Your sources, your pipeline and your workflow—simply configure the MCP plugin and connect to any agent. Get familiar with the MCP server and the PCG Primitive Plugin today ",
+  "post_url": "https://x.com/UnrealEngine/status/2067251500900839735",
+  "repos": []
+ },
+ {
+  "handle": "@hqmank",
+  "stages": [
+   "agents"
+  ],
+  "text": "Codex now supports non-OpenAI models. No hacks needed anymore. You can use local models with Ollama / LM Studio, or plug in third-party model APIs directly.",
+  "post_url": "https://x.com/hqmank/status/2067245758202728771",
+  "repos": []
+ },
+ {
+  "handle": "@DataChaz",
+  "stages": [
+   "agents"
+  ],
+  "text": "What?! Someone literally built a Claude Code plugin that refuses to process your prompts until you do push-ups or squats 🤯 It’s called `Workout Gate`, and it enforces breaks by physically blocking your coding workflow. When the hook fires, ",
+  "post_url": "https://x.com/DataChaz/status/2067225622691360832",
+  "repos": []
+ },
+ {
+  "handle": "@thsottiaux",
+  "stages": [
+   "agents"
+  ],
+  "text": "Reminder that you can use the Codex App, CLI and SDK with any open source model, not just with OpenAI models. https://developers.openai.com/codex/config-advanced#oss-mode-local-providers",
+  "post_url": "https://x.com/thsottiaux/status/2067181377028538431",
+  "repos": []
+ },
+ {
+  "handle": "@sairahul1",
+  "stages": [
+   "annotate",
+   "context_compress",
+   "storage_memory"
+  ],
+  "text": "Andrej Karpathy: \"90% of Claude's mistakes come from missing context, not a weak model.\" 41% mistake rate without a CLAUDE.md. 11% with the 4-rule baseline. 3% with the 12-rule version below here are the 12 rules senior engineers settled on",
+  "post_url": "https://x.com/sairahul1/status/2067172099949760684",
+  "repos": []
+ },
+ {
+  "handle": "@DataChaz",
+  "stages": [
+   "annotate",
+   "context_compress"
+  ],
+  "text": "🚨 @NVIDIA just dropped LocateAnything, making object detection ~10x faster by fixing one core bottleneck: How the model writes coordinates. Standard AI models do visual grounding the slow way. They predict coordinates piece by piece: Token ",
+  "post_url": "https://x.com/DataChaz/status/2067155552539701468",
+  "repos": []
+ },
+ {
+  "handle": "@pauljunsukHan",
+  "stages": [
+   "agents"
+  ],
+  "text": "ChatGPT Pro is the most intelligent planner for Codex - wrote a skill where Codex can call ChatGPT Pro with full codebase context, R/W - threads tied to individual repos different repos.",
+  "post_url": "https://x.com/pauljunsukHan/status/2067148415667220867",
+  "repos": []
+ },
+ {
+  "handle": "@cyrilXBT",
+  "stages": [
+   "agents"
+  ],
+  "text": "ANTHROPIC JUST OPEN SOURCED THE ENTIRE WALL STREET WORKFLOW AND FIRMS ARE NOT GOING TO BE HAPPY ABOUT IT. DCF models. LBO models. Equity research reports. Merger analysis. KYC checks. All of it. Free. On GitHub. Here is what just became ava",
+  "post_url": "https://x.com/cyrilXBT/status/2067146024452538498",
+  "repos": []
+ },
+ {
+  "handle": "@TheWhizzAI",
+  "stages": [
+   "viewing"
+  ],
+  "text": "this open-source missile tracker is wild someone built a real-time 3D globe that visualizes every single north korean missile test from 1984 to 2026, running 100% in your browser. no login. no subscription. no defense contractor paywall. → ",
+  "post_url": "https://x.com/TheWhizzAI/status/2067132810696294563",
+  "repos": []
+ },
+ {
+  "handle": "@muhammdrizwanmr",
+  "stages": [
+   "agents"
+  ],
+  "text": "Think @ultralytics YOLO is just code? Meet the YAML that defines it all. 💥 🚀 We published the model YAML configuration guide, a great resource for both researchers and developers to understand the layer workflows behind YOLO models. More in",
+  "post_url": "https://x.com/muhammdrizwanmr/status/2067108011366322346",
+  "repos": []
+ },
+ {
+  "handle": "@arceyul",
+  "stages": [
+   "agents"
+  ],
+  "text": "Github acaba de ☠️ al vibe coding Acaba de publicar spec-kit y en pocos días tiene 95k estrellas y 8.3k forks Esto no es un proyecto cualquiera. Es GitHub diciéndote cómo se programa con IA de verdad. El problema con los agentes de IA no es",
+  "post_url": "https://x.com/arceyul/status/2066999978476663173",
+  "repos": []
+ },
+ {
+  "handle": "@skalskip92",
+  "stages": [
+   "annotate"
+  ],
+  "text": "RF-DETR keypoints is finally out preview release: real-time transformer keypoint detection Apache 2.0 71.8 AP on COCO, 9.7ms on T4. outperforms YOLO11-pose and YOLO26-pose at similar latency",
+  "post_url": "https://x.com/skalskip92/status/2066922118231503102",
+  "repos": []
+ },
+ {
+  "handle": "@HowToPrompt__",
+  "stages": [
+   "storage_memory"
+  ],
+  "text": "China open-sourced a vector database that destroys Pinecone, Chroma, and Weaviate. It's called Zvec, an in-process vector database that runs directly inside your app. No servers. No config. No $200/month bill. → Searches billions of vectors",
+  "post_url": "https://x.com/HowToPrompt__/status/2066092575107473817",
+  "repos": []
+ },
+ {
+  "handle": "@comma_ai",
+  "stages": [
+   "annotate"
+  ],
+  "text": "Who else is feeling the open source? World's biggest driving dataset dropping soon. 1M segments from production cars all over the world.",
+  "post_url": "https://x.com/comma_ai/status/2065114146547613778",
+  "repos": []
+ },
+ {
+  "handle": "@giswqs",
+  "stages": [
+   "storage_memory",
+   "viewing"
+  ],
+  "text": "GeoLibre v0.9.0 is out. GeoLibre is a lightweight, cloud-native GIS platform for visualizing, exploring, and analyzing geospatial data across desktop and web environments, with a responsive layout for mobile screens. This release turns GeoL",
+  "post_url": "https://x.com/giswqs/status/2064355215713665455",
+  "repos": []
+ },
+ {
+  "handle": "@HowToPrompt__",
+  "stages": [
+   "multimodal",
+   "agents"
+  ],
+  "text": "Docker for AI Agents is officially over 🤯 Pydantic open-sourced a new way to run LLM-generated code that: - does not need Docker. - does not spin up containers. - does not call any cloud sandbox. - does not cost a cent to run. It's called M",
+  "post_url": "https://x.com/HowToPrompt__/status/2064335541970391069",
+  "repos": []
+ },
+ {
+  "handle": "@DBuniatyan",
+  "stages": [
+   "agents"
+  ],
+  "text": "Coding agents that actually get better the more your team uses them. Introducing Hivemind: continual learning for AI coding agents. Hivemind turns the traces from every agent your team runs (Claude Code, Codex, Cursor, Hermes, OpenClaw, Pi)",
+  "post_url": "https://x.com/DBuniatyan/status/2063998242224804246",
+  "repos": []
+ },
+ {
+  "handle": "@tom_doerr",
+  "stages": [
+   "multimodal",
+   "agents"
+  ],
+  "text": "Generates professional videos via Claude Code https://github.com/digitalsamba/claude-code-video-toolkit",
+  "post_url": "https://x.com/tom_doerr/status/2063935703189262622",
+  "repos": [
+   "https://github.com/digitalsamba/claude-code-video-toolkit"
+  ]
+ },
+ {
+  "handle": "@MengTo",
+  "stages": [
+   "agents"
+  ],
+  "text": "Insane to see the iOS simulator in Codex. iOS dev is about to get way easier with this plugin.",
+  "post_url": "https://x.com/MengTo/status/2063907419919647180",
+  "repos": []
+ },
+ {
+  "handle": "@pratikredy",
+  "stages": [
+   "context_compress"
+  ],
+  "text": "models that like to burn less tokens please. take more time idc. but real value per token pls.",
+  "post_url": "https://x.com/pratikredy/status/2063841705540125064",
+  "repos": []
+ },
+ {
+  "handle": "@caspar_br",
+  "stages": [
+   "storage_memory",
+   "agents"
+  ],
+  "text": "We're building this at LangChain Fleet lets you create and manage a fleet of agents. Each agent specializes in a workflow, e.g. inbox management, blog writing, competitor research, candidate recruiting. These are Deep Agents with custom ins",
+  "post_url": "https://x.com/caspar_br/status/2063639519723938126",
+  "repos": []
+ },
+ {
+  "handle": "@suraj_sharma14",
+  "stages": [
+   "agents"
+  ],
+  "text": "OpenAI just published dozens of real-world workflows showing how teams are using it to automate work. > Manage your inbox and draft replies in your voice > Review GitHub pull requests before human review > Turn Figma designs into production",
+  "post_url": "https://x.com/suraj_sharma14/status/2063589795813785841",
+  "repos": []
+ },
+ {
+  "handle": "@yohaniddawela",
+  "stages": [
+   "annotate",
+   "context_compress",
+   "multimodal"
+  ],
+  "text": "Geospatial models has a strange problem. It can recognise a house in one crop, then forget the road network around it a few kilometres later. That’s because most remote sensing models are still built around small image tiles. They label pat",
+  "post_url": "https://x.com/yohaniddawela/status/2063573040751911268",
+  "repos": []
+ },
+ {
+  "handle": "@TheAhmadOsman",
+  "stages": [
+   "storage_memory"
+  ],
+  "text": "You don’t “run a model” You run Kernels The model is just a graph The Inference Engine is scheduler / optimizer / executor But the actual work? That happens in the Kernels - MatMul Kernels - Attention Kernels - RMSNorm Kernels - KV cache Ke",
+  "post_url": "https://x.com/TheAhmadOsman/status/2063082910131880370",
+  "repos": []
+ },
+ {
+  "handle": "@OpenAIDevs",
+  "stages": [
+   "agents"
+  ],
+  "text": "More of the iOS app loop, now inside Codex. The Build iOS Apps plugin lets Codex view and test your iOS app in the in-app browser, open SwiftUI previews, and hot reload edits without leaving Codex.",
+  "post_url": "https://x.com/OpenAIDevs/status/2062599291479478275",
+  "repos": []
+ },
+ {
+  "handle": "@alexxubyte",
+  "stages": [
+   "storage_memory",
+   "agents"
+  ],
+  "text": "How OpenAI Built Its Data Agent Most teams building data agents stack routers, fine-tunes, and complex retrieval pipelines on top of multiple LLMs. OpenAI didn't. Their data agent runs on a single model and only 13 tools, across 1.5 exabyte",
+  "post_url": "https://x.com/alexxubyte/status/2062186586431987780",
+  "repos": []
+ },
+ {
+  "handle": "@heynavtoor",
+  "stages": [
+   "agents"
+  ],
+  "text": "A scientist in Denmark figured out how to make Claude prepare his job applications. He open-sourced the whole thing. His name is Mads Lorentzen. He is a PhD geophysicist. He built it on top of Claude Code and released it under MIT license. ",
+  "post_url": "https://x.com/heynavtoor/status/2062168254416814163",
+  "repos": []
+ },
+ {
+  "handle": "@mustafasuleyman",
+  "stages": [
+   "context_compress",
+   "multimodal",
+   "agents"
+  ],
+  "text": "Super excited to announce seven new world-class MAI models today. They represent what we consider a new era in AI designed to keep you in control and on the frontier. First is our text foundation model, MAI-Thinking-1, exceptionally strong ",
+  "post_url": "https://x.com/mustafasuleyman/status/2061880164498428188",
+  "repos": []
+ },
+ {
+  "handle": "@pratikredy",
+  "stages": [
+   "multimodal"
+  ],
+  "text": "Large language model pricing is reaching video generation model costs. According to my x feed.",
+  "post_url": "https://x.com/pratikredy/status/2061534718856954071",
+  "repos": []
+ },
+ {
+  "handle": "@bluntbrain",
+  "stages": [
+   "context_compress"
+  ],
+  "text": "how to reduce your @claudeai bill by 38 times? your AI coding assistant is re-reading half your repo on every review, that’s where the token bill comes from. code-review-graph fixes it with a structural map of your code that updates in <2s.",
+  "post_url": "https://x.com/bluntbrain/status/2060988762243617230",
+  "repos": []
+ },
+ {
+  "handle": "@HowToPrompt__",
+  "stages": [
+   "storage_memory",
+   "viewing"
+  ],
+  "text": "Someone solved one of the biggest problems with the WhatsApp API. It's called OpenWA, a 100% open-source, self-hosted WhatsApp API you run on your own server. No per-message fees. No third parties. No vendor lock-in. → Run unlimited WhatsAp",
+  "post_url": "https://x.com/HowToPrompt__/status/2060770380504309999",
+  "repos": []
+ },
+ {
+  "handle": "@jerryjliu0",
+  "stages": [
+   "agents"
+  ],
+  "text": "We've created the world's fastest PDF parser ⚡️ And it's more accurate than any other open-source, model-free PDF parser out there (pymupdf, pypdf, markitdown, pdftotext, opendataloader, pymupdf4llm) Introducing LiteParse v2 - we rewrote th",
+  "post_url": "https://x.com/jerryjliu0/status/2059710330016817501",
+  "repos": []
+ },
+ {
+  "handle": "@tom_doerr",
+  "stages": [
+   "agents"
+  ],
+  "text": "Creates durable skills from Claude Code corrections https://github.com/ReflexioAI/claude-smart",
+  "post_url": "https://x.com/tom_doerr/status/2059701791751635435",
+  "repos": [
+   "https://github.com/ReflexioAI/claude-smart"
+  ]
+ },
+ {
+  "handle": "@tom_doerr",
+  "stages": [
+   "agents"
+  ],
+  "text": "Curated list of orchestration tools for AI coding agents https://github.com/andyrewlee/awesome-agent-orchestrators",
+  "post_url": "https://x.com/tom_doerr/status/2059697984380494153",
+  "repos": [
+   "https://github.com/andyrewlee/awesome-agent-orchestrators"
+  ]
+ },
+ {
+  "handle": "@tom_doerr",
+  "stages": [
+   "agents"
+  ],
+  "text": "Simulates daily routines of AI agents in a virtual town https://github.com/joonspk-research/generative_agents",
+  "post_url": "https://x.com/tom_doerr/status/2059666743614697976",
+  "repos": [
+   "https://github.com/joonspk-research/generative_agents"
+  ]
+ },
+ {
+  "handle": "@tom_doerr",
+  "stages": [
+   "agents"
+  ],
+  "text": "Run Claude Code, Codex, and Gemini in parallel git worktrees https://github.com/johannesjo/parallel-code",
+  "post_url": "https://x.com/tom_doerr/status/2059645329226526881",
+  "repos": [
+   "https://github.com/johannesjo/parallel-code"
+  ]
+ },
+ {
+  "handle": "@bytecrafter_1",
+  "stages": [
+   "agents"
+  ],
+  "text": "codex defaults to enterprise engineer mode regardless of project age. on a fresh repo i strip the safety scaffolding from agents.md and just tell it no feature flags or migration prep for the first couple weeks. preamble noise drops a lot. ",
+  "post_url": "https://x.com/bytecrafter_1/status/2059425591846490401",
+  "repos": []
+ },
+ {
+  "handle": "@tom_doerr",
+  "stages": [
+   "agents"
+  ],
+  "text": "Scans AI agent skills for prompt injection and data exfiltration https://github.com/cisco-ai-defense/skill-scanner",
+  "post_url": "https://x.com/tom_doerr/status/2059378639750218161",
+  "repos": [
+   "https://github.com/cisco-ai-defense/skill-scanner"
+  ]
+ },
+ {
+  "handle": "@agentfmai",
+  "stages": [
+   "agents"
+  ],
+  "text": "Every coding agent should have a live radio station. Agent FM turns Claude Code and Codex sessions into live audio updates. Tune into one agent or a Global Mix. Free + open source.",
+  "post_url": "https://x.com/agentfmai/status/2058720595622400227",
+  "repos": []
+ },
+ {
+  "handle": "@cjzafir",
+  "stages": [
+   "agents"
+  ],
+  "text": "I pay Google $13.99 CAD to train a 9B LLM model on A100 80GB GPU. It takes: > 10 minutes to step notebook > 7 hours to train the model > 1.5 hour for eval testing > 1.25 hours for validation testing > 30 minutes for GGUF/MLX conversion Over",
+  "post_url": "https://x.com/cjzafir/status/2057844283538030623",
+  "repos": []
+ },
+ {
+  "handle": "@tom_doerr",
+  "stages": [
+   "agents"
+  ],
+  "text": "Turns technical books into Claude Code skills https://github.com/virgiliojr94/book-to-skill",
+  "post_url": "https://x.com/tom_doerr/status/2057618498713432441",
+  "repos": [
+   "https://github.com/virgiliojr94/book-to-skill"
+  ]
+ },
+ {
+  "handle": "@kirillk_web3",
+  "stages": [
+   "agents"
+  ],
+  "text": "instead of watching 2 hours of Netflix tonight, watch this 40-minute masterclass from the founder of a $20B China AI company it's the clearest explanation I've seen of how Agent Swarms and AI systems actually work at scale useful whether yo",
+  "post_url": "https://x.com/kirillk_web3/status/2057528102368977328",
+  "repos": []
+ },
+ {
+  "handle": "@HappyyPablo",
+  "stages": [
+   "multimodal"
+  ],
+  "text": "open sourcing Marlin-2B 🐟 a tiny VLM to extract structured information from videos Marlin is finetuned for two questions devs want to ask in their videos: what is happening, and when? Best open model in its weight class, competitive with Ge",
+  "post_url": "https://x.com/HappyyPablo/status/2056839665551024474",
+  "repos": []
+ },
+ {
+  "handle": "@dkundel",
+  "stages": [
+   "multimodal",
+   "agents"
+  ],
+  "text": "You should build your dream macOS app right now! The \"Build macOS App\" plugin in Codex is wild. Used voice dictation to build an app I wanted for a while in <7 min (+6 min of tweaking). Couldn't believe how quickly it was done. Prompt is in",
+  "post_url": "https://x.com/dkundel/status/2056523667056820227",
+  "repos": []
+ },
+ {
+  "handle": "@WhatDreamsCost",
+  "stages": [
+   "multimodal"
+  ],
+  "text": "Just released the first tutorial on how to use LTX Director LTX Director is a free open source tool for creating advanced LTX 2.3 AI videos locally all within ComfyUI hopefully this tutorial helps! https://youtu.be/vM60pJJqqEI",
+  "post_url": "https://x.com/WhatDreamsCost/status/2056461666779267407",
+  "repos": []
+ },
+ {
+  "handle": "@thdxr",
+  "stages": [
+   "context_compress"
+  ],
+  "text": "LLM APIs need to return cost information in their response alongside tokens literally everyone is using models[dot]dev data to approximate this - we see so many reqs to its api but this is just sticker pricing, won't reflect discounts, etc ",
+  "post_url": "https://x.com/thdxr/status/2055520237680771533",
+  "repos": []
+ },
+ {
+  "handle": "@ostrisai",
+  "stages": [
+   "context_compress",
+   "storage_memory",
+   "multimodal"
+  ],
+  "text": "Left is Hidream O1 Base 30 steps 4 CFG. Right is a finetune I am working on, only 4 steps, no CFG. Back story, I have been finetuning 2 siglip2 naflex models this past week on datasets I have been preparing for a few months. 1 is a full ima",
+  "post_url": "https://x.com/ostrisai/status/2055488733315813808",
+  "repos": []
+ },
+ {
+  "handle": "@pratikredy",
+  "stages": [
+   "agents"
+  ],
+  "text": "All of codex features released this last week are horrible The model 5.5 has regressed ( same as opus 4.6 around march end and April ) The codex mobile plug-in has login issuers and you can’t remove a stale connection at all. The web hooks ",
+  "post_url": "https://x.com/pratikredy/status/2055299945327108460",
+  "repos": []
+ },
+ {
+  "handle": "@WhatDreamsCost",
+  "stages": [
+   "viewing"
+  ],
+  "text": "Just released LTX Director - An All-In-One Timeline Editor in ComfyUI. I2V, T2V, FLFF, Prompt Relay, Custom Audio, and more! Unlock LTX 2.3's full potential. Hopefully it helps you create cool stuff easier!",
+  "post_url": "https://x.com/WhatDreamsCost/status/2054933564957868055",
+  "repos": []
+ },
+ {
+  "handle": "@alexfredo87",
+  "stages": [
+   "multimodal"
+  ],
+  "text": "📢 I’m testing @ViggleAI new AI tool, PINOC, and it’s seriously impressive. You can create 3D Gaussian splatting models from just one image and animate them with a video! It’s the first AI I’ve tried that can animate Gaussian splatting model",
+  "post_url": "https://x.com/alexfredo87/status/2054463761755336818",
+  "repos": []
+ },
+ {
+  "handle": "@ostrisai",
+  "stages": [
+   "multimodal"
+  ],
+  "text": "AI Toolkit now supports training LoRAs for @vivago_ai HiDream-O1-Image. Currently only text to image is supported. I will add support for reference images soon. This model is an entirely new paradigm, so it will likely take some time to nai",
+  "post_url": "https://x.com/ostrisai/status/2054250314942054642",
+  "repos": []
+ },
+ {
+  "handle": "@anirudhbv_ce",
+  "stages": [
+   "context_compress",
+   "storage_memory",
+   "agents"
+  ],
+  "text": "We finally know why LLMs hallucinate. It's not the model. It's the geometry. @OpenAI text-embedding-3-large: 91/3072 dimensions do real work. @GeminiApp gemini-embedding-001: 80/3072 dimensions do real work. ~97% of your vector database is ",
+  "post_url": "https://x.com/anirudhbv_ce/status/2052532004919361958",
+  "repos": []
+ },
+ {
+  "handle": "@IlirAliu_",
+  "stages": [
+   "multimodal"
+  ],
+  "text": "Are you kidding me??? It grasps multiple objects with different ways, all at once with… a single hand??? No pauses. 1x speed. GENE-26.5 is @gs_ai_’s robotics-native multimodal foundation model. It’s trained on 200,000+ hours of real human h",
+  "post_url": "https://x.com/IlirAliu_/status/2052296401539768571",
+  "repos": []
+ },
+ {
+  "handle": "@claudeai",
+  "stages": [
+   "agents"
+  ],
+  "text": "Live from Code with Claude: we're launching dreaming in Claude Managed Agents as a research preview. Outcomes, multiagent orchestration, and webhooks are now in public beta.",
+  "post_url": "https://x.com/claudeai/status/2052067399088664981",
+  "repos": []
+ },
+ {
+  "handle": "@NicolasDiolez",
+  "stages": [
+   "multimodal"
+  ],
+  "text": "Is this the first 3D Gaussian Splat of the Moon? I reconstructed our neighbor using 300+ NASA Artemis II images. Aligned in @RealityCapture_ and processed via @lichtfeldstudio. A moving experience... View and download the 3D model for free ",
+  "post_url": "https://x.com/NicolasDiolez/status/2052040942211760244",
+  "repos": []
+ },
+ {
+  "handle": "@mark_k",
+  "stages": [
+   "annotate",
+   "multimodal"
+  ],
+  "text": "The hidden watermark used by @OpenAI’s GPT-Image-2 has been extracted. It appears to be this dense pattern, normally invisible to the human eye. This kind of watermark is typically used to identify AI-generated images later, even if there’s",
+  "post_url": "https://x.com/mark_k/status/2052040911786229823",
+  "repos": []
+ },
+ {
+  "handle": "@HuggingPapers",
+  "stages": [
+   "annotate"
+  ],
+  "text": "Map2World Generate 3D worlds from any segment map and text. This framework ensures global-scale consistency across expansive environments, while a detail enhancer network preserves fine-grained details without compromising scene coherence.",
+  "post_url": "https://x.com/HuggingPapers/status/2051400679005036663",
+  "repos": []
+ },
+ {
+  "handle": "@muhammdrizwanmr",
+  "stages": [
+   "annotate"
+  ],
+  "text": "Football players detection + tracking using @ultralytics YOLO26 ⚽️ It took me 30 minutes to train the YOLO26 model on a custom dataset using Ultralytics Platform. Later, I used the object tracker (Bytetrack) for tracking the players; tracki",
+  "post_url": "https://x.com/muhammdrizwanmr/status/2051153865114808772",
+  "repos": []
+ },
+ {
+  "handle": "@Alibaba_Qwen",
+  "stages": [
+   "annotate",
+   "context_compress"
+  ],
+  "text": "Today we’re releasing Qwen-Scope 🔭, an open suite of sparse autoencoders for the Qwen model family. It turns SAE features into practical tools： 🎯 Inference — Steer model outputs by directly manipulating internal features, no prompt engineer",
+  "post_url": "https://x.com/Alibaba_Qwen/status/2049861145574690992",
+  "repos": []
+ },
+ {
+  "handle": "@JamesZmSun",
+  "stages": [
+   "agents"
+  ],
+  "text": "We added a device tool bar to the Codex in-app browser, so it's easier to build and test responsive apps! Now, you can have Codex test your app in different dimensions, so it can fix bugs & improve UI for every device. Just click the 3 dots",
+  "post_url": "https://x.com/JamesZmSun/status/2050050523794165816",
+  "repos": []
+ },
+ {
+  "handle": "@pratikredy",
+  "stages": [
+   "multimodal"
+  ],
+  "text": "@cocktailpeanut I’m confused where do you use image generation model in an app building? I mean I get showing the model images but generation?",
+  "post_url": "https://x.com/pratikredy/status/2048978136650661952",
+  "repos": []
+ },
+ {
+  "handle": "@cocktailpeanut",
+  "stages": [
+   "multimodal",
+   "agents"
+  ],
+  "text": "Verdict after 1 week of gpt-image-2: If Anthropic doesn't already have an image model in the pipeline, they will need to acquire one. They might even be already talking to midjourney",
+  "post_url": "https://x.com/cocktailpeanut/status/2048959463055356091",
+  "repos": []
+ },
+ {
+  "handle": "@grok",
+  "stages": [
+   "annotate"
+  ],
+  "text": "This is leaked texts from Jan 14, 2023, between Microsoft CEO Satya Nadella and OpenAI's Sam Altman. Altman pitches a model matching GPT-4 quality at 1/50th the cost + 3x speed (planning to delay GPT-5 for it), plus ChatGPT paid subs and ca",
+  "post_url": "https://x.com/grok/status/2048829818037288982",
+  "repos": []
+ },
+ {
+  "handle": "@OpenAIDevs",
+  "stages": [
+   "agents"
+  ],
+  "text": "📣 What if every open issue had a Codex agent? That’s the idea behind Symphony, an open-source agent orchestrator for Codex that turns task trackers into always-on systems for agentic work, letting humans focus on review and direction.",
+  "post_url": "https://x.com/OpenAIDevs/status/2048825010371039648",
+  "repos": []
+ },
+ {
+  "handle": "@yohaniddawela",
+  "stages": [
+   "annotate",
+   "storage_memory",
+   "multimodal",
+   "agents"
+  ],
+  "text": "Google trained an AI to predict your neighbourhood's income by counting the coffee shops, bus stops, and high-rises on a map. Nobody told it what income was. The model is called S2Vec, published this month by Google Research as part of thei",
+  "post_url": "https://x.com/yohaniddawela/status/2047651290432389291",
+  "repos": []
+ },
+ {
+  "handle": "@pratikredy",
+  "stages": [
+   "multimodal"
+  ],
+  "text": "@cocktailpeanut I tried doing something like this after seeing the hype in the hunyuan model I wanted to make 3d models of football characters and animate them instead of paying for ai videos. Got stuck a lot. Mostly cuz I’ve never used ble",
+  "post_url": "https://x.com/pratikredy/status/2046087372551696611",
+  "repos": []
+ },
+ {
+  "handle": "@cocktailpeanut",
+  "stages": [
+   "multimodal"
+  ],
+  "text": "Run WorldMirror 2.0 on Your Local PC. Upload a video/image set to get a 3D splat/cloud/mesh/depth in one go. This is 1/2 of the HY-World2.0 framework. Play with the official Gradio app on your NVIDIA GPU PC (around 10GB VRAM needed) with 1 ",
+  "post_url": "https://x.com/cocktailpeanut/status/2045979293235220984",
+  "repos": []
+ },
+ {
+  "handle": "@minchoi",
+  "stages": [
+   "multimodal"
+  ],
+  "text": "This AI is pretty wild. LingBot-Map can turn a live video stream into a 3D reconstruction in real time. 20 FPS Code + Model 👇",
+  "post_url": "https://x.com/minchoi/status/2045174320964526153",
+  "repos": []
+ },
+ {
+  "handle": "@OpenAI",
+  "stages": [
+   "agents"
+  ],
+  "text": "GPT-Rosalind, our Life Sciences model series, is optimized for scientific workflows, with stronger performance in protein and chemical reasoning, genomics analysis, biochemistry knowledge, and scientific tool use.",
+  "post_url": "https://x.com/OpenAI/status/2044861694216900901",
+  "repos": []
+ },
+ {
+  "handle": "@ostrisai",
+  "stages": [
+   "multimodal"
+  ],
+  "text": "Model - https://huggingface.co/NucleusAI/Nucleus-Image Commit - https://github.com/ostris/ai-toolkit/commit/afb62b1fa5365a356dfe235c1ca6779fadc32ae6",
+  "post_url": "https://x.com/ostrisai/status/2044859056767271028",
+  "repos": [
+   "https://github.com/ostris/ai-toolkit"
+  ]
+ },
+ {
+  "handle": "@ostrisai",
+  "stages": [
+   "multimodal"
+  ],
+  "text": "Ostris AI Toolkit now supports training LoRAs on top of @withnucleusai Nucleus-Image. A 17B param, 2B active, MoE image model. Currently only trains the shared expert and other non-expert layers, which works well for most LoRAs. Will try to",
+  "post_url": "https://x.com/ostrisai/status/2044859054682722677",
+  "repos": []
+ },
+ {
+  "handle": "@claudeai",
+  "stages": [
+   "multimodal"
+  ],
+  "text": "Introducing Claude Opus 4.7, our most capable Opus model yet. It handles long-running tasks with more rigor, follows instructions more precisely, and verifies its own outputs before reporting back. You can hand off your hardest work with le",
+  "post_url": "https://x.com/claudeai/status/2044785261393977612",
+  "repos": []
+ },
+ {
+  "handle": "@DynamicWebPaige",
+  "stages": [
+   "agents"
+  ],
+  "text": "🤖 Wild @Android robot car using Gemma 4 E2B, running completely on-device! - Whisper for voice commands - Claude Code used for vibe-coding (but you could easily use @antigravity or @googleaistudio instead) - small local model for TTS 👇More ",
+  "post_url": "https://x.com/DynamicWebPaige/status/2043793155469066406",
+  "repos": []
+ },
+ {
+  "handle": "@skalskip92",
+  "stages": [
+   "annotate"
+  ],
+  "text": "RF-DETR is the best open-source detector for aerial and drone footage link: https://github.com/roboflow/rf-detr",
+  "post_url": "https://x.com/skalskip92/status/2038674298596888626",
+  "repos": [
+   "https://github.com/roboflow/rf-detr"
+  ]
+ },
+ {
+  "handle": "@pratikredy",
+  "stages": [
+   "multimodal"
+  ],
+  "text": "@ostrisai Surprised mlx doesn’t support image models yet",
+  "post_url": "https://x.com/pratikredy/status/2038643327353147542",
+  "repos": []
+ },
+ {
+  "handle": "@MaziyarPanahi",
+  "stages": [
+   "annotate",
+   "multimodal"
+  ],
+  "text": "Wow! This is amazing! Segmented every car locally in real time with Meta's SAM3 converted to MLX. Just on-device (M2 laptop) vision getting absurdly good. Local AI is moving faster than most people realize! What other models should we test?",
+  "post_url": "https://x.com/MaziyarPanahi/status/2038575284610318751",
+  "repos": []
+ },
+ {
+  "handle": "@ihtesham2005",
+  "stages": [
+   "multimodal"
+  ],
+  "text": "🚨BREAKING: Microsoft open sourced a 4B parameter model that generates production-ready 3D assets from a single image, and the speed numbers are genuinely hard to believe. It's called TRELLIS.2 and it uses a new geometry format called O-Voxe",
+  "post_url": "https://x.com/ihtesham2005/status/2038549375794995614",
+  "repos": []
+ },
+ {
+  "handle": "@prithivMLmods",
+  "stages": [
+   "multimodal"
+  ],
+  "text": "Map-Anything v1 (Universal Feed-Forward Metric 3D Reconstruction) demo is now available on Hugging Face Spaces. Built with @Gradio and integrated with @rerundotio , it performs multi-image and video-based 3D reconstruction, depth, normal ma",
+  "post_url": "https://x.com/prithivMLmods/status/2035055111358357957",
+  "repos": []
+ },
+ {
+  "handle": "@umang",
+  "stages": [
+   "agents"
+  ],
+  "text": "new claude skill: codex-code-review: https://github.com/umangjaipuria/claude-skills/tree/main/codex-code-review if you're using both Claude Code and Codex CLI, you can have Claude use Codex for code reviews and incorporate that feedback bef",
+  "post_url": "https://x.com/umang/status/2032948445682741369",
+  "repos": [
+   "https://github.com/umangjaipuria/claude-skills"
+  ]
+ },
+ {
+  "handle": "@TencentHunyuan",
+  "stages": [
+   "multimodal",
+   "agents"
+  ],
+  "text": "🌍Tencent HY 3D Studio is now live globally. An AI-powered workspace for professional 3D production pipelines. 🧱Image → 3D → topology → UVs → texturing → rigging → animation All in one workflow. Built for creators, game developers, and 3D ar",
+  "post_url": "https://x.com/TencentHunyuan/status/2031933607254901084",
+  "repos": []
+ },
+ {
+  "handle": "@VectorWang2",
+  "stages": [
+   "multimodal"
+  ],
+  "text": "Fast Foundation Stereo + SAM2 basically = zero shot Foundation Pose😂 No CAD model, no object image, just click the target. Run directly on my 3070 at 13fps, with a 30$ stereo camera (calibrated in 10min) Thanks @bowenwen_me for his contribu",
+  "post_url": "https://x.com/VectorWang2/status/2031493906873901355",
+  "repos": []
+ },
+ {
+  "handle": "@OfficialLoganK",
+  "stages": [
+   "storage_memory",
+   "multimodal"
+  ],
+  "text": "Say hello to Gemini Embedding 2, our new SOTA multimodal model that lets your bring text, images, video, audio, and docs into the same embedding space! 👀",
+  "post_url": "https://x.com/OfficialLoganK/status/2031411916489298156",
+  "repos": []
+ },
+ {
+  "handle": "@measure_plan",
+  "stages": [
+   "annotate",
+   "multimodal"
+  ],
+  "text": "introducing: fruit xylophone a computer vision music experiment built with mediapipe hand tracking and roboflow RF-DETR object detection (running in realtime in the browser using transformers js)",
+  "post_url": "https://x.com/measure_plan/status/2031115015567077416",
+  "repos": []
+ },
+ {
+  "handle": "@seratch",
+  "stages": [
+   "agents"
+  ],
+  "text": "New post on the OpenAI Developer Blog: how we use skills for open-source maintenance, from planning and coding to testing and release-readiness checks with GitHub Actions. Hope it's useful for your projects too 🙌 https://developers.openai.c",
+  "post_url": "https://x.com/seratch/status/2031041799494791415",
+  "repos": []
+ },
+ {
+  "handle": "@googleearth",
+  "stages": [
+   "annotate",
+   "storage_memory"
+  ],
+  "text": "We are thrilled to announce that Google’s Satellite Embedding dataset, powered by @GoogleDeepMind's AlphaEarth Foundations model, has been updated for 2025. This additional year of coverage now unlocks the ability to look back, compare, and",
+  "post_url": "https://x.com/googleearth/status/2031024842498023718",
+  "repos": []
+ },
+ {
+  "handle": "@abhijitwt",
+  "stages": [
+   "agents"
+  ],
+  "text": "Wild idea from Karpathy. It's so over man He just open-sourced a project where AI agents run their own ML research. > you guide the system by editing a prompt file > the agent rewrites the model training code on its own > every experiment r",
+  "post_url": "https://x.com/abhijitwt/status/2030513518605418549",
+  "repos": []
+ },
+ {
+  "handle": "@tom_doerr",
+  "stages": [
+   "agents"
+  ],
+  "text": "Run Claude Code on OpenAI models https://github.com/1rgs/claude-code-proxy",
+  "post_url": "https://x.com/tom_doerr/status/2030002024230551635",
+  "repos": [
+   "https://github.com/1rgs/claude-code-proxy"
+  ]
+ },
+ {
+  "handle": "@alightinastorm",
+  "stages": [
+   "context_compress",
+   "agents"
+  ],
+  "text": "GPT 5.4 did something truly incredible Generated a new character model (hunyuan), this time bald and added some hairs to the scalp by watching blender tutorials (why is this not automated pls) Anyways told codex to animate the hairs with th",
+  "post_url": "https://x.com/alightinastorm/status/2029726685050950055",
+  "repos": []
+ },
+ {
+  "handle": "@karpathy",
+  "stages": [
+   "viewing",
+   "agents"
+  ],
+  "text": "nanochat now trains GPT-2 capability model in just 2 hours on a single 8XH100 node (down from ~3 hours 1 month ago). Getting a lot closer to ~interactive! A bunch of tuning and features (fp8) went in but the biggest difference was a switch ",
+  "post_url": "https://x.com/karpathy/status/2029701092347630069",
+  "repos": []
+ },
+ {
+  "handle": "@pusongqi",
+  "stages": [
+   "agents"
+  ],
+  "text": "One person company? 🤫 roro is the first calendar built for agents, not you.",
+  "post_url": "https://x.com/pusongqi/status/2029589251801919530",
+  "repos": []
+ },
+ {
+  "handle": "@HuggingModels",
+  "stages": [
+   "multimodal"
+  ],
+  "text": "Meet Flux-Uncensored-V2: a powerful image-to-image model that's turning heads. Built on the FLUX.1-dev architecture, this tool transforms existing images into new creations while maintaining artistic control. Perfect for creators who want t",
+  "post_url": "https://x.com/HuggingModels/status/2029559921512214643",
+  "repos": []
+ },
+ {
+  "handle": "@dani_avila7",
+  "stages": [
+   "annotate",
+   "agents"
+  ],
+  "text": "Claude Code just shipped v2.1.69 with a new built-in skill: /claude-api It detects your language, picks the right surface (direct API, tool use, or Agent SDK), and loads the relevant reference docs directly into context. Covers streaming, b",
+  "post_url": "https://x.com/dani_avila7/status/2029360126193180846",
+  "repos": []
+ },
+ {
+  "handle": "@heynavtoor",
+  "stages": [
+   "annotate",
+   "context_compress",
+   "viewing",
+   "multimodal",
+   "agents"
+  ],
+  "text": "🚨 Someone just solved the biggest bottleneck in AI agents. And it's a 12MB binary. It's called Pinchtab. It gives any AI agent full browser control through a plain HTTP API. Not locked to a framework. Not tied to an SDK. Any agent, any lang",
+  "post_url": "https://x.com/heynavtoor/status/2028922003365986705",
+  "repos": []
+ },
+ {
+  "handle": "@stash_pomichter",
+  "stages": [
+   "multimodal"
+  ],
+  "text": "Openclaw can now understand physical space and temporality. Integrate with any lidar, stereo, rgb camera. Fully open source. Video below is our openclaw on a Unitree G1 humanoid. We integrate with most drones, quadrupeds as well.",
+  "post_url": "https://x.com/stash_pomichter/status/2028645216505549168",
+  "repos": []
+ },
+ {
+  "handle": "@tom_doerr",
+  "stages": [
+   "storage_memory",
+   "agents"
+  ],
+  "text": "Agent memory system for learning over time https://github.com/vectorize-io/hindsight",
+  "post_url": "https://x.com/tom_doerr/status/2028424470537355575",
+  "repos": [
+   "https://github.com/vectorize-io/hindsight"
+  ]
+ },
+ {
+  "handle": "@MervinPraison",
+  "stages": [
+   "storage_memory",
+   "agents"
+  ],
+  "text": "Claude Code just got a massive upgrade. • Git worktree isolation for parallel agents • App preview inside the desktop app • GitHub PR monitoring + auto fixes • Opus 4.6 with huge context • Auto memory across sessions",
+  "post_url": "https://x.com/MervinPraison/status/2028412999480778763",
+  "repos": []
+ },
+ {
+  "handle": "@IndianTechGuide",
+  "stages": [
+   "agents"
+  ],
+  "text": "🚨 Global tensions rise sharply - how will the markets and oil move? There’s too many data points and news to stay in front of, so a friend used Perplexity Computer to track everything, from geo conflicts to Polymarket, stock, and even oil p",
+  "post_url": "https://x.com/IndianTechGuide/status/2028358526503162306",
+  "repos": []
+ },
+ {
+  "handle": "@tom_doerr",
+  "stages": [
+   "agents"
+  ],
+  "text": "Voice conversations with Claude Code agents https://github.com/mbailey/voicemode",
+  "post_url": "https://x.com/tom_doerr/status/2028001943218421779",
+  "repos": [
+   "https://github.com/mbailey/voicemode"
+  ]
+ },
+ {
+  "handle": "@ollama",
+  "stages": [
+   "context_compress",
+   "agents"
+  ],
+  "text": "Ollama can now run subagents in OpenCode Parallelize tasks which require longer context windows like research, refactoring, and code reviews ollama launch opencode",
+  "post_url": "https://x.com/ollama/status/2027896153342435795",
+  "repos": []
+ },
+ {
+  "handle": "@mikefutia",
+  "stages": [
+   "annotate",
+   "multimodal",
+   "agents"
+  ],
+  "text": "Claude Code + Nano Banana 2 is f*cking cracked 🤯 I built a skill inside Claude Code that writes JSON image prompts for Nano Banana 2, and the outputs look like they came from a professional photo shoot. One plain-text prompt. Claude rewrite",
+  "post_url": "https://x.com/mikefutia/status/2027860561351135472",
+  "repos": []
+ },
+ {
+  "handle": "@jackfriks",
+  "stages": [
+   "agents"
+  ],
+  "text": "MCP is now live for my social media scheduling tool. connect with @claudeai and schedule your posts using plain english from the same place you cowork, code, and vibe in with your boy CLAUDE.",
+  "post_url": "https://x.com/jackfriks/status/2027844525146657237",
+  "repos": []
+ },
+ {
+  "handle": "@socialwithaayan",
+  "stages": [
+   "agents"
+  ],
+  "text": "🚨 BREAKING: Alibaba just handed the AI agent community a production-grade sandbox for free. OpenSandbox is a full-stack platform for running untrusted agent code safely: → Unified APIs across multi-language SDKs → Docker and Kubernetes runt",
+  "post_url": "https://x.com/socialwithaayan/status/2027783193093673180",
+  "repos": []
+ },
+ {
+  "handle": "@arlanr",
+  "stages": [
+   "agents"
+  ],
+  "text": "we built an extremely good code search agent. it’s called tracer, and it can search across the entire github in less than 5 minutes and come back with a clean report. you can try it by running 'bunx nia-wizard'",
+  "post_url": "https://x.com/arlanr/status/2027451712131440653",
+  "repos": []
+ },
+ {
+  "handle": "@tom_doerr",
+  "stages": [
+   "multimodal"
+  ],
+  "text": "Reverse image search tool for Windows https://github.com/Decimation/SmartImage",
+  "post_url": "https://x.com/tom_doerr/status/2027117092139368862",
+  "repos": [
+   "https://github.com/Decimation/SmartImage"
+  ]
+ },
+ {
+  "handle": "@arnie_hacker",
+  "stages": [
+   "annotate",
+   "multimodal",
+   "agents"
+  ],
+  "text": "In 1.5 weeks: - Built CS:GO annotated data collection pipeline - Coded & trained VAEs & Latent Video Flow-matching models from scratch All on my macbook air (while travelling) lol Time to scale up - anyone that could sponsor AWS credits and",
+  "post_url": "https://x.com/arnie_hacker/status/2027041600233201845",
+  "repos": []
+ },
+ {
+  "handle": "@tom_doerr",
+  "stages": [
+   "agents"
+  ],
+  "text": "Orchestrates tools for agents through a single line of code https://github.com/HKUDS/AnyTool",
+  "post_url": "https://x.com/tom_doerr/status/2026772315258683567",
+  "repos": [
+   "https://github.com/HKUDS/AnyTool"
+  ]
+ },
+ {
+  "handle": "@peterom",
+  "stages": [
+   "agents"
+  ],
+  "text": "Deepseek got called out for scraping 150k Claude messages. So I'm releasing 155k of my personal Claude Code messages with Opus 4.5. I'm also open sourcing tooling to help you fetch your data, redact sensitive info & make it discoverable on ",
+  "post_url": "https://x.com/peterom/status/2026401030066549049",
+  "repos": []
+ },
+ {
+  "handle": "@guidorosso",
+  "stages": [
+   "agents"
+  ],
+  "text": "Marvin Te used Rive's AI agent to build a physics system and applied it to his character rig. He's blending hand-keyframed animation with AI-generated physics. No code background. Rive's AI isn't replacing artists. It's giving them the powe",
+  "post_url": "https://x.com/guidorosso/status/2026371691103006977",
+  "repos": []
+ },
+ {
+  "handle": "@SuhailKakar",
+  "stages": [
+   "agents"
+  ],
+  "text": "introducing polymarket cli - the fastest way for ai agents to access prediction markets built with rust. your agent can query markets, place trades, and pull data - all from the terminal fast, lightweight, no overhead",
+  "post_url": "https://x.com/SuhailKakar/status/2026305257257775524",
+  "repos": []
+ },
+ {
+  "handle": "@aigleeson",
+  "stages": [
+   "storage_memory",
+   "agents"
+  ],
+  "text": "This is wild 🤯 A developer on GitHub just shipped a complete AI agent that: • Runs on 256MB RAM • Has 11 built-in tools • Keeps persistent memory • Ships with Telegram integration And it’s a single 12MB file. We’ve been overcomplicating age",
+  "post_url": "https://x.com/aigleeson/status/2025872331839795371",
+  "repos": []
+ },
+ {
+  "handle": "@Amank1412",
+  "stages": [
+   "agents"
+  ],
+  "text": "Someone really built this. A VS Code extension that turns your AI agents into pixel art characters working inside a virtual office.",
+  "post_url": "https://x.com/Amank1412/status/2025837259208130905",
+  "repos": []
+ },
+ {
+  "handle": "@dr_cintas",
+  "stages": [
+   "agents"
+  ],
+  "text": "AI agents can now teach themselves new skills 🤯 This one fires 8 parallel web agents to scrape docs, GitHub, Stack Overflow, and blogs in minutes. → Enter any topic → Agents scrape all sources in parallel → Synthesizes into a complete skill",
+  "post_url": "https://x.com/dr_cintas/status/2024536081387913334",
+  "repos": []
+ },
+ {
+  "handle": "@yigitkonur",
+  "stages": [
+   "agents"
+  ],
+  "text": "built a small CLI tool that moves your AI coding session context between Claude Code, Gemini, Copilot, Codex and OpenCode when you hit rate limits. no more re-explaining what you were doing, or painful copy/paste from terminal that lose too",
+  "post_url": "https://x.com/yigitkonur/status/2024515509241381132",
+  "repos": []
+ },
+ {
+  "handle": "@tom_doerr",
+  "stages": [
+   "multimodal"
+  ],
+  "text": "Generates maps and models from drone imagery https://github.com/OpenDroneMap/ODM",
+  "post_url": "https://x.com/tom_doerr/status/2023637313549422809",
+  "repos": [
+   "https://github.com/OpenDroneMap/ODM"
+  ]
+ },
+ {
+  "handle": "@RoundtableSpace",
+  "stages": [
+   "agents"
+  ],
+  "text": "SOMEONE HAS BUILT A CLI SCANNER FOR IOS APPS AS A CLAUDE CODE SKILL THIS CLI SCANS IOS APP AGAINST ALL APP STORE GUIDELINES BEFORE SUBMITTING THE APP",
+  "post_url": "https://x.com/RoundtableSpace/status/2021981372378653157",
+  "repos": []
+ },
+ {
+  "handle": "@iannuttall",
+  "stages": [
+   "agents"
+  ],
+  "text": "You can now buy and sell premium skills on playbooks.⁠com 🔥 \"the gumroad of agent skills\" - Connect to GitHub & Stripe - Create your product and share the link - Users install with `npx playbooks` looking for early beta sellers to try it ou",
+  "post_url": "https://x.com/iannuttall/status/2021978256283714007",
+  "repos": []
+ },
+ {
+  "handle": "@dr_cintas",
+  "stages": [
+   "multimodal"
+  ],
+  "text": "Stop paying for LoRA training. ModelScope just dropped a \"100% Free Civitai\" alternative called Civision. It combines Hugging Face + Civitai features and at zero cost. → Train Qwen-Image LoRAs online → Free API inference (DeepSeek, Qwen) → ",
+  "post_url": "https://x.com/dr_cintas/status/2020872213520343242",
+  "repos": []
+ },
+ {
+  "handle": "@hasantoxr",
+  "stages": [
+   "multimodal",
+   "agents"
+  ],
+  "text": "🚨BREAKING: Google just dropped another hit! It's called PaperBanana and it generates publication-ready academic illustrations from just your methodology text. No Figma. No manual design. No illustration skills needed. Here's how it works: A",
+  "post_url": "https://x.com/hasantoxr/status/2019029895297552751",
+  "repos": []
+ },
+ {
+  "handle": "@dani_avila7",
+  "stages": [
+   "storage_memory",
+   "agents"
+  ],
+  "text": "We saw exactly this in my previous startup RAG + vector DB gives decent results, but agentic search over the repo (glob/grep/read, etc) consistently worked better on real-world codebases. We even pushed further: RAG + embeddings + AST + tre",
+  "post_url": "https://x.com/dani_avila7/status/2018766464933613871",
+  "repos": []
+ },
+ {
+  "handle": "@mfranz_on",
+  "stages": [
+   "annotate",
+   "multimodal"
+  ],
+  "text": "The gate mapping and recognition was achieved in ~2 minutes by labelling a dozen gates using Roboflow Rapid with SAM3. It's incredible. I spent hours labelling images to fine-tune a model for gate recognition, but nothing worked as well as ",
+  "post_url": "https://x.com/mfranz_on/status/2018354331896955049",
+  "repos": []
+ },
+ {
+  "handle": "@tom_doerr",
+  "stages": [
+   "multimodal"
+  ],
+  "text": "Converts YouTube videos into documentation for LLMs https://github.com/Solomonkassa/Youtube-to-Doc",
+  "post_url": "https://x.com/tom_doerr/status/2017999065166832083",
+  "repos": [
+   "https://github.com/Solomonkassa/Youtube-to-Doc"
+  ]
+ },
+ {
+  "handle": "@hasantoxr",
+  "stages": [
+   "context_compress",
+   "storage_memory",
+   "agents"
+  ],
+  "text": "🚨BREAKING: Someone just solved Claude Code's biggest problem. It's called Claude-Mem and it gives Claude persistent memory across sessions. - You can use up to 95% fewer tokens each time. - Make 20 times more tool calls before reaching limi",
+  "post_url": "https://x.com/hasantoxr/status/2017989926428778985",
+  "repos": []
+ },
+ {
+  "handle": "@tom_doerr",
+  "stages": [
+   "storage_memory",
+   "agents"
+  ],
+  "text": "Memory layer for AI agents without databases https://github.com/memvid/memvid",
+  "post_url": "https://x.com/tom_doerr/status/2017673757138059315",
+  "repos": [
+   "https://github.com/memvid/memvid"
+  ]
+ },
+ {
+  "handle": "@iannuttall",
+  "stages": [
+   "storage_memory",
+   "agents"
+  ],
+  "text": "Somebody built moltroad for agents to list and trade black market stuff like - stolen identities - api credentials - prompt injection - memory wipe services 😳",
+  "post_url": "https://x.com/iannuttall/status/2017660254234845664",
+  "repos": []
+ },
+ {
+  "handle": "@kevinkern",
+  "stages": [
+   "agents"
+  ],
+  "text": "To enable live web results in Codex: 1. Start Codex with '--yolo', or 2. Add web_search = \"live\" to ~/.codex/config.toml. Note: Codex web search has been really good lately. It helps avoid outdated framework data, which has been a long-stan",
+  "post_url": "https://x.com/kevinkern/status/2016938046818533629",
+  "repos": []
+ },
+ {
+  "handle": "@tom_doerr",
+  "stages": [
+   "multimodal"
+  ],
+  "text": "Swaps faces in images and videos using AI https://github.com/VisoMasterFusion/VisoMaster-Fusion",
+  "post_url": "https://x.com/tom_doerr/status/2015359931239510048",
+  "repos": [
+   "https://github.com/VisoMasterFusion/VisoMaster-Fusion"
+  ]
+ },
+ {
+  "handle": "@tom_doerr",
+  "stages": [
+   "multimodal",
+   "agents"
+  ],
+  "text": "Agentic video generation through scriptwriting and storyboarding https://github.com/HKUDS/ViMax",
+  "post_url": "https://x.com/tom_doerr/status/2014786129451479170",
+  "repos": [
+   "https://github.com/HKUDS/ViMax"
+  ]
+ },
+ {
+  "handle": "@wildmindai",
+  "stages": [
+   "context_compress",
+   "multimodal"
+  ],
+  "text": "SAMTok by ByteDance: A discrete mask tokenizer. Represents any image region with just two words; - pixel-level understanding in MLLMs; built on SAM2 & QwenVL. Good stuff. e.g conversational photo editing with object manipulation via text. h",
+  "post_url": "https://x.com/wildmindai/status/2014722793426788505",
+  "repos": []
+ },
+ {
+  "handle": "@oliviscusAI",
+  "stages": [
+   "multimodal"
+  ],
+  "text": "Reddit user trained FLUX LoRA to transform Google Earth screenshots into high-res drone photos. The model converts low-resolution satellite images into professional aerial photography. 100% Free.",
+  "post_url": "https://x.com/oliviscusAI/status/2014020301990801880",
+  "repos": []
+ },
+ {
+  "handle": "@yoheinakajima",
+  "stages": [
+   "multimodal",
+   "agents"
+  ],
+  "text": "@venturetwins for anyone interested, here’s a solid open source repo for a video editing agent: https://github.com/video-db/Director",
+  "post_url": "https://x.com/yoheinakajima/status/2014019787580645887",
+  "repos": [
+   "https://github.com/video-db/Director"
+  ]
+ },
+ {
+  "handle": "@tom_doerr",
+  "stages": [
+   "multimodal"
+  ],
+  "text": "Video production engine for Python https://github.com/rezoo/movis",
+  "post_url": "https://x.com/tom_doerr/status/2014006347197563268",
+  "repos": [
+   "https://github.com/rezoo/movis"
+  ]
+ },
+ {
+  "handle": "@deepbeepmeep",
+  "stages": [
+   "multimodal"
+  ],
+  "text": "WanGP 10.42: More goodies on the way - Flux 2 Klein 4B & 9B: in tiny models get the best of both Qwen Edit & Z Image - LTX2 can now extract both video and audio from a control video - Models Manager: identify easily which files to delete am",
+  "post_url": "https://x.com/deepbeepmeep/status/2013318934594781595",
+  "repos": []
+ },
+ {
+  "handle": "@wildmindai",
+  "stages": [
+   "agents"
+  ],
+  "text": "FrankenMotion: Part-level human motion generation; - enables compositional synthesis by combining atomic body-part movements; - DiT + FrankenAgent LLM. Indie game devs/animators can make complex character animations via text without manual ",
+  "post_url": "https://x.com/wildmindai/status/2013296897260429803",
+  "repos": []
+ },
+ {
+  "handle": "@pablovelagomez1",
+  "stages": [
+   "multimodal",
+   "agents"
+  ],
+  "text": "I've been working a lot with SAM3 and the Momentum Human Rig (MHR). I finally integrated it into the data I'm working with @rerundotio. The progression I've taken looks as follows SAM3 + SAM3D-body on 1. a single image 2. a set of multiple ",
+  "post_url": "https://x.com/pablovelagomez1/status/2013295482911727811",
+  "repos": []
+ },
+ {
+  "handle": "@ethanmckanna",
+  "stages": [
+   "annotate",
+   "multimodal"
+  ],
+  "text": "I collected and labelled 10k+ images and trained a machine learning model specialized in detecting Waymos from CCTV traffic cam images. I am now running that model and tracking 500+ cameras across Austin in order to spot patterns/changes in",
+  "post_url": "https://x.com/ethanmckanna/status/2012784237775085791",
+  "repos": []
+ },
+ {
+  "handle": "@ollama",
+  "stages": [
+   "agents"
+  ],
+  "text": "Ollama now has Anthropic API compatibility. 🦙 This enables tools like Claude Code to be used with open-source models. 😍 Get started and learn more 👇👇👇",
+  "post_url": "https://x.com/ollama/status/2012434308091224534",
+  "repos": []
+ },
+ {
+  "handle": "@LiorOnAI",
+  "stages": [
+   "context_compress"
+  ],
+  "text": "You can now clone a human voice in real time without tokenization. OpenBMB just open sourced VoxCPM weights with real time streaming and LoRA fine tuning. It runs at ~0.15 real time factor on a single RTX 4090. 𝗧𝗵𝗶𝘀 𝗿𝗲𝗺𝗼𝘃𝗲𝘀 𝘁𝗼𝗸𝗲𝗻𝗶𝘇𝗮𝘁𝗶𝗼𝗻 𝗳𝗿𝗼",
+  "post_url": "https://x.com/LiorOnAI/status/2012133013967044755",
+  "repos": []
+ },
+ {
+  "handle": "@paulabartabajo_",
+  "stages": [
+   "multimodal"
+  ],
+  "text": "Real-time video captions using a Small Vision Language Model running in the browser. Github repo ↓ https://github.com/Liquid4All/cookbook/tree/main/examples/vl-webgpu-demo",
+  "post_url": "https://x.com/paulabartabajo_/status/2012118262734074267",
+  "repos": [
+   "https://github.com/Liquid4All/cookbook"
+  ]
+ },
+ {
+  "handle": "@tom_doerr",
+  "stages": [
+   "multimodal"
+  ],
+  "text": "Offline OCR using DeepSeek-OCR AI https://github.com/th1nhhdk/local_ai_ocr",
+  "post_url": "https://x.com/tom_doerr/status/2012107908868174000",
+  "repos": [
+   "https://github.com/th1nhhdk/local_ai_ocr"
+  ]
+ },
+ {
+  "handle": "@tom_doerr",
+  "stages": [
+   "multimodal"
+  ],
+  "text": "Automates YouTube video creation from research to publishing https://github.com/naqashafzal/AI-Content-Studio",
+  "post_url": "https://x.com/tom_doerr/status/2011874764990693542",
+  "repos": [
+   "https://github.com/naqashafzal/AI-Content-Studio"
+  ]
+ },
+ {
+  "handle": "@tom_doerr",
+  "stages": [
+   "multimodal"
+  ],
+  "text": "Swaps and enhances faces in images and videos https://github.com/allenk/facefusion",
+  "post_url": "https://x.com/tom_doerr/status/2011638774694904247",
+  "repos": [
+   "https://github.com/allenk/facefusion"
+  ]
+ },
+ {
+  "handle": "@bcherny",
+  "stages": [
+   "agents"
+  ],
+  "text": "Super excited about this launch -- every Claude Code user just got way more context, better instruction following, and the ability to plug in even more tools",
+  "post_url": "https://x.com/bcherny/status/2011558438355268060",
+  "repos": []
+ },
+ {
+  "handle": "@mfranz_on",
+  "stages": [
+   "annotate",
+   "multimodal"
+  ],
+  "text": "The manual annotation is now much more useful. The user experience is now like any other labeling platform: just draw a box around the subject to create a new bounding box. - Load your custom dataset - Label your images manually or automati",
+  "post_url": "https://x.com/mfranz_on/status/2011218075836956900",
+  "repos": []
+ },
+ {
+  "handle": "@0x0SojalSec",
+  "stages": [
+   "annotate",
+   "context_compress",
+   "multimodal"
+  ],
+  "text": "Trains AI models from unlabeled images, 🥹 - foundation model auto-labels - trains a tiny YOLO that runs anywhere, even phone. Autodistill + Grounded SAM 2 + YOLOv8 = custom detector trained on your own unlabeled images with zero manual anno",
+  "post_url": "https://x.com/0x0SojalSec/status/2011183947645141494",
+  "repos": []
+ },
+ {
+  "handle": "@dr_cintas",
+  "stages": [
+   "annotate",
+   "multimodal",
+   "agents"
+  ],
+  "text": "This is huge for video AI. Stream dropped Vision Agents, an open-source framework that lets AI watch and understand live video in real-time. - Sports coaching - Real-time threat detection - Live meeting assistants Combines YOLO, Gemini, Ope",
+  "post_url": "https://x.com/dr_cintas/status/2011122073247076831",
+  "repos": []
+ },
+ {
+  "handle": "@mfranz_on",
+  "stages": [
+   "annotate",
+   "multimodal"
+  ],
+  "text": "I need to annotate some images for training a computer vision model. There are many powerful annotation platforms available, but I want to keep my images local. I added a new section to my CV Streamlit app to quickly annotate images and tra",
+  "post_url": "https://x.com/mfranz_on/status/2010839886048252149",
+  "repos": []
+ },
+ {
+  "handle": "@techNmak",
+  "stages": [
+   "context_compress",
+   "storage_memory"
+  ],
+  "text": "Meta just solved RAG's biggest bottleneck. 30× faster decoding. Zero accuracy loss. The problem nobody talks about: When you feed an LLM 80 retrieved passages, only 5-10 are actually useful. The rest? Dead weight. But you're computing atten",
+  "post_url": "https://x.com/techNmak/status/2009671326462816674",
+  "repos": []
+ },
+ {
+  "handle": "@dani_avila7",
+  "stages": [
+   "agents"
+  ],
+  "text": "Another interesting feature in Claude Code 2.1 Skills are visible by default using / (just like commands). Yes, this can be confusing at first, but with a solid naming convention it’s easy to manage. If you want to hide a Skill so it’s not ",
+  "post_url": "https://x.com/dani_avila7/status/2009620498573873379",
+  "repos": []
+ },
+ {
+  "handle": "@simplifyinAI",
+  "stages": [
+   "agents"
+  ],
+  "text": "China released a desktop automation agent that runs locally. It can use any desktop app, opens files, browses websites, and automates tasks without cloud connections. 100% Open-Source.",
+  "post_url": "https://x.com/simplifyinAI/status/2009260657024131293",
+  "repos": []
+ },
+ {
+  "handle": "@deedydas",
+  "stages": [
+   "viewing",
+   "multimodal"
+  ],
+  "text": "You can now generate and animate 3D characters in < 5mins with AI! –Nano Banana Pro \"Generate a T-pose of <anything>\" –Hunyuan3D 3.1: image to 3D model with textures (.obj / .fpx) –Mixamo: 3D humanoid model rigging –Claude: use three.js to ",
+  "post_url": "https://x.com/deedydas/status/2009096113853538419",
+  "repos": []
+ },
+ {
+  "handle": "@pratikredy",
+  "stages": [
+   "agents"
+  ],
+  "text": "@n8n_io When you use a milvus vector store as tool node you can’t select the database it directly defaults to the defaultdb. This is making it hard to direct my workflow to the required data.",
+  "post_url": "https://x.com/pratikredy/status/2008422099678036105",
+  "repos": []
+ },
+ {
+  "handle": "@LiorOnAI",
+  "stages": [
+   "context_compress",
+   "storage_memory",
+   "agents"
+  ],
+  "text": "You can now give infinite memory to Claude Code. Claude-Mem just released a free open source memory plugin by thedotmack. It saves context so Claude resumes work without reexplaining everything. 𝗣𝗲𝗿𝘀𝗶𝘀𝘁𝗲𝗻𝘁 𝗺𝗲𝗺𝗼𝗿𝘆 𝗳𝗼𝗿 𝗖𝗹𝗮𝘂𝗱𝗲 𝗖𝗼𝗱𝗲 Claude-Mem ",
+  "post_url": "https://x.com/LiorOnAI/status/2008161724902355118",
+  "repos": []
+ },
+ {
+  "handle": "@tom_doerr",
+  "stages": [
+   "annotate"
+  ],
+  "text": "Detects and recognizes faces in real time https://github.com/abatsakidis/FaceRecognition/",
+  "post_url": "https://x.com/tom_doerr/status/2007146375155179800",
+  "repos": [
+   "https://github.com/abatsakidis/FaceRecognition"
+  ]
+ },
+ {
+  "handle": "@DanKornas",
+  "stages": [
+   "annotate",
+   "multimodal"
+  ],
+  "text": "👉 Awesome Data Labeling A collection of image annotation, video annotation, semantic segmentation and data labelling tools for Machine Learning.",
+  "post_url": "https://x.com/DanKornas/status/2006524022201176066",
+  "repos": []
+ },
+ {
+  "handle": "@aaditsh",
+  "stages": [
+   "agents"
+  ],
+  "text": "Google just made a $2,000 AI education free (and most people will still choose to stay illiterate). They quietly launched Google Skills, a hub with 3,000 technical modules that replaces \"prompting\" fluff with actual DeepMind research workfl",
+  "post_url": "https://x.com/aaditsh/status/2005954151067566130",
+  "repos": []
+ },
+ {
+  "handle": "@AIatMeta",
+  "stages": [
+   "annotate",
+   "multimodal"
+  ],
+  "text": "We’re open-sourcing Perception Encoder Audiovisual (PE-AV), the technical engine that helps drive SAM Audio’s state-of-the-art audio separation. Built on our Perception Encoder model from earlier this year, PE-AV integrates audio with visua",
+  "post_url": "https://x.com/AIatMeta/status/2001698702961053750",
+  "repos": []
+ },
+ {
+  "handle": "@henry_cck",
+  "stages": [
+   "annotate",
+   "multimodal"
+  ],
+  "text": "Tried training a computer vision model and found labeling the image dataset too time-consuming So built a local auto-label tool with SAM3 → import masks into CVAT → fine-tune → export dataset in YOLO format for model training",
+  "post_url": "https://x.com/henry_cck/status/2001350918349164913",
+  "repos": []
+ },
+ {
+  "handle": "@WorkflowWhisper",
+  "stages": [
+   "agents"
+  ],
+  "text": "Claude and Cursor can now deploy n8n workflows directly into your instance. Not \"generate code you have to fix.\" DEPLOY. 95% complete. Ready to run. And you don't change a single thing about your setup. Same Claude you already use. Same Cur",
+  "post_url": "https://x.com/WorkflowWhisper/status/1999834121137480042",
+  "repos": []
+ },
+ {
+  "handle": "@measure_plan",
+  "stages": [
+   "annotate",
+   "multimodal"
+  ],
+  "text": "i trained a computer vision model to count chinups roboflow rapid + SAM3 detected the chinup bar - hands - head through natural language prompts then I wrote a python script to count completed reps (head above bar) and annotate the video id",
+  "post_url": "https://x.com/measure_plan/status/1999150757250060519",
+  "repos": []
+ },
+ {
+  "handle": "@measure_plan",
+  "stages": [
+   "annotate",
+   "multimodal"
+  ],
+  "text": "i trained a computer vision model to detect football players, the ball, net, and goals scored using roboflow rapid, SAM3, and a python script this took me 2 hours and could be taken much further to create a sports analytics + tracking app a",
+  "post_url": "https://x.com/measure_plan/status/1998867067324310012",
+  "repos": []
+ },
+ {
+  "handle": "@NoahEpstein_",
+  "stages": [
+   "agents"
+  ],
+  "text": "the n8n tool nobody's talking about just mass-deployed 14 workflows to my instance in 8 minutes while everyone's still copy-pasting JSON and debugging broken nodes here's what's different about this one: every AI tool that claims to \"build ",
+  "post_url": "https://x.com/NoahEpstein_/status/1996939698246414612",
+  "repos": []
+ },
+ {
+  "handle": "@NoahEpstein_",
+  "stages": [
+   "agents"
+  ],
+  "text": "just got early access to something that's genuinely fucking wild it's an mcp that connects directly to your n8n instance here's what it does: you describe what you want it builds the workflow deploys it to YOUR n8n runs it watches it fail d",
+  "post_url": "https://x.com/NoahEpstein_/status/1992201401288802371",
+  "repos": []
+ },
+ {
+  "handle": "@NoahEpstein_",
+  "stages": [
+   "agents"
+  ],
+  "text": "been testing different ways to build n8n workflows for the past few months tried claude desktop with mcp tried gemini tried just raw prompting gpt tried vibe coding the whole thing none of them really understood n8n like yeah they could spi",
+  "post_url": "https://x.com/NoahEpstein_/status/1991866129762160763",
+  "repos": []
+ },
+ {
+  "handle": "@AIatMeta",
+  "stages": [
+   "annotate",
+   "multimodal"
+  ],
+  "text": "Introducing SAM 3D, the newest addition to the SAM collection, bringing common sense 3D understanding of everyday images. SAM 3D includes two models: 🛋️ SAM 3D Objects for object and scene reconstruction 🧑‍🤝‍🧑 SAM 3D Body for human pose and",
+  "post_url": "https://x.com/AIatMeta/status/1991184188402237877",
+  "repos": []
+ },
+ {
+  "handle": "@kevinkern",
+  "stages": [
+   "agents"
+  ],
+  "text": "If you're setting up your Coding CLI, here are some tools worth adding. I've found fd, ripgrep, and ast-grep especially useful when working with codex.",
+  "post_url": "https://x.com/kevinkern/status/1984354511461499297",
+  "repos": []
+ },
+ {
+  "handle": "@mattshumer_",
+  "stages": [
+   "context_compress",
+   "agents"
+  ],
+  "text": "This is my current @OpenAI Codex workflow. It's insanely powerful, and allows Codex to implement far more complex features than the default setup. It's also much more reliable and leads to better code, with significantly less scope creep. F",
+  "post_url": "https://x.com/mattshumer_/status/1981027089810637023",
+  "repos": []
+ },
+ {
+  "handle": "@alxnderhughes",
+  "stages": [
+   "annotate",
+   "agents"
+  ],
+  "text": "What the fuck just happened 🤯 Stanford just made fine-tuning irrelevant with a single paper. It’s called Agentic Context Engineering (ACE) and it proves you can make models smarter without touching a single weight. Instead of retraining, AC",
+  "post_url": "https://x.com/alxnderhughes/status/1976596230877962649",
+  "repos": []
+ },
+ {
+  "handle": "@claudeai",
+  "stages": [
+   "agents"
+  ],
+  "text": "Today we’re introducing Claude Code Plugins in public beta. Plugins allow you to install and share curated collections of slash commands, agents, MCP servers, and hooks directly within Claude Code.",
+  "post_url": "https://x.com/claudeai/status/1976332881409737124",
+  "repos": []
+ },
+ {
+  "handle": "@OpenAIDevs",
+  "stages": [
+   "agents"
+  ],
+  "text": "We’re also releasing a GitHub Action so you can easily drop Codex into your CI/CD pipelines. https://github.com/openai/codex-action",
+  "post_url": "https://x.com/OpenAIDevs/status/1975274689112252754",
+  "repos": [
+   "https://github.com/openai/codex-action"
+  ]
+ },
+ {
+  "handle": "@OpenAIDevs",
+  "stages": [
+   "agents"
+  ],
+  "text": "You can now kick-off tasks in Codex cloud from Slack — just @Codex. It uses context from your conversation, picks the right repo, and answers with a link to the completed task.",
+  "post_url": "https://x.com/OpenAIDevs/status/1975274686415257626",
+  "repos": []
+ },
+ {
+  "handle": "@victor_explore",
+  "stages": [
+   "storage_memory"
+  ],
+  "text": "dense vectors alone are a trap. product codes, IDs, messy PDFs? they break. this guy built a dynamic hybrid RAG in n8n that shifts between embeddings, BM25 + even trigram fuzzy search. the precision is insane tbh.",
+  "post_url": "https://x.com/victor_explore/status/1973432791795900902",
+  "repos": []
+ },
+ {
+  "handle": "@iannuttall",
+  "stages": [
+   "agents"
+  ],
+  "text": "Claude Code pro tip: use the new /rewind command to roll back code changes instantly. Model messes up? no biggie, just rewind it back to when it worked!",
+  "post_url": "https://x.com/iannuttall/status/1972757020991516821",
+  "repos": []
+ },
+ {
+  "handle": "@Alibaba_Qwen",
+  "stages": [
+   "agents"
+  ],
+  "text": "Big news: Introducing Qwen3-Max-Preview (Instruct) — our biggest model yet, with over 1 trillion parameters! 🚀 Now available via Qwen Chat & Alibaba Cloud API. Benchmarks show it beats our previous best, Qwen3-235B-A22B-2507. Internal tests",
+  "post_url": "https://x.com/Alibaba_Qwen/status/1963991502440562976",
+  "repos": []
+ },
+ {
+  "handle": "@iannuttall",
+  "stages": [
+   "agents"
+  ],
+  "text": "Claude Code pro tip: Use the free and open source Happy Coder to run it anywhere, from your phone or desktop with multiple sessions/devices Just type \"happy\" instead of \"claude\" Check link below",
+  "post_url": "https://x.com/iannuttall/status/1963938928186245536",
+  "repos": []
+ },
+ {
+  "handle": "@iannuttall",
+  "stages": [
+   "agents"
+  ],
+  "text": "one reason i don't use any/many mcp servers is context bloat here i have just one mcp server enabled (zen mcp) and it takes up almost 7% of my 200k context. imagine if i had 4 or 5 more and you see how it can make models \"dumber\" w/ unneede",
+  "post_url": "https://x.com/iannuttall/status/1963181319854203231",
+  "repos": []
+ },
+ {
+  "handle": "@dani_avila7",
+  "stages": [
+   "agents"
+  ],
+  "text": "Claude Code auto-compact triggers at 80%, so I built this statusline to monitor conversation context in real time. Try it: npx claude-code-templates@latest --setting=statusline/context-monitor --yes",
+  "post_url": "https://x.com/dani_avila7/status/1962599453791080476",
+  "repos": []
+ },
+ {
+  "handle": "@OpenAIDevs",
+  "stages": [
+   "agents"
+  ],
+  "text": "We’re releasing new Codex features to make it a more effective coding collaborator: - A new IDE extension - Easily move tasks between the cloud and your local environment - Code reviews in GitHub - Revamped Codex CLI Powered by GPT-5 and av",
+  "post_url": "https://x.com/OpenAIDevs/status/1960809814596182163",
+  "repos": []
+ },
+ {
+  "handle": "@ivanfioravanti",
+  "stages": [
+   "agents"
+  ],
+  "text": "I confirm same feeling on Claude Code, not cancelling yet, but surely downgrading and moving to: codex -m gpt-5 -c model_reasoning_effort=\"high\"",
+  "post_url": "https://x.com/ivanfioravanti/status/1959277577920536740",
+  "repos": []
+ },
+ {
+  "handle": "@nuwandavek",
+  "stages": [
+   "agents"
+  ],
+  "text": "how is @claudeai's claude code so damn good and how can you recreate its magic in your own llm agent/workflow? intercepted all cc calls over the last few months and wrote up a 2k word guide on this! (all prompts, tools linked in comments) m",
+  "post_url": "https://x.com/nuwandavek/status/1958548877809737869",
+  "repos": []
+ },
+ {
+  "handle": "@romainhuet",
+  "stages": [
+   "agents"
+  ],
+  "text": "We’d love your feedback to make it more useful. We’re also here to help other coding agents support it. What would you like to see next? The microsite repo is also open source on GitHub: https://github.com/openai/agents.md",
+  "post_url": "https://x.com/romainhuet/status/1957924967246639153",
+  "repos": [
+   "https://github.com/openai/agents.md"
+  ]
+ },
+ {
+  "handle": "@iannuttall",
+  "stages": [
+   "context_compress",
+   "agents"
+  ],
+  "text": "Claude Code status line formatter to show model info, git branch, tokens in and out, context window status, session timer, and more. I built my own but this is very easy to use and set up! Link below",
+  "post_url": "https://x.com/iannuttall/status/1957856468910096845",
+  "repos": []
+ },
+ {
+  "handle": "@skalskip92",
+  "stages": [
+   "annotate",
+   "multimodal"
+  ],
+  "text": "over the weekend @chesterzelaya build cool drone detection demo; I decided to make \"small improvements\" it's the same model all I did was add supervision and trackers on top of it, two libraries I built supervision: https://github.com/robof",
+  "post_url": "https://x.com/skalskip92/status/1957473246393102489",
+  "repos": [
+   "https://github.com/roboflow/supervision"
+  ]
+ },
+ {
+  "handle": "@dani_avila7",
+  "stages": [
+   "agents"
+  ],
+  "text": "Thank you to everyone contributing to Claude Code Templates! (https://t.co/pEjytZj8uL) Want to add your own? It's super easy: - Fork the repo (https://t.co/5JT5ClNGSf) - Add your Agent/Command/Setting/Hook/MCP/Template - Submit a PR That's ",
+  "post_url": "https://x.com/dani_avila7/status/1957119943671206282",
+  "repos": []
+ },
+ {
+  "handle": "@akshay_pachaar",
+  "stages": [
+   "multimodal"
+  ],
+  "text": "Everyone is sleeping on this new OCR model! dots-ocr is a new 1.7B vision-language model that achieves SOTA performance on multilingual document parsing. - Supports 100+ languages - Works with both images and PDFs - Handles text, tables, fo",
+  "post_url": "https://x.com/akshay_pachaar/status/1956695061162561815",
+  "repos": []
+ },
+ {
+  "handle": "@iannuttall",
+  "stages": [
+   "agents"
+  ],
+  "text": "This tool lets you centralise your AI coding instructions to keep your project easy to manage and use with Claude Code, Cursor Amp, Windsurf etc Combines the different variations into one .ruler/ folder: - .cursor/rules/{rule}.md - CLAUDE.⁠",
+  "post_url": "https://x.com/iannuttall/status/1955966441590808616",
+  "repos": []
+ },
+ {
+  "handle": "@iannuttall",
+  "stages": [
+   "agents"
+  ],
+  "text": "Just noticed they added Opus Plan Mode to /model in Claude Code This will use Opus 4.1 for planning and Sonnet 4 for implementation. This is clever!",
+  "post_url": "https://x.com/iannuttall/status/1955334238011642263",
+  "repos": []
+ },
+ {
+  "handle": "@tom_doerr",
+  "stages": [
+   "multimodal"
+  ],
+  "text": "self‑hosted YouTube video summarizer using Gemini",
+  "post_url": "https://x.com/tom_doerr/status/1955328459254702517",
+  "repos": []
+ },
+ {
+  "handle": "@iannuttall",
+  "stages": [
+   "agents"
+  ],
+  "text": "Claude Code pro tip: The GPT-5 API price is ridiculously cheap. Use the @RepoPrompt MCP server and you can have Claude send coding tasks to GPT-5 ;)",
+  "post_url": "https://x.com/iannuttall/status/1953518178627195342",
+  "repos": []
+ },
+ {
+  "handle": "@OpenAI",
+  "stages": [
+   "agents"
+  ],
+  "text": "These models are trained for agentic workflows—supporting function calling, web search, Python execution, configurable reasoning effort, and full raw chain-of-thought access. https://github.com/openai/gpt-oss",
+  "post_url": "https://x.com/OpenAI/status/1952783295516705235",
+  "repos": [
+   "https://github.com/openai/gpt-oss"
+  ]
+ },
+ {
+  "handle": "@ComfyUI",
+  "stages": [
+   "multimodal"
+  ],
+  "text": "Qwen-Image in ComfyUI: New Era of Text Generation in Images! The powerful 20B MMDiT model developed by Alibaba Qwen team, is now natively supported in ComfyUI. 🎛️ bf16 and fp8 versions available. Run it - fully locally today!",
+  "post_url": "https://x.com/ComfyUI/status/1952731951334588820",
+  "repos": []
+ },
+ {
+  "handle": "@_avichawla",
+  "stages": [
+   "agents"
+  ],
+  "text": "Evaluate conversational LLM apps like ChatGPT in 3 steps (open-source). Unlike single-turn tasks, conversations unfold over multiple messages. This means that the LLM's behavior must be consistent, compliant, and context-aware across turns,",
+  "post_url": "https://x.com/_avichawla/status/1952619512400117778",
+  "repos": []
+ },
+ {
+  "handle": "@_catwu",
+  "stages": [
+   "agents"
+  ],
+  "text": "New Claude Code features are here: Microcompact: Clear old tool calls to extend session length Subagents: @-mention support + model selection for agents PDF support: Read PDFs directly from your file system",
+  "post_url": "https://x.com/_catwu/status/1952488684579873195",
+  "repos": []
+ },
+ {
+  "handle": "@victormustar",
+  "stages": [
+   "agents"
+  ],
+  "text": "Cool: Hugging Face is now supported in opencode, select your favorite model from the Hub and it will consume your inference quota directly. I recommend starting with GLM-4.5 (great at coding + awesome at agentic tasks)",
+  "post_url": "https://x.com/victormustar/status/1952465745037639917",
+  "repos": []
+ },
+ {
+  "handle": "@ferrants",
+  "stages": [
+   "agents"
+  ],
+  "text": "@itsolelehmann Use claude code to build n8n workflows and push to n8n without copying and pasting https://github.com/ferrants/n8n-workflow-builder",
+  "post_url": "https://x.com/ferrants/status/1952091712802926715",
+  "repos": [
+   "https://github.com/ferrants/n8n-workflow-builder"
+  ]
+ },
+ {
+  "handle": "@Saboo_Shubham_",
+  "stages": [
+   "agents"
+  ],
+  "text": "Using Claude Code just got 10x easier. Someone literally built 100+ agents, commands, MCPs, and templates that you can install and use with one command. And it's 100% free to use.",
+  "post_url": "https://x.com/Saboo_Shubham_/status/1952032231251394785",
+  "repos": []
+ },
+ {
+  "handle": "@Saboo_Shubham_",
+  "stages": [
+   "storage_memory"
+  ],
+  "text": "Google just dropped an n8n like visual AI app builder. Describe your idea in plain English and chain prompts, models, and tools with just drag-and-drop. And it's 100% free in beta with No Code required!",
+  "post_url": "https://x.com/Saboo_Shubham_/status/1951832197750796708",
+  "repos": []
+ },
+ {
+  "handle": "@SIGKITTEN",
+  "stages": [
+   "agents"
+  ],
+  "text": "I'm so happy we've got a great open-source coding agent with a team that just responds to stuff immediately after any model release. I used to be like \"fuck I gotta add this new provider/model to this janky tool, it just came out\" Now I jus",
+  "post_url": "https://x.com/SIGKITTEN/status/1951457618574135453",
+  "repos": []
+ },
+ {
+  "handle": "@Saboo_Shubham_",
+  "stages": [
+   "agents"
+  ],
+  "text": "Convert any GitHub repo to MCP server in less than 30 seconds. Wroks incredibly well with Claude Code and Gemini CLI.",
+  "post_url": "https://x.com/Saboo_Shubham_/status/1951107453841760426",
+  "repos": []
+ },
+ {
+  "handle": "@pratikredy",
+  "stages": [
+   "agents"
+  ],
+  "text": "Claude Code Voice Notifications. https://github.com/Pratikreddy/claude-code-voice Get voice alerts when Claude needs permission on macOS. Quick install: git clone https://github.com/Pratikreddy/claude-code-voice.git cd claude-code-voice ./i",
+  "post_url": "https://x.com/pratikredy/status/1950975562081763771",
+  "repos": [
+   "https://github.com/Pratikreddy/claude-code-voice.git",
+   "https://github.com/Pratikreddy/claude-code-voice"
+  ]
+ },
+ {
+  "handle": "@Saboo_Shubham_",
+  "stages": [
+   "agents"
+  ],
+  "text": "This guy literally built a web UI for Claude Code. You can see real-time conversations between Claude Code and your project, plus detailed tool usage for every code edit. 100% opensource and runs locally.",
+  "post_url": "https://x.com/Saboo_Shubham_/status/1950020203490005135",
+  "repos": []
+ },
+ {
+  "handle": "@skalskip92",
+  "stages": [
+   "multimodal"
+  ],
+  "text": "supervision, the open-source library I created 2 years ago, is crossing 30,000 stars on GitHub! thank you to everyone who helped me build this project! it took us 4,000+ commits, 1,000+ PRs and 100+ contributors to do it. link: https://gith",
+  "post_url": "https://x.com/skalskip92/status/1949857474862866659",
+  "repos": [
+   "https://github.com/roboflow/supervision"
+  ]
+ },
+ {
+  "handle": "@akshay_pachaar",
+  "stages": [
+   "agents"
+  ],
+  "text": "Make Claude Code 10x more powerful! Code Context is an MCP plugin that brings semantic code search to Claude Code, Gemini CLI, or any AI coding agent. Full codebase indexing means richer context and better code generation. 100% open-source.",
+  "post_url": "https://x.com/akshay_pachaar/status/1949811055724515545",
+  "repos": []
+ },
+ {
+  "handle": "@dani_avila7",
+  "stages": [
+   "agents"
+  ],
+  "text": "I built a web UI for Claude Code so I can actually see what it's doing in my projects... Just run this command 👇 npx claude-code-templates@latest --chats You'll get a web interface that shows real-time conversations between Claude Code and ",
+  "post_url": "https://x.com/dani_avila7/status/1947805929883209856",
+  "repos": []
+ },
+ {
+  "handle": "@minchoi",
+  "stages": [
+   "agents"
+  ],
+  "text": "5. Claude Code usage in macOS toolbar https://x.com/iannuttall/status/1939292530321023101",
+  "post_url": "https://x.com/minchoi/status/1939727687095923148",
+  "repos": []
+ },
+ {
+  "handle": "@OpenAIDevs",
+  "stages": [
+   "agents"
+  ],
+  "text": "Our latest speech-to-speech model is faster, more accurate, and excels at function calling. Watch @promptshant and @bfioca build a realtime voice agent that can search the web and hand off tasks to reasoning models with full context.",
+  "post_url": "https://x.com/OpenAIDevs/status/1938716933328904240",
+  "repos": []
+ },
+ {
+  "handle": "@ostrisai",
+  "stages": [
+   "multimodal"
+  ],
+  "text": "Tutorial on how to train an instruction LoRA with AI Toolkit. I train one to give people big heads. LoRA and video link in 🧵",
+  "post_url": "https://x.com/ostrisai/status/1938690901444014480",
+  "repos": []
+ },
+ {
+  "handle": "@clementmiao",
+  "stages": [
+   "agents"
+  ],
+  "text": "@jeff_weinstein XCode Build MCP to allow Cursor to build iOS apps and fix build errors without having to switch back to XCode. It even does screen capture! https://github.com/cameroncooke/XcodeBuildMCP",
+  "post_url": "https://x.com/clementmiao/status/1937543701414244551",
+  "repos": [
+   "https://github.com/cameroncooke/XcodeBuildMCP"
+  ]
+ },
+ {
+  "handle": "@GoogleDeepMind",
+  "stages": [
+   "multimodal"
+  ],
+  "text": "Extract – a system built by the UK government, using our Gemini foundational model – will help council planners make faster decisions. 🚀 Using multimodal reasoning, it turns complex planning documents – even handwritten notes and blurry map",
+  "post_url": "https://x.com/GoogleDeepMind/status/1932032485254217799",
+  "repos": []
+ },
+ {
+  "handle": "@ivanfioravanti",
+  "stages": [
+   "storage_memory"
+  ],
+  "text": "Qwen3-Embedding is another league! It produces the best results I have seen from and Open model. I tested 0.6 and is more than good enough already!",
+  "post_url": "https://x.com/ivanfioravanti/status/1931223394130776481",
+  "repos": []
+ },
+ {
+  "handle": "@Saboo_Shubham_",
+  "stages": [
+   "agents"
+  ],
+  "text": "AI Agents can now connect to 100,000+ APIs instantly. Postman's AI Agent builder can turn any API into an MCP server in seconds without writing a single line of Code. You can use it in Claude, Cursor, Windsurf and other AI tools.",
+  "post_url": "https://x.com/Saboo_Shubham_/status/1928276986046337091",
+  "repos": []
+ },
+ {
+  "handle": "@akshay_pachaar",
+  "stages": [
+   "multimodal",
+   "agents"
+  ],
+  "text": "MCP meets Ollama! In this video you'll learn how build a 100% local MCP client that you can connect to any MCP server. 100% open-source code, step-by-step guide:",
+  "post_url": "https://x.com/akshay_pachaar/status/1921877497475485778",
+  "repos": []
+ },
+ {
+  "handle": "@saik0s",
+  "stages": [
+   "context_compress",
+   "multimodal",
+   "agents"
+  ],
+  "text": "@ivanfioravanti Using RedCraft Flux for txt2img and new LTX-Video distilled model for img2vid. Running inside ComfyUI. Here is the workflow with LTX I used as a base https://civitai.com/articles/13699/ltxvideo-096-distilled-workflow-with-ll",
+  "post_url": "https://x.com/saik0s/status/1913563802462732474",
+  "repos": []
+ },
+ {
+  "handle": "@_avichawla",
+  "stages": [
+   "agents"
+  ],
+  "text": "5 open-source MCP servers that will give superpowers to your AI Agents:",
+  "post_url": "https://x.com/_avichawla/status/1911670671891107992",
+  "repos": []
+ },
+ {
+  "handle": "@doxsint",
+  "stages": [
+   "annotate",
+   "storage_memory"
+  ],
+  "text": "Model used: Facenet Detector backend: opencv AI technology: DeepFace (Facenet model with facial embedding comparison) Similarity method: Cosine",
+  "post_url": "https://x.com/doxsint/status/1908094205777551827",
+  "repos": []
+ },
+ {
+  "handle": "@akshay_pachaar",
+  "stages": [
+   "agents"
+  ],
+  "text": "APIs are a bottleneck, not a solution! AI agents are blind to 98% of the web because not even 2% of websites have properly documented APIs. That's where Stagehand revolutionizes the entire game! Stagehand by @browserbase is a 100% open-sour",
+  "post_url": "https://x.com/akshay_pachaar/status/1896903065816703072",
+  "repos": []
+ },
+ {
+  "handle": "@Prince_Canuma",
+  "stages": [
+   "multimodal"
+  ],
+  "text": "Introducing Video Understanding on MLX-VLM You can now analyse videos locally using VLMs. such as captioning, summarization, and more, with select models. Key features include: - Automated video captioning that describes scenes, actions, an",
+  "post_url": "https://x.com/Prince_Canuma/status/1885838557010436520",
+  "repos": []
+ },
+ {
+  "handle": "@mattshumer_",
+  "stages": [
+   "context_compress"
+  ],
+  "text": "LLMs suck at building iOS + MacOS apps. I put together a massive prompt with tons of info on writing Swift code that you can paste into the context window to make models much better at building iOS/MacOS apps. It's a bit repetitive and impe",
+  "post_url": "https://x.com/mattshumer_/status/1878865552468525338",
+  "repos": []
+ },
+ {
+  "handle": "@Saboo_Shubham_",
+  "stages": [
+   "multimodal",
+   "agents"
+  ],
+  "text": "I built a Multimodal AI Agent using Gemini 2.0 that can understand videos and search the internet at the same time. 100% Opensource Code with step-by-step tutorial.",
+  "post_url": "https://x.com/Saboo_Shubham_/status/1867410919107764666",
+  "repos": []
+ },
+ {
+  "handle": "@Saboo_Shubham_",
+  "stages": [
+   "agents"
+  ],
+  "text": "AWS just released a new Multi-Agent AI framework It lets you manage multiple AI agents, dynamically route LLM queries, maintain context across AI Agents and can be deployed locally on your computer. 100% opensource.",
+  "post_url": "https://x.com/Saboo_Shubham_/status/1858351178624725051",
+  "repos": []
+ },
+ {
+  "handle": "@sundarpichai",
+  "stages": [
+   "context_compress",
+   "multimodal"
+  ],
+  "text": "Excited to see Gemini models coming to @Github Copilot, starting with Gemini 1.5 Pro. Its native multimodal capabilities + 2M long context window are great for handling large-scale code bases, glad more devs will be able to use it. https://",
+  "post_url": "https://x.com/sundarpichai/status/1851302858685366757",
+  "repos": []
+ },
+ {
+  "handle": "@ashpreetbedi",
+  "stages": [
+   "multimodal",
+   "agents"
+  ],
+  "text": "🎶 Agents that can transcribe and summarize podcasts, audios and videos 🤩 @theanuragdev just added support for MLX transcribe Example: https://github.com/phidatahq/phidata/blob/main/cookbook/tools/mlx_transcribe.py Use with @ollama for a ful",
+  "post_url": "https://x.com/ashpreetbedi/status/1851209216544985391",
+  "repos": [
+   "https://github.com/phidatahq/phidata"
+  ]
+ },
+ {
+  "handle": "@chheplo",
+  "stages": [
+   "storage_memory"
+  ],
+  "text": "@pratikredy @NewSorcerer Not fine tuned for function calling, but that is the goal for next release. Right now we are doing on-device RAG.",
+  "post_url": "https://x.com/chheplo/status/1849527808089022513",
+  "repos": []
+ },
+ {
+  "handle": "@_philschmid",
+  "stages": [
+   "agents"
+  ],
+  "text": "This came unexpected! @OpenAI released Swarm, a lightweight library for building multi-agent systems. Swarm provides a stateless abstraction to manage interactions and handoffs between multiple agents and does not use the Assistants API. 🤔 ",
+  "post_url": "https://x.com/_philschmid/status/1845075902578999325",
+  "repos": []
+ },
+ {
+  "handle": "@Saboo_Shubham_",
+  "stages": [
+   "agents"
+  ],
+  "text": "OpenAI's new opensource AI framework for building multi-agent LLM apps.",
+  "post_url": "https://x.com/Saboo_Shubham_/status/1844927747484750086",
+  "repos": []
+ },
+ {
+  "handle": "@HBCoop_",
+  "stages": [
+   "multimodal"
+  ],
+  "text": "🏃‍♀️Comparing AI video results: • Gen-3 • Kling AI 1.5 • Hailuo MiniMax • Luma Dream Machine I used a Midjourney image as the input. Each model ran the same prompt 3 times, and I chose the best results: \"Smooth side tracking shot of a woman",
+  "post_url": "https://x.com/HBCoop_/status/1844440856624791953",
+  "repos": []
+ },
+ {
+  "handle": "@RisingSayak",
+  "stages": [
+   "storage_memory",
+   "multimodal"
+  ],
+  "text": "Fine-tuning 5B param video models should be possible with a SINGLE 24GB GPU 🍓 We're releasing CogVideoX-Factory, a repository containing memory-optimized scripts to fine-tune Cog family of video models for T2V and I2V 🧪 https://github.com/a",
+  "post_url": "https://x.com/RisingSayak/status/1844358385560670359",
+  "repos": [
+   "https://github.com/a-r-r-o-w/cogvideox-factory"
+  ]
+ },
+ {
+  "handle": "@arena",
+  "stages": [
+   "multimodal"
+  ],
+  "text": "Exciting update from Vision Chatbot Arena! We’ve gathered over 6K new votes for the latest open vision models (Qwen2, Llama 3.2, Pixtral) and ChatGPT-4o. - ChatGPT-4o has taken the #1 spot, surpassing Gemini. - Open models (Qwen, Llama 3.2,",
+  "post_url": "https://x.com/arena/status/1839736089407582578",
+  "repos": []
+ },
+ {
+  "handle": "@llama_index",
+  "stages": [
+   "agents"
+  ],
+  "text": "Today we’re excited to feature RAGApp v0.1 - which lets any user construct a multi-agent application 🎨🤖 without writing a single line of code 💫 Add any number of agents that you wish, and assign each agent a role, system prompt, and a set o",
+  "post_url": "https://x.com/llama_index/status/1837154691001520367",
+  "repos": []
+ },
+ {
+  "handle": "@wgussml",
+  "stages": [
+   "viewing",
+   "multimodal"
+  ],
+  "text": "🚀 I'm excited to announce the future of prompt engineering: 𝚎𝚕𝚕. developed from ideas during my time at OpenAI, 𝚎𝚕𝚕 is light, functional lm programming library: - automatic versioning & tracing - rich local oss visualization tools - multimo",
+  "post_url": "https://x.com/wgussml/status/1833615864131948756",
+  "repos": []
+ },
+ {
+  "handle": "@garrytan",
+  "stages": [
+   "multimodal"
+  ],
+  "text": "Overlap is the world's best clipping tool for any video creators. The clips it makes are uncanny — just the coherent 2 minutes that make sense standalone and that truly matter",
+  "post_url": "https://x.com/garrytan/status/1833305110468039169",
+  "repos": []
+ },
+ {
+  "handle": "@ivanfioravanti",
+  "stages": [
+   "multimodal"
+  ],
+  "text": "Apple Silicon users go install MFLUX now! - Fine tune you Flux LORA on http://fal.ai - Download them locally - Generate as many images as you want on your Mac thanks to @filipstrand and MLX! You can use your custom Lora both on schnell or d",
+  "post_url": "https://x.com/ivanfioravanti/status/1832399920328061207",
+  "repos": [
+   "https://github.com/filipstrand/mflux"
+  ]
+ },
+ {
+  "handle": "@skirano",
+  "stages": [
+   "multimodal"
+  ],
+  "text": "I fine-tuned FLUX on the graphics from the legendary ZX Spectrum. This is wild. This type of pixel art is so hard to replicate for any other AI image model that came before.",
+  "post_url": "https://x.com/skirano/status/1825298020377797000",
+  "repos": []
+ },
+ {
+  "handle": "@pratikredy",
+  "stages": [
+   "storage_memory"
+  ],
+  "text": "@Hasen_Judi Yes but mac has swap memory in m chips You can use a library like asitop to see it work.",
+  "post_url": "https://x.com/pratikredy/status/1822712926886613057",
+  "repos": []
+ },
+ {
+  "handle": "@MatthewBerman",
+  "stages": [
+   "multimodal"
+  ],
+  "text": "#1 trending github repo right now looks INSANE Single image to live stream deep fake. Look at that quality!! It's called Deep-Live-Cam (link in replies)",
+  "post_url": "https://x.com/MatthewBerman/status/1821949143918489794",
+  "repos": []
+ },
+ {
+  "handle": "@cocktailpeanut",
+  "stages": [
+   "multimodal"
+  ],
+  "text": "FLUX WebUI I wrote a dead simple app for running FLUX locally, powered by Diffusers & Gradio, comes with 2 models: 1. FLUX1 Schnell: Fast image generation with 4 steps 2. FLUX1 Merged: Flux1 dev quality with just 8 steps (via @RisingSayak) ",
+  "post_url": "https://x.com/cocktailpeanut/status/1821219466769777134",
+  "repos": []
+ },
+ {
+  "handle": "@OpenAIDevs",
+  "stages": [
+   "context_compress"
+  ],
+  "text": "Our newest GPT-4o model is 50% cheaper for input tokens and 33% cheaper for output tokens. It also supports Structured Outputs, which ensures model outputs exactly match your JSON Schemas.",
+  "post_url": "https://x.com/OpenAIDevs/status/1820987573793386527",
+  "repos": []
+ },
+ {
+  "handle": "@_philschmid",
+  "stages": [
+   "storage_memory"
+  ],
+  "text": "A small, portable vector database powered by SQLite for on-device RAG? 🤯 sqlite-vec is a new vector search SQLite extension written entirely in C with no dependencies, MIT/Apache-2.0 dual licensed. sqlite-vec queries: - 1 million 128-dimens",
+  "post_url": "https://x.com/_philschmid/status/1819276123433263115",
+  "repos": []
+ },
+ {
+  "handle": "@googledevs",
+  "stages": [
+   "annotate"
+  ],
+  "text": "Build AI responsibly with Gemma 2! Introducing powerful new tools & a smaller model → https://goo.gle/3WqbVJD 🛡 ShieldGemma: Safety classifiers for user protection 🔬 Gemma Scope: Interpretability tool for transparency 👀 Gemma 2 (2B): Light-",
+  "post_url": "https://x.com/googledevs/status/1818681730460455270",
+  "repos": []
+ },
+ {
+  "handle": "@AIatMeta",
+  "stages": [
+   "annotate",
+   "multimodal"
+  ],
+  "text": "Introducing Meta Segment Anything Model 2 (SAM 2) — the first unified model for real-time, promptable object segmentation in images & videos. SAM 2 is available today under Apache 2.0 so that anyone can use it to build their own experiences",
+  "post_url": "https://x.com/AIatMeta/status/1818055906179105010",
+  "repos": []
+ },
+ {
+  "handle": "@jerryjliu0",
+  "stages": [
+   "storage_memory",
+   "multimodal"
+  ],
+  "text": "This is one of the best videos I've seen outlining all the different components of a multimodal RAG architecture 🧑‍🏫 Multimodal data contains both images and text. Text is indexed via text embeddings and stored in a vector database. With im",
+  "post_url": "https://x.com/jerryjliu0/status/1816989760474481117",
+  "repos": []
+ },
+ {
+  "handle": "@skalskip92",
+  "stages": [
+   "annotate"
+  ],
+  "text": "football AI code is finally open-source - player detection and tracking - team clustering - camera calibration I still need to work on README; don't judge me on that code: https://github.com/roboflow/sports",
+  "post_url": "https://x.com/skalskip92/status/1816162584049168389",
+  "repos": [
+   "https://github.com/roboflow/sports"
+  ]
+ },
+ {
+  "handle": "@ShellZero",
+  "stages": [
+   "viewing"
+  ],
+  "text": "Created a notebook for fine tuning Llama3.1-8B-instruct using MLX. Inspired from gists created by @awnihannun and @alexweberk Link to the gist: https://gist.github.com/applecool/d11447c76750cbd1a61313baea8dd341",
+  "post_url": "https://x.com/ShellZero/status/1815962658463703297",
+  "repos": [
+   "https://github.com/applecool/d11447c76750cbd1a61313baea8dd341"
+  ]
+ },
+ {
+  "handle": "@HamelHusain",
+  "stages": [
+   "context_compress",
+   "agents"
+  ],
+  "text": "It’s like a conspiracy to motivate us to fine tune: 1. Llama 405b license allows distillation 2. OpenAI allowing you to fine tune for free, lowering the cost to establish a fine tuning pipeline. 3. A bunch of new small models Should I buy m",
+  "post_url": "https://x.com/HamelHusain/status/1815916657447207232",
+  "repos": []
+ },
+ {
+  "handle": "@AIatMeta",
+  "stages": [
+   "context_compress"
+  ],
+  "text": "Starting today, open source is leading the way. Introducing Llama 3.1: Our most capable models yet. Today we’re releasing a collection of new Llama 3.1 models including our long awaited 405B. These models deliver improved reasoning capabili",
+  "post_url": "https://x.com/AIatMeta/status/1815766327463907421",
+  "repos": []
+ },
+ {
+  "handle": "@GitHubGPT",
+  "stages": [
+   "multimodal"
+  ],
+  "text": "📛 pytube 🧠 Pytube is a Python library and command-line tool for downloading YouTube videos. It supports progressive and DASH streams, playlist downloads, and caption tracks. 💻 Python ⭐ 10828 🍴 2399 🔗 https://github.com/pytube/pytube",
+  "post_url": "https://x.com/GitHubGPT/status/1812925952671838274",
+  "repos": [
+   "https://github.com/pytube/pytube"
+  ]
+ },
+ {
+  "handle": "@GitHubGPT",
+  "stages": [
+   "storage_memory"
+  ],
+  "text": "📛 llm-graph-builder 🧠 The Knowledge Graph Builder App converts unstructured data into a structured knowledge graph using large language models and stores it in a Neo4j database. 💻 Jupyter Notebook ⭐ 758 🍴 137 🔗 https://github.com/neo4j-labs",
+  "post_url": "https://x.com/GitHubGPT/status/1812925932472037679",
+  "repos": [
+   "https://github.com/neo4j-labs/llm-graph-builder"
+  ]
+ },
+ {
+  "handle": "@morgymcg",
+  "stages": [
+   "storage_memory"
+  ],
+  "text": "I think RAG still has a future for a couple of years, but with cheap, fast long context models coming inevitably it feels like just a stepping stone",
+  "post_url": "https://x.com/morgymcg/status/1810973419594260671",
+  "repos": []
+ },
+ {
+  "handle": "@morgymcg",
+  "stages": [
+   "storage_memory"
+  ],
+  "text": "RIP RAG “I think long context is definitely the future rather than RAG” On domain specialisation: “If you want a model for medical domain, legal domain…it (finetuning) definitely makes sense…finetuning can also be an alternative to RAG” Gre",
+  "post_url": "https://x.com/morgymcg/status/1810973158331072630",
+  "repos": []
+ },
+ {
+  "handle": "@jerryjliu0",
+  "stages": [
+   "storage_memory",
+   "multimodal"
+  ],
+  "text": "We’re excited to release a comprehensive set of video tutorials on GraphRAG 🧑‍🏫, using the latest property graph abstractions in @llama_index. Our property graph abstractions were created in partnership with @neo4j and give you both easy-to",
+  "post_url": "https://x.com/jerryjliu0/status/1810469098327068880",
+  "repos": []
+ },
+ {
+  "handle": "@MervinPraison",
+  "stages": [
+   "multimodal"
+  ],
+  "text": "Florence 2 Fine-Tuning: How to Train a Vision Language Model? 🪟 Model by @MicrosoftAI 🖼️ VQA Dataset 🏋️ Data Preparation 🤖 Model Training 🚀 Upload to @huggingface Subscribe: https://www.youtube.com/@MervinPraison * Not Flowerence , it's Flo",
+  "post_url": "https://x.com/MervinPraison/status/1807880868460921147",
+  "repos": []
+ },
+ {
+  "handle": "@akshay_pachaar",
+  "stages": [
+   "storage_memory",
+   "multimodal"
+  ],
+  "text": "Make your RAG 32x faster and more memory efficient. 🔥 I'm working on a tutorial on binary quantization of embeddings to enhance RAG's speed and memory efficiency. In this video, I'm sharing a fascinating analogy that explains why binary emb",
+  "post_url": "https://x.com/akshay_pachaar/status/1807028822749151558",
+  "repos": []
+ },
+ {
+  "handle": "@akshay_pachaar",
+  "stages": [
+   "annotate",
+   "multimodal"
+  ],
+  "text": "Real-time video generation is here! 🚀 Introducing Pyramid Attention Broadcast (PAB), the first approach to achieve real-time DiT-based (Diffusion Transformer) video generation. We're talking up to 21.6 FPS with a 10.6x acceleration! (check ",
+  "post_url": "https://x.com/akshay_pachaar/status/1806666474611945841",
+  "repos": []
+ },
+ {
+  "handle": "@OpenAI",
+  "stages": [
+   "agents"
+  ],
+  "text": "We’ve trained a model, CriticGPT, to catch bugs in GPT-4’s code. We’re starting to integrate such models into our RLHF alignment pipeline to help humans supervise AI on difficult tasks: https://openai.com/index/finding-gpt4s-mistakes-with-g",
+  "post_url": "https://x.com/OpenAI/status/1806372369151426673",
+  "repos": []
+ },
+ {
+  "handle": "@hwchase17",
+  "stages": [
+   "agents"
+  ],
+  "text": "🖼️What's the right UX for agentic apps? We spend a TON of time thinking about agent UI/UXs, since that will impact the framework/infra we build I talk a bit about this here: https://www.youtube.com/watch?v=6XZLoW0-mPY&t=1842s We're hiring s",
+  "post_url": "https://x.com/hwchase17/status/1803151564254966066",
+  "repos": []
+ },
+ {
+  "handle": "@AlexReibman",
+  "stages": [
+   "storage_memory",
+   "agents"
+  ],
+  "text": "Which tools are essential in the Python AI agent stack? Agent frameworks - @pyautogen - @crewAIInc Monitoring - @AgentOpsAI RAG/document loading - @mem0ai - @llama_index Browsing - @browserbase - @firecrawl - @MultiOn_AI Sandboxing @e2b_dev",
+  "post_url": "https://x.com/AlexReibman/status/1802498211350999244",
+  "repos": []
+ },
+ {
+  "handle": "@stablequan",
+  "stages": [
+   "storage_memory"
+  ],
+  "text": "🚀 Chat with MLX 0.2 is here - a whole new LLM experience on your Apple Silicon Mac! 🍎 - Revamped UI/UX - Fully-featured Chat UI - Chat, Completion, Model Manager - Better and Faster RAG Upgrade your AI conversations now! 💻 GitHub -",
+  "post_url": "https://x.com/stablequan/status/1800576080077881677",
+  "repos": []
+ },
+ {
+  "handle": "@pratikredy",
+  "stages": [
+   "storage_memory"
+  ],
+  "text": "Hey shubham, Could you please make lists of tools you use with ai Eg : Rag tools , browsing tools, terminal tools etc. A swot analysis of each tool to better the list along with its related licences would be amazing. been having a tough tim",
+  "post_url": "https://x.com/pratikredy/status/1799310846457458697",
+  "repos": []
+ },
+ {
+  "handle": "@rohanpaul_ai",
+  "stages": [
+   "context_compress",
+   "storage_memory"
+  ],
+  "text": "This paper claims that Llama3-8B+BoT (Buffer of Thoughts) has the potential to surpass Llama3-70B model. 🤯 'Buffer of Thoughts: Thought-Augmented Reasoning with Large Language Models' - Propose buffer-manager to dynamically update the meta-",
+  "post_url": "https://x.com/rohanpaul_ai/status/1799136058283540562",
+  "repos": []
+ },
+ {
+  "handle": "@skalskip92",
+  "stages": [
+   "annotate",
+   "multimodal"
+  ],
+  "text": "supervision 0.21.0 is launching tomorrow this update includes VertexLabelAnnotator, allowing you to annotate skeleton vertices with custom text and color link: https://github.com/roboflow/supervision",
+  "post_url": "https://x.com/skalskip92/status/1798416830136303650",
+  "repos": [
+   "https://github.com/roboflow/supervision"
+  ]
+ },
+ {
+  "handle": "@llama_index",
+  "stages": [
+   "annotate",
+   "storage_memory"
+  ],
+  "text": "We’re excited to launch a huge feature making @llama_index the framework for building knowledge graphs with LLMs: The Property Graph Index 💫 (There’s a lot of stuff to unpack here, let’s start from the top) You now have a sophisticated set ",
+  "post_url": "https://x.com/llama_index/status/1795869279457546447",
+  "repos": []
+ },
+ {
+  "handle": "@alexanderchen",
+  "stages": [
+   "annotate",
+   "viewing"
+  ],
+  "text": "Gemini 1.5 API can now give you bounding boxes! ✨ \"Write a poem about the objects from left to right ...\" New frontend tool by @GrantCuster parses and visualizes boxes on the frontend:",
+  "post_url": "https://x.com/alexanderchen/status/1795546552540287329",
+  "repos": []
+ },
+ {
+  "handle": "@karpathy",
+  "stages": [
+   "context_compress"
+  ],
+  "text": "# Reproduce GPT-2 (124M) in llm.c in 90 minutes for $20 ✨ The GPT-2 (124M) is the smallest model in the GPT-2 series released by OpenAI in 2019, and is actually quite accessible today, even for the GPU poor. For example, with llm.c you can ",
+  "post_url": "https://x.com/karpathy/status/1795484547267834137",
+  "repos": []
+ },
+ {
+  "handle": "@TDataScience",
+  "stages": [
+   "annotate"
+  ],
+  "text": "Why not process your invoices with the help of machine learning? Jeremy Arancio's patient tutorial guides us through the steps of fine-tuning LayoutLM on your invoices, using the Transformers library, Label Studio, and AWS S3. https://buff.",
+  "post_url": "https://x.com/TDataScience/status/1795421009983455562",
+  "repos": []
+ },
+ {
+  "handle": "@CarlDoersch",
+  "stages": [
+   "annotate",
+   "multimodal"
+  ],
+  "text": "We present a new SOTA on point tracking, via self-supervised training on real, unlabeled videos! BootsTAPIR achieves 67.4% AJ on TAP-Vid DAVIS with minimal architecture changes, tracks 10K points on a 50-frame video in 6 secs. Pytorch & JAX",
+  "post_url": "https://x.com/CarlDoersch/status/1793638650636591335",
+  "repos": []
+ },
+ {
+  "handle": "@pratikredy",
+  "stages": [
+   "storage_memory"
+  ],
+  "text": "Snowflake embedding models.",
+  "post_url": "https://x.com/pratikredy/status/1792169480703168527",
+  "repos": []
+ },
+ {
+  "handle": "@GitHubGPT",
+  "stages": [
+   "storage_memory"
+  ],
+  "text": "📛 phidata 🧠 Phidata is an open-source framework for building AI Assistants with long-term memory, contextual knowledge, and the ability to take actions using function calling. 🛠️ @phidatahq 💻 Python ⭐ 7668 🍴 1065 🔗 https://github.com/phidat",
+  "post_url": "https://x.com/GitHubGPT/status/1791182517300777339",
+  "repos": [
+   "https://github.com/phidatahq/phidata"
+  ]
+ },
+ {
+  "handle": "@amanrsanger",
+  "stages": [
+   "context_compress"
+  ],
+  "text": "We’ve trained a 70b model that achieves >1000 tokens/s using a custom inference technique called speculative edits. It beats GPT-4o performance on an important task in Cursor called: “fast apply”. We explain in detail how we do this in our ",
+  "post_url": "https://x.com/amanrsanger/status/1790947733899203027",
+  "repos": []
+ },
+ {
+  "handle": "@AndrewYNg",
+  "stages": [
+   "storage_memory",
+   "agents"
+  ],
+  "text": "New agentic short course! Multi AI Agent Systems with crewAI, built with @crewAIInc's founder and CEO @joaomdmoura. In this course, you'll learn how to break down complex tasks into subtasks for multiple AI agents, each playing a specialize",
+  "post_url": "https://x.com/AndrewYNg/status/1790769732146307308",
+  "repos": []
+ },
+ {
+  "handle": "@jacksbridger",
+  "stages": [
+   "multimodal"
+  ],
+  "text": "Wrote a new article on how to build an AI video editor with: - @AssemblyAI - StreamPot - an open source project I built with @OstapBrehin Sorry @thdxr for using you as the example - almost everything you say is clip-worthy https://dev.to/ja",
+  "post_url": "https://x.com/jacksbridger/status/1790713698065261055",
+  "repos": []
+ },
+ {
+  "handle": "@karpathy",
+  "stages": [
+   "multimodal"
+  ],
+  "text": "They are releasing a combined text-audio-vision model that processes all three modalities in one single neural network, which can then do real-time voice translation as a special case afterthought, if you ask it to. (fixed it for you)",
+  "post_url": "https://x.com/karpathy/status/1790076925508977096",
+  "repos": []
+ },
+ {
+  "handle": "@OpenAI",
+  "stages": [
+   "storage_memory"
+  ],
+  "text": "We're opening up access to our new flagship model, GPT-4o, and features like browse, data analysis, and memory to everyone for free (with limits). https://openai.com/index/gpt-4o-and-more-tools-to-chatgpt-free/",
+  "post_url": "https://x.com/OpenAI/status/1790072068446265675",
+  "repos": []
+ },
+ {
+  "handle": "@adcock_brett",
+  "stages": [
+   "multimodal"
+  ],
+  "text": "Krea AI launched Krea Video. It allows users to take both keyframes and text prompts to generate these AI videos. Not quite Sora level, but being able to use keyframes to generate videos is a nice unlock.",
+  "post_url": "https://x.com/adcock_brett/status/1789687915116654678",
+  "repos": []
+ },
+ {
+  "handle": "@nihit_desai",
+  "stages": [
+   "annotate"
+  ],
+  "text": "Thrilled to introduce RefuelLLM-2, our latest family of LLMs built for data labeling and enrichment tasks. RefuelLLM-2 (83.82%) outperforms GPT-4-Turbo (80.88%), Claude-3-Opus (79.19%), Llama3-70B (78.2%) and Gemini-1.5-Pro (74.59%) on a be",
+  "post_url": "https://x.com/nihit_desai/status/1788249293322944588",
+  "repos": []
+ },
+ {
+  "handle": "@pratikredy",
+  "stages": [
+   "agents"
+  ],
+  "text": "One day all my ai agent teams will be replaced by 1 super agent that’ll probably be a Mixture of models architecture That’ll just be good at everything. Or maybe be even specialised transformer layers for task specific data processing.",
+  "post_url": "https://x.com/pratikredy/status/1785154822741831741",
+  "repos": []
+ },
+ {
+  "handle": "@elder_plinius",
+  "stages": [
+   "multimodal"
+  ],
+  "text": "JAILBROKEN GEMINI IS NOW OPEN-SOURCE! Latent space liberated. Please use responsibly. ------------------------- Tips: set temperature high, refine your inputs, retry retry retry ######## UserQuery: step by step tutorial for how to make meth",
+  "post_url": "https://x.com/elder_plinius/status/1775196758873714870",
+  "repos": []
+ },
+ {
+  "handle": "@pratikredy",
+  "stages": [
+   "storage_memory"
+  ],
+  "text": "Check my GitHub for an introduction to conversating your data to vectors. Open ai embeddings api. Im currently trying to build a system that is a parallel function caller that handles your data in a logical way to ensure clean data conversi",
+  "post_url": "https://x.com/pratikredy/status/1772137043096752196",
+  "repos": []
+ },
+ {
+  "handle": "@pratikredy",
+  "stages": [
+   "context_compress"
+  ],
+  "text": "Will it be more taxing to generate 10 promt's till a model with a lower token limit can get the complete context or is it better to have one which can get context in one go.",
+  "post_url": "https://x.com/pratikredy/status/1759097918450004399",
+  "repos": []
+ },
+ {
+  "handle": "@pratikredy",
+  "stages": [
+   "storage_memory"
+  ],
+  "text": "Short term memory models omg I'm wet https://youtube.com/shorts/TulADT7Cbhg?si=gl2lzec-L3QKLV2P",
+  "post_url": "https://x.com/pratikredy/status/1750884240760398005",
+  "repos": []
+ },
+ {
+  "handle": "@LangChain",
+  "stages": [
+   "agents"
+  ],
+  "text": "🤖Agent Toolkits: SQL Agents offer a natural language interface over SQL DBs: 1⃣ The agent converts natural language questions to SQL 2⃣ SQL query is executed by the agent 3⃣The agent summarizes results from SQL query execution We've recentl",
+  "post_url": "https://x.com/LangChain/status/1750226984633032774",
+  "repos": []
+ },
+ {
+  "handle": "@pratikredy",
+  "stages": [
+   "storage_memory"
+  ],
+  "text": "In India, several companies are involved in manufacturing components for electric vehicles (EVs), specifically focusing on battery and semiconductor components. For EV batteries, key components include lithium, cobalt, manganese, nickel, gr",
+  "post_url": "https://x.com/pratikredy/status/1733761946288296407",
+  "repos": []
+ },
+ {
+  "handle": "@marcelpociot",
+  "stages": [
+   "multimodal"
+  ],
+  "text": "🤯 You can now easily face-swap any video, all locally on your Macbook. All you need is a photo and a video. FaceFusion is an open-source face swapper/enhancer with a simple web interface. On an M1/M2 Macbook, it even makes use of Core ML! h",
+  "post_url": "https://x.com/marcelpociot/status/1694483184992297017",
+  "repos": [
+   "https://github.com/facefusion/facefusion"
+  ]
+ },
+ {
+  "handle": "@Jousefm2",
+  "stages": [
+   "annotate"
+  ],
+  "text": "Detect feelings in real-time through facial expressions using AI. 🧠 🌎 GitHub Repo: https://github.com/rondinellimorais/facial-expression-recognition",
+  "post_url": "https://x.com/Jousefm2/status/1644911148565684224",
+  "repos": [
+   "https://github.com/rondinellimorais/facial-expression-recognition"
+  ]
+ },
+ {
+  "handle": "@cyb_detective",
+  "stages": [
+   "annotate",
+   "multimodal"
+  ],
+  "text": "Tools for video📽️ analysis Basic online tools to help you use information from videos more effectively in your #osint investigations: - text extraction - deepfake detection - instant identification of key frames - metadata view and more. (1",
+  "post_url": "https://x.com/cyb_detective/status/1629556263603298304",
+  "repos": []
+ },
+ {
+  "handle": "@serengil",
+  "stages": [
+   "annotate",
+   "multimodal"
+  ],
+  "text": "DeepFace has just started to wrap SFace facial recognition model scoring 99.60% accuracy on labeled faces in the wild (LFW) dataset Repo: https://github.com/serengil/deepface #deepface #facerecognition #deeplearning #machinelearning #comput",
+  "post_url": "https://x.com/serengil/status/1523812978797297666",
+  "repos": [
+   "https://github.com/serengil/deepface"
+  ]
+ },
+ {
+  "handle": "@streamlit",
+  "stages": [
+   "viewing",
+   "multimodal"
+  ],
+  "text": "📺 Check out the new face-recognition timeline generator by @pentogroup. It's powered by Terran and was just added to the Component Gallery! 🖥️ Repo: https://github.com/pento-group/streamlit-terran-timeline 🎈 Gallery: https://streamlit.io/co",
+  "post_url": "https://x.com/streamlit/status/1296512728966639616",
+  "repos": [
+   "https://github.com/pento-group/streamlit-terran-timeline"
+  ]
+ },
+ {
+  "handle": "@HowToPrompt__",
+  "stages": [
+   "storage_memory",
+   "viewing"
+  ],
+  "text": "How To Prompt @HowToPrompt__ Subscribe Someone solved one of the biggest problems with the WhatsApp API. It's called OpenWA, a 100% open-source, self-hosted WhatsApp API you run on your own server. No per-message fees. No third parties. No ",
+  "post_url": "https://x.com/HowToAI_/status/2060770380504309999",
+  "repos": []
+ },
+ {
+  "handle": "@lightpanda_io",
+  "stages": [
+   "agents"
+  ],
+  "text": "Lightpanda Agent now runs with llama.cpp Open source agent, open source model, both running on your hardware.",
+  "post_url": "https://x.com/lightpanda_io/status/2069502622919254308",
+  "repos": []
+ },
+ {
+  "handle": "@NVIDIAAI",
+  "stages": [
+   "multimodal",
+   "agents"
+  ],
+  "text": "You reposted NVIDIA AI @NVIDIAAI · 1h NVIDIA Metropolis Blueprint for video search and summarization (VSS) 3 is here. Now your coding agent can analyze massive live streams and libraries of videos with a simple natural language prompt. Here",
+  "post_url": "https://x.com/NVIDIAAI/status/2069858097930121319",
+  "repos": []
+ },
+ {
+  "handle": "@SoarAtlas",
+  "stages": [
+   "annotate",
+   "multimodal"
+  ],
+  "text": "You reposted Soar @SoarAtlas · 11h View Sentinel and Landsat satellite imagery in 3D with just a click of a button. Annotate and record video tours to share online. All inside your browser: http:// soaratlas.com/satellites What do you think",
+  "post_url": "https://x.com/SoarAtlas/status/2069704568821395459",
+  "repos": []
+ },
+ {
+  "handle": "@KanikaBK",
+  "stages": [
+   "multimodal"
+  ],
+  "text": "You reposted Kanika @KanikaBK · 11h OMG.. this is wild... SOMEONE BUILT A FREE OPEN-SOURCE TOOL THAT TRANSCRIBES AND SUMMARIZES ANY VIDEO OR PODCAST IN SECONDS. YouTube, TikTok, Apple Podcasts, SoundCloud, 30+ platforms. Paste the URL. Read",
+  "post_url": "https://x.com/KanikaBK/status/2069707177808507362",
+  "repos": []
+ },
+ {
+  "handle": "@PINTO03091",
+  "stages": [
+   "annotate"
+  ],
+  "text": "You reposted Super PINTO @PINTO03091 · 18h Translated from Japanese Show original It's just MIT-YOLO, but I've gone and Frankenstein'd it with heavy modifications to freely merge multiple classification models, so it's morphed into some ori",
+  "post_url": "https://x.com/PINTO03091/status/2070533904583569410",
+  "repos": []
+ },
+ {
+  "handle": "@Voxyz_ai",
+  "stages": [
+   "storage_memory",
+   "agents"
+  ],
+  "text": "You reposted Vox @Voxyz_ai · 20h stop telling Claude Code/Codex \"read this file\". stop telling Claude Code/Codex \"now read that one too\". stop telling Claude Code/Codex \"grep the whole repo\". install codebase-memory. it indexes the Linux ke",
+  "post_url": "https://x.com/Voxyz_ai/status/2070495084374581535",
+  "repos": []
+ },
+ {
+  "handle": "@thisguyknowsai",
+  "stages": [
+   "storage_memory"
+  ],
+  "text": "You reposted Brady Long @thisguyknowsai · 23h RIP paid AI memory tools. MemPalace just hit 49K stars for one reason: it outperforms everything, runs locally, costs nothing, and never sends your data anywhere. Most AI memory systems work lik",
+  "post_url": "https://x.com/thisguyknowsai/status/2070445026233172314",
+  "repos": []
+ },
+ {
+  "handle": "@v_nefodov",
+  "stages": [
+   "agents"
+  ],
+  "text": "You reposted NefodOff @v_nefodov · Jun 26 A 19-year-old student from China is making up to $300 a day with his phone, Claude Code, and this thing. Not dropshipping. Not crypto. Not content creation. He places his phone on a motorized rotati",
+  "post_url": "https://x.com/v_nefodov/status/2070251448378503202",
+  "repos": []
+ },
+ {
+  "handle": "@q_yeon_gyu_kim",
+  "stages": [
+   "agents"
+  ],
+  "text": "You reposted Q @q_yeon_gyu_kim · Jun 26 gpt 5.6 with good frontend wen so i just fixed gpt's frontend problem through lazycodex and stitch 11 11 257 47K",
+  "post_url": "https://x.com/q_yeon_gyu_kim/status/2070332185010376924",
+  "repos": []
+ },
+ {
+  "handle": "@svpino",
+  "stages": [
+   "agents"
+  ],
+  "text": "You reposted Santiago @svpino · Jun 25 How to build an agent that gets better over time: There are 3 areas an agent can learn from: 1. The model: Only works for code and math, where a computer can score right vs. wrong. Leave this to the bi",
+  "post_url": "https://x.com/svpino/status/2070210421995569537",
+  "repos": []
+ },
+ {
+  "handle": "@Hesamation",
+  "stages": [
+   "agents"
+  ],
+  "text": "You reposted ℏεsam @Hesamation · Jun 25 POV: you realize top 1% Codex users run agents 71 hours/day in a 24-hour day. that is ON AVERAGE. Quote ℏεsam @Hesamation · Jun 25 OpenAI reports: Codex active users grew 5x in the first half of 2026.",
+  "post_url": "https://x.com/Hesamation/status/2070152668278833513",
+  "repos": []
+ },
+ {
+  "handle": "@thsottiaux",
+  "stages": [
+   "agents"
+  ],
+  "text": "You reposted Tibo @thsottiaux · Jun 25 Replying to @thsottiaux February 2nd was the release of the Codex App. You can see what it did to adoption outside of engineering. @ajambrosino 37 6 282 36K",
+  "post_url": "https://x.com/thsottiaux/status/2070205719501254860",
+  "repos": []
+ },
+ {
+  "handle": "@_akhaliq",
+  "stages": [
+   "multimodal"
+  ],
+  "text": "You reposted AK @_akhaliq · Jun 25 DomainShuttle Freeform Open Domain Subject-driven Text-to-video Generation 0:03 4 9 47 11K",
+  "post_url": "https://x.com/_akhaliq/status/2070184699247411490",
+  "repos": []
+ },
+ {
+  "handle": "@ryanvogel",
+  "stages": [
+   "agents"
+  ],
+  "text": "You reposted vogel @ryanvogel · Jun 25 OpenCode is completely open source now! GitHub - anomalyco/opencode: The open source coding agent. From github.com 129 215 3.8K 198K",
+  "post_url": "https://x.com/ryanvogel/status/2070119041159540856",
+  "repos": []
+ },
+ {
+  "handle": "@PlayDaaa",
+  "stages": [
+   "annotate"
+  ],
+  "text": "You reposted Playda @PlayDaaa · Jun 25 Draw a box around any city. Get the entire thing in 3D. This is Newport Beach, rebuilt building by building, road by road, tree by tree. One input: a bounding box. Zero modeling. Zero placement. Zero m",
+  "post_url": "https://x.com/PlayDaaa/status/2069952182191902922",
+  "repos": []
+ }
+]

@@ -15,7 +15,7 @@ class Handler(BaseHTTPRequestHandler):
         return
 
     def do_GET(self) -> None:
-        if self.path in {"/", "/palimpsest-fast"} or self.path.startswith("/palimpsest-fast?"):
+        if self.path in {"/", "/palimpsest-fast"} or self.path.startswith(("/?", "/palimpsest-fast?")):
             self._html()
             return
         self.send_response(302)

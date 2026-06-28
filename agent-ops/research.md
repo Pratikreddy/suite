@@ -87,7 +87,7 @@ In AgentOps, I want you to leave a research packet that I can later ingest into 
 # 2026-05-29 CEO Source: Claude Code Data Bundle Research
 
 ```text
-claude accounts are fucked 
+claude accounts are fucked
 
 Last login: Fri May 29 00:00:30 on ttys022
 ~ ❯ sudo claude --update                                         at 12:01:21 AM
@@ -112,7 +112,7 @@ Successfully updated from 2.1.71 to version 2.1.154
 
 
 
-i was getting another agent to make 4 brics but the claude data also might be fucked because in the claude mac app i cant find the claude code chats i used to be able to do that beofre and by claude code i mean the cli tool 
+i was getting another agent to make 4 brics but the claude data also might be fucked because in the claude mac app i cant find the claude code chats i used to be able to do that beofre and by claude code i mean the cli tool
 
 you will not do anything except research.
 
@@ -169,8 +169,8 @@ A compact Agent Ops research index. Long backend research, provider research, co
 
 # Device Connectivity Codex Remote Control Research Packet
 
-Timestamp: 2026-05-16T11:32:36+05:30  
-Record id: agent-ops-device-connectivity-codex-remote-control-20260516-1132IST  
+Timestamp: 2026-05-16T11:32:36+05:30
+Record id: agent-ops-device-connectivity-codex-remote-control-20260516-1132IST
 Primary folder: `/Users/p/Desktop/agent-ops/read-and-ingest/2026-05-16-device-connectivity-codex-remote-control`
 
 ## Purpose
@@ -200,26 +200,26 @@ The practical conclusion is:
 
 ## Search Tags
 
-`codex-remote-control`  
-`chatgpt-mobile`  
-`ios-stale-connection`  
-`ipad-can-enroll-phone-revoked`  
-`secure-relay`  
-`websocket-relay`  
-`app-server`  
-`json-rpc`  
-`remote_control_enrollments`  
-`state_5.sqlite`  
-`logs_2.sqlite`  
-`devicecheck`  
-`secure-enclave`  
-`p-256`  
-`mcp`  
-`tailscale`  
-`cloudflare-tunnel`  
-`ngrok`  
-`webrtc`  
-`bonjour-mdns`  
+`codex-remote-control`
+`chatgpt-mobile`
+`ios-stale-connection`
+`ipad-can-enroll-phone-revoked`
+`secure-relay`
+`websocket-relay`
+`app-server`
+`json-rpc`
+`remote_control_enrollments`
+`state_5.sqlite`
+`logs_2.sqlite`
+`devicecheck`
+`secure-enclave`
+`p-256`
+`mcp`
+`tailscale`
+`cloudflare-tunnel`
+`ngrok`
+`webrtc`
+`bonjour-mdns`
 `oauth-device-flow`
 
 ## Evidence Labels
@@ -256,7 +256,7 @@ The local state inspection showed that some files contain unrelated prompt and w
 
 # Codex Connectivity Report
 
-Timestamp: 2026-05-16T11:32:36+05:30  
+Timestamp: 2026-05-16T11:32:36+05:30
 Scope: Codex Desktop on this Mac, ChatGPT mobile on phone/iPad, Codex CLI/app-server, public Codex source, and the active stale mobile connection issue.
 
 ## Executive Summary
@@ -387,7 +387,7 @@ For your own builds: the useful pattern is not "open a port to my laptop." The u
 
 # Local Evidence
 
-Timestamp: 2026-05-16T11:32:36+05:30  
+Timestamp: 2026-05-16T11:32:36+05:30
 Machine scope: `/Users/p` on macOS, read-only inspection.
 
 ## Safety Notes
@@ -596,7 +596,7 @@ Timestamp: 2026-05-16T11:32:36+05:30
 
 ### Codex Remote Connections
 
-Source: [OpenAI Codex remote connections](https://developers.openai.com/codex/remote-connections)  
+Source: [OpenAI Codex remote connections](https://developers.openai.com/codex/remote-connections)
 Label: `confirmed-official-doc`
 
 Key takeaways:
@@ -618,7 +618,7 @@ Useful source areas:
 
 ### Codex App Server
 
-Source: [OpenAI Codex App Server](https://developers.openai.com/codex/app-server)  
+Source: [OpenAI Codex App Server](https://developers.openai.com/codex/app-server)
 Label: `confirmed-official-doc`
 
 Key takeaways:
@@ -632,7 +632,7 @@ Key takeaways:
 
 ## OpenAI Codex Source Code
 
-Repository: [openai/codex](https://github.com/openai/codex)  
+Repository: [openai/codex](https://github.com/openai/codex)
 Label: `confirmed-source-code`
 
 Files used:
@@ -661,7 +661,7 @@ This packet does not reproduce full relay URLs or private IDs. Public source lin
 
 ## GitHub Issue: Stale Revoked Mobile Connection
 
-Source: [openai/codex#22700](https://github.com/openai/codex/issues/22700)  
+Source: [openai/codex#22700](https://github.com/openai/codex/issues/22700)
 Label: `confirmed-public-issue`
 
 Current issue metadata from GitHub API:
@@ -697,7 +697,7 @@ Operational caution:
 
 ### Claude Code Remote Control
 
-Source: [Claude Code remote control docs](https://code.claude.com/docs/en/remote-control)  
+Source: [Claude Code remote control docs](https://code.claude.com/docs/en/remote-control)
 Label: `confirmed-official-doc`
 
 Use:
@@ -726,7 +726,7 @@ Use:
 
 ### Cloudflare Tunnel
 
-Source: [Cloudflare Tunnel docs](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/)  
+Source: [Cloudflare Tunnel docs](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/)
 Use:
 
 - Public or authenticated tunnel from local services to Cloudflare edge.
@@ -734,7 +734,7 @@ Use:
 
 ### ngrok
 
-Source: [ngrok tunnels docs](https://ngrok.com/docs/guides/share-localhost/tunnels/)  
+Source: [ngrok tunnels docs](https://ngrok.com/docs/guides/share-localhost/tunnels/)
 Use:
 
 - Fast temporary exposure of local services for webhooks, mobile demos, or testing.
@@ -742,7 +742,7 @@ Use:
 
 ### WebSocket
 
-Source: [MDN WebSocket API](https://developer.mozilla.org/en-US/docs/Web/API/WebSocket)  
+Source: [MDN WebSocket API](https://developer.mozilla.org/en-US/docs/Web/API/WebSocket)
 Use:
 
 - Bidirectional client/server messaging over one connection.
@@ -786,7 +786,7 @@ Use:
 
 ### OAuth Device Authorization Flow
 
-Source: [RFC 8628](https://www.rfc-editor.org/rfc/rfc8628)  
+Source: [RFC 8628](https://www.rfc-editor.org/rfc/rfc8628)
 Use:
 
 - Standard way to authorize devices with limited input surfaces.
@@ -1556,7 +1556,7 @@ The following blocks preserve source language for GPT-5.5 Pro. Apple Notes rich 
 ## Additional CEO Instructions Before Transcript
 
 ```text
-yes use the chrome extensions specifically and fallback to computer use if required browse the web for more info and cabilities of these tools before you begin i need the next bricks for the switchboard share it my full notes as well from my notes app and other sources here that you cant commit in a prompt with data statuses etc and also  ask ee if i have anything specific to say as well after you tell me what all you are going to give it 
+yes use the chrome extensions specifically and fallback to computer use if required browse the web for more info and cabilities of these tools before you begin i need the next bricks for the switchboard share it my full notes as well from my notes app and other sources here that you cant commit in a prompt with data statuses etc and also  ask ee if i have anything specific to say as well after you tell me what all you are going to give it
 
 and record everything im saying dont forgtet exactly how im saying it is very inport
 ```
@@ -1564,7 +1564,7 @@ and record everything im saying dont forgtet exactly how im saying it is very in
 ## Today Morning Conversation Transcript Pasted By Pratik
 
 ```text
-yes i had a conversation today morning that is still not in my notes app but i need to provide them =both in the prompt tp gpt for switchboard this is the convo 
+yes i had a conversation today morning that is still not in my notes app but i need to provide them =both in the prompt tp gpt for switchboard this is the convo
 Hey, Chad. What's up?
 
 07:56
@@ -1675,7 +1675,7 @@ How's that?
 
 Claude is AI and can make mistakes. Please double-check responses.
 
-so make a plan and again i wan tit to look at the repo through github its connected to the ps41066 i nede to sync repos in the gptweb app first so its available fot the agent and the problem is ive been asking you to commit using the two clis and yu are commiting yeah woth both accounts butonly to one accoun i want the public repo of switchboard in pratikreddy and pratikreddy 9 and they should be connected correct? idk how youll do that if its not auto managable through github use diffrent commits and make a note of all this im saying very impoertant 
+so make a plan and again i wan tit to look at the repo through github its connected to the ps41066 i nede to sync repos in the gptweb app first so its available fot the agent and the problem is ive been asking you to commit using the two clis and yu are commiting yeah woth both accounts butonly to one accoun i want the public repo of switchboard in pratikreddy and pratikreddy 9 and they should be connected correct? idk how youll do that if its not auto managable through github use diffrent commits and make a note of all this im saying very impoertant
 
 When we are researching any topic, I have asked you to use a specific folder where you research something before. We have to save every token that you search on the web and stuff. So this is a particular feature that we're researching to use GPT-5.5 Pro. Do that also.
 
@@ -1807,7 +1807,7 @@ command/instructions do not force agents to treat pull scope as part of the
 same canonical update.
 ______________________________________
 
-April 29 
+April 29
 
 	1	We need to have a future plan the actual plan and design principles of project and basically a roadmap very important.
 	2	In the dependency ting so basically we checked dependency okay like what are the dependencies? What are the cross dependencies? I have one kind of File like this. I need to you know even add something like this project has or uses python X percent AIX percent and even if youâ€™re saying AI then LLMX percent embedding model X percent and the dependency layer also should be cross dependency. Also usage of all these models and things also should be written. I think we already do all this to an extent, but not in presenting it in a way that I am just saying it right right now, so this is one thing.
@@ -1824,7 +1824,7 @@ April 29
 	13	Again, we cannot burden the agents when their output tokens. They should have only one canonical file that they edit and if you want, you can see how to any tools that actually help in adding the agent. If thereâ€™s any repository Python libraries that help in all this, letâ€™s use them. Letâ€™s design this better. Letâ€™s not have the agent pick up a lot of weight output tokens and more expensive than input tokens.
 	14	Especially this single note enough thing that Iâ€™m asking you for what I want to also tell you is that we need sub tech technologies. You are also that help us maintain one note as different services. You understand what Iâ€™m saying, itâ€™s already probably there and Iâ€™ve just overlooked it so many points in this process itself, I overlooked things. Iâ€™m not even suggested you overlooked, so I want you to suggest more technologies that make my life simple that I used widely like how smartly we have used GIT
 	15	Also, one of the main reasons I am building. All of this infra is because in the end of the day, I wanted an easy route to get all my projects to be backed up into GitHub on a regular basis. It just one or two clicks, your one click, just get it done, basically okay so that was the entire point now Iâ€™m getting it into my thing into my system and itâ€™s there in my system and I could connect to GitHub. I am not made that feature yet and for a particular reason. Itâ€™s because a lot of passwords right now, I have a lot of passwords, but thatâ€™s not too much of an issue right now because I just want to solve a different problem of this different layer of this problem. Currently, so just getting everything into my system. Is the problem that Iâ€™m trying to solve and having the agents be able to talk to each other properly and like in a less footprint kind of ways what Iâ€™m trying to solve to be the most effective thing possible, so yeah, that and the reason Iâ€™m telling you, this is because from what I have seen The agent after I update, which board you only like it struggles to even build and push that into GitHub. How is that? Thatâ€™s the dumbest irony
-	16	
+	16
 
 ______________________________________
 
@@ -1878,7 +1878,7 @@ __________________________________________________________________________
 May 13
 
 	•	Finally started using it pull scope even after node sync for aichat which is actually the backend is so poor why o want a reason cuz this is a problem over 30 updates at this point are the agents in .47 not updating the scope or pull bundle whatever you want to call it properly?
-	•	
+	•
 	•	When you sync node the up doesnâ€™t refresh neither does the pull bundle show up smoothly why does this tech have this hi update lag is this a common problem with this package or code?
 	•	View setting I didnâ€™t like the toggle at all what if network tab I dont want to see at all or task ledger tab I want to fully hid it from the ui by selecting tiny checkboxes
 	•	Whatâ€™s the difference between sync node and inspect node ? Why did the node version changed when I inspected and not when I synced because I synced first it showed some nonsense absolutely old version still
@@ -1886,7 +1886,7 @@ May 13
 	•	Renaming the project is still not fucking working
 	•	It says node is new bootstrap is ol what iOS this nonsense ?
 	•	Add project it should be not add service in the fucking sub company dashboards exact part I a company zapp is a company Pesu is a company do you fucking understand ??
-	•	
+	•
 	•	__________________________________________________________________________
 
 
@@ -1911,7 +1911,7 @@ Memory reservoir project for individuals.
 	•	Timestamps
 	•	Confidence scores and labels
 	•	Version 2 should start aligning to also pull switchboard data live ( switchboard itself isnâ€™t ready yet )
-	•	
+	•
 
 
 
@@ -2412,7 +2412,7 @@ The following blocks preserve source language for GPT-5.5 Pro. Apple Notes rich 
 ## Additional CEO Instructions Before Transcript
 
 ```text
-yes use the chrome extensions specifically and fallback to computer use if required browse the web for more info and cabilities of these tools before you begin i need the next bricks for the switchboard share it my full notes as well from my notes app and other sources here that you cant commit in a prompt with data statuses etc and also  ask ee if i have anything specific to say as well after you tell me what all you are going to give it 
+yes use the chrome extensions specifically and fallback to computer use if required browse the web for more info and cabilities of these tools before you begin i need the next bricks for the switchboard share it my full notes as well from my notes app and other sources here that you cant commit in a prompt with data statuses etc and also  ask ee if i have anything specific to say as well after you tell me what all you are going to give it
 
 and record everything im saying dont forgtet exactly how im saying it is very inport
 ```
@@ -2420,7 +2420,7 @@ and record everything im saying dont forgtet exactly how im saying it is very in
 ## Today Morning Conversation Transcript Pasted By Pratik
 
 ```text
-yes i had a conversation today morning that is still not in my notes app but i need to provide them =both in the prompt tp gpt for switchboard this is the convo 
+yes i had a conversation today morning that is still not in my notes app but i need to provide them =both in the prompt tp gpt for switchboard this is the convo
 Hey, Chad. What's up?
 
 07:56
@@ -2531,7 +2531,7 @@ How's that?
 
 Claude is AI and can make mistakes. Please double-check responses.
 
-so make a plan and again i wan tit to look at the repo through github its connected to the ps41066 i nede to sync repos in the gptweb app first so its available fot the agent and the problem is ive been asking you to commit using the two clis and yu are commiting yeah woth both accounts butonly to one accoun i want the public repo of switchboard in pratikreddy and pratikreddy 9 and they should be connected correct? idk how youll do that if its not auto managable through github use diffrent commits and make a note of all this im saying very impoertant 
+so make a plan and again i wan tit to look at the repo through github its connected to the ps41066 i nede to sync repos in the gptweb app first so its available fot the agent and the problem is ive been asking you to commit using the two clis and yu are commiting yeah woth both accounts butonly to one accoun i want the public repo of switchboard in pratikreddy and pratikreddy 9 and they should be connected correct? idk how youll do that if its not auto managable through github use diffrent commits and make a note of all this im saying very impoertant
 
 When we are researching any topic, I have asked you to use a specific folder where you research something before. We have to save every token that you search on the web and stuff. So this is a particular feature that we're researching to use GPT-5.5 Pro. Do that also.
 
@@ -2663,7 +2663,7 @@ command/instructions do not force agents to treat pull scope as part of the
 same canonical update.
 ______________________________________
 
-April 29 
+April 29
 
 	1	We need to have a future plan the actual plan and design principles of project and basically a roadmap very important.
 	2	In the dependency ting so basically we checked dependency okay like what are the dependencies? What are the cross dependencies? I have one kind of File like this. I need to you know even add something like this project has or uses python X percent AIX percent and even if youâ€™re saying AI then LLMX percent embedding model X percent and the dependency layer also should be cross dependency. Also usage of all these models and things also should be written. I think we already do all this to an extent, but not in presenting it in a way that I am just saying it right right now, so this is one thing.
@@ -2680,7 +2680,7 @@ April 29
 	13	Again, we cannot burden the agents when their output tokens. They should have only one canonical file that they edit and if you want, you can see how to any tools that actually help in adding the agent. If thereâ€™s any repository Python libraries that help in all this, letâ€™s use them. Letâ€™s design this better. Letâ€™s not have the agent pick up a lot of weight output tokens and more expensive than input tokens.
 	14	Especially this single note enough thing that Iâ€™m asking you for what I want to also tell you is that we need sub tech technologies. You are also that help us maintain one note as different services. You understand what Iâ€™m saying, itâ€™s already probably there and Iâ€™ve just overlooked it so many points in this process itself, I overlooked things. Iâ€™m not even suggested you overlooked, so I want you to suggest more technologies that make my life simple that I used widely like how smartly we have used GIT
 	15	Also, one of the main reasons I am building. All of this infra is because in the end of the day, I wanted an easy route to get all my projects to be backed up into GitHub on a regular basis. It just one or two clicks, your one click, just get it done, basically okay so that was the entire point now Iâ€™m getting it into my thing into my system and itâ€™s there in my system and I could connect to GitHub. I am not made that feature yet and for a particular reason. Itâ€™s because a lot of passwords right now, I have a lot of passwords, but thatâ€™s not too much of an issue right now because I just want to solve a different problem of this different layer of this problem. Currently, so just getting everything into my system. Is the problem that Iâ€™m trying to solve and having the agents be able to talk to each other properly and like in a less footprint kind of ways what Iâ€™m trying to solve to be the most effective thing possible, so yeah, that and the reason Iâ€™m telling you, this is because from what I have seen The agent after I update, which board you only like it struggles to even build and push that into GitHub. How is that? Thatâ€™s the dumbest irony
-	16	
+	16
 
 ______________________________________
 
@@ -2734,7 +2734,7 @@ __________________________________________________________________________
 May 13
 
 	•	Finally started using it pull scope even after node sync for aichat which is actually the backend is so poor why o want a reason cuz this is a problem over 30 updates at this point are the agents in .47 not updating the scope or pull bundle whatever you want to call it properly?
-	•	
+	•
 	•	When you sync node the up doesnâ€™t refresh neither does the pull bundle show up smoothly why does this tech have this hi update lag is this a common problem with this package or code?
 	•	View setting I didnâ€™t like the toggle at all what if network tab I dont want to see at all or task ledger tab I want to fully hid it from the ui by selecting tiny checkboxes
 	•	Whatâ€™s the difference between sync node and inspect node ? Why did the node version changed when I inspected and not when I synced because I synced first it showed some nonsense absolutely old version still
@@ -2742,7 +2742,7 @@ May 13
 	•	Renaming the project is still not fucking working
 	•	It says node is new bootstrap is ol what iOS this nonsense ?
 	•	Add project it should be not add service in the fucking sub company dashboards exact part I a company zapp is a company Pesu is a company do you fucking understand ??
-	•	
+	•
 	•	__________________________________________________________________________
 
 
@@ -2767,7 +2767,7 @@ Memory reservoir project for individuals.
 	•	Timestamps
 	•	Confidence scores and labels
 	•	Version 2 should start aligning to also pull switchboard data live ( switchboard itself isnâ€™t ready yet )
-	•	
+	•
 
 
 
@@ -3311,7 +3311,7 @@ Captured: `2026-05-20T10:58:00+05:30`
 ChatGPT project: `Switchboard`
 Conversation URL: https://chatgpt.com/g/g-p-6a0d409045e481919d9b1efbc9979e13-switchboard/c/6a0d40d0-75b8-8321-8e42-7c080d9a07f5
 
-According to a document from **2026-05-20**, Codex manager has answered the important P0 questions, so the staged protocol can now move from “ask first” to **final roadmap planning only**. No code here, because apparently we are pretending civilization has learned boundaries.  
+According to a document from **2026-05-20**, Codex manager has answered the important P0 questions, so the staged protocol can now move from “ask first” to **final roadmap planning only**. No code here, because apparently we are pretending civilization has learned boundaries.
 
 # Switchboard next-brick roadmap
 
@@ -3319,27 +3319,27 @@ According to a document from **2026-05-20**, Codex manager has answered the impo
 
 ### Verified from repo
 
-* Switchboard `1.12.6` is built around one canonical node file, `switchboard/local/tasks-completed.md`, with derived docs, task JSON, scope snapshots, node manifest metadata, and dependency views generated from that file or control-center state. 
-* `1.12.6` already frames **Collect** as the primary company refresh action, pushes workspace/service freshness back to app-level latest cache, removes the main “Run All Health Checks” UI path, and moves new node/manager defaults to port `8020`. 
-* Freshness helpers already exist: `data_as_of`, `truth_as_of`, `freshness_state`, `stale_reason`, `refresh_action`, manager-unreachable handling, timestamp comparison, and root/manager manifest truth helpers. 
-* Frontend contract tests already require visible stale-truth handling: `Manager unreachable`, `Stale cache`, `Check 8020`, freshness metadata normalization, and stale company cards. 
-* Pull bundle UI already performs preflight, shows node-local and control-center timestamps, reports stale authority, and tells the operator to run Sync From Node with VPN on when needed. 
-* The playbook already says normal agents should edit only `switchboard/local/tasks-completed.md`, then run `switchboard node snapshot` and `switchboard node verify-update`. 
-* The CLI already exposes manager/node commands including manager init, register, normalize, snapshot-all, verify-all, start/status/logs, and release build.  
-* The agent contract system already supports `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `QWEN.md`, and opencode entrypoints, with manager-inherited contracts and enabled-entrypoint control.  
-* Default node/manager port is centrally set to `8020`. 
+* Switchboard `1.12.6` is built around one canonical node file, `switchboard/local/tasks-completed.md`, with derived docs, task JSON, scope snapshots, node manifest metadata, and dependency views generated from that file or control-center state.
+* `1.12.6` already frames **Collect** as the primary company refresh action, pushes workspace/service freshness back to app-level latest cache, removes the main “Run All Health Checks” UI path, and moves new node/manager defaults to port `8020`.
+* Freshness helpers already exist: `data_as_of`, `truth_as_of`, `freshness_state`, `stale_reason`, `refresh_action`, manager-unreachable handling, timestamp comparison, and root/manager manifest truth helpers.
+* Frontend contract tests already require visible stale-truth handling: `Manager unreachable`, `Stale cache`, `Check 8020`, freshness metadata normalization, and stale company cards.
+* Pull bundle UI already performs preflight, shows node-local and control-center timestamps, reports stale authority, and tells the operator to run Sync From Node with VPN on when needed.
+* The playbook already says normal agents should edit only `switchboard/local/tasks-completed.md`, then run `switchboard node snapshot` and `switchboard node verify-update`.
+* The CLI already exposes manager/node commands including manager init, register, normalize, snapshot-all, verify-all, start/status/logs, and release build.
+* The agent contract system already supports `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `QWEN.md`, and opencode entrypoints, with manager-inherited contracts and enabled-entrypoint control.
+* Default node/manager port is centrally set to `8020`.
 
 ### From Pratik’s words / manager answers
 
-* Switchboard is frozen to two cores: **git/networking** and **agentic control**; anything outside that should be simplified, deferred, or archived. 
-* Documentation should “forget” safely: not delete knowledge, but let docs become dormant, stale, or lower priority until context makes them relevant again. Required metadata includes created timestamp, modified timestamp, last validation timestamp, relevance/decay flags, validation quotas, drift index, function-based updates, feedback loop, and Agent Ops visibility. 
-* First forgetting target is **managed docs + task ledger entries + scope entries**, not all service/project manifests yet. First unit is document/ledger record, with section/task-entry granularity only when already parseable. 
-* First validation quota should be per project per manager run/snapshot/Collect cycle, hard-coded or config-level first, with a conservative default of validating at most **3 stale/high-priority docs per project per run**. 
-* First agent-feedback direction is structured CLI/API commands while preserving `tasks-completed.md` as durable ledger output. CLI comes before UI, because apparently even user interfaces must earn their oxygen. 
-* Pull-bundle correctness and clean-to-commit safety come before GitHub push safety, and one-click backup UX comes after both. GitHub backup should use sanitized staging/pull-bundle source, not raw working trees. 
-* Canonical repo is `pratikreddy9/switchboard`; `Pratikreddy/switchboard` is a public byte-for-byte mirror/public backup. Builder agents should not push directly to the mirror. 
-* `8009` is currently live on Pratik’s Mac, while `8020` is connection-refused and must be treated as manager-unreachable/stale/unverified. `.47` is human-gated and should not be treated as current authority. 
-* Human UI test priority is: Pull bundle panel, Collect refresh, Service detail/node viewer freshness, Workspace/company project grouping, GitHub backup, Agent feedback form, Docs freshness/forgetting view. 
+* Switchboard is frozen to two cores: **git/networking** and **agentic control**; anything outside that should be simplified, deferred, or archived.
+* Documentation should “forget” safely: not delete knowledge, but let docs become dormant, stale, or lower priority until context makes them relevant again. Required metadata includes created timestamp, modified timestamp, last validation timestamp, relevance/decay flags, validation quotas, drift index, function-based updates, feedback loop, and Agent Ops visibility.
+* First forgetting target is **managed docs + task ledger entries + scope entries**, not all service/project manifests yet. First unit is document/ledger record, with section/task-entry granularity only when already parseable.
+* First validation quota should be per project per manager run/snapshot/Collect cycle, hard-coded or config-level first, with a conservative default of validating at most **3 stale/high-priority docs per project per run**.
+* First agent-feedback direction is structured CLI/API commands while preserving `tasks-completed.md` as durable ledger output. CLI comes before UI, because apparently even user interfaces must earn their oxygen.
+* Pull-bundle correctness and clean-to-commit safety come before GitHub push safety, and one-click backup UX comes after both. GitHub backup should use sanitized staging/pull-bundle source, not raw working trees.
+* Canonical repo is `pratikreddy9/switchboard`; `Pratikreddy/switchboard` is a public byte-for-byte mirror/public backup. Builder agents should not push directly to the mirror.
+* `8009` is currently live on Pratik’s Mac, while `8020` is connection-refused and must be treated as manager-unreachable/stale/unverified. `.47` is human-gated and should not be treated as current authority.
+* Human UI test priority is: Pull bundle panel, Collect refresh, Service detail/node viewer freshness, Workspace/company project grouping, GitHub backup, Agent feedback form, Docs freshness/forgetting view.
 
 ### Inferred
 
@@ -3354,7 +3354,7 @@ According to a document from **2026-05-20**, Codex manager has answered the impo
 * Which secret scanner becomes the default blocking gate: Gitleaks, detect-secrets baseline, TruffleHog verified-only, or layered modes.
 * Whether GitHub backup targets one repo per project, a staging namespace, or a central Switchboard-managed backup pattern.
 * Whether project grouping becomes a feature brick only if human UI testing fails.
-* When `.47` normalization is allowed, because current instruction says do not assume access or run remote actions. 
+* When `.47` normalization is allowed, because current instruction says do not assume access or run remote actions.
 
 ---
 
@@ -3368,7 +3368,7 @@ Make `8020` manager truth visibly and consistently treated as **unreachable/stal
 
 ### Why this comes first
 
-The repo already has freshness plumbing and tests, but Pratik’s live truth says local `8009` works while `8020` is connection refused. If the UI or pull-bundle path still looks “current” while manager truth is absent, every later brick inherits garbage. The software equivalent of building a cathedral on soup. 
+The repo already has freshness plumbing and tests, but Pratik’s live truth says local `8009` works while `8020` is connection refused. If the UI or pull-bundle path still looks “current” while manager truth is absent, every later brick inherits garbage. The software equivalent of building a cathedral on soup.
 
 ### Scope
 
@@ -3445,7 +3445,7 @@ Make pull bundles trustworthy enough to become the input to GitHub backup later.
 
 ### Why this is second
 
-Pratik explicitly says pull bundles are the blocker for real GitHub commits, and Codex manager confirmed pull-bundle correctness comes before GitHub push safety and one-click backup.  
+Pratik explicitly says pull bundles are the blocker for real GitHub commits, and Codex manager confirmed pull-bundle correctness comes before GitHub push safety and one-click backup.
 
 ### Scope
 
@@ -3517,7 +3517,7 @@ Add the first durable metadata model for safe forgetting across managed docs, ta
 
 ### Why this is third
 
-Do not put decay metadata into a huge UI before the backend/ledger model is stable. That was explicitly answered. Humanity briefly makes a good sequencing decision. 
+Do not put decay metadata into a huge UI before the backend/ledger model is stable. That was explicitly answered. Humanity briefly makes a good sequencing decision.
 
 ### Lifecycle model
 
@@ -3558,7 +3558,7 @@ No state deletes knowledge. Deletion remains outside this lifecycle. “Forget�
   * recent code/scope changes;
   * pull-bundle authority drift;
   * user/agent feedback severity;
-  * whether the doc is blocking backup or runtime understanding. 
+  * whether the doc is blocking backup or runtime understanding.
 
 ### UI v0
 
@@ -3618,7 +3618,7 @@ Let agents and Agent Ops submit structured feedback/validation events through CL
 
 ### Why this is fourth
 
-Pratik’s core worry is agent drift: smarter agents may “optimize” their way into doing stupid things. The fix is structured operations, not trusting free-form behavior with vibes and markdown confetti. 
+Pratik’s core worry is agent drift: smarter agents may “optimize” their way into doing stupid things. The fix is structured operations, not trusting free-form behavior with vibes and markdown confetti.
 
 ### First event types
 
@@ -3645,11 +3645,11 @@ From Codex manager answer:
 * drift concern
 * validation result
 * confidence
-* requested next action 
+* requested next action
 
 ### CLI first, UI second
 
-Initial surface should be CLI/API because builder agents and Agent Ops can use it immediately. The UI form should follow after the event schema stops moving around like a caffeinated squirrel. 
+Initial surface should be CLI/API because builder agents and Agent Ops can use it immediately. The UI form should follow after the event schema stops moving around like a caffeinated squirrel.
 
 ### Builder handoff prompt
 
@@ -3695,7 +3695,7 @@ Prepare the one-click GitHub backup path without committing raw project trees or
 
 ### Why this is fifth
 
-Pratik’s end goal is easy GitHub backup, but manager answered that pull-bundle correctness and clean-to-commit safety come first. So this brick should be designed after Brick 2, not before it. 
+Pratik’s end goal is easy GitHub backup, but manager answered that pull-bundle correctness and clean-to-commit safety come first. So this brick should be designed after Brick 2, not before it.
 
 ### Backup path
 
@@ -3714,9 +3714,9 @@ Project task/update
 
 ### Explicit policy
 
-* GitHub backup operates from sanitized staging/pull-bundle source, not blindly from current working trees. 
-* Public mirror is separate output policy, not part of pull-bundle safety. 
-* Builder agents do not push directly to `Pratikreddy/switchboard`; canonical first, mirror outward by Codex manager. 
+* GitHub backup operates from sanitized staging/pull-bundle source, not blindly from current working trees.
+* Public mirror is separate output policy, not part of pull-bundle safety.
+* Builder agents do not push directly to `Pratikreddy/switchboard`; canonical first, mirror outward by Codex manager.
 
 ### Builder handoff prompt
 
@@ -3765,7 +3765,7 @@ Codex manager should use this sequence, because chaos is already well-funded els
 9. Next GPT/Codex planning loop uses refreshed repo state
 ```
 
-The packet explicitly requires this review-before-implementation loop, and Codex manager confirmed final output should include builder-ready bricks and clean handoff prompts.  
+The packet explicitly requires this review-before-implementation loop, and Codex manager confirmed final output should include builder-ready bricks and clean handoff prompts.
 
 ---
 
@@ -3903,7 +3903,7 @@ Each command should:
 
 ## Why preserve markdown
 
-The repo already treats `tasks-completed.md` as the canonical agent-edited source, and the playbook says updates are incomplete until snapshot and verify-update pass. Keeping the markdown ledger while adding structured functions avoids breaking existing agents while reducing free-form drift. 
+The repo already treats `tasks-completed.md` as the canonical agent-edited source, and the playbook says updates are incomplete until snapshot and verify-update pass. Keeping the markdown ledger while adding structured functions avoids breaking existing agents while reducing free-form drift.
 
 ---
 
@@ -3939,7 +3939,7 @@ The repo already treats `tasks-completed.md` as the canonical agent-edited sourc
 | Dulwich         | Pure-Python Git operations without requiring `git` shelling.                    | Study if Switchboard needs safer embedded Git plumbing. ([GitHub][6])  |
 | watchfiles      | Lightweight file watching for automatic snapshot triggers.                      | Study only after manual snapshot/Collect truth is clean. ([GitHub][7]) |
 
-No broad UI/testing tool sprawl. Codex manager explicitly narrowed research to git safety/secret scanning, doc freshness metadata, task ledger/event-sourcing patterns, and file sync/bundle snapshots. 
+No broad UI/testing tool sprawl. Codex manager explicitly narrowed research to git safety/secret scanning, doc freshness metadata, task ledger/event-sourcing patterns, and file sync/bundle snapshots.
 
 ---
 
@@ -4052,7 +4052,7 @@ Pass:
 2. **Choose default scanner stack.** Recommendation: detect-secrets baseline + Gitleaks fast scan; TruffleHog optional strict scan before push.
 3. **Define backup target policy.** One repo per project, central backup namespace, or staging-first then project-specific remotes.
 4. **Confirm if GitHub backup should ever push automatically.** Recommendation: no auto-push until scanner clean + explicit approval.
-5. **Set `.47` normalization window.** Current plan must treat `.47` as human-gated and not current authority. 
+5. **Set `.47` normalization window.** Current plan must treat `.47` as human-gated and not current authority.
 6. **Approve “Project grouping test-first” classification.** If UI fails, it becomes the next repair brick; if it passes, do not burn a brick on it.
 7. **Approve CLI-first feedback.** UI form can come after event schema survives one implementation cycle.
 
@@ -4469,7 +4469,7 @@ Status: `captured from ChatGPT browser`
 Captured: `2026-05-20T11:50:00+05:30`
 Source: `ChatGPT Switchboard project / GPT-5.5 Pro Extended`
 
-According to a document from **2026-05-20**, the Loop 2 instruction is to verify commit freshness first, ask Codex manager questions next, and **not** produce the roadmap until important questions are answered. Tedious, but refreshingly less doomed than guessing from stale memory. 
+According to a document from **2026-05-20**, the Loop 2 instruction is to verify commit freshness first, ask Codex manager questions next, and **not** produce the roadmap until important questions are answered. Tedious, but refreshingly less doomed than guessing from stale memory.
 
 # Freshness Confirmation
 
@@ -4491,11 +4491,11 @@ The GitHub connector resolves canonical `main` to that commit, with message:
 Clarify stale truth and prune project UI
 ```
 
-The fetched commit diff also shows the expected Brick 1 themes: company/project CRUD hidden, stale project groups filtered/noted, service detail default panels reduced, and stale-truth language such as `Stale cache`, `Truth source`, and `Last verified`. 
+The fetched commit diff also shows the expected Brick 1 themes: company/project CRUD hidden, stale project groups filtered/noted, service detail default panels reduced, and stale-truth language such as `Stale cache`, `Truth source`, and `Last verified`.
 
 I also checked canonical `main` against the commit through the GitHub compare tool, and it returned `identical` with `ahead_by: 0` and `behind_by: 0`. I checked the public mirror `Pratikreddy/switchboard` the same way, and it also returned `identical`. The compare tool did not emit a separate citation marker, naturally, because one small part of the machinery had to be annoying.
 
-No final roadmap follows yet. The Loop 2 packet explicitly says to ask Codex manager questions first and wait for important answers. 
+No final roadmap follows yet. The Loop 2 packet explicitly says to ask Codex manager questions first and wait for important answers.
 
 # Questions For Codex Manager
 
@@ -4503,7 +4503,7 @@ No final roadmap follows yet. The Loop 2 packet explicitly says to ask Codex man
 
 ### 1. Pull-bundle current state after Brick 1
 
-The Loop 2 packet warns not to call pull bundles broken from stale memory and says they may already have a fixed/tested `1.12.6` path. 
+The Loop 2 packet warns not to call pull bundles broken from stale memory and says they may already have a fixed/tested `1.12.6` path.
 
 Please answer:
 
@@ -4532,7 +4532,7 @@ The packet says Switchboard itself must be the primary dogfood project through S
 /Users/p/Desktop/dashboard
 ```
 
-and that other local node-maintained projects are secondary/read-only unless Pratik approves. 
+and that other local node-maintained projects are secondary/read-only unless Pratik approves.
 
 Please clarify the safe test boundary:
 
@@ -4548,7 +4548,7 @@ Please clarify the safe test boundary:
 
 ### 3. Next brick priority: pull-bundle verification vs documentation forgetting
 
-Loop 1 had pull-bundle correctness before forgetting, but Loop 2 says planned next items include pull-bundle clean-to-commit verification **if current repo still needs it**, plus documentation forgetting/relevance lifecycle and structured feedback. 
+Loop 1 had pull-bundle correctness before forgetting, but Loop 2 says planned next items include pull-bundle clean-to-commit verification **if current repo still needs it**, plus documentation forgetting/relevance lifecycle and structured feedback.
 
 Please choose the next brick class:
 
@@ -4571,7 +4571,7 @@ evidence/screenshots/chrome-03-zapp-projects-expanded.jpg
 evidence/screenshots/chrome-04-lambdascripts-service-detail.jpg
 ```
 
-The prompt says to ask Codex manager if files are not visible instead of guessing. 
+The prompt says to ask Codex manager if files are not visible instead of guessing.
 
 Please provide one of these:
 
@@ -4595,7 +4595,7 @@ The prompt says prior local truth was:
 8020 /api/health connection refused
 ```
 
-and manager truth must remain unreachable/stale/unverified. 
+and manager truth must remain unreachable/stale/unverified.
 
 Please confirm current post-Brick-1 state:
 
@@ -4611,7 +4611,7 @@ The Loop 2 prompt lists current satisfaction status:
 * implemented/partial: stale-truth clarity, UI load reduction, no-delete guardrails, Chrome-extension GPT loop documentation, GitHub canonical/mirror commit sync;
 * planned next: pull-bundle clean-to-commit verification, documentation forgetting, structured feedback, sanitized GitHub backup path, Switchboard self-dogfood before `.47`;
 * deferred/parked: Palimpsest live integration, broad redesign, dense ledger polish, timeline/project map, `.47` normalization until local proof;
-* needs human decision: decay thresholds, scanner stack, backup policy, auto-push policy, `.47` timing, project grouping state. 
+* needs human decision: decay thresholds, scanner stack, backup policy, auto-push policy, `.47` timing, project grouping state.
 
 Please confirm if this is still complete after Brick 1, or if any satisfaction rows changed after the Computer Use UI check.
 
@@ -4621,7 +4621,7 @@ Please confirm if this is still complete after Brick 1, or if any satisfaction r
 
 ### 7. Project grouping: hidden/parked or repair candidate?
 
-Brick 1 hid project editing and secondary setup. The packet says project grouping is reference-only for now, with add/edit, environment linking, project bundle rollups, and API-lab links hidden until tested end to end. 
+Brick 1 hid project editing and secondary setup. The packet says project grouping is reference-only for now, with add/edit, environment linking, project bundle rollups, and API-lab links hidden until tested end to end.
 
 Please answer:
 
@@ -4632,7 +4632,7 @@ Please answer:
 
 ### 8. UI load reduction principles
 
-Pratik says reduce UI load, keep what works, hide/park what is not working, make notes, do not delete project code, and do not drift too far because he is getting used to the structure. 
+Pratik says reduce UI load, keep what works, hide/park what is not working, make notes, do not delete project code, and do not drift too far because he is getting used to the structure.
 
 Please define the Loop 2 UI rule:
 
@@ -4643,7 +4643,7 @@ Please define the Loop 2 UI rule:
 
 ### 9. Structured feedback/event model priority
 
-Prior manager answer said CLI/API first, UI second; feedback fields include timestamp, project/root, agent, harness/tool, task intent, target doc/scope/service, operation used, positive, negative/friction, drift concern, validation result, confidence, requested next action. 
+Prior manager answer said CLI/API first, UI second; feedback fields include timestamp, project/root, agent, harness/tool, task intent, target doc/scope/service, operation used, positive, negative/friction, drift concern, validation result, confidence, requested next action.
 
 For Loop 2, please clarify:
 
@@ -4659,7 +4659,7 @@ For Loop 2, please clarify:
 
 ### 10. Documentation forgetting thresholds
 
-Prior answers gave a suggested conservative validation quota, but thresholds still require human decision. 
+Prior answers gave a suggested conservative validation quota, but thresholds still require human decision.
 
 Please provide provisional defaults for Loop 2:
 
@@ -4671,7 +4671,7 @@ Please provide provisional defaults for Loop 2:
 
 ### 11. Clean-to-commit / scanner stack
 
-The plan needs a secret scanner recommendation, but the Loop 2 prompt says this still needs a human decision. 
+The plan needs a secret scanner recommendation, but the Loop 2 prompt says this still needs a human decision.
 
 Please answer:
 
@@ -4702,7 +4702,7 @@ Also:
 
 ### 13. Harness context / calorie tracking
 
-Pratik cares about agent harness footprint and “calorific value,” but prior manager answer said measure/document first, not optimize/block yet. 
+Pratik cares about agent harness footprint and “calorific value,” but prior manager answer said measure/document first, not optimize/block yet.
 
 For Loop 2:
 
@@ -4746,7 +4746,7 @@ npm run build
 npm run check:release-static
 ```
 
-Also confirm whether focused frontend contract tests should always be run before full `npm test`, and whether `npm test -- --runInBand` must be explicitly forbidden because Vitest does not support it. The packet already records that invalid test command from earlier, because apparently even flags have trust issues. 
+Also confirm whether focused frontend contract tests should always be run before full `npm test`, and whether `npm test -- --runInBand` must be explicitly forbidden because Vitest does not support it. The packet already records that invalid test command from earlier, because apparently even flags have trust issues.
 
 ### 16. Commit/mirror/update ritual after each brick
 
@@ -4769,7 +4769,7 @@ Please confirm exact expected ritual:
 
 ### 17. `.47` normalization stub boundary
 
-The Loop 2 prompt says not to suggest SSH/SFTP/SCP/rsync/credential checks or remote cleanup/deploy/restart as autonomous actions, and `.47` normalization must wait until Switchboard self-dogfood and local-safe tests prove the approach. 
+The Loop 2 prompt says not to suggest SSH/SFTP/SCP/rsync/credential checks or remote cleanup/deploy/restart as autonomous actions, and `.47` normalization must wait until Switchboard self-dogfood and local-safe tests prove the approach.
 
 Please define how far the `.47 Later Normalization Plan Stub` can go:
 
@@ -4781,7 +4781,7 @@ Please define how far the `.47 Later Normalization Plan Stub` can go:
 
 ### 18. Open-source research scope
 
-Prior answer narrowed research to git safety/secret scanning, doc staleness/freshness metadata, task ledger/event-sourcing, and file sync/bundle snapshots. 
+Prior answer narrowed research to git safety/secret scanning, doc staleness/freshness metadata, task ledger/event-sourcing, and file sync/bundle snapshots.
 
 For Loop 2, should the plan:
 
@@ -5061,7 +5061,7 @@ Status: `captured from ChatGPT browser`
 Captured: `2026-05-20T12:10:00+05:30`
 Source: `ChatGPT Switchboard project / GPT-5.5 Pro Extended`
 
-According to a document from **2026-05-20**, the Loop 2 Codex manager answers are in, the freshness checkpoint is accepted, and the next brick is now unambiguous: **Switchboard self-dogfood pull-bundle verification and clean-to-commit preflight**. Finally, a plan that does not ask the UI to become a cathedral before it can open a drawer.  
+According to a document from **2026-05-20**, the Loop 2 Codex manager answers are in, the freshness checkpoint is accepted, and the next brick is now unambiguous: **Switchboard self-dogfood pull-bundle verification and clean-to-commit preflight**. Finally, a plan that does not ask the UI to become a cathedral before it can open a drawer.
 
 # 1. Freshness Confirmation
 
@@ -5077,7 +5077,7 @@ with commit message:
 Clarify stale truth and prune project UI
 ```
 
-Codex manager accepts that confirmation and says to treat this as fresh ChatGPT/GitHub connector context for this Loop 2 plan. The public mirror remains output policy only, not a second planning source. 
+Codex manager accepts that confirmation and says to treat this as fresh ChatGPT/GitHub connector context for this Loop 2 plan. The public mirror remains output policy only, not a second planning source.
 
 Current manager-verified local truth for Loop 2:
 
@@ -5094,7 +5094,7 @@ Current manager-verified local truth for Loop 2:
 | Primary dogfood path     | `/Users/p/Desktop/dashboard`                                                                                 |
 | Primary dogfood location | `switch-local_mac-primary`                                                                                   |
 
-The important stale assumption killed here: **pull bundles must not be called broken from old memory**. They are implemented and meaningfully tested, but not yet dogfood-tested end-to-end through the UI after Brick 1. 
+The important stale assumption killed here: **pull bundles must not be called broken from old memory**. They are implemented and meaningfully tested, but not yet dogfood-tested end-to-end through the UI after Brick 1.
 
 # 2. Questions For Codex Manager
 
@@ -5111,7 +5111,7 @@ Answered. The P0/P1/P2 questions were resolved enough to produce the final Loop 
 * Do not add push automation.
 * Keep UI additions collapsed by default and tied to the active workflow.
 * Store structured feedback v0 as append-only `switchboard/evidence/events.jsonl`.
-* Treat Codex / `AGENTS.md` as the active dogfood harness.   
+* Treat Codex / `AGENTS.md` as the active dogfood harness.
 
 # 3. After Answers: Loop 2 Plan
 
@@ -5137,11 +5137,11 @@ Brick 5 helps future Agent Ops reduce context footprint and harness sprawl.
 
 ## Loop 2 operating principles
 
-* **Switchboard tests Switchboard first.** Use `/Users/p/Desktop/dashboard` and service `switch` as the main dogfood target. Other local node-maintained projects remain read-only or secondary unless Pratik approves mutation. 
+* **Switchboard tests Switchboard first.** Use `/Users/p/Desktop/dashboard` and service `switch` as the main dogfood target. Other local node-maintained projects remain read-only or secondary unless Pratik approves mutation.
 * **No `.47` operations.** `.47` remains human-gated and deferred.
-* **No broad redesign.** Small clarity changes are allowed; new panels must be collapsed by default and tied to the active workflow. 
-* **No push automation.** GitHub backup remains dry-run/planning only in Loop 2. 
-* **No mirror pushing by builder agents.** Codex manager owns canonical push and mirror sync ritual. 
+* **No broad redesign.** Small clarity changes are allowed; new panels must be collapsed by default and tied to the active workflow.
+* **No push automation.** GitHub backup remains dry-run/planning only in Loop 2.
+* **No mirror pushing by builder agents.** Codex manager owns canonical push and mirror sync ritual.
 
 # 4. Next Brick
 
@@ -5161,7 +5161,7 @@ Switchboard service -> Pull Bundles -> preflight -> local bundle -> skipped/expo
 
 ## Why this brick is next
 
-Codex manager classified pull bundles as implemented and tested, but not yet dogfood-tested end-to-end through the UI after Brick 1. Brick 1’s UI pass left Pull Bundles collapsed and did not run scope check, create a bundle, inspect skipped/excluded entries, inspect exposure findings, or verify source authority timestamps through the UI. 
+Codex manager classified pull bundles as implemented and tested, but not yet dogfood-tested end-to-end through the UI after Brick 1. Brick 1’s UI pass left Pull Bundles collapsed and did not run scope check, create a bundle, inspect skipped/excluded entries, inspect exposure findings, or verify source authority timestamps through the UI.
 
 This brick should **verify first**, then patch only missing clarity, gate, or test gaps. No heroic rewrite. No “let’s just rebuild the component” nonsense. That’s how software gets haunted.
 
@@ -5314,7 +5314,7 @@ npm run build
 npm run check:release-static
 ```
 
-Also run focused frontend contract tests before full `npm test` when touching pull-bundle, freshness, service detail, or API client contracts. Explicitly do **not** run `npm test -- --runInBand`, because Vitest does not support that Jest flag in this repo. 
+Also run focused frontend contract tests before full `npm test` when touching pull-bundle, freshness, service detail, or API client contracts. Explicitly do **not** run `npm test -- --runInBand`, because Vitest does not support that Jest flag in this repo.
 
 ## Functional acceptance
 
@@ -5344,7 +5344,7 @@ A bundle is **not clean-to-commit eligible** unless:
 * bundle source is sanitized staging/source_tree, not raw current working tree;
 * no push automation is triggered.
 
-Scanner failures should block `clean_to_commit`, GitHub backup eligibility, and any push path, but should not necessarily block local bundle creation in v0. 
+Scanner failures should block `clean_to_commit`, GitHub backup eligibility, and any push path, but should not necessarily block local bundle creation in v0.
 
 # 7. UI Test Script
 
@@ -5421,11 +5421,11 @@ project_root: /Users/p/Desktop/dashboard
 location_id: switch-local_mac-primary
 ```
 
-Codex manager confirmed this service is registered and that builder agents may run `verify-update`, `snapshot` when appropriate, Collect/UI tests, pull-bundle preflight, and local pull-bundle creation for service `switch`, with no remote or `.47` operations. 
+Codex manager confirmed this service is registered and that builder agents may run `verify-update`, `snapshot` when appropriate, Collect/UI tests, pull-bundle preflight, and local pull-bundle creation for service `switch`, with no remote or `.47` operations.
 
 ## Why Switchboard itself first
 
-Because Switchboard is the tool under test, and Pratik specifically corrected the process to dogfood Switchboard through Switchboard before risking unrelated projects. Other local node-maintained projects are secondary context only unless Pratik approves mutation. 
+Because Switchboard is the tool under test, and Pratik specifically corrected the process to dogfood Switchboard through Switchboard before risking unrelated projects. Other local node-maintained projects are secondary context only unless Pratik approves mutation.
 
 ## Safe local-only loop
 
@@ -5462,7 +5462,7 @@ Read-only/secondary unless Pratik approves mutation:
 /Users/p/Desktop/work/zapp/lambdascripts
 ```
 
-Use them only for comparison or later non-destructive validation. Do not mutate them in this brick. 
+Use them only for comparison or later non-destructive validation. Do not mutate them in this brick.
 
 ## Commit/mirror ritual after the brick
 
@@ -5481,7 +5481,7 @@ Codex manager, not builder agents, handles:
 11. tell Pratik to sync only canonical `pratikreddy9/switchboard` in ChatGPT
 12. return to GPT-Pro with new commit
 
-Log hashes in `evidence/github-sync-log.md`; log commands/results in `evidence/commands.md`. Do not overwrite `07-gpt55-output.md` or `08-next-bricks-review.md`; append or create Loop 2 sequence files. 
+Log hashes in `evidence/github-sync-log.md`; log commands/results in `evidence/commands.md`. Do not overwrite `07-gpt55-output.md` or `08-next-bricks-review.md`; append or create Loop 2 sequence files.
 
 # 9. .47 Later Normalization Plan Stub
 
@@ -5516,7 +5516,7 @@ Before `.47` normalization can even be planned as an active brick:
 * GitHub backup dry-run path is defined.
 * Pratik approves `.47` timing/window.
 
-This is not bureaucracy. This is the part where we avoid turning a server into a cautionary tale. 
+This is not bureaucracy. This is the part where we avoid turning a server into a cautionary tale.
 
 # 10. Defer / Archive / Park
 
@@ -5537,7 +5537,7 @@ This is not bureaucracy. This is the part where we avoid turning a server into a
 | View setting checkboxes             | Defer               | UI load is being reduced through parked/hidden dead flows first.                 |
 | `.47` normalization                 | Defer/human-gated   | Requires local dogfood proof and Pratik approval.                                |
 
-Codex manager explicitly says project grouping is parked/acceptable, new panels must be collapsed and tied to active workflow, docs freshness should begin as metadata, and agent feedback should be CLI/API first. 
+Codex manager explicitly says project grouping is parked/acceptable, new panels must be collapsed and tied to active workflow, docs freshness should begin as metadata, and agent feedback should be CLI/API first.
 
 # 11. Evidence Labels
 
@@ -5557,7 +5557,7 @@ Codex manager explicitly says project grouping is parked/acceptable, new panels 
 * Service `switch` represents `/Users/p/Desktop/dashboard`.
 * `switch` has location `switch-local_mac-primary`.
 * Pull bundles are implemented and meaningfully tested, but not UI dogfood-tested end-to-end after Brick 1.
-* Brick 1 UI pass improved lower UI load, stale-truth language, and parked broken project/company actions, but did not test the pull-bundle workflow.  
+* Brick 1 UI pass improved lower UI load, stale-truth language, and parked broken project/company actions, but did not test the pull-bundle workflow.
 
 ## From Pratik’s words
 
@@ -5567,7 +5567,7 @@ Codex manager explicitly says project grouping is parked/acceptable, new panels 
 * “keep relaying human usable updates”
 * stale history / stale data / stale cache / stale manager truth / stale repo context / stale GPT context are the problem class
 * `.47` must be careful and later
-* reduce UI load, keep what works, hide/park what is not working, and do not delete project code unless explicitly approved.  
+* reduce UI load, keep what works, hide/park what is not working, and do not delete project code unless explicitly approved.
 
 ## Inferred
 
@@ -5585,7 +5585,7 @@ Codex manager explicitly says project grouping is parked/acceptable, new panels 
 * Backup target shape per project.
 * Whether clean dry-runs may ever auto-push.
 * `.47` timing/window.
-* Whether project grouping should later be repaired/re-enabled or stay parked longer. 
+* Whether project grouping should later be repaired/re-enabled or stay parked longer.
 
 ## Open-source tools to keep in the research lane
 
@@ -5966,7 +5966,7 @@ Commit message:
 Dogfood pull-bundle preflight authority
 ```
 
-The fetched canonical commit shows the expected Brick 2 changes: pull-bundle preflight authority copy, `Check 8020` handling, `Create bundle` blocked when preflight is not ready, clean-to-commit/backup eligibility wording, manager-8020 unreachable preflight handling, and default excludes for `.env`, `.env.*`, and `.npmrc`. 
+The fetched canonical commit shows the expected Brick 2 changes: pull-bundle preflight authority copy, `Check 8020` handling, `Create bundle` blocked when preflight is not ready, clean-to-commit/backup eligibility wording, manager-8020 unreachable preflight handling, and default excludes for `.env`, `.env.*`, and `.npmrc`.
 
 I also checked canonical `main` against that commit through the GitHub connector compare tool. It returned `identical`, `ahead_by: 0`, and `behind_by: 0`. The mirror is not being used for reasoning, because apparently we are finally respecting source-of-truth discipline instead of letting two remotes cosplay as epistemology.
 
@@ -6776,9 +6776,9 @@ Commit message:
 Dogfood pull-bundle preflight authority
 ```
 
-The fetched canonical commit shows Brick 2 changes around pull-bundle authority blocking, `Check 8020`, disabled bundle creation after blocked preflight, clean-to-commit/backup copy, manager-8020 stale handling, and new default excludes for `.env`, `.env.*`, and `.npmrc`. Canonical `main` was also compared against that commit and returned identical. No mirror reasoning used, because using backup repos as truth is how software projects summon goblins. 
+The fetched canonical commit shows Brick 2 changes around pull-bundle authority blocking, `Check 8020`, disabled bundle creation after blocked preflight, clean-to-commit/backup copy, manager-8020 stale handling, and new default excludes for `.env`, `.env.*`, and `.npmrc`. Canonical `main` was also compared against that commit and returned identical. No mirror reasoning used, because using backup repos as truth is how software projects summon goblins.
 
-The Codex manager Loop 3 answers confirm local evidence: `8009` is live on Switchboard `1.12.6`, `8020` is still connection refused, pull bundles are currently in **safe blocked mode only**, and the next recommended brick is local `8020` manager-runtime reliability plus fresh-authority self-bundle proof. 
+The Codex manager Loop 3 answers confirm local evidence: `8009` is live on Switchboard `1.12.6`, `8020` is still connection refused, pull bundles are currently in **safe blocked mode only**, and the next recommended brick is local `8020` manager-runtime reliability plus fresh-authority self-bundle proof.
 
 # 1. Next 3-5 Switchboard bricks
 
@@ -6786,7 +6786,7 @@ The Codex manager Loop 3 answers confirm local evidence: `8009` is live on Switc
 
 **Goal:** Make local `8020` manager runtime reliable enough for Switchboard to prove a fresh-authority pull-bundle flow on itself.
 
-**Why now:** Brick 2 proved safe stale-authority blocking, but no real `switch` bundle exists yet because `8020` is down. Do not move to GitHub backup dry-run until Switchboard can create one fresh-authority local bundle for itself. 
+**Why now:** Brick 2 proved safe stale-authority blocking, but no real `switch` bundle exists yet because `8020` is down. Do not move to GitHub backup dry-run until Switchboard can create one fresh-authority local bundle for itself.
 
 **Core path:**
 
@@ -6808,7 +6808,7 @@ If not fresh, record blocker and stop cleanly
 
 **Goal:** Turn clean-to-commit from UI copy into a backend/reportable status.
 
-**Why second:** Brick 2 added operator copy, but Codex manager confirmed there is no persisted `clean_to_commit` field or bundle-level status like `eligible`, `not_eligible`, `review_required`, or `blocked`. 
+**Why second:** Brick 2 added operator copy, but Codex manager confirmed there is no persisted `clean_to_commit` field or bundle-level status like `eligible`, `not_eligible`, `review_required`, or `blocked`.
 
 **Suggested status model:**
 
@@ -6849,7 +6849,7 @@ drift_event
 harness_context
 ```
 
-Codex manager confirmed this should come before full docs forgetting because validation events feed relevance. `tasks-completed.md` should reference event IDs/summaries, not every raw event. 
+Codex manager confirmed this should come before full docs forgetting because validation events feed relevance. `tasks-completed.md` should reference event IDs/summaries, not every raw event.
 
 **Label:** `verified from packet/browser evidence`.
 
@@ -6875,7 +6875,7 @@ reactivated: automatic when newly referenced
 quota: max 3 stale/high-priority docs per project per manager run/snapshot/Collect
 ```
 
-This is still core CEO intent, but should follow successful fresh-authority bundle proof and events/log metadata. 
+This is still core CEO intent, but should follow successful fresh-authority bundle proof and events/log metadata.
 
 **Label:** `from Pratik's words` + `verified from packet/browser evidence`.
 
@@ -6893,7 +6893,7 @@ This is still core CEO intent, but should follow successful fresh-authority bund
 * no mirror-as-planning-source nonsense;
 * no backup dry-run before a real `switch` bundle exists.
 
-Codex manager explicitly says GitHub backup dry-run is **not ready** until a real fresh-authority bundle exists. 
+Codex manager explicitly says GitHub backup dry-run is **not ready** until a real fresh-authority bundle exists.
 
 **Label:** `verified from packet/browser evidence`.
 
@@ -6919,7 +6919,7 @@ freshness_state: Manager unreachable
 bundle history: []
 ```
 
-Codex manager recommends making local `8020` reliable enough to prove actual `switch` bundle creation. That is the immediate stale-truth bridge. Documentation forgetting and events remain important, but they should not skip over the fact that the core pull-bundle path has not yet produced a fresh-authority dogfood bundle. 
+Codex manager recommends making local `8020` reliable enough to prove actual `switch` bundle creation. That is the immediate stale-truth bridge. Documentation forgetting and events remain important, but they should not skip over the fact that the core pull-bundle path has not yet produced a fresh-authority dogfood bundle.
 
 ### Definition of done
 
@@ -7080,7 +7080,7 @@ Do **not** run:
 npm test -- --runInBand
 ```
 
-because Vitest does not support that Jest flag. Humanity has suffered enough from copy-pasted test flags. 
+because Vitest does not support that Jest flag. Humanity has suffered enough from copy-pasted test flags.
 
 ## Runtime checks
 
@@ -7148,7 +7148,7 @@ What next: Check/start local 8020, then rerun scope check.
 Details: timestamps and blocked reasons
 ```
 
-Keep details available. Do not bury them, and do not turn the panel into a timestamp soup. 
+Keep details available. Do not bury them, and do not turn the panel into a timestamp soup.
 
 # 5. What to defer/archive
 
@@ -7191,7 +7191,7 @@ Keep details available. Do not bury them, and do not turn the panel into a times
 
 * Canonical `pratikreddy9/switchboard` is visible at commit `2576a7ac6e9e6f5b9ca8db319d0688d3423eecee`.
 * Commit message is `Dogfood pull-bundle preflight authority`.
-* The commit includes pull-bundle preflight authority copy, blocked-create behavior, `Check 8020`, clean-to-commit/backup copy, manager-8020 backend preflight handling, and default excludes for `.env`, `.env.*`, and `.npmrc`. 
+* The commit includes pull-bundle preflight authority copy, blocked-create behavior, `Check 8020`, clean-to-commit/backup copy, manager-8020 backend preflight handling, and default excludes for `.env`, `.env.*`, and `.npmrc`.
 
 ## Verified from packet/browser evidence
 
@@ -7201,7 +7201,7 @@ Keep details available. Do not bury them, and do not turn the panel into a times
 * Bundle history remained empty for `switch`.
 * `8009 /api/health` is live, `8020 /api/health` is connection refused.
 * Current `switch` preflight is partial with `fix: Check 8020`, `authority_stale: true`, and `stale_reason: manager_8020_unreachable`.
-* Brick 2 passed `git diff --check`, backend unittest discover, `npm test`, `npm run build`, `npm run check:release-static`, and Chrome UI dogfood pass for blocked preflight. 
+* Brick 2 passed `git diff --check`, backend unittest discover, `npm test`, `npm run build`, `npm run check:release-static`, and Chrome UI dogfood pass for blocked preflight.
 
 ## From Pratik’s words
 
@@ -7212,7 +7212,7 @@ Keep details available. Do not bury them, and do not turn the panel into a times
 * Stale-history/stale-data/stale-cache/stale-manager-truth is central.
 * Reduce UI load and avoid drifting too far visually.
 * Screenshots should improve usability, not justify broad redesign.
-* GPT-Pro should ask Codex manager questions before final planning. 
+* GPT-Pro should ask Codex manager questions before final planning.
 
 ## Inferred
 
@@ -7665,78 +7665,78 @@ Commit message:
 
 Prove local manager pull-bundle authority
 
-The fetched commit shows the expected Brick 3A changes: manager-serve passes the served port into the manager app, pull-bundle preflight now blocks when authority is older than manager truth, default runtime evidence was updated, and the ledger records one fresh-authority switch bundle proof. 
+The fetched commit shows the expected Brick 3A changes: manager-serve passes the served port into the manager app, pull-bundle preflight now blocks when authority is older than manager truth, default runtime evidence was updated, and the ledger records one fresh-authority switch bundle proof.
 
 Prove local manager pull-bundle…
 
 I also checked canonical main against f65c91782f9b9b7bb4dd9cd62cb7fab1439d3390; the connector returned identical, ahead_by: 0, behind_by: 0. I did not use the mirror repo for reasoning, because we are not making the backup repo the oracle. That would be very modern, very stupid.
 
-This response stops at questions, per the Loop 4 prompt. No roadmap yet. 
+This response stops at questions, per the Loop 4 prompt. No roadmap yet.
 
 Pasted markdown
 
 Files / areas inspected
 Repo/runtime authority
 
-switchboard/node_runtime.py: inspected local node/manager runtime helpers. It now waits for the port to accept connections before reporting runtime_ready, and manager runtime uses switchboard node manager-serve --manager-root ... --port .... 
+switchboard/node_runtime.py: inspected local node/manager runtime helpers. It now waits for the port to accept connections before reporting runtime_ready, and manager runtime uses switchboard node manager-serve --manager-root ... --port ....
 
 node_runtime
 
- 
+
 
 node_runtime
 
-switchboard/node_api.py: inspected manager health reporting. It reports actual served runtime_port separately from manifest_runtime_port, which matters because current evidence says served 8020 and manifest 8010 diverge. 
+switchboard/node_api.py: inspected manager health reporting. It reports actual served runtime_port separately from manifest_runtime_port, which matters because current evidence says served 8020 and manifest 8010 diverge.
 
 node_api
 
- 
+
 
 node_api
 
-switchboard/collectors.py: inspected pull-bundle preflight. It now computes authority_truth_as_of, authority_data_as_of, and blocks when pull authority is older than current manager truth, with Run Sync From Node for local stale authority and Check 8020 for manager-unreachable. 
+switchboard/collectors.py: inspected pull-bundle preflight. It now computes authority_truth_as_of, authority_data_as_of, and blocks when pull authority is older than current manager truth, with Run Sync From Node for local stale authority and Check 8020 for manager-unreachable.
 
 collectors
 
 Pull-bundle UI and test hygiene
 
-src/components/PullBundlePanel.tsx: inspected current UI copy and behavior for blocked/ready preflight, clean-to-commit/backup copy, source authority, timestamps, authority_stale, and disabled create behavior. 
+src/components/PullBundlePanel.tsx: inspected current UI copy and behavior for blocked/ready preflight, clean-to-commit/backup copy, source authority, timestamps, authority_stale, and disabled create behavior.
 
 PullBundlePanel
 
-vite.config.ts: inspected test exclusions. Generated/runtime output such as downloads/, release/, state/, switchboard/static/, and switchboard/manager/ is excluded from Vitest discovery. Tiny mercy for future test runs, since copied test artifacts executing themselves is exactly the kind of nonsense this project attracts. 
+vite.config.ts: inspected test exclusions. Generated/runtime output such as downloads/, release/, state/, switchboard/static/, and switchboard/manager/ is excluded from Vitest discovery. Tiny mercy for future test runs, since copied test artifacts executing themselves is exactly the kind of nonsense this project attracts.
 
 vite.config
 
 Switchboard dogfood manifest and scope
 
-switchboard/node.manifest.json: inspected current node identity and dogfood scope. It still records runtime_port: 8010, broad docs_paths including .claude, .npm-cache, .pytest_cache, docs, downloads, release, state, switchboard, .DS_Store, .env, .npmrc, and others, while expected runtime ports are 8009 and 5173. 
+switchboard/node.manifest.json: inspected current node identity and dogfood scope. It still records runtime_port: 8010, broad docs_paths including .claude, .npm-cache, .pytest_cache, docs, downloads, release, state, switchboard, .DS_Store, .env, .npmrc, and others, while expected runtime ports are 8009 and 5173.
 
 node.manifest
 
-switchboard/evidence/scope.snapshot.json: inspected current saved scope snapshot. It includes the repo root /Users/p/Desktop/dashboard, recent touched code/test files, and excludes for .git, .venv, node_modules, dist, build, release, downloads, logs, state, manager runtime/archives, switchboard.egg-info, .env, .env.*, and .npmrc. 
+switchboard/evidence/scope.snapshot.json: inspected current saved scope snapshot. It includes the repo root /Users/p/Desktop/dashboard, recent touched code/test files, and excludes for .git, .venv, node_modules, dist, build, release, downloads, logs, state, manager runtime/archives, switchboard.egg-info, .env, .env.*, and .npmrc.
 
 scope.snapshot
 
 Regression tests
 
-tests_backend/test_runtime_and_node_sync.py: inspected local manager runtime, pull-bundle authority, and node-sync related regression tests, including manager runtime start/status behavior and per-location authority timestamp tests. 
+tests_backend/test_runtime_and_node_sync.py: inspected local manager runtime, pull-bundle authority, and node-sync related regression tests, including manager runtime start/status behavior and per-location authority timestamp tests.
 
 test_runtime_and_node_sync
 
- 
+
 
 test_runtime_and_node_sync
 
-tests_backend/test_node_mode.py: inspected node-mode tests including default agent contract behavior, managed docs, snapshot/verify-update gate, manager mode, and runtime-related expectations. 
+tests_backend/test_node_mode.py: inspected node-mode tests including default agent contract behavior, managed docs, snapshot/verify-update gate, manager mode, and runtime-related expectations.
 
 test_node_mode
 
-tests_backend/test_backend_regressions.py: inspected broader backend regression coverage, including stale manager/node viewer behavior, remote service manager limits, legacy .47 node-health disabling, and local/remote safety expectations. 
+tests_backend/test_backend_regressions.py: inspected broader backend regression coverage, including stale manager/node viewer behavior, remote service manager limits, legacy .47 node-health disabling, and local/remote safety expectations.
 
 test_backend_regressions
 
- 
+
 
 test_backend_regressions
 
@@ -7744,7 +7744,7 @@ Questions for Codex manager
 P0: must answer before final Loop 4 roadmap
 1. Next brick priority: noisy scope vs stale Runtime UI vs clean-to-commit status
 
-Brick 3A proved a fresh local bundle path, but exposed five blockers: noisy saved bundle scope, 6673 exposure findings, manifest 8010 vs served 8020, Runtime UI stale 8010, and clean-to-commit remaining operator copy only. 
+Brick 3A proved a fresh local bundle path, but exposed five blockers: noisy saved bundle scope, 6673 exposure findings, manifest 8010 vs served 8020, Runtime UI stale 8010, and clean-to-commit remaining operator copy only.
 
 Pasted markdown
 
@@ -7794,7 +7794,7 @@ The prompt says exactly one local proof bundle exists:
 
 /Users/p/Desktop/dashboard/downloads/1/switch/1__switch__local_mac__20260520T100157Z
 
-with file_count 306, skipped_count 2, and exposure_count 6673. 
+with file_count 306, skipped_count 2, and exposure_count 6673.
 
 Pasted markdown
 
@@ -7812,11 +7812,11 @@ Can the builder inspect bundle-manifest.json and copied tree contents read-only?
 
 4. Scope cleanup boundary: exclude only, or restructure include scope?
 
-The repo manifest currently has a repo-root include plus broad docs_paths and excludes. The proof bundle copied unwanted cache/evidence/history files despite current excludes. 
+The repo manifest currently has a repo-root include plus broad docs_paths and excludes. The proof bundle copied unwanted cache/evidence/history files despite current excludes.
 
 node.manifest
 
- 
+
 
 scope.snapshot
 
@@ -7836,7 +7836,7 @@ Also, should uv.lock be excluded, or is it important dependency truth? That one 
 
 5. Evidence/history copy problem
 
-Brick 3A says most exposure findings are from copied evidence/history files. The manifest currently treats switchboard/evidence and other evidence paths as part of the current docs/scope story. 
+Brick 3A says most exposure findings are from copied evidence/history files. The manifest currently treats switchboard/evidence and other evidence paths as part of the current docs/scope story.
 
 node.manifest
 
@@ -7878,7 +7878,7 @@ Is this part of scope cleanup or later harness-footprint work?
 
 7. Runtime UI stale 8010 repair boundary
 
-The prompt says Service Runtime UI still presents stale cached 8010 status while Pull Bundles sees fresh 8020. 
+The prompt says Service Runtime UI still presents stale cached 8010 status while Pull Bundles sees fresh 8020.
 
 Pasted markdown
 
@@ -7902,11 +7902,11 @@ Should switchboard/node.manifest.json still carry runtime_port: 8010, or should 
 
 8. Manager manifest 8010 vs served 8020
 
-The prompt says switchboard/manager.manifest.json still records runtime_port: 8010, while served manager node is actually 8020. The current node.manifest.json also shows runtime_port: 8010. 
+The prompt says switchboard/manager.manifest.json still records runtime_port: 8010, while served manager node is actually 8020. The current node.manifest.json also shows runtime_port: 8010.
 
 Pasted markdown
 
- 
+
 
 node.manifest
 
@@ -7924,7 +7924,7 @@ What acceptance check proves this stale-port issue is solved?
 
 9. Exposure count threshold and classification
 
-The proof bundle has exposure_count 6673, mostly generic-token findings. 
+The proof bundle has exposure_count 6673, mostly generic-token findings.
 
 Pasted markdown
 
@@ -7966,7 +7966,7 @@ Should comparison require lower file count and lower exposure count?
 
 Should the old proof bundle remain in history?
 
-Should Vitest still ignore both bundles through downloads/ exclusion? It currently excludes downloads/. 
+Should Vitest still ignore both bundles through downloads/ exclusion? It currently excludes downloads/.
 
 vite.config
 
@@ -8771,11 +8771,11 @@ repo: pratikreddy9/switchboard
 commit: f65c91782f9b9b7bb4dd9cd62cb7fab1439d3390
 message: Prove local manager pull-bundle authority
 
-I verified this against the canonical repo, and canonical main is identical to that commit. The fetched commit shows Brick 3A changed local manager runtime readiness, manager health port reporting, pull-bundle stale-authority blocking, Vitest runtime-output exclusions, and the Switchboard dogfood ledger/scope evidence. 
+I verified this against the canonical repo, and canonical main is identical to that commit. The fetched commit shows Brick 3A changed local manager runtime readiness, manager health port reporting, pull-bundle stale-authority blocking, Vitest runtime-output exclusions, and the Switchboard dogfood ledger/scope evidence.
 
 Prove local manager pull-bundle…
 
-Codex manager’s Loop 4 answers also confirm the local repo is clean at that same commit, 8009 is live on 1.12.6, 8020 is live with runtime_port: 8020, and the manager manifest still carries stale manifest_runtime_port: 8010. 
+Codex manager’s Loop 4 answers also confirm the local repo is clean at that same commit, 8009 is live on 1.12.6, 8020 is live with runtime_port: 8020, and the manager manifest still carries stale manifest_runtime_port: 8010.
 
 Pasted text
 
@@ -8788,7 +8788,7 @@ Order	Brick	Purpose	Status
 4	Brick 5: structured feedback/events log v0	Add append-only switchboard/evidence/events.jsonl with feedback, validation, drift, and harness events.	Planned
 5	Brick 6: documentation forgetting/relevance lifecycle v0	Add validation timestamps, decay flags, quota-based doc checks, and relevance states for docs, task ledger entries, and scope entries.	Planned
 
-The order matters. Clean-to-commit logic would be garbage if it is fed a bundle polluted by .npm-cache, .pytest_cache, local harness settings, raw evidence histories, and a giant false-positive exposure dump. Shockingly, putting a status badge on trash does not make it infrastructure. 
+The order matters. Clean-to-commit logic would be garbage if it is fed a bundle polluted by .npm-cache, .pytest_cache, local harness settings, raw evidence histories, and a giant false-positive exposure dump. Shockingly, putting a status badge on trash does not make it infrastructure.
 
 Pasted text
 
@@ -8796,11 +8796,11 @@ Chosen Next Brick
 Brick 3B: eliminate stale cached Pull Bundle Ready and create backup-clean scope profile/proof
 Why this is the next brick
 
-Brick 3A proved that local 8020 can become live and that one fresh-authority switch bundle can be created. But after the commit and snapshot advanced manager truth, the UI still initially displayed cached Ready in Pull Bundles until the user clicked Check scope; only then did it switch to Blocked with Run Sync From Node. That is a dangerous backup-path lie, because the user may trust stale cached readiness. 
+Brick 3A proved that local 8020 can become live and that one fresh-authority switch bundle can be created. But after the commit and snapshot advanced manager truth, the UI still initially displayed cached Ready in Pull Bundles until the user clicked Check scope; only then did it switch to Blocked with Run Sync From Node. That is a dangerous backup-path lie, because the user may trust stale cached readiness.
 
 Pasted text
 
-Brick 3A also exposed the next practical blocker: the proof bundle copied obvious local/cache/evidence-history noise and produced 6673 generic-token findings, with docs/evidence/pull-bundle-history.json alone accounting for 6555 findings. So the next brick must combine stale-ready prevention with a backup_clean scope proof. Doing only one side would be the usual half-fix that survives exactly one demo. 
+Brick 3A also exposed the next practical blocker: the proof bundle copied obvious local/cache/evidence-history noise and produced 6673 generic-token findings, with docs/evidence/pull-bundle-history.json alone accounting for 6555 findings. So the next brick must combine stale-ready prevention with a backup_clean scope proof. Doing only one side would be the usual half-fix that survives exactly one demo.
 
 Pasted text
 
@@ -9017,7 +9017,7 @@ npm run check:release-static
 .venv/bin/switchboard node snapshot --project-root /Users/p/Desktop/dashboard
 .venv/bin/switchboard node verify-update --project-root /Users/p/Desktop/dashboard
 
-Focused backend tests should cover pull-bundle preflight, stale authority, profile/exclude behavior, bundle metadata summaries, and old-proof preservation. Focused frontend tests are required if PullBundlePanel state/copy changes. Codex manager explicitly requires focused tests plus the full backend/frontend/build/static/snapshot/verify gate. 
+Focused backend tests should cover pull-bundle preflight, stale authority, profile/exclude behavior, bundle metadata summaries, and old-proof preservation. Focused frontend tests are required if PullBundlePanel state/copy changes. Codex manager explicitly requires focused tests plus the full backend/frontend/build/static/snapshot/verify gate.
 
 Pasted text
 
@@ -9051,7 +9051,7 @@ generic_token findings	6673	Significantly lower
 pull-bundle-history.json findings	6555	Not present in source tree
 Bundle status	proof only	backup-clean proof, review required
 
-The target is not zero findings yet. The target is to remove obvious noise, classify findings by path/kind, and separate unresolved exposure count from reviewed false positives. Exposure findings should block clean-to-commit/backup readiness, but not local proof bundle creation. 
+The target is not zero findings yet. The target is to remove obvious noise, classify findings by path/kind, and separate unresolved exposure count from reviewed false positives. Exposure findings should block clean-to-commit/backup readiness, but not local proof bundle creation.
 
 Pasted text
 
@@ -9094,7 +9094,7 @@ Confirm the Runtime card’s 8010/8020 state is not worse.
 
 Confirm Pull Bundles remain collapsed by default outside the active workflow.
 
-Codex manager specifically reports the post-commit stale UI issue: before clicking Check scope, Pull Bundles still showed cached Ready, while after checking scope it correctly changed to Blocked and disabled Create bundle. This brick must kill that stale-ready lie. 
+Codex manager specifically reports the post-commit stale UI issue: before clicking Check scope, Pull Bundles still showed cached Ready, while after checking scope it correctly changed to Blocked and disabled Create bundle. This brick must kill that stale-ready lie.
 
 Pasted text
 
@@ -9129,11 +9129,11 @@ Local manager 8020 runtime can be started and proven live.
 
 One fresh-authority switch proof bundle was created in Brick 3A.
 
-Vitest no longer discovers copied tests from downloads/ and other runtime/generated output. 
+Vitest no longer discovers copied tests from downloads/ and other runtime/generated output.
 
 vite.config
 
- 
+
 
 Pasted text
 
@@ -9200,31 +9200,31 @@ Verified from repo
 
 Canonical pratikreddy9/switchboard is at commit f65c91782f9b9b7bb4dd9cd62cb7fab1439d3390.
 
-Brick 3A updated manager-serve to pass runtime_port into the manager app. 
+Brick 3A updated manager-serve to pass runtime_port into the manager app.
 
 Prove local manager pull-bundle…
 
-Manager health reports actual served runtime_port separately from manifest_runtime_port. 
+Manager health reports actual served runtime_port separately from manifest_runtime_port.
 
 node_api
 
-Runtime start helpers wait for the served port and return runtime_ready. 
+Runtime start helpers wait for the served port and return runtime_ready.
 
 node_runtime
 
-Pull-bundle preflight blocks when local authority is older than current manager truth. 
+Pull-bundle preflight blocks when local authority is older than current manager truth.
 
 collectors
 
-Vitest excludes generated/runtime output including downloads/, release/, state/, and manager/static folders. 
+Vitest excludes generated/runtime output including downloads/, release/, state/, and manager/static folders.
 
 vite.config
 
-Current node.manifest.json still records runtime_port: 8010, while runtime expected ports are 8009 and 5173. 
+Current node.manifest.json still records runtime_port: 8010, while runtime expected ports are 8009 and 5173.
 
 node.manifest
 
-Current scope.snapshot.json includes the repo root and excludes .git, .venv, node_modules, dist, build, release, downloads, logs, state, manager runtime/archives, .env, .env.*, and .npmrc. 
+Current scope.snapshot.json includes the repo root and excludes .git, .venv, node_modules, dist, build, release, downloads, logs, state, manager runtime/archives, .env, .env.*, and .npmrc.
 
 scope.snapshot
 
@@ -9240,7 +9240,7 @@ Before Check scope, Pull Bundles showed cached Ready; after Check scope, it chan
 
 The existing proof bundle is 1__switch__local_mac__20260520T100157Z with file_count: 306, skipped_count: 2, and exposure_count: 6673.
 
-The biggest exposure-noise source was docs/evidence/pull-bundle-history.json, with 6555 generic-token findings. 
+The biggest exposure-noise source was docs/evidence/pull-bundle-history.json, with 6555 generic-token findings.
 
 Pasted text
 
@@ -9258,7 +9258,7 @@ Stale history, stale data, stale cache, stale UI, stale repo state, stale manage
 
 Reduce UI load and avoid drifting too far visually.
 
-Use screenshots to make the UI easier, but not as a redesign excuse. 
+Use screenshots to make the UI easier, but not as a redesign excuse.
 
 Pasted markdown
 
@@ -9935,45 +9935,45 @@ Timestamp: `2026-05-20T17:13:00+05:30`
 Source: `Chrome ChatGPT Switchboard project, Extended Pro`
 
 ```text
-Commit confirmed: a8da59be16949f9053334ed318b2d74106bea7a4 
+Commit confirmed: a8da59be16949f9053334ed318b2d74106bea7a4
 
 Clean pull-bundle backup scope
 
 Files inspected:
 
-src/components/PullBundlePanel.tsx — cached preflight invalidation, Needs refresh, disabled Create Bundle, backup-clean profile display, exposure/skipped summaries. 
+src/components/PullBundlePanel.tsx — cached preflight invalidation, Needs refresh, disabled Create Bundle, backup-clean profile display, exposure/skipped summaries.
 
 PullBundlePanel
 
- 
+
 
 PullBundlePanel
 
-switchboard/collectors.py — backup-clean constants, excludes, metadata summary paths/files, pull-bundle creation records, preflight fields, metadata summarization, local/remote copy behavior. 
+switchboard/collectors.py — backup-clean constants, excludes, metadata summary paths/files, pull-bundle creation records, preflight fields, metadata summarization, local/remote copy behavior.
 
 collectors
 
- 
+
 
 collectors
 
- 
+
 
 collectors
 
- 
+
 
 collectors
 
-Commit diff for src/types/switchboard.ts — bundle_profile, backup_clean, backup_clean_exclude_count, and metadata_summaries type additions. 
+Commit diff for src/types/switchboard.ts — bundle_profile, backup_clean, backup_clean_exclude_count, and metadata_summaries type additions.
 
 Clean pull-bundle backup scope
 
-Commit diff for tests_backend/test_backend_regressions.py and tests/freshness-contract.test.ts — backend regression and frontend freshness coverage for Brick 3B behavior. 
+Commit diff for tests_backend/test_backend_regressions.py and tests/freshness-contract.test.ts — backend regression and frontend freshness coverage for Brick 3B behavior.
 
 Clean pull-bundle backup scope
 
-Generated Switchboard evidence/docs from commit diff — switchboard/local/tasks-completed.md, switchboard/node.manifest.json, switchboard/evidence/completed-tasks.json, doc-index.json, scope.snapshot.json, update-gate.json, and local handoff/doc-index outputs. 
+Generated Switchboard evidence/docs from commit diff — switchboard/local/tasks-completed.md, switchboard/node.manifest.json, switchboard/evidence/completed-tasks.json, doc-index.json, scope.snapshot.json, update-gate.json, and local handoff/doc-index outputs.
 
 Clean pull-bundle backup scope
 
@@ -10227,7 +10227,7 @@ repo: pratikreddy9/switchboard
 commit: a8da59be16949f9053334ed318b2d74106bea7a4
 message: Clean pull-bundle backup scope
 
-I can see the exact commit, and canonical main compares identical to it. The commit shows Brick 3B’s cached-preflight invalidation, internal backup-clean pull-bundle profile, backup-clean excludes, metadata summaries, and frontend/backend type/test updates. 
+I can see the exact commit, and canonical main compares identical to it. The commit shows Brick 3B’s cached-preflight invalidation, internal backup-clean pull-bundle profile, backup-clean excludes, metadata summaries, and frontend/backend type/test updates.
 
 Clean pull-bundle backup scope
 
@@ -10244,7 +10244,7 @@ Skipped review: 5
 Authority: fresh
 Profile: backup-clean
 
-This should also fix one small but important UI truth problem: legacy/noisy proof bundles with no bundle_profile must not default-display as backup-clean. Current UI falls back to bundle.bundle_profile ?? 'backup-clean', which can mislabel old bundles. That’s the sort of tiny lie that becomes a product feature if ignored. 
+This should also fix one small but important UI truth problem: legacy/noisy proof bundles with no bundle_profile must not default-display as backup-clean. Current UI falls back to bundle.bundle_profile ?? 'backup-clean', which can mislabel old bundles. That’s the sort of tiny lie that becomes a product feature if ignored.
 
 PullBundlePanel
 
@@ -10615,27 +10615,27 @@ Verified from repo
 
 Commit a8da59be16949f9053334ed318b2d74106bea7a4 is visible on canonical pratikreddy9/switchboard.
 
-Brick 3B added cached preflight context invalidation and Needs refresh · Cached Ready is stale UI behavior. 
+Brick 3B added cached preflight context invalidation and Needs refresh · Cached Ready is stale UI behavior.
 
 PullBundlePanel
 
-Brick 3B added Bundle profile: backup-clean · review required UI copy and disabled Create Bundle when preflight is stale. 
+Brick 3B added Bundle profile: backup-clean · review required UI copy and disabled Create Bundle when preflight is stale.
 
 PullBundlePanel
 
-Backend defines BUNDLE_PROFILE = "backup-clean" and backup-clean excludes for cache/runtime/generated/raw-evidence noise. 
+Backend defines BUNDLE_PROFILE = "backup-clean" and backup-clean excludes for cache/runtime/generated/raw-evidence noise.
 
 collectors
 
-Pull-bundle records now include bundle_profile, backup_clean, metadata_summaries, and authority metadata. 
+Pull-bundle records now include bundle_profile, backup_clean, metadata_summaries, and authority metadata.
 
 collectors
 
-Pull-bundle preflight now returns bundle_profile, backup_clean, and backup-clean exclude count. 
+Pull-bundle preflight now returns bundle_profile, backup_clean, and backup-clean exclude count.
 
 collectors
 
-Raw evidence/history paths are skipped as metadata_summarized rather than copied into the backup-clean source tree. 
+Raw evidence/history paths are skipped as metadata_summarized rather than copied into the backup-clean source tree.
 
 collectors
 
@@ -11364,7 +11364,7 @@ Commit message:
 Persist pull-bundle readiness labels
 ```
 
-Canonical `main` also compares identical to that commit: `ahead_by: 0`, `behind_by: 0`. I did **not** use the mirror repo for planning truth. The attached Loop 6 prompt’s hard gate is satisfied, so the connector is fresh enough for question-first planning. 
+Canonical `main` also compares identical to that commit: `ahead_by: 0`, `behind_by: 0`. I did **not** use the mirror repo for planning truth. The attached Loop 6 prompt’s hard gate is satisfied, so the connector is fresh enough for question-first planning.
 
 No final next-bricks plan yet.
 
@@ -11376,7 +11376,7 @@ No final next-bricks plan yet.
   * `proof_only` / `review_required` display logic;
   * old bundle profile fallback behavior;
   * disabled `Create bundle` until fresh `ok` preflight;
-  * compact `Unresolved exposures` and `skipped review` display. 
+  * compact `Unresolved exposures` and `skipped review` display.
 
 * `src/types/switchboard.ts`
 
@@ -11391,11 +11391,11 @@ No final next-bricks plan yet.
   * `exposure_variable_summary`;
   * `skipped_review_required`;
   * `skipped_review_count`;
-  * `readiness_reasons`. 
+  * `readiness_reasons`.
 
 * `switchboard/api.py`
 
-  * pull-bundle list API now normalizes bundle history records before returning them. 
+  * pull-bundle list API now normalizes bundle history records before returning them.
 
 * `switchboard/collectors.py`
 
@@ -11404,7 +11404,7 @@ No final next-bricks plan yet.
   * legacy bundle normalization;
   * exposure/skipped count summaries;
   * proof-only vs backup-clean readiness rules;
-  * bundle manifest/history persistence for readiness fields. 
+  * bundle manifest/history persistence for readiness fields.
 
 * `tests_backend/test_backend_regressions.py`
 
@@ -11412,11 +11412,11 @@ No final next-bricks plan yet.
 
     * backup-clean excludes/summaries;
     * legacy history normalization as proof-only;
-    * list API readiness normalization. 
+    * list API readiness normalization.
 
 * `tests/freshness-contract.test.ts`
 
-  * focused frontend contract coverage for the new readiness/cached-ready behavior. 
+  * focused frontend contract coverage for the new readiness/cached-ready behavior.
 
 * Generated Switchboard ledger/evidence/docs touched by Brick 3C:
 
@@ -11427,7 +11427,7 @@ No final next-bricks plan yet.
   * `switchboard/evidence/scope.snapshot.json`
   * `switchboard/evidence/update-gate.json`
   * `switchboard/local/control-center-handoff.md`
-  * `switchboard/local/doc-index.md` 
+  * `switchboard/local/doc-index.md`
 
 ## Prioritized questions for Codex manager
 
@@ -11813,9 +11813,9 @@ commit: 5af3c57e49716937b4a43198d48830431fc97049
 message: Persist pull-bundle readiness labels
 ```
 
-The commit is visible in the canonical repo, and its diff shows Brick 3C’s persisted pull-bundle readiness metadata, legacy proof-bundle normalization, compact UI readiness labels, and bundle list API normalization. 
+The commit is visible in the canonical repo, and its diff shows Brick 3C’s persisted pull-bundle readiness metadata, legacy proof-bundle normalization, compact UI readiness labels, and bundle list API normalization.
 
-Codex manager’s Loop 6 answers confirm the local repo and both remotes are at the same commit, while planning truth remains canonical only. They also confirm the next recommended brick is **Brick 4: Runtime Authority UI Truth**, not more pull-bundle work right now. 
+Codex manager’s Loop 6 answers confirm the local repo and both remotes are at the same commit, while planning truth remains canonical only. They also confirm the next recommended brick is **Brick 4: Runtime Authority UI Truth**, not more pull-bundle work right now.
 
 ---
 
@@ -11841,7 +11841,7 @@ runtime_port: 8020
 manifest_runtime_port: 8010
 ```
 
-The point is not to erase the stale `8010`; it is to label it properly as stale/legacy manifest metadata and stop making humans decode UI archaeology. 
+The point is not to erase the stale `8010`; it is to label it properly as stale/legacy manifest metadata and stop making humans decode UI archaeology.
 
 ## 2. Brick 5: Exposure Review Classification
 
@@ -11928,9 +11928,9 @@ This remains core product intent, but it depends on clean timestamp semantics an
 
 ### Why this is next
 
-Brick 3C fixed the immediate pull-bundle readiness-truth gap: backup-clean bundles now persist `review_required`, `not_backup_ready`, exposure counts, skipped-review counts, and legacy proof-bundle normalization. 
+Brick 3C fixed the immediate pull-bundle readiness-truth gap: backup-clean bundles now persist `review_required`, `not_backup_ready`, exposure counts, skipped-review counts, and legacy proof-bundle normalization.
 
-The next unresolved stale-truth problem is visible in the Runtime UI. Codex manager confirms the UI still shows stale `8010`, `Last verified: never`, and `cached runtime manager_running`, even though live manager health reports `8020`. This is exactly the stale-history/stale-data/stale-UI problem Pratik keeps calling out. 
+The next unresolved stale-truth problem is visible in the Runtime UI. Codex manager confirms the UI still shows stale `8010`, `Last verified: never`, and `cached runtime manager_running`, even though live manager health reports `8020`. This is exactly the stale-history/stale-data/stale-UI problem Pratik keeps calling out.
 
 ### Brick 4 goal
 
@@ -12260,11 +12260,11 @@ or equivalent.
 
 ## Verified from repo
 
-* Commit `5af3c57e49716937b4a43198d48830431fc97049` exists in canonical `pratikreddy9/switchboard`. 
-* Brick 3C added persisted pull-bundle readiness fields and UI helpers for readiness labels. 
-* Pull-bundle list API normalizes legacy history records. 
-* New readiness metadata includes `backup_readiness_status`, `review_required`, `proof_only`, `not_backup_ready`, `authority_fresh`, `unresolved_exposure_count`, `exposure_review_status`, `exposure_summary`, `exposure_variable_summary`, `skipped_review_required`, `skipped_review_count`, and `readiness_reasons`. 
-* PullBundlePanel now distinguishes legacy proof bundles from backup-clean bundles and shows compact readiness/exposure/skipped review counts. 
+* Commit `5af3c57e49716937b4a43198d48830431fc97049` exists in canonical `pratikreddy9/switchboard`.
+* Brick 3C added persisted pull-bundle readiness fields and UI helpers for readiness labels.
+* Pull-bundle list API normalizes legacy history records.
+* New readiness metadata includes `backup_readiness_status`, `review_required`, `proof_only`, `not_backup_ready`, `authority_fresh`, `unresolved_exposure_count`, `exposure_review_status`, `exposure_summary`, `exposure_variable_summary`, `skipped_review_required`, `skipped_review_count`, and `readiness_reasons`.
+* PullBundlePanel now distinguishes legacy proof bundles from backup-clean bundles and shows compact readiness/exposure/skipped review counts.
 
 ## Verified from Codex local/browser evidence
 
@@ -12276,7 +12276,7 @@ or equivalent.
 * Latest bundle is backup-clean and `review_required`.
 * Older bundle is `proof_only`.
 * Runtime UI stale `8010` problem is still live.
-* Brick 4 should include narrow backend and frontend normalization. 
+* Brick 4 should include narrow backend and frontend normalization.
 
 ## From Pratik’s words
 
@@ -12287,7 +12287,7 @@ or equivalent.
 * Stale history / stale data / stale UI / stale repo state / stale manager truth are central.
 * No destructive cleanup.
 * Hide/park broken UI before deleting anything.
-* `.47` normalization is later and human-gated. 
+* `.47` normalization is later and human-gated.
 
 ## Inferred
 
@@ -12921,7 +12921,7 @@ Commit message:
 Repair runtime authority UI truth
 ```
 
-The commit diff shows the expected Brick 4 changes: runtime authority fields added to node-viewer normalization, ServiceCard and ServiceDetailPage copy updated to show live manager `8020` versus legacy/manifest `8010`, `Last verified` language replaced with more precise manager-health / manifest timestamp labels, and backend node inspection updated to expose manager-health runtime authority fields. 
+The commit diff shows the expected Brick 4 changes: runtime authority fields added to node-viewer normalization, ServiceCard and ServiceDetailPage copy updated to show live manager `8020` versus legacy/manifest `8010`, `Last verified` language replaced with more precise manager-health / manifest timestamp labels, and backend node inspection updated to expose manager-health runtime authority fields.
 
 ## Brick 4 acceptance status
 
@@ -13353,9 +13353,9 @@ commit: 7f3796a319680ed997d135b96427fe4ce918fe84
 message: Repair runtime authority UI truth
 ```
 
-I verified the exact canonical commit through the GitHub connector. The commit diff shows Brick 4’s runtime authority changes: node-viewer now carries manager-health fields, UI copy separates live `8020` manager truth from legacy/manifest `8010`, and `Last verified` copy was replaced with more precise manager-health / manifest timestamp language. 
+I verified the exact canonical commit through the GitHub connector. The commit diff shows Brick 4’s runtime authority changes: node-viewer now carries manager-health fields, UI copy separates live `8020` manager truth from legacy/manifest `8010`, and `Last verified` copy was replaced with more precise manager-health / manifest timestamp language.
 
-Codex manager’s Loop 7 answers confirm Brick 4 is accepted as **local manager-health runtime truth fixed**, but not overall Switchboard completion. The next recommended brick is **Brick 5: Exposure Review Classification**. 
+Codex manager’s Loop 7 answers confirm Brick 4 is accepted as **local manager-health runtime truth fixed**, but not overall Switchboard completion. The next recommended brick is **Brick 5: Exposure Review Classification**.
 
 ---
 
@@ -13455,7 +13455,7 @@ unresolved_exposure_count: 115
 exposure_review_status: unreviewed
 ```
 
-Codex manager confirms the next blocker to GitHub backup is not another bundle, not a scanner stack, and not a UI redesign. It is a lightweight exposure review mechanism over the existing latest bundle. 
+Codex manager confirms the next blocker to GitHub backup is not another bundle, not a scanner stack, and not a UI redesign. It is a lightweight exposure review mechanism over the existing latest bundle.
 
 ### Brick 5 goal
 
@@ -13848,7 +13848,7 @@ documentation decay thresholds
 ## Verified from repo
 
 * Commit `7f3796a319680ed997d135b96427fe4ce918fe84` exists in canonical `pratikreddy9/switchboard`.
-* Brick 4 changed node-viewer runtime authority fields and UI labels around manager-health `8020` versus legacy/manifest `8010`. 
+* Brick 4 changed node-viewer runtime authority fields and UI labels around manager-health `8020` versus legacy/manifest `8010`.
 
 ## Verified from Codex local/browser evidence
 
@@ -13857,7 +13857,7 @@ documentation decay thresholds
 * Current pull-bundle preflight is partial/stale because authority is older than current manager truth.
 * Bundle history remains exactly two.
 * Latest bundle remains review_required/not_backup_ready with `115` unresolved generic-token findings.
-* Brick 5 should classify existing latest bundle findings without creating a new bundle. 
+* Brick 5 should classify existing latest bundle findings without creating a new bundle.
 
 ## From Pratik’s words
 
@@ -16630,7 +16630,7 @@ Select Brick 7 as backup dry-run freshness / historical report labeling. It is t
 Timestamp: `2026-05-22T02:25:30+05:30`
 Source: `Chrome extension backend, ChatGPT Switchboard project, Extended Pro`
 
-According to a document from 2026-05-22, Brick 6 is complete for the diagnostic/report-only dry run, but still partial for overall GitHub backup because review/action workflow and backup readiness are not complete. The next brick should be Brick 7: Backup Dry-Run Freshness And Historical Report Labeling. Yes, another stale-truth brick. Apparently the system has learned to generate reports, and now the reports themselves can become stale. Very meta. Very human. 
+According to a document from 2026-05-22, Brick 6 is complete for the diagnostic/report-only dry run, but still partial for overall GitHub backup because review/action workflow and backup readiness are not complete. The next brick should be Brick 7: Backup Dry-Run Freshness And Historical Report Labeling. Yes, another stale-truth brick. Apparently the system has learned to generate reports, and now the reports themselves can become stale. Very meta. Very human.
 
 Pasted text
 
@@ -16650,7 +16650,7 @@ documentation forgetting/relevance lifecycle: planned
 .47 normalization: deferred/human-gated
 project grouping repair: parked
 
-Codex manager explicitly says not to declare completion while documentation forgetting, last-validation metadata, structured feedback/events, false-positive/human review workflow, backup readiness/push-safety policy, stale authority handling, .47, project grouping repair, and restrained UI simplification remain open. 
+Codex manager explicitly says not to declare completion while documentation forgetting, last-validation metadata, structured feedback/events, false-positive/human review workflow, backup readiness/push-safety policy, stale authority handling, .47, project grouping repair, and restrained UI simplification remain open.
 
 Pasted text
 
@@ -16659,7 +16659,7 @@ Next 3-5 bricks
 
 This is the next brick.
 
-Brick 6 created a report-only GitHub backup dry run, but the latest report was generated before the final Brick 6 commit. It records repo_head: ab7280f9... and repo_dirty: true, while current repo truth is clean at 4ca2d13.... That report is valid historical audit evidence, but it must not be displayed as current truth. The recommended next brick is to label old dry-run reports as historical/superseded/stale when repo head, authority, review state, or newer report truth changes. 
+Brick 6 created a report-only GitHub backup dry run, but the latest report was generated before the final Brick 6 commit. It records repo_head: ab7280f9... and repo_dirty: true, while current repo truth is clean at 4ca2d13.... That report is valid historical audit evidence, but it must not be displayed as current truth. The recommended next brick is to label old dry-run reports as historical/superseded/stale when repo head, authority, review state, or newer report truth changes.
 
 Pasted text
 
@@ -16674,7 +16674,7 @@ false_positive
 needs_action
 accepted_risk
 
-accepted_risk requires Pratik approval metadata, and builders must not auto-mark real findings as safe. 
+accepted_risk requires Pratik approval metadata, and builders must not auto-mark real findings as safe.
 
 Pasted text
 
@@ -16684,7 +16684,7 @@ Add append-only event semantics, likely:
 
 switchboard/evidence/events.jsonl
 
-Events can support backup dry-run events, exposure review changes, validation events, agent feedback, and drift records. Codex manager says this should follow dry-run freshness, not precede it. 
+Events can support backup dry-run events, exposure review changes, validation events, agent feedback, and drift records. Codex manager says this should follow dry-run freshness, not precede it.
 
 Pasted text
 
@@ -16700,7 +16700,7 @@ relevance_state
 decay_reason
 validation_priority
 
-Documentation forgetting should wait until event/timestamp semantics are more stable. Otherwise Switchboard gets to create a stale-data system to solve stale data. Beautifully circular. 
+Documentation forgetting should wait until event/timestamp semantics are more stable. Otherwise Switchboard gets to create a stale-data system to solve stale data. Beautifully circular.
 
 Pasted text
 
@@ -16722,7 +16722,7 @@ Selected next brick
 Brick 7: Backup Dry-Run Freshness And Historical Report Labeling
 Why this brick
 
-Brick 6 solved “can Switchboard generate a no-push backup report?” but immediately exposed the next stale-truth bug: the persisted report’s repo head and dirty state are historical, while the actual repo is now clean at the final Brick 6 commit. Codex manager calls this “a real stale-truth issue” and recommends Brick 7 because it protects the GitHub backup path from presenting old report evidence as current truth. 
+Brick 6 solved “can Switchboard generate a no-push backup report?” but immediately exposed the next stale-truth bug: the persisted report’s repo head and dirty state are historical, while the actual repo is now clean at the final Brick 6 commit. Codex manager calls this “a real stale-truth issue” and recommends Brick 7 because it protects the GitHub backup path from presenting old report evidence as current truth.
 
 Pasted text
 
@@ -16942,7 +16942,7 @@ npm run check:release-static
 .venv/bin/switchboard node snapshot --project-root /Users/p/Desktop/dashboard
 .venv/bin/switchboard node verify-update --project-root /Users/p/Desktop/dashboard
 
-Codex manager’s standard gate still includes focused backend/frontend tests if touched, full backend unittest discover, full Vitest, build, static release check, snapshot, verify-update, and Chrome extension UI pass. 
+Codex manager’s standard gate still includes focused backend/frontend tests if touched, full backend unittest discover, full Vitest, build, static release check, snapshot, verify-update, and Chrome extension UI pass.
 
 Pasted text
 
@@ -17066,7 +17066,7 @@ exposure review visibility/grouping
 report-only GitHub backup dry run
 blocked/not-push-ready/no-push dry-run proof
 
-Brick 6 proved endpoints exist, reports persist to switchboard/evidence/github-backup-dry-runs.json, UI shows the report under Pull Bundles / Bundle History, the report says blocked/not-push-ready/no push/no stage/no commit, no new bundle was created, bundle history remains exactly 2, target repo is pratikreddy9/switchboard, and the raw working tree is not used as backup source. 
+Brick 6 proved endpoints exist, reports persist to switchboard/evidence/github-backup-dry-runs.json, UI shows the report under Pull Bundles / Bundle History, the report says blocked/not-push-ready/no push/no stage/no commit, no new bundle was created, bundle history remains exactly 2, target repo is pratikreddy9/switchboard, and the raw working tree is not used as backup source.
 
 Pasted text
 
@@ -17080,7 +17080,7 @@ human review of exposure findings
 structured feedback/events
 documentation forgetting/relevance lifecycle
 
-Brick 6 is explicitly classified as complete for diagnostic/report-only dry run, partial for GitHub backup overall, and not complete for review/action workflow or backup readiness. 
+Brick 6 is explicitly classified as complete for diagnostic/report-only dry run, partial for GitHub backup overall, and not complete for review/action workflow or backup readiness.
 
 Pasted text
 
@@ -17105,31 +17105,31 @@ Canonical repo pratikreddy9/switchboard is visible at commit 4ca2d13da11feae74ed
 
 from Codex manager evidence
 
-Brick 6 is complete for diagnostic/report-only dry run and partial for GitHub backup overall; dry-run endpoints exist, reports persist, UI shows the report, no push/stage/commit occurred, target repo is canonical, and bundle history remains exactly 2. 
+Brick 6 is complete for diagnostic/report-only dry run and partial for GitHub backup overall; dry-run endpoints exist, reports persist, UI shows the report, no push/stage/commit occurred, target repo is canonical, and bundle history remains exactly 2.
 
 Pasted text
 
-Current repo is clean at 4ca2d13..., but the latest dry-run report records repo_head: ab7280... and repo_dirty: true; that report is historical audit evidence and should not be shown as current truth. 
+Current repo is clean at 4ca2d13..., but the latest dry-run report records repo_head: ab7280... and repo_dirty: true; that report is historical audit evidence and should not be shown as current truth.
 
 Pasted text
 
-The recommended next brick is Brick 7: Backup Dry-Run Freshness And Historical Report Labeling. 
+The recommended next brick is Brick 7: Backup Dry-Run Freshness And Historical Report Labeling.
 
 Pasted text
 
-The next brick may regenerate one diagnostic dry-run using the same latest bundle, while keeping bundle history exactly 2 and forbidding push/stage/commit/branch/checkout/PR/review-state mutation. 
+The next brick may regenerate one diagnostic dry-run using the same latest bundle, while keeping bundle history exactly 2 and forbidding push/stage/commit/branch/checkout/PR/review-state mutation.
 
 Pasted text
 
-Current exposure review remains 115 unreviewed findings, and Brick 6 did not mutate review state. 
+Current exposure review remains 115 unreviewed findings, and Brick 6 did not mutate review state.
 
 Pasted text
 
-Current preflight is stale, but stale authority should not block diagnostic dry-run generation; it must keep the report blocked/not-push-ready and must block bundle creation or backup-ready claims. 
+Current preflight is stale, but stale authority should not block diagnostic dry-run generation; it must keep the report blocked/not-push-ready and must block bundle creation or backup-ready claims.
 
 Pasted text
 
-Runtime truth remains preserved: 8009 and 8020 are ok, manager runtime port is 8020, manifest runtime port is 8010, and node-viewer uses manager-health truth. 
+Runtime truth remains preserved: 8009 and 8020 are ok, manager runtime port is 8020, manifest runtime port is 8010, and node-viewer uses manager-health truth.
 
 Pasted text
 
@@ -17142,7 +17142,7 @@ Hide/park broken UI by default.
 Use Switchboard itself as the main dogfood project.
 .47 normalization is later and human-gated.
 
-These demands are repeatedly preserved in the loop context and notes. 
+These demands are repeatedly preserved in the loop context and notes.
 
 Pasted text
 
@@ -17860,7 +17860,7 @@ Commit message:
 Label stale GitHub backup dry-run reports
 ```
 
-Canonical `main` also compares identical to that commit: `ahead_by: 0`, `behind_by: 0`. I did **not** use the mirror repo as planning truth. The Loop 10 packet’s hard-gate requirement is satisfied.  
+Canonical `main` also compares identical to that commit: `ahead_by: 0`, `behind_by: 0`. I did **not** use the mirror repo as planning truth. The Loop 10 packet’s hard-gate requirement is satisfied.
 
 ## Repo areas inspected
 
@@ -17872,7 +17872,7 @@ From the canonical commit diff, I inspected:
   * `Historical report`;
   * `Repo state changed since this run`;
   * current-vs-run head/dirty display;
-  * expanded dry-run report details. 
+  * expanded dry-run report details.
 
 * `src/types/switchboard.ts`
 
@@ -17889,11 +17889,11 @@ From the canonical commit diff, I inspected:
   * `manager_health_checked_at`;
   * `freshness_state`;
   * `freshness_reasons`;
-  * `superseded_by`. 
+  * `superseded_by`.
 
 * `switchboard/api.py`
 
-  * route-level wiring so dry-run list returns projected reports through `coordinator.list_github_backup_dry_runs`, not raw snapshot history. 
+  * route-level wiring so dry-run list returns projected reports through `coordinator.list_github_backup_dry_runs`, not raw snapshot history.
 
 * `switchboard/collectors.py`
 
@@ -17901,13 +17901,13 @@ From the canonical commit diff, I inspected:
   * review-count hash;
   * manager health timestamp lookup;
   * repo head/current dirty read-time projection;
-  * stale repo head / stale authority / stale review state / superseded labeling. 
+  * stale repo head / stale authority / stale review state / superseded labeling.
 
 * Generated Switchboard ledger/evidence/docs from commit diff:
 
   * `switchboard/local/tasks-completed.md`;
   * `switchboard/evidence/github-backup-dry-runs.json`;
-  * generated docs/evidence timestamps. 
+  * generated docs/evidence timestamps.
 
 No final roadmap yet. Tiny bureaucratic victory: we are still following the staged protocol instead of pretending “commit visible” means “thinking complete.”
 
@@ -18563,13 +18563,13 @@ Builder may implement the state and test it with fixtures, but must not mark cur
 
 ## Source: `read-and-ingest/2026-05-20-gpt55-pro-switchboard-planning/70-loop10-gpt55-output.md`
 
-According to a document from **2026-05-22T02:58:00+05:30**, Codex manager accepted Brick 7 as complete for dry-run freshness projection and recommended the next brick as **Brick 8: Exposure Review Workflow With Audit Events**. The canonical repo commit I can see is `5a481e464b3df8fe6ef2f74b932dbd19a92c5c2a`, message `Label stale GitHub backup dry-run reports`. The mirror stays irrelevant for planning, as it should, lest we let backup infrastructure cosplay as truth.  
+According to a document from **2026-05-22T02:58:00+05:30**, Codex manager accepted Brick 7 as complete for dry-run freshness projection and recommended the next brick as **Brick 8: Exposure Review Workflow With Audit Events**. The canonical repo commit I can see is `5a481e464b3df8fe6ef2f74b932dbd19a92c5c2a`, message `Label stale GitHub backup dry-run reports`. The mirror stays irrelevant for planning, as it should, lest we let backup infrastructure cosplay as truth.
 
 # Pratik demands fully satisfied?
 
 **No.**
 
-Switchboard has improved a lot: stale 8009-vs-8020 truth, local 8020 authority proof, backup-clean bundles, cached Ready invalidation, readiness labels, runtime authority UI, exposure review grouping, report-only dry run, and dry-run historical/superseded labeling are all now improved. But the ledger still has open/partial items: exposure review human workflow, backup readiness policy, stale pull authority after manager truth advances, documentation forgetting/relevance lifecycle, validation metadata, structured feedback/events, `.47`, project grouping repair, and restrained UI simplification. 
+Switchboard has improved a lot: stale 8009-vs-8020 truth, local 8020 authority proof, backup-clean bundles, cached Ready invalidation, readiness labels, runtime authority UI, exposure review grouping, report-only dry run, and dry-run historical/superseded labeling are all now improved. But the ledger still has open/partial items: exposure review human workflow, backup readiness policy, stale pull authority after manager truth advances, documentation forgetting/relevance lifecycle, validation metadata, structured feedback/events, `.47`, project grouping repair, and restrained UI simplification.
 
 # Next 3-5 Switchboard bricks
 
@@ -18577,7 +18577,7 @@ Switchboard has improved a lot: stale 8009-vs-8020 truth, local 8020 authority p
 
 This is the next brick.
 
-It should add group-level review actions for exposure findings, plus a tiny audit trail for those review changes. Codex manager explicitly says not to build a broad standalone `events.jsonl` system yet; only add the audit rows needed for exposure/skipped-entry review. 
+It should add group-level review actions for exposure findings, plus a tiny audit trail for those review changes. Codex manager explicitly says not to build a broad standalone `events.jsonl` system yet; only add the audit rows needed for exposure/skipped-entry review.
 
 ## 2. Brick 9: Backup Readiness Policy Boundary
 
@@ -18595,7 +18595,7 @@ backup_ready_report
 push_eligible_later
 ```
 
-This must still keep `not_push_ready` true until a later real backup/push policy brick. Clean-to-commit blockers should include unreviewed exposure groups, `needs_action`, unreviewed skipped entries, stale authority, stale dry-run report, dirty repo outside report-artifact semantics, not-latest bundle, and missing human approval for accepted risk. 
+This must still keep `not_push_ready` true until a later real backup/push policy brick. Clean-to-commit blockers should include unreviewed exposure groups, `needs_action`, unreviewed skipped entries, stale authority, stale dry-run report, dirty repo outside report-artifact semantics, not-latest bundle, and missing human approval for accepted risk.
 
 ## 3. Brick 10: Structured Events Log v0
 
@@ -18633,7 +18633,7 @@ This should follow event semantics, because documentation forgetting without rel
 
 ## 5. Brick 12: Skipped-Entry Review Expansion / UI Compaction
 
-If Brick 8 only handles skipped-entry review narrowly, expand it later. Also compact the Pull Bundle diff/exposure UI only if the review controls become hard to use. Codex manager says UI compaction is allowed only where needed and should not become redesign theatre. 
+If Brick 8 only handles skipped-entry review narrowly, expand it later. Also compact the Pull Bundle diff/exposure UI only if the review controls become hard to use. Codex manager says UI compaction is allowed only where needed and should not become redesign theatre.
 
 # Selected next brick
 
@@ -18641,7 +18641,7 @@ If Brick 8 only handles skipped-entry review narrowly, expand it later. Also com
 
 ### Why this brick
 
-Brick 7 made dry-run reports safe to read as historical/current/superseded, but the backup path is still blocked by unreviewed exposure groups and skipped entries. Codex manager says the next brick should be review workflow with a tiny audit/event writer, not a broad event system. Review mutation without audit would create another stale or unsafe truth surface, which would be painfully on-brand. 
+Brick 7 made dry-run reports safe to read as historical/current/superseded, but the backup path is still blocked by unreviewed exposure groups and skipped entries. Codex manager says the next brick should be review workflow with a tiny audit/event writer, not a broad event system. Review mutation without audit would create another stale or unsafe truth surface, which would be painfully on-brand.
 
 Current local truth to preserve:
 
@@ -18843,7 +18843,7 @@ npm run check:release-static
 .venv/bin/switchboard node verify-update --project-root /Users/p/Desktop/dashboard
 ```
 
-Codex manager confirmed this gate for the next brick, along with focused backend/frontend tests and a Chrome extension UI pass. 
+Codex manager confirmed this gate for the next brick, along with focused backend/frontend tests and a Chrome extension UI pass.
 
 ## Focused backend tests
 
@@ -18894,7 +18894,7 @@ GET /api/services/switch/node-viewer
 new review/audit endpoint(s), if added
 ```
 
-These are exactly the checks Codex manager requested for the next builder. 
+These are exactly the checks Codex manager requested for the next builder.
 
 ## Chrome UI dogfood
 
@@ -19038,17 +19038,17 @@ deleting stale docs/evidence/bundles
 
 ## verified from repo
 
-* Canonical repo `pratikreddy9/switchboard` is visible at commit `5a481e464b3df8fe6ef2f74b932dbd19a92c5c2a`, message `Label stale GitHub backup dry-run reports`. 
+* Canonical repo `pratikreddy9/switchboard` is visible at commit `5a481e464b3df8fe6ef2f74b932dbd19a92c5c2a`, message `Label stale GitHub backup dry-run reports`.
 
 ## from Codex manager evidence
 
-* Brick 7 is accepted as complete for dry-run freshness projection and historical/superseded labels, but not for review workflow, backup readiness, clean-to-commit, or real push. 
-* Current dry-run report truth includes report count 2, latest `stale_repo_head`, older report superseded, and current-labeled reports 0. 
-* Current preflight is partial/stale and still blocks backup-ready/push-ready claims and bundle creation. 
-* Exposure review truth remains 115 total findings, all unreviewed, and Brick 7 did not mutate review state. 
-* Runtime truth is preserved: 8009/8020 ok, manager-health runtime 8020, manifest runtime 8010, no `LAST VERIFIED: NEVER` regression. 
-* Recommended next brick is `Brick 8: Exposure Review Workflow With Audit Events`; review should be group-level, include a tiny audit trail, and avoid broad standalone `events.jsonl`. 
-* No new bundle, no GitHub mutation, no external scanners, no `.47`, no project grouping, and no Palimpsest remain confirmed guardrails. 
+* Brick 7 is accepted as complete for dry-run freshness projection and historical/superseded labels, but not for review workflow, backup readiness, clean-to-commit, or real push.
+* Current dry-run report truth includes report count 2, latest `stale_repo_head`, older report superseded, and current-labeled reports 0.
+* Current preflight is partial/stale and still blocks backup-ready/push-ready claims and bundle creation.
+* Exposure review truth remains 115 total findings, all unreviewed, and Brick 7 did not mutate review state.
+* Runtime truth is preserved: 8009/8020 ok, manager-health runtime 8020, manifest runtime 8010, no `LAST VERIFIED: NEVER` regression.
+* Recommended next brick is `Brick 8: Exposure Review Workflow With Audit Events`; review should be group-level, include a tiny audit trail, and avoid broad standalone `events.jsonl`.
+* No new bundle, no GitHub mutation, no external scanners, no `.47`, no project grouping, and no Palimpsest remain confirmed guardrails.
 
 ## from Pratik’s words
 
@@ -19059,7 +19059,7 @@ deleting stale docs/evidence/bundles
 * Hide/park broken UI by default.
 * Use Switchboard itself as the main dogfood project.
 * `.47` normalization is later and human-gated.
-* The stale-history / stale-data / stale-everything problem is central. 
+* The stale-history / stale-data / stale-everything problem is central.
 
 ## inferred
 
@@ -19622,31 +19622,31 @@ Source: `CEO chat`
 ### Pratik's Words / Source Language
 
 ```text
-also the gitmap was supposed to be derived from the fucking task manager maa 
+also the gitmap was supposed to be derived from the fucking task manager maa
 ```
 
 ```text
-also the gitmap was supposed to be derived from the fucking task manager from the task ledgers we pull inot switchboard not switchbaord iteself although that info would be ther by default if we did what i was saying 
+also the gitmap was supposed to be derived from the fucking task manager from the task ledgers we pull inot switchboard not switchbaord iteself although that info would be ther by default if we did what i was saying
 
-this clearly indicates my prompting is just not good enough 
+this clearly indicates my prompting is just not good enough
 
-i want a reverse prompt score from the agent see in real time only one agent will be working on a project thats all you need to keep thinking oif how to make that agents experince with switchboard good and whatever nptes that gent leaves about switchboard 
+i want a reverse prompt score from the agent see in real time only one agent will be working on a project thats all you need to keep thinking oif how to make that agents experince with switchboard good and whatever nptes that gent leaves about switchboard
 
-you might find these points form today to my nptes being better so now a quick activity you and i will do we will go line by line in my notes and you will group them but m,ention the date at the end 
+you might find these points form today to my nptes being better so now a quick activity you and i will do we will go line by line in my notes and you will group them but m,ention the date at the end
 
 and ask me for more explanation on what i mean well do a few at a time not all at once so we can really define the user story from my end the meeetings im recording and doing 10 seocnd spli that project is also for creating this kind of user story "
 
- may 22 
- 
-- Github commit map and activity map 
+ may 22
+
+- Github commit map and activity map
 - Codebase line tracker by project where switchboard is installed.
-- Memory ( remembering and forgetting with timestamp and staleness ting ) I want the memories or whatever we call them very important for the individual projects docs to stay relevant for eg in the last 100 commits switchboard you have fixed pull bundles in 10 different ways something. That was already working btw 
-- Its clear to me that just giving you instructions you suck you need proper explanation of why I need what I need and a painted picture of the same 
-- I want a fuck up counter like the one I have defined in agent ops where we store all your fuck ups again time stamped and explained 
-- For doc syncing I want a opensource library not some manual shit that has to run every time you fuck it should be auto on every character edit or idk most feaseable That way agent doesn’t have to call snapshot every time 
+- Memory ( remembering and forgetting with timestamp and staleness ting ) I want the memories or whatever we call them very important for the individual projects docs to stay relevant for eg in the last 100 commits switchboard you have fixed pull bundles in 10 different ways something. That was already working btw
+- Its clear to me that just giving you instructions you suck you need proper explanation of why I need what I need and a painted picture of the same
+- I want a fuck up counter like the one I have defined in agent ops where we store all your fuck ups again time stamped and explained
+- For doc syncing I want a opensource library not some manual shit that has to run every time you fuck it should be auto on every character edit or idk most feaseable That way agent doesn’t have to call snapshot every time
 - The ,md files get the basic switchboard data design principle project stuff etc we have to make this clear and also live most relevant data and fuckups data as well needs to be there the code line counter info everything and
-- Company P is my own projects and all of them are in this Mac yet all of them are showing the worst possible thing it poculve showed me the manifests are sayibgthreyre all legacy look if you could do it here forget about .47 
-- User story creation on human end with date stamp entries and and also we need t understand at the end of the day the agent will only update one file and all these files need tp get filled up neatly and all this guidance info needs to be on the .md files we give to that agent through the claude.md file 
+- Company P is my own projects and all of them are in this Mac yet all of them are showing the worst possible thing it poculve showed me the manifests are sayibgthreyre all legacy look if you could do it here forget about .47
+- User story creation on human end with date stamp entries and and also we need t understand at the end of the day the agent will only update one file and all these files need tp get filled up neatly and all this guidance info needs to be on the .md files we give to that agent through the claude.md file
 - Specifically you need to browse the webs and fins out how these files work because I have seen agents.md and claude .md I think this was because the claude team wanted you to bring a agent specific prompt and a claude model specific prompt.
 ```
 
@@ -19869,7 +19869,7 @@ Source: `CEO chat`
 ### Pratik's Words / Source Language
 
 ```text
-lets not name it fuck ups .md maybe something a little more parlia mentry 
+lets not name it fuck ups .md maybe something a little more parlia mentry
 ```
 
 ### Manager Read Back
@@ -19947,7 +19947,7 @@ Source: `CEO chat`
 ### Pratik's Words / Source Language
 
 ```text
-i want you to add these clarifications into my mac notes app also under todays date as ew points you will never touch what i have writeen they are golden source of truthh you manipulator 
+i want you to add these clarifications into my mac notes app also under todays date as ew points you will never touch what i have writeen they are golden source of truthh you manipulator
 ```
 
 ### Manager Read Back
@@ -20031,12 +20031,12 @@ Source: `CEO chat`
 ### Pratik's Words / Source Language
 
 ```text
-ok yeah thats smart for every note i make you shouild have a complementary one in the same reading format as mine fair enough well played 
+ok yeah thats smart for every note i make you shouild have a complementary one in the same reading format as mine fair enough well played
 
 
-ok i have sasid about 10,0000 diffrent things today itself but nothing is done quicly do it. and ask pro for the next plan 
+ok i have sasid about 10,0000 diffrent things today itself but nothing is done quicly do it. and ask pro for the next plan
 
-and by quicly do it i mean cleanup to a point wheere we need the nedet plan from codex legitly and if something has pllanned before has wexpired with our new and better understanding systems in place then you can correct those parts berfore seinding to the agents. 
+and by quicly do it i mean cleanup to a point wheere we need the nedet plan from codex legitly and if something has pllanned before has wexpired with our new and better understanding systems in place then you can correct those parts berfore seinding to the agents.
 ```
 
 ### Manager Read Back
@@ -20144,7 +20144,7 @@ Commit message:
 Label stale GitHub backup dry-run reports
 ```
 
-The connector context is fresh enough to proceed with **question-first cleanup planning**, not final planning yet. The uploaded Loop 11 prompt says the immediate Loop 10 Brick 8 plan must be corrected because Pratik’s May 22 clarification changes Switchboard’s product framing: Switchboard is a data sync / evidence / agent handoff surface, not a control harness. 
+The connector context is fresh enough to proceed with **question-first cleanup planning**, not final planning yet. The uploaded Loop 11 prompt says the immediate Loop 10 Brick 8 plan must be corrected because Pratik’s May 22 clarification changes Switchboard’s product framing: Switchboard is a data sync / evidence / agent handoff surface, not a control harness.
 
 # Questions for Codex manager
 
@@ -20996,7 +20996,7 @@ Pratik's demands are not complete. Loop 11 is a correction loop to repair produc
 
 ## Source: `read-and-ingest/2026-05-20-gpt55-pro-switchboard-planning/77-loop11-gpt55-output.md`
 
-According to a document from **2026-05-22T10:28:00+05:30**, the immediate next Switchboard brick is **Brick 8A: Correct Switchboard Data-Handoff Framing**. The current dirty dashboard sweep is not accepted as final, and Loop 10’s exposure-review workflow stays useful but is **parked until this correction pass is accepted**. Tiny reminder from the project gods: wrong direction plus momentum is still wrong direction. 
+According to a document from **2026-05-22T10:28:00+05:30**, the immediate next Switchboard brick is **Brick 8A: Correct Switchboard Data-Handoff Framing**. The current dirty dashboard sweep is not accepted as final, and Loop 10’s exposure-review workflow stays useful but is **parked until this correction pass is accepted**. Tiny reminder from the project gods: wrong direction plus momentum is still wrong direction.
 
 # Pratik demands fully satisfied?
 
@@ -21017,7 +21017,7 @@ Docs relevance/forgetting: still planned.
 Project grouping repair: parked.
 ```
 
-The latest correction is that Switchboard is a **data sync / evidence / agent handoff surface**, not an agent-control harness. That product-frame cleanup has to happen before the next feature brick. 
+The latest correction is that Switchboard is a **data sync / evidence / agent handoff surface**, not an agent-control harness. That product-frame cleanup has to happen before the next feature brick.
 
 # Dirty dashboard sweep: keep / park / remove
 
@@ -21080,7 +21080,7 @@ per-service line/noise categories
 active source vs generated/noise split
 ```
 
-No final activity-map UI yet. The activity map must come from Switchboard task ledgers across managed projects, not GitHub commits or Switchboard’s git log alone. 
+No final activity-map UI yet. The activity map must come from Switchboard task ledgers across managed projects, not GitHub commits or Switchboard’s git log alone.
 
 ## 3. Brick 8C: Project-Local User Story + Agent Usage Notes v0
 
@@ -21106,7 +21106,7 @@ QWEN.md
 opencode.json
 ```
 
-Root files stay small. Real context comes from Switchboard canonical data, not bloated prompt dumps. 
+Root files stay small. Real context comes from Switchboard canonical data, not bloated prompt dumps.
 
 ## 5. Brick 9: Exposure Review Workflow With Audit Events
 
@@ -21120,7 +21120,7 @@ The exposure review plan remains valid for the backup path, but it is not the im
 
 ### Why this brick
 
-The dirty dashboard sweep exists and is not accepted. It attempted a local-git activity map, horizontal panels, branch dropdown, harness context map, input prompt ledger, UI-style feedback form, and doc-sync recommendation. The manager correction is explicit: do **not** commit this sweep as-is; keep only pieces that survive the May 22 understanding. 
+The dirty dashboard sweep exists and is not accepted. It attempted a local-git activity map, horizontal panels, branch dropdown, harness context map, input prompt ledger, UI-style feedback form, and doc-sync recommendation. The manager correction is explicit: do **not** commit this sweep as-is; keep only pieces that survive the May 22 understanding.
 
 ### Definition of done
 
@@ -21437,22 +21437,22 @@ mirror push handled by Codex manager only
 
 ## Verified from repo
 
-* Canonical repo context remains `pratikreddy9/switchboard` at `5a481e464b3df8fe6ef2f74b932dbd19a92c5c2a`, the last accepted clean commit before the dirty sweep. 
+* Canonical repo context remains `pratikreddy9/switchboard` at `5a481e464b3df8fe6ef2f74b932dbd19a92c5c2a`, the last accepted clean commit before the dirty sweep.
 
 ## From Codex manager evidence
 
-* Dashboard repo is dirty at `/Users/p/Desktop/dashboard`, with dirty sweep attempts including local-git activity map, horizontal panels, branch dropdown, harness context map, input prompts ledger, UI-style feedback form, and doc-sync recommendation. 
-* Codex manager says the dirty sweep must not be committed as-is and only ideas surviving the May 22 understanding should remain. 
-* Agent Ops root now has `CORRECTIONS_LEDGER.md`, and the old informal ledger name is no longer present. 
-* Existing Apple Notes text is golden source and must not be edited; Codex may create dated complementary notes only. 
+* Dashboard repo is dirty at `/Users/p/Desktop/dashboard`, with dirty sweep attempts including local-git activity map, horizontal panels, branch dropdown, harness context map, input prompts ledger, UI-style feedback form, and doc-sync recommendation.
+* Codex manager says the dirty sweep must not be committed as-is and only ideas surviving the May 22 understanding should remain.
+* Agent Ops root now has `CORRECTIONS_LEDGER.md`, and the old informal ledger name is no longer present.
+* Existing Apple Notes text is golden source and must not be edited; Codex may create dated complementary notes only.
 
 ## From Pratik’s words
 
-* Activity map should come from the task manager/task ledgers, not Switchboard’s own git log. 
-* The activity map should contain the day’s full work: “the more work I’ve done, the more green.” 
-* Line tracker should collect first, then decide how to show it. 
-* Project-local user-story docs should live in the relevant project/subproject and be maintained by the active project agent after asking for clarification. 
-* Existing Apple Notes are golden source; Codex must not edit them. 
+* Activity map should come from the task manager/task ledgers, not Switchboard’s own git log.
+* The activity map should contain the day’s full work: “the more work I’ve done, the more green.”
+* Line tracker should collect first, then decide how to show it.
+* Project-local user-story docs should live in the relevant project/subproject and be maintained by the active project agent after asking for clarification.
+* Existing Apple Notes are golden source; Codex must not edit them.
 
 ## Inferred
 
@@ -22370,11 +22370,11 @@ repo: pratikreddy9/switchboard
 commit: c17912176a20e99d2b28569308da6f16d8c46994
 message: Register control center panels
 
-The commit is visible in the canonical repo and shows the panel registry / dashboard registration work. I am not using the mirror repo as planning truth. 
+The commit is visible in the canonical repo and shows the panel registry / dashboard registration work. I am not using the mirror repo as planning truth.
 
 Pasted text
 
-Codex manager confirms /Users/p/Desktop/dashboard is clean at c179121..., with only Agent Ops packet/ledger changes outside product code. 
+Codex manager confirms /Users/p/Desktop/dashboard is clean at c179121..., with only Agent Ops packet/ledger changes outside product code.
 
 Pasted text
 
@@ -22399,7 +22399,7 @@ The useful part: Switchboard now has a real pattern for reusable surfaces. The a
 
 Corrected reusable capability families
 
-Codex manager says not to expose the 41 brick names as raw product names. Use fewer reusable capability families, while keeping the 41 names as aliases/sub-bricks. 
+Codex manager says not to expose the 41 brick names as raw product names. Use fewer reusable capability families, while keeping the 41 names as aliases/sub-bricks.
 
 Pasted text
 
@@ -22501,7 +22501,7 @@ Purpose:
 
 track project-level production model/tool/API/runtime usage, spend, timestamps, source systems, privacy class, confidence, node-connected vs non-node-connected coverage
 
-Important correction: this is not token tracking from bricks. Tokens are one measured signal inside broader production usage. 
+Important correction: this is not token tracking from bricks. Tokens are one measured signal inside broader production usage.
 
 Pasted text
 
@@ -22577,7 +22577,7 @@ Palimpsest Intake
   -> later export/intake only
 Partially implemented / current repo surfaces
 
-Codex manager classifies these as current partial or implemented surfaces: 
+Codex manager classifies these as current partial or implemented surfaces:
 
 Pasted text
 
@@ -22619,7 +22619,7 @@ project grouping repair
 broad redesign
 Next 5 implementation bricks, exact order
 
-Codex manager’s recommended next five are: task-ledger activity collector, line/noise meter collector, production usage meter, agent handoff quality, and docs relevance lifecycle. Backup-path bricks resume after these foundations. 
+Codex manager’s recommended next five are: task-ledger activity collector, line/noise meter collector, production usage meter, agent handoff quality, and docs relevance lifecycle. Backup-path bricks resume after these foundations.
 
 Pasted text
 
@@ -22639,7 +22639,7 @@ Source priority:
 2. generated switchboard/evidence/completed-tasks.json as projection/cache
 3. project snapshots when present
 
-Do not use GitHub commits as primary signal. GitHub commits become metadata later. 
+Do not use GitHub commits as primary signal. GitHub commits become metadata later.
 
 Pasted text
 
@@ -22724,7 +22724,7 @@ Goal:
 
 separate active source from generated evidence, manifests, runtime cache, private state, downloads, archives, dependency locks, tests, docs, and harness adapters
 
-Generated evidence such as completed-tasks.json and scope.snapshot.json is important truth data but must count as generated_evidence, never active_source. 
+Generated evidence such as completed-tasks.json and scope.snapshot.json is important truth data but must count as generated_evidence, never active_source.
 
 Pasted text
 
@@ -22800,7 +22800,7 @@ Goal:
 
 track project-level production model/tool/API/runtime usage and cost across node-connected and non-node-connected systems
 
-This is not token collection from bricks. It must cover model/API calls, local CLI/tool use, hosted service calls, scraping/automation runs, human-triggered UI actions when relevant, server/runtime usage, storage/egress where available, and Pratik Intelligence usage/cost. Tokens are only one field. 
+This is not token collection from bricks. It must cover model/API calls, local CLI/tool use, hosted service calls, scraping/automation runs, human-triggered UI actions when relevant, server/runtime usage, storage/egress where available, and Pratik Intelligence usage/cost. Tokens are only one field.
 
 Pasted text
 
@@ -22826,7 +22826,7 @@ collection_mode
 human_approved
 notes
 
-Allow null tokens/cost when unavailable, with confidence/source. 
+Allow null tokens/cost when unavailable, with confidence/source.
 
 Pasted text
 
@@ -22927,7 +22927,7 @@ Harness Context Map
 Tiny Adapter Files
 Context Calorie Budget
 
-Codex manager says these should be one capability family but separate projections/files so they do not become one noisy document. 
+Codex manager says these should be one capability family but separate projections/files so they do not become one noisy document.
 
 Pasted text
 
@@ -22939,7 +22939,7 @@ rework count
 manager/builder boundary mistakes
 agent-reported confusion
 
-Do not turn Pratik prompt clarity into blame scoring. Record it as context only. 
+Do not turn Pratik prompt clarity into blame scoring. Record it as context only.
 
 Pasted text
 
@@ -23231,29 +23231,29 @@ backup push policy
 Labels
 Verified From Repo
 
-Canonical commit c17912176a20e99d2b28569308da6f16d8c46994 is visible and contains the panel registry / dashboard registration work. 
+Canonical commit c17912176a20e99d2b28569308da6f16d8c46994 is visible and contains the panel registry / dashboard registration work.
 
 Pasted text
 
 From Pratik’s Words
 
-Activity map must derive from task ledgers / task manager, not Switchboard’s own git log. 
+Activity map must derive from task ledgers / task manager, not Switchboard’s own git log.
 
 Pasted text
 
-Activity should reflect the day’s full work, “more work = more green.” 
+Activity should reflect the day’s full work, “more work = more green.”
 
 Pasted text
 
-Line tracker should collect first, then decide display. 
+Line tracker should collect first, then decide display.
 
 Pasted text
 
-User-story docs should live inside the relevant project/subproject and be maintained by the active project agent after clarification. 
+User-story docs should live inside the relevant project/subproject and be maintained by the active project agent after clarification.
 
 Pasted text
 
-Production usage must not be reduced to token collection; it must cover production model/tool/API usage, spend, source system, timestamps, confidence, privacy class, and node/non-node coverage. 
+Production usage must not be reduced to token collection; it must cover production model/tool/API usage, spend, source system, timestamps, confidence, privacy class, and node/non-node coverage.
 
 Pasted text
 
@@ -23441,18 +23441,18 @@ PLEASE IMPLEMENT THIS PLAN:
 ```
 
 ```text
-can you sepecifically removce all legacy info if its l=no longer true i neef the new era and more hints of yellow ask the pro model to plan all this as well its a design genius but it needs max info 
+can you sepecifically removce all legacy info if its l=no longer true i neef the new era and more hints of yellow ask the pro model to plan all this as well its a design genius but it needs max info
 
 
-the tesla autopilot takes in 2gb per seconds and spits out a 2 kb json 
+the tesla autopilot takes in 2gb per seconds and spits out a 2 kb json
 
 thats the value of the json ?
 
 
-life and fucking death 
+life and fucking death
 
 
-;lets watch you guys always mention all these kinds of mpticvation and threats ans shputings inypupr prompts to  your agents motivate them and shot at them be ruthless as a manager i want to seee my team be the best ai agents most value for token every fucking spent 
+;lets watch you guys always mention all these kinds of mpticvation and threats ans shputings inypupr prompts to  your agents motivate them and shot at them be ruthless as a manager i want to seee my team be the best ai agents most value for token every fucking spent
 
 
 you can dump shoutings and motivation into the .md files as well its needed trust me and we need to tell calaude that gpt made this and gpot alade made this and you need to make it better you know gassslighting kinda ting across the board but it should not change of the plan and fuck up ther project so bne careful aswweell to not over motivate ans send it in the wrong way or lefto or roght leaning idk all that what it means alaso lol
@@ -23467,9 +23467,9 @@ kill all th4 useless workeers and i hooe you and they dont forget theyre main ta
 ```
 
 ```text
-i want everything done nin 2 passes one to fonosh and one to fix and round off 
+i want everything done nin 2 passes one to fonosh and one to fix and round off
 
-thats it no more tokens no more code bloat 
+thats it no more tokens no more code bloat
 ```
 
 ```text
@@ -23477,7 +23477,7 @@ the pro agent should give one plan for each sievrice like union bank then palims
 ```
 
 ```text
-/ok fine continue sorry and dont forget what all i said yuo doig=nt even reiterate every rule eveyer made condensed and biled down entiredly in the end you are the boiler agent that boils down noise and nonsense bascially debris 
+/ok fine continue sorry and dont forget what all i said yuo doig=nt even reiterate every rule eveyer made condensed and biled down entiredly in the end you are the boiler agent that boils down noise and nonsense bascially debris
 ```
 
 ## Manager Interpretation For GPT-Pro
@@ -23796,13 +23796,13 @@ Canonical pratikreddy9/switchboard is visible at commit:
 7e7c7f2ad24ea571b43c9b7e643230e0a74cfd81
 Collect task-ledger activity across local services
 
-Canonical main compares identical to that commit: ahead_by: 0, behind_by: 0. Mirror ignored for planning truth, because apparently one truth source is already more than enough for humans to mishandle. 
+Canonical main compares identical to that commit: ahead_by: 0, behind_by: 0. Mirror ignored for planning truth, because apparently one truth source is already more than enough for humans to mishandle.
 
 Pasted text
 
 2. Brick 1 diagnosis
 
-Brick 1 does fix the activity-map source direction. The collector now reads registered local service task ledgers / fresh completed-task projections rather than using GitHub commits or Switchboard’s own git log as product truth. Live proof says source=task_ledgers, primary_truth=registered_local_service_task_ledgers, 9 local service locations, 205 task records, 24 active days, and 0 collector errors. That satisfies the core May 22 correction: activity reflects managed-project work density, not commit vanity metrics. The formula/display is still immature, but the source is now pointed at the right universe. 
+Brick 1 does fix the activity-map source direction. The collector now reads registered local service task ledgers / fresh completed-task projections rather than using GitHub commits or Switchboard’s own git log as product truth. Live proof says source=task_ledgers, primary_truth=registered_local_service_task_ledgers, 9 local service locations, 205 task records, 24 active days, and 0 collector errors. That satisfies the core May 22 correction: activity reflects managed-project work density, not commit vanity metrics. The formula/display is still immature, but the source is now pointed at the right universe.
 
 Pasted text
 
@@ -23830,11 +23830,11 @@ Use restrained yellow. Warning/attention/new-era hints, not a highlighter explos
 
 Tone may be intense/direct. No personal abuse, slurs, politics, identity framing, or motivation that changes scope or causes project damage.
 
-Compression is the product. Broad messy state → small truthful JSON with provenance, privacy class, freshness, and actionability. The “2GB to 2KB” point is the product philosophy, not a decoration. 
+Compression is the product. Broad messy state → small truthful JSON with provenance, privacy class, freshness, and actionability. The “2GB to 2KB” point is the product philosophy, not a decoration.
 
 Pasted text
 
-Production Usage Meter is not token tracking. It must cover production model/tool/API usage, spend, source system, timestamps, confidence, privacy class, and node-connected versus non-node-connected systems. Tokens are one field. 
+Production Usage Meter is not token tracking. It must cover production model/tool/API usage, spend, source system, timestamps, confidence, privacy class, and node-connected versus non-node-connected systems. Tokens are one field.
 
 Pasted text
 
@@ -23847,7 +23847,7 @@ Brick 1: Task-Ledger Activity Collector
 status: committed and live-proven
 commit: 7e7c7f2ad24ea571b43c9b7e643230e0a74cfd81
 
-Previously laid enabling surfaces include panel registry, runtime authority truth, pull-bundle readiness labels, exposure review projection, dry-run freshness projection, and backup-clean bundle proof. The remaining work must not become a 35–45 brick ladder. It compresses into two passes. 
+Previously laid enabling surfaces include panel registry, runtime authority truth, pull-bundle readiness labels, exposure review projection, dry-run freshness projection, and backup-clean bundle proof. The remaining work must not become a 35–45 brick ladder. It compresses into two passes.
 
 Pasted text
 
@@ -24811,25 +24811,25 @@ FRESH CONNECTOR: I see 9c3a96ae81b8ac3e2795299a25cdb6a410e688a6.
 
 2. Pass 1 review: accept
 
-Accept. No blockers. I see canonical pratikreddy9/switchboard main and mirror Pratikreddy/switchboard main both resolving to 9c3a96ae81b8ac3e2795299a25cdb6a410e688a6, subject Add Switchboard foundation projections. 
+Accept. No blockers. I see canonical pratikreddy9/switchboard main and mirror Pratikreddy/switchboard main both resolving to 9c3a96ae81b8ac3e2795299a25cdb6a410e688a6, subject Add Switchboard foundation projections.
 
 Add Switchboard foundation proj…
 
- 
+
 
 Add Switchboard foundation proj…
 
-Pass 1 did what it was allowed to do: backend/schema/evidence scaffolding, metadata-only foundation projection, no Palimpsest ingest, no .47, no raw private payloads. The committed foundation projection includes the git-safe privacy policy, line/noise numbers, production-usage summary, handoff quality, docs relevance, harness source map, and suite boundaries. 
+Pass 1 did what it was allowed to do: backend/schema/evidence scaffolding, metadata-only foundation projection, no Palimpsest ingest, no .47, no raw private payloads. The committed foundation projection includes the git-safe privacy policy, line/noise numbers, production-usage summary, handoff quality, docs relevance, harness source map, and suite boundaries.
 
 foundation-projection
 
 Minor Pass 2 debts, not blockers:
 
-Frontend ControlCenterContext still only types through line_noise and cleanup_note; the new backend fields need typed/demo-safe UI surfacing. 
+Frontend ControlCenterContext still only types through line_noise and cleanup_note; the new backend fields need typed/demo-safe UI surfacing.
 
 switchboard
 
-Control Center currently shows only a small slice of line/noise, mainly active source lines, while foundation usage, docs relevance, suite boundaries, and handoff quality are still backend-heavy. 
+Control Center currently shows only a small slice of line/noise, mainly active source lines, while foundation usage, docs relevance, suite boundaries, and handoff quality are still backend-heavy.
 
 ControlCenterInsightPanels
 
@@ -25646,7 +25646,7 @@ Actions:
 4. Pratik interrupted and corrected the operating rule for this loop:
 
 ```text
-bro motherfucker did you start doing computer use i want you to dfucking use the chrom widget wtf how dare you change something in between 
+bro motherfucker did you start doing computer use i want you to dfucking use the chrom widget wtf how dare you change something in between
 ```
 
 5. Codex recorded the correction in `AGENT_OPS.md` and `switchboard/local/tasks-completed.md`.
@@ -28449,10 +28449,10 @@ Purpose: Record the completed universal explicit sync manager closeout, live 879
 
 | Area | Recorded outcome |
 | --- | --- |
-| Universal sync manager | Commit `287b539f73124ecd0cafe8ea5555340947f46923` added one explicit backend manager at `runtime/services/suite_data_sync.py` for all 12 child tables. |
+| Universal sync manager | Commit `287b539f73124ecd0cafe8ea5555340947f46923` added one explicit backend manager at `runtime/services/suite_data_sync.py` for the then-current child tables. Current 2026-06-28 truth is 13 child tables including `finances`. |
 | Read API | Live port `8790` was restarted with current code; AI-chat activity, token stats, AI usage, and activity index now return DB-backed June 21/22 rows with `fallback_used=false`. |
 | Meeting direct script | `sync_meetings_direct.py` is now a compatibility shim delegating to the manager instead of writing its own Palimpsest-only IDs. |
-| DB proof | Second `sync --all` inserted zero rows; duplicate IDs, missing required fields, and orphan child rows were zero for all 12 children. |
+| DB proof | Second `sync --all` inserted zero rows; duplicate IDs, missing required fields, and orphan child rows were zero for all then-current children. Current child count is 13 including `finances`. |
 | Switchboard | `switchboard/switchboard/local/tasks-completed.md` now records the closeout and follow-up tasks. |
 | Changelog | `documentation/2026-06-16-suite-cleanup-and-polling-changelog.md` now records the manager closeout and operational feedback. |
 
@@ -28660,7 +28660,7 @@ Per-child lane/tool specs now exist under `backend/children/<child>/lanes.py` an
 
 Locked items preserved: `palimpsest` father table, `suite_data_registry` mother table, all existing child data, meeting behavior, meeting videos/transcripts, AI chat source/index files, X source DB, Matrix events/media, and Agent Ops chats/evidence. Storage moves were not performed; they remain explicit-approval work.
 
-Final live proof: stack restart green; read API `8790`, UI `8788`, Metabase `3030`, Postgres `5433`, Matrix/Synapse `8008`, matrix collector daemon, and portchecker alive. `/api/tools` returned 12 children and 14 registered tools/adapters. `/api/registry?table=aichats` returned 4 source lanes and 2 tools. AI thread reader returned a readable thread with `has_text=true` and 230 messages. Media proof screenshots were materialized as 3 `media` rows tagged `suite-cleanup` and `proof`.
+Historical live proof at that point: stack restart green; read API `8790`, UI `8788`, Metabase `3030`, Postgres `5433`, Matrix/Synapse `8008`, matrix collector daemon, and portchecker alive. `/api/tools` returned the then-current child/tool counts. Current 2026-06-28 truth is 13 child tables including `finances`. `/api/registry?table=aichats` returned 4 source lanes and 2 tools. AI thread reader returned a readable thread with `has_text=true` and 230 messages. Media proof screenshots were materialized as 3 `media` rows tagged `suite-cleanup` and `proof`.
 
 Final data proof: `palimpsest=9556`, `aichats=322232`, `x=1388`, `meetings=14`, `communications=5`, `media=39`, `agentops=141`, `switchboard=102`, `maps=169`, `charts=147`, `articles=44`, `youtube=8`, `notes=0`; every child proof check stayed clean with duplicate IDs `0`, missing required `0`, orphans `0`.
 
@@ -28677,7 +28677,7 @@ One Suite venv remains: `runtime/venv`. The fallen football project, including i
 
 `./start.sh restart` now owns the stack from the new paths: read API `backend/api/read_api.py`, UI server `backend/api/ui_server.py`, Matrix collector `backend/children/communications/tools.py`, Matrix compose `data/children/communications/matrix/docker-compose.yml`, Metabase under `runtime/metabase`, and portchecker `backend/api/portchecker.py`.
 
-Verification passed: backend py_compile, `bash -n start.sh`, engine parity `37 passed`, full restart green, `/api/tools` returned 12 children and 14 tools, moved registry paths render from `data/children/...`, AI chat thread reader still returns readable content, and all child-table proof checks stayed at duplicate `0`, missing `0`, orphan `0`.
+Historical verification passed: backend py_compile, `bash -n start.sh`, engine parity `37 passed`, full restart green, `/api/tools` returned the then-current child/tool counts, moved registry paths render from `data/children/...`, AI chat thread reader still returns readable content, and all child-table proof checks stayed at duplicate `0`, missing `0`, orphan `0`. Current child count is 13 including `finances`.
 
 Final post-move counts: `palimpsest=9556`, `aichats=322232`, `x=1388`, `meetings=14`, `communications=5`, `media=41`, `agentops=141`, `switchboard=102`, `maps=169`, `charts=147`, `articles=44`, `youtube=8`, `notes=0`.
 
@@ -28783,3 +28783,279 @@ Verification run:
 
 Remaining edge:
 - The old `runtime/services/suite_bootstrap.py agent-ops-write` path is gone after the reformat. Older notes still say to use it, but the file is not present now. This record was appended directly to the current Agent Ops JSONL and this human-readable note, then projected with the sync manager.
+
+## Prior art from the X corpus (2026-06-27) — don't rebuild the wheel
+
+Mined read-only from `data/children/x/runtime/db/twit.db` (1,437 posts / 7,444 comments / 104
+screenshots). Thesis confirmed: **annotation → storage → memory → viewing are each already solved
+somewhere.** Suite's job is to scavenge and fit, not rebuild. Machine copy of all 313 candidates:
+`agent-ops/generated/prior-art-from-x.json`. The high-signal ones, by stage:
+
+### Stage 1 — Annotation / labeling (feeds the annotation pipeline)
+- **roboflow/supervision** + **RF-DETR keypoints** (@skalskip92, Apache-2.0, 71.8 AP COCO, 9.7ms) — real-time vision detection/keypoints. *Borrow:* the supervision toolkit for any image-region work on maps/charts/screenshots; do NOT write our own detectors.
+- **NVIDIA LocateAnything** (@DataChaz) — ~10x faster detection by fixing how the model writes coordinates. *Note:* relevant if we ever need pixel coords from charts/maps.
+- **SAM3 / FastSAM / INSID3** (@ultralytics, @DataScienceHarp) — segment-anything; INSID3 segments from ONE annotated example. *Borrow:* one-shot segmentation idea for map/chart region tagging.
+- **Qwen-Scope** (@Alibaba_Qwen) — sparse autoencoders / interpretability for Qwen. *Note:* future, not now.
+- Karpathy via @sairahul1: *"90% of Claude's mistakes come from missing context, not a weak model"* (41%→3% with a rules file). *Apply:* annotation quality = context quality → invest in the packet builder.
+
+### Stage 2 — Context dump / compression (the "max data dump elegantly" answer)
+- **Headroom** — `github.com/headroomlabs-ai/headroom` (Apache-2.0). Reversible CCR compression of tool outputs / logs / RAG chunks / history; 60–95% fewer tokens, lossless (model retrieves originals by hash). *Borrow (proof-first):* this is the per-entity packet compressor; prove on a tiny sample before depending on it.
+- **38x bill cut** (@bluntbrain) — coding assistants re-read half the repo each turn; compress what's re-sent. *Apply:* same principle to the annotation packet.
+- **models.dev / cost-in-response** (@thdxr) — everyone approximates per-call cost from models.dev data; APIs should return cost with tokens. *Apply:* our spend ledger should pull live OpenRouter pricing exactly because of this gap.
+- 201GB→6GB chunk compressor (@HowToPrompt__) — *note:* future, for embeddings storage.
+
+### Stage 3 — Storage / memory (the single-table-friendly picks)
+- **Zvec** — `github.com/alibaba/zvec`. In-process vector DB that "runs directly inside your app, no server" — SQLite-for-vectors. *Borrow (later):* fits Suite's local single-file philosophy when we add semantic retrieval over annotations; do NOT stand up Pinecone/Chroma/Weaviate.
+- **generative_agents** — `github.com/joonspk-research/generative_agents`. Stanford memory architecture (observe→reflect→retrieve). *Reference:* memory prior art for how annotation + retrieval compound.
+- **"Understand Anything"** (@daniel_mac8) — Claude Code/Codex/OpenCode plugin that analyzes a codebase. *Reference:* packaging local data for a model.
+- codex `~/.codex/logs_2.sqlite` pattern (@buildwithhassan) — providers already log everything to local SQLite. *Apply:* confirms the aichats local-pull lane is the right shape.
+- @anirudhbv on embedding geometry — `text-embedding-3-large`: ~91/3072 dims do real work. *Apply:* if we embed annotations, dimensionality can be cut hard.
+
+### Stage 4 — Viewing (feeds the dashboard + per-lane viewers)
+- **GeoLibre** (@giswqs) — open-source, lightweight, cloud-native GIS for visualizing geospatial data. *Borrow:* the maps-lane viewer; don't build a map renderer from scratch.
+- **NotebookLM** (@sharbel) — research/notebook viewing (but cloud, locked to Google). *Anti-pattern:* what Suite is the private/local answer to.
+- **token-consumption dashboard** (bookmarked by @pratikredy himself) — *Borrow:* the aichats-lane viewer reference.
+- **screen-eye-tracking** (`github.com/PINTO0309/screen-eye-tracking`), **Palmier_io**, **LTX Director** — timeline/canvas editors. *Reference:* timeline UX for the dashboard kanban.
+
+### Stage 5 — Multimodal extraction (the vision path)
+- **PixelRAG** (@LTChives) — skips HTML, screenshots the page, vision model reads pixels ("gives Claude eyes"); 100% open, Claude Code plugin. *Borrow:* the screenshot→pixels pattern is exactly how X-screenshot / chart / map annotation should feed the VLM.
+- **claude-code-video-toolkit** (`github.com/digitalsamba/claude-code-video-toolkit`) — *reference:* media tooling.
+- **Pydantic run-code-without-Docker** (@HowToPrompt__) — *note:* safer code-exec, future.
+
+### Takeaway for the annotation build
+Borrow now: **Headroom** (packet compression), **roboflow/supervision** + **PixelRAG** pattern (vision feed), **GeoLibre** (maps viewer). Borrow later: **Zvec** (semantic retrieval over annotations). Reference: **generative_agents** (memory loop). Everything heavy is already built — Suite's net-new is only the thin glue: LANES config, packet builder, controller, ledger.
+
+### Complete GitHub project inventory from the X prior-art extraction
+
+This is the compact canonical list of every unique GitHub repo URL found in
+`agent-ops/generated/prior-art-from-x.json` on 2026-06-27. Keep this list in the
+research file so the generated JSON is not the only place the project set exists.
+
+- ShadowHackrs/gmail-account-creator — https://github.com/ShadowHackrs/gmail-account-creator
+- PINTO0309/screen-eye-tracking — https://github.com/PINTO0309/screen-eye-tracking
+- digitalsamba/claude-code-video-toolkit — https://github.com/digitalsamba/claude-code-video-toolkit
+- ReflexioAI/claude-smart — https://github.com/ReflexioAI/claude-smart
+- andyrewlee/awesome-agent-orchestrators — https://github.com/andyrewlee/awesome-agent-orchestrators
+- joonspk-research/generative_agents — https://github.com/joonspk-research/generative_agents
+- johannesjo/parallel-code — https://github.com/johannesjo/parallel-code
+- cisco-ai-defense/skill-scanner — https://github.com/cisco-ai-defense/skill-scanner
+- virgiliojr94/book-to-skill — https://github.com/virgiliojr94/book-to-skill
+- ostris/ai-toolkit — https://github.com/ostris/ai-toolkit
+- roboflow/rf-detr — https://github.com/roboflow/rf-detr
+- umangjaipuria/claude-skills — https://github.com/umangjaipuria/claude-skills
+- 1rgs/claude-code-proxy — https://github.com/1rgs/claude-code-proxy
+- vectorize-io/hindsight — https://github.com/vectorize-io/hindsight
+- mbailey/voicemode — https://github.com/mbailey/voicemode
+- Decimation/SmartImage — https://github.com/Decimation/SmartImage
+- HKUDS/AnyTool — https://github.com/HKUDS/AnyTool
+- OpenDroneMap/ODM — https://github.com/OpenDroneMap/ODM
+- Solomonkassa/Youtube-to-Doc — https://github.com/Solomonkassa/Youtube-to-Doc
+- memvid/memvid — https://github.com/memvid/memvid
+- VisoMasterFusion/VisoMaster-Fusion — https://github.com/VisoMasterFusion/VisoMaster-Fusion
+- HKUDS/ViMax — https://github.com/HKUDS/ViMax
+- video-db/Director — https://github.com/video-db/Director
+- rezoo/movis — https://github.com/rezoo/movis
+- Liquid4All/cookbook — https://github.com/Liquid4All/cookbook
+- th1nhhdk/local_ai_ocr — https://github.com/th1nhhdk/local_ai_ocr
+- naqashafzal/AI-Content-Studio — https://github.com/naqashafzal/AI-Content-Studio
+- allenk/facefusion — https://github.com/allenk/facefusion
+- abatsakidis/FaceRecognition — https://github.com/abatsakidis/FaceRecognition
+- openai/codex-action — https://github.com/openai/codex-action
+- openai/agents.md — https://github.com/openai/agents.md
+- roboflow/supervision — https://github.com/roboflow/supervision
+- openai/gpt-oss — https://github.com/openai/gpt-oss
+- ferrants/n8n-workflow-builder — https://github.com/ferrants/n8n-workflow-builder
+- Pratikreddy/claude-code-voice — https://github.com/Pratikreddy/claude-code-voice
+- cameroncooke/XcodeBuildMCP — https://github.com/cameroncooke/XcodeBuildMCP
+- phidatahq/phidata — https://github.com/phidatahq/phidata
+- a-r-r-o-w/cogvideox-factory — https://github.com/a-r-r-o-w/cogvideox-factory
+- filipstrand/mflux — https://github.com/filipstrand/mflux
+- roboflow/sports — https://github.com/roboflow/sports
+- applecool/d11447c76750cbd1a61313baea8dd341 — https://github.com/applecool/d11447c76750cbd1a61313baea8dd341
+- pytube/pytube — https://github.com/pytube/pytube
+- neo4j-labs/llm-graph-builder — https://github.com/neo4j-labs/llm-graph-builder
+- facefusion/facefusion — https://github.com/facefusion/facefusion
+- rondinellimorais/facial-expression-recognition — https://github.com/rondinellimorais/facial-expression-recognition
+- serengil/deepface — https://github.com/serengil/deepface
+- pento-group/streamlit-terran-timeline — https://github.com/pento-group/streamlit-terran-timeline
+
+## 2026-06-28 - Annotation canonical monitor, prior-art stack answer, and current truth
+
+This is the current answer after the X annotation run exposed cached UI,
+row-cap, and malformed-JSON failures.
+
+### What people in the saved X project set are using
+
+GitHub language metadata was checked for the normalized repos in
+`agent-ops/generated/prior-art-from-x.json`.
+
+| Primary language | Repo count |
+|---|---:|
+| Python | 31 |
+| TypeScript | 6 |
+| C# | 2 |
+| Jupyter Notebook | 2 |
+| Shell | 1 |
+| Rust | 1 |
+| Missing/empty metadata | 4 |
+
+Conclusion: the prior-art set is mostly Python/backend-controller tooling, with
+some TypeScript frontends. For Suite Annotation, the right near-term path is
+Python-rendered operator pages and clean API contracts, not a heavier JS app.
+
+### Current Annotation operator truth
+
+| Area | Current truth |
+|---|---|
+| Live API | `http://127.0.0.1:8790` |
+| Live UI | `http://127.0.0.1:8788` |
+| Backend live monitor | `/annotation/live?run_id=<run_id>` |
+| Backend run review | `/annotation/review?type=<lane>&run_id=<run_id>&limit=200` |
+| Backend latest packet | `/annotation/packet?run_id=<run_id>` |
+| Backend failures | `/annotation/failures?run_id=<run_id>` |
+| Current stopped X run | `ann-x-mqwyvll0-6d593a` |
+| X run written rows | 140 |
+| X run failed rows | 22 |
+| X run stop reason | cancelled by operator after current item |
+
+The old Annotation panel screenshots that show only 20, 36, 50, or 65 rows are
+not current truth. The run-specific JSON endpoint now returns all 140 written
+rows for `ann-x-mqwyvll0-6d593a` when called with `limit=2000`.
+
+### Mistakes learned
+
+| Mistake | Current fix |
+|---|---|
+| Side panel cached the first packet while the run moved row by row | backend live page reads run ledger truth |
+| Review viewer was capped and hid completed rows | run-specific rows can return up to 2000 rows |
+| Model failures were not visible enough | backend failure page lists row-level errors |
+| Model returned malformed JSON | prompt demands exact JSON object; OpenRouter JSON object mode is set; backend repair/salvage runs before failure |
+| Visual annotations were too gist-heavy | prompts require visible text/OCR, chart/map data, and detailed visual descriptions |
+| Docs still said 12 children and old mock/current mixes | docs now say 13 child tables including finances and mark old mock/capped notes historical |
+
+### Logic-first future rule
+
+All data types should feed annotation as one canonical logical item per model
+call:
+
+- X: one post/thread with nested comments, media refs, links, repo/page
+  enrichment, metrics, and raw evidence refs.
+- Charts/maps/media: send the actual image/media reference and require OCR,
+  visible text, structured data, and detailed visual description.
+- Meetings: send transcript/artifacts, not raw video.
+- Communications: send one message/thread unit with attachments and source
+  refs; future DeepSeek/OpenRouter bot can retrieve these packets and reply
+  through Matrix.
+- Finances: manual tags and user corrections must persist on the transaction
+  row or its bounded tag/context rows and must not disappear on refresh.
+
+No future agent should treat raw child evidence row spam as the product row.
+Mother/registry identifies the thing, the father/canonical row is the logical
+item, and children are bounded supporting evidence/assets/provenance.
+
+## 2026-06-28 - X Annotation Random 25 Quality Audit
+
+- Evidence report: `agent-ops/generated/2026-06-28-annotation-x-205-random25-quality-audit.md`
+- Contact sheet: `agent-ops/proof/2026-06-28-annotation-x-205-random25-contact.png`
+- Scope: 25 random media-backed X annotations sampled from 205 visible annotated rows; seed `20260628`.
+- Verdict: current X annotations are acceptable for rough gist/topic search, but not final dense visual annotation.
+- Key finding: 19/25 random media rows had all four dense visual fields, but 6/25 did not; full 205 had 101 missing `media_descriptions`, 118 missing `media_ocr`, 65 missing `extracted_text`, and 65 missing `evidence_summary`.
+- Confidence issue: 198/205 rows report confidence `1.0`, even though visual/OCR fields are missing on many rows.
+- Product decision: keep the 205 as first-pass annotations, but do not start another large paid X run until validation/retry gates enforce media description, OCR/visible text, extracted text, evidence summary, visual-detail score, packet-coverage score, and confidence caps.
+
+## 2026-06-28 - X Annotation V1 Dense Visual Contract Is Live
+
+The current X Annotation split is:
+
+| Version | Meaning | Use |
+|---|---|---|
+| `v0` | Existing 205 visible X annotations from earlier runs | keep for rough search/topic grouping; do not treat as final dense visual truth |
+| `x-v1-dense-visual-20260628` | Current X annotation contract | use for new rows and retries after small-sample verification |
+
+What changed:
+
+- The X prompt now has explicit few-shot examples for text-heavy screenshots, charts/diagrams, and low-text photo/video frames.
+- The packet sent to the model is one full canonical item: post text, comments, thread context, media refs, linked repos/pages, metrics, and raw evidence references together.
+- The output must include `annotation_version`, `extracted_text`, `media_descriptions`, `media_ocr`, `visual_data`, `evidence_summary`, `visual_detail_score`, `ocr_present`, `packet_coverage_score`, `quality_flags`, `needs_retry`, and `retry_reason`.
+- Backend validation rejects shallow media-backed X rows before write.
+- The Annotation side panel now refreshes the exact active/latest row packet by row id, so it does not stay stuck on the initial preview while a run advances.
+- The review table can display nested v1 fields such as `fields.evidence_summary`, `fields.media_descriptions`, `fields.media_ocr`, `fields.extracted_text`, and `fields.visual_detail_score`.
+
+Verification:
+
+| Check | Result |
+|---|---|
+| backend py_compile | passed |
+| frontend inline script node check | passed |
+| live packet preview | 17 v1 fields, v1 prompt examples, v1 quality gate |
+| exact row packet preview | works with `row_id=` |
+| browser proof | v1 side panel visible, no console errors |
+| proof media id | `713df11e9502f34b` |
+
+Operator rule:
+
+Do not confuse the 205 old X rows with current v1 quality. They are first-pass
+annotations. The next paid X run should be a small v1 sample/retry run first,
+then bulk only after the review table shows dense visual/OCR coverage.
+
+## 2026-06-28 - X V1 Annotation Backend Test And Second-Brain Pattern
+
+| Item | Finding |
+|---|---|
+| Controlled backend test | V1 exact-row/versioned X annotation wrote 10 dense rows total after healing retry. First sample was 8/10, schema-only retry was 0/2, schema + OpenRouter response-healing + 5000 X output tokens was 2/2. |
+| Safety rule | Existing annotations must not be destructively overwritten. Retry rows use row_ids[] with save_as_version=true, preserving prior annotations under versions[]. |
+| Quality result | V1 is visibly better than V0: image descriptions, OCR, extracted text, evidence_summary, visual scores, and retry flags are now required for media-backed X rows. |
+| Bulk blocker | Do not run blind bulk until the UI dynamic packet panel and full review table are fixed. Backend returns all 205 annotated rows; UI must make that review usable. |
+| Prior-art pattern from X research | The relevant tools repeatedly use local-first memory/research patterns: NotebookLM/Open Notebook style source notebooks, MemPalace/local memory, codebase-memory/MCP, repo/page snapshotting, and markdown/vault-like review surfaces. |
+| Suite direction | Keep Postgres/canonical rows as source of truth. Generate an Obsidian-style vault as a read/export surface: one note per canonical item, YAML frontmatter from annotation_json, media embeds from media_refs, backlinks/tags from entities/repos/domains. Do not make the vault the writer of record. |
+| Proof | agent-ops/generated/2026-06-28-x-v1-controlled-backend-test.md and agent-ops/proof/2026-06-28-x-v1-controlled-10-contact.png. |
+
+## 2026-06-28 - Annotation polling and telemetry hardening
+
+| Item | Current truth |
+|---|---|
+| Run diagnosed | `ann-x-mqxhwn6a-ef45c5` |
+| Backend result | completed, stopped at spend cap before the next row |
+| Written rows | 321 |
+| Failed rows | 16 |
+| Global annotation spend | $0.9982 / $1.00 cap |
+| X coverage after run | 526 / 1432 annotated |
+
+### Fixes made
+
+- Removed the frontend hard poll timeout that caused the card to show `poll timeout; run may still be active` while the backend continued running.
+- The Annotation run card now keeps polling until the backend reports complete, blocked/capped, cancelled, or errored.
+- Transient poll failures show as retry warnings and clear when terminal backend state arrives.
+- X v1 validation now recovers paid model responses that omit small required fields (`key_points`, `evidence_summary`, etc.) by filling from the canonical packet, adding `auto_recovered_missing_*` quality flags, and capping confidence.
+- Review tables now show per-row cost, latency, tokens, model, run id, and status from Palimpsest annotation telemetry.
+- Backend `/annotation/review` also exposes cost/latency/tokens so the non-JS review page remains useful.
+
+### Verification
+
+| Check | Result |
+|---|---|
+| backend py_compile | passed |
+| frontend inline script node check | passed |
+| live reload | `./start.sh reload` completed; read-api PID 21328, UI PID 21331 |
+| live health | ok, Postgres fresh; data gate still stale separately |
+| live overview | X 526/1432 annotated; spend $0.9982/$1.00 |
+| live annotation rows | row telemetry includes latest cost/latency/tokens |
+| backend review page | renders `cost`, `latency`, `tokens/model` columns |
+| telemetry API | 705 X annotation events, 660 ok, 45 failed, $0.9982128 total |
+| proof screenshot | `agent-ops/proof/2026-06-28-annotation-review-telemetry-proof.png` |
+
+### Remaining decisions
+
+- Do not start another bulk paid run until the spend cap is reset/raised.
+- Retry/fix rows should be selected from failed or weak v0/v1 rows, not blindly from all pending rows.
+- The review table is functionally complete but visually dense; a later UI pass should make it easier to scan without hiding data.
+
+## 2026-06-28 - Data lane story and annotation board clarification
+
+- The Annotation board now separates runnable state from review state: Metadata checked means the lane can run pending rows; Annotated means completed rows are reviewable now, even when coverage is partial.
+- The 526 X annotations are written on father `palimpsest.annotation_json` rows; telemetry and versions live in father metadata/events. They were not stored in the Metadata checked column. The old board simply hid partial Annotated cards until 100 percent coverage.
+- Added `documentation/2026-06-28-data-lane-stories-and-agent-guide.md` as the current guide for unique data stories, mother/father/child IDs, source lanes, row types, annotation versions, and future-agent lane additions.
+- New data progression: source lane -> mother registry/control contract -> father `palimpsest` row -> typed child row -> Metadata checked -> Annotated -> relationships later.
+- No row should sit in father or child storage without registry-derived row/type/source identity.
+
+Broken edge recorded: product UI columns must not hide partial progress. A lane can be both runnable and reviewable at the same time.

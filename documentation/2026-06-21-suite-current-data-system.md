@@ -1,9 +1,34 @@
 # Suite Current Data System - 2026-06-21
 
-This is the current active data-system truth for Suite v1.5 after the registry
-and typed-child-table work. Older dated files under `documentation/` and
-`agent-ops/reports/` are historical evidence unless they are explicitly linked
-from this file as current.
+This is the current active data-system truth for Suite v1.5 after the registry,
+typed-child-table, universal sync, and Annotation canonical-row work. Older
+dated files under `documentation/` and `agent-ops/reports/` are historical
+evidence unless they are explicitly linked from this file as current.
+
+## 2026-06-28 Annotation And Data-System Update
+
+| Area | Current truth |
+|---|---|
+| Child tables | 13, because `finances` is now part of the typed child set |
+| Annotation contract | one canonical logical item per model call |
+| Annotation live monitor | backend-rendered HTML at `/annotation/live?run_id=<run_id>` |
+| Annotation review | backend-rendered HTML at `/annotation/review?type=<lane>&run_id=<run_id>&limit=200` |
+| Model output | OpenRouter JSON object mode plus backend JSON repair/salvage |
+| Current stopped X run | `ann-x-mqwyvll0-6d593a`: 140 written, 22 failed, stopped by operator |
+| Old Annotation notes | mock/dead-image/capped-viewer/pre-canonical notes are historical only |
+| Data-lane agent guide | `documentation/2026-06-28-data-lane-stories-and-agent-guide.md` |
+
+## Data Lane Contract
+
+| Rule | Current truth |
+|---|---|
+| Mother | `suite_data_registry` defines table, row type, source lane, consumption lane, ID, privacy, and cardinality contracts |
+| Father | `palimpsest` stores one canonical parent/timeline row per logical item |
+| Child | each typed child table stores the domain row or bounded evidence rows and must link to the father `palimpsest_id` |
+| Annotation | writes current `annotation_json` on the father row and preserves retries under `versions[]` |
+| Metadata | `metadata_json` stores source context, packet context, telemetry, and structured lane details; it is not the annotation column |
+| Board columns | Metadata checked means the lane can run pending rows; Annotated means completed rows are available to review, including partial coverage |
+| New data | source lane -> mother/control registration -> father row -> child row -> metadata checked -> annotated -> relationships later |
 
 ## Current Runtime
 
@@ -22,23 +47,24 @@ from this file as current.
 
 | Layer | Table(s) | Rows | Role |
 |---|---|---:|---|
-| Mother/control map | `suite_data_registry` | 208 | table, row type, source lane, consumption lane, ID, index, privacy, cardinality rules |
-| Father timeline spine | `palimpsest` | 6,271 | shared parent timeline/index/search spine |
-| AI Chat child | `aichats` | 269,311 | first detailed one-to-many typed source mirror |
-| Other child tables | `x`, `meetings`, `switchboard`, `agentops`, `maps`, `charts`, `articles`, `youtube`, `notes`, `media`, `communications` | 1,924 total | typed-ready domain children |
+| Mother/control map | `suite_data_registry` | 235 | table, row type, source lane, consumption lane, ID, index, privacy, cardinality rules |
+| Father timeline spine | `palimpsest` | 21,221 | shared parent timeline/index/search spine |
+| AI Chat child | `aichats` | 351,780 | detailed one-to-many typed source mirror |
+| X child | `x` | 15,237 | post plus bounded evidence/provenance rows |
+| Finance child | `finances` | 11,502 | transaction rows and user/manual tag context |
+| Other child tables | `meetings`, `switchboard`, `agentops`, `maps`, `charts`, `articles`, `youtube`, `notes`, `media`, `communications` | 760 total | typed-ready domain children |
 
 Live product shape:
 
 | Metric | Value |
 |---|---:|
-| Public product tables | 14 |
-| Product columns | 522 |
-| Registry rows | 208 |
-| Child tables | 12 |
-| Child tables with primary IDs | 12 |
-| Child tables with `palimpsest_id` parent link | 12 |
-| Child tables with `row_type` | 12 |
-| Child tables with `source_lane_id` | 12 |
+| Public product tables | 15 |
+| Registry rows | 235 |
+| Child tables | 13 |
+| Child tables with primary IDs | 13 |
+| Child tables with `palimpsest_id` parent link | 13 |
+| Child tables with `row_type` | 13 |
+| Child tables with `source_lane_id` | 13 |
 | Child orphan rows | 0 |
 | Duplicate child primary-key groups | 0 |
 
@@ -46,8 +72,8 @@ Live product shape:
 
 ```mermaid
 flowchart TD
-    registry["suite_data_registry<br/>mother/control map<br/>208 rows"]
-    pal["palimpsest<br/>father timeline spine<br/>6,271 rows"]
+    registry["suite_data_registry<br/>mother/control map<br/>235 rows"]
+    pal["palimpsest<br/>father timeline spine<br/>21,221 rows"]
 
     sources["Source lanes<br/>Codex local, Claude local, ChatGPT web, Claude web,<br/>X scraper, meeting bric, task ledger, Matrix, public data"]
     consumers["Consumption lanes<br/>Status, Switchboard, data browser, newspaper,<br/>Palimpsest UI, observability, dashboards"]
@@ -56,18 +82,19 @@ flowchart TD
     registry -->|"registers source lanes"| sources
     registry -->|"registers consumption lanes"| consumers
 
-    pal -->|"palimpsest_id"| aichats["aichats<br/>269,311 rows<br/>chat/message/token/tool/model"]
-    pal -->|"palimpsest_id"| x["x<br/>1,359 rows<br/>post"]
-    pal -->|"palimpsest_id"| meetings["meetings<br/>13 rows<br/>meeting"]
-    pal -->|"palimpsest_id"| switchboard["switchboard<br/>101 rows<br/>task"]
-    pal -->|"palimpsest_id"| agentops["agentops<br/>70 rows<br/>note"]
+    pal -->|"palimpsest_id"| aichats["aichats<br/>351,780 rows<br/>chat/message/token/tool/model"]
+    pal -->|"palimpsest_id"| x["x<br/>15,237 rows<br/>post/evidence"]
+    pal -->|"palimpsest_id"| meetings["meetings<br/>14 rows<br/>meeting"]
+    pal -->|"palimpsest_id"| switchboard["switchboard<br/>121 rows<br/>task"]
+    pal -->|"palimpsest_id"| agentops["agentops<br/>172 rows<br/>note"]
     pal -->|"palimpsest_id"| maps["maps<br/>169 rows<br/>map"]
     pal -->|"palimpsest_id"| charts["charts<br/>147 rows<br/>chart"]
     pal -->|"palimpsest_id"| articles["articles<br/>44 rows<br/>article"]
     pal -->|"palimpsest_id"| youtube["youtube<br/>8 rows<br/>video"]
     pal -->|"palimpsest_id"| notes["notes<br/>0 rows<br/>typed-ready"]
-    pal -->|"palimpsest_id"| media["media<br/>18 rows<br/>media"]
-    pal -->|"palimpsest_id"| communications["communications<br/>2 rows<br/>message"]
+    pal -->|"palimpsest_id"| media["media<br/>59 rows<br/>media"]
+    pal -->|"palimpsest_id"| communications["communications<br/>22 rows<br/>message"]
+    pal -->|"palimpsest_id"| finances["finances<br/>11,502 rows<br/>transaction"]
 
     sources -->|"source_lane_id + source_record_id"| aichats
     sources -->|"source_lane_id + source_record_id"| x
@@ -81,6 +108,7 @@ flowchart TD
     sources -->|"source_lane_id + source_record_id"| notes
     sources -->|"source_lane_id + source_record_id"| media
     sources -->|"source_lane_id + source_record_id"| communications
+    sources -->|"source_lane_id + source_record_id"| finances
 
     aichats --> consumers
     x --> consumers
@@ -94,6 +122,7 @@ flowchart TD
     notes --> consumers
     media --> consumers
     communications --> consumers
+    finances --> consumers
 ```
 
 ## Child Table Contracts
@@ -112,6 +141,7 @@ flowchart TD
 | `notes` | none yet | `notes_ocr`, `image_scan` | note browser, OCR search | typed-ready, 0 rows |
 | `media` | `media` | `media_library`, `media_compressor` | media browser, file view | typed-ready |
 | `communications` | `message` | `matrix_element`, `media_refs` | conversation browser, search | typed-ready, degraded/partial |
+| `finances` | `transaction`, tag/context rows | finance import/manual tagging lanes | ledger, charts, annotation, search | typed-ready; manual/user tags must persist on row/context |
 
 ## Read Surfaces
 

@@ -52,11 +52,20 @@ AI_SOURCE_LANES = {
         "family": "ai_chat",
         "root": Path.home() / "Downloads",
     },
+    "llm_enrichment": {
+        "provider": "openrouter_or_local_llm_usage",
+        "family": "ai_chat",
+        "root": ROOT / "data" / "children" / "aichats" / "runtime",
+    },
 }
 
 CHILD_ROW_TYPES = {
     "aichats": ["source", "sync_run", "artifact", "chat", "message", "token_receipt", "tool_call", "model_usage"],
-    "x": ["source", "sync_run", "post", "comment", "screenshot", "media_ref", "author", "metric"],
+    "x": [
+        "source", "sync_run", "post", "comment", "thread_context", "image", "video",
+        "github_repo", "repo_snapshot", "external_page", "page_snapshot", "screenshot",
+        "media_ref", "author", "metric",
+    ],
     "meetings": ["source", "sync_run", "meeting", "transcript_segment", "speaker", "media_artifact", "summary", "action_item"],
     "switchboard": ["task", "project", "service", "pull_bundle", "branch", "commit", "agent_assignment", "status_event"],
     "agentops": ["note", "mistake", "research", "instruction", "decision", "evidence", "approval", "timestamp"],
@@ -100,7 +109,7 @@ SOURCE_LANES = {
 }
 
 CONSUMPTION_LANES = {
-    "aichats": ["usage_summary", "activity_heatmap", "model_usage", "tool_usage", "chat_browser", "message_browser", "token_receipts", "palimpsest_timeline"],
+    "aichats": ["usage_summary", "activity_heatmap", "model_usage", "tool_usage", "chat_browser", "message_browser", "token_receipts", "cost_meter", "palimpsest_timeline"],
     "x": ["timeline", "post_browser", "media_viewer", "newspaper", "search"],
     "meetings": ["meeting_library", "transcript_viewer", "status", "search"],
     "switchboard": ["task_ledger", "status", "branch_view"],
