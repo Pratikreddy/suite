@@ -780,3 +780,19 @@ When picking up this work:
 ### Current Guardrail
 
 Redis, Kafka/Redpanda, and ClickHouse are still design items only. This pass proved the immediate failures were mostly API/UI discipline problems: bounded dynamic reads, truthful shown-of-total counts, explicit child-table exception labels, and Postgres-safe aggregation. Do not install a broker/cache/analytical mirror until the source-of-truth, rebuild, fallback, and failure-mode plan is approved.
+
+## 2026-06-29 Annotation Wallet Spend Controls
+
+| Item | Status | Evidence |
+|---|---|---|
+| OpenRouter wallet balance | live provider data | `/api/openrouter/wallet` returned balance `17.804575`, usage `2.195425039`, total credits `20.0` |
+| Hardcoded wallet balance | no | UI label now says provider-live response from OpenRouter and does not store the balance |
+| Local annotation cap | configurable | `/api/annotation/spend-config` and `/api/annotation/cap` write `runtime/annotation/config.json` |
+| Spend history | visible inside wallet dropdown | `/api/annotation/spend?limit=3` returned total `0.998571`, cap `1.0`, remaining `0.001429`, `721` ledger rows |
+| UI placement | corrected | OpenRouter wallet dropdown contains provider balance plus local cap/history; no separate spend-history block is rendered in the Annotation header |
+| Proof screenshot | captured and ingested | `agent-ops/proof/2026-06-29-annotation-wallet-spend/annotation-wallet-dropdown-final.png`, media id `b22f9de4c2751af1` |
+| Paid annotation during fix | no | only read endpoints and same-cap config save were tested |
+
+### Operating Rule
+
+The OpenRouter wallet is provider truth. The local annotation cap is Suite run protection. Do not raise it automatically from code or chat text; the operator must type the desired cap inside the OpenRouter wallet dropdown and save it before paid annotation can continue past the current guard.

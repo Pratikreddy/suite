@@ -29289,3 +29289,85 @@ This incident supports the orchestration requirement, but the immediate failure 
   - suite-v1-derived-read-cache-design | redis | pending | Design Redis as derived read cache only, with SQL/Palimpsest fallback on miss/down/stale; do not let Redis own truth.
   - suite-v1-clickhouse-analytical-mirror-design | clickhouse | pending | Evaluate ClickHouse only as analytical first-hit mirror for events/cost/latency dashboards with Postgres fallback, not as canonical store.
   - suite-v1-card-system-cleanup-implementation | ux | pending | Continue reusable card/snippet/read-more cleanup across annotation, tools, newspaper, and suite overview.
+
+## 2026-06-29T14:09:08+05:30 | pratikr.com analytics, Whis, timeline, and map deploy closeout
+
+- Scope: updated and deployed the public `pratikr.com` website after the operator review of Whis, analytics, data animation, timeline hierarchy, and Maps.
+- Repository: `/Users/p/Desktop/main/pratikr`
+- Live domain: `https://www.pratikr.com`
+- Final deployed commit: `78f95c9` (`Render map index with geo libraries`)
+- Commit chain:
+  - `2764542` - analytics, Whis MVP/action schema, dev overlay, docs, and data animation cleanup.
+  - `4feddff` - timeline hierarchy polish and first map visual pass.
+  - `058e73c` - replacement of fake map blobs with a Natural Earth-derived outline asset.
+  - `78f95c9` - replacement of the static map asset with library-rendered `d3-geo` + `topojson-client` + `world-atlas` geography.
+- Read Back:
+  - Maps no longer uses hand-drawn continent shapes.
+  - The Maps index now renders `177` projected country paths from `world-atlas/countries-110m`, plus projected hotspots, graticule, and animated routes.
+  - Whis basic tour/actions are deterministic and do not spend OpenRouter tokens; freeform Whis still uses `/api/whis` and returns model/usage/cost.
+  - Dev mode has a useful overlay for analytics/Whis state after the existing gate.
+  - Timeline has larger year anchors, smaller side labels, modular cards, and scroll-reveal polish.
+- Verification:
+  - `npm run lint` passed in `frontend`.
+  - `npm test` passed in `frontend`: 2 files / 5 tests.
+  - `npm audit --omit=dev` passed with 0 vulnerabilities after adding the map libraries.
+  - `npm run build` passed in `frontend`.
+  - Vercel statuses for final commit `78f95c9`: `pratikr` success and `pratikr-96at` success.
+  - Live `https://www.pratikr.com/data` rendered Maps with `177` geography paths, `2` animated routes, `9` hotspots, no legacy `world-outline` image asset, and no `pratikr.com` 4xx responses during browser verification.
+  - Live `https://www.pratikr.com/life` loaded the Timeline page and current year groups.
+- Proof Paths:
+  - `agent-ops/proof/pratikr/2026-06-29-timeline-map-proof.md`
+  - `agent-ops/proof/pratikr/2026-06-29-live-map-d3-world-atlas.png`
+  - `agent-ops/proof/pratikr/2026-06-29-live-life-timeline.png`
+  - `agent-ops/proof/pratikr/2026-06-29-whis-tour.png`
+  - `agent-ops/proof/pratikr/2026-06-29-after-data-story-option-a-pulse.png`
+- Scope Check:
+  - No secrets written to Git or proof notes.
+  - No raw Whis prompts or private Suite/Palimpsest content stored in analytics notes.
+  - No paid annotation run started.
+  - No Redis, Kafka, ClickHouse, or Redpanda install.
+- Open Edges:
+  - Whis character movement remains a future enhancement; recommended route is Rive for a real character state machine, Motion for lightweight wandering/reactions, or dotLottie if a finished animation is supplied.
+  - The library map is accurate but increases `/data` first-load JavaScript; if this feels heavy, split Maps into a lazy client chunk or precompute paths from the same `world-atlas` data.
+  - PostHog analytics is implemented, but production event/replay visibility still depends on the production env vars and provider-side dashboard checks.
+
+## 2026-06-29 - Annotation Wallet Spend Controls Closeout
+
+| Item | Status | Evidence |
+|---|---|---|
+| OpenRouter balance hardcoded? | no | Live `/api/openrouter/wallet` returned provider balance `17.804575`, usage `2.195425039`, credits `20.0`. |
+| Local annotation cap configurable? | yes | `/api/annotation/spend-config` and `/api/annotation/cap` save `runtime/annotation/config.json`. |
+| Spend history visible? | yes | `/api/annotation/spend?limit=3` returned total `0.998571`, cap `1.0`, remaining `0.001429`, `721` ledger rows. |
+| Wallet UI placement | fixed | Cap/history moved inside the OpenRouter wallet dropdown; standalone spend section removed. |
+| Proof screenshot | captured and ingested | `agent-ops/proof/2026-06-29-annotation-wallet-spend/annotation-wallet-dropdown.png`, media id `8c0578fa49a5c701`. |
+| Paid annotation started by fix | no | Only read endpoints and same-cap config save were tested. |
+
+### Operator Notes
+
+- OpenRouter wallet balance is provider-live and not stored as a static UI number.
+- Local annotation cap is separate from OpenRouter wallet balance. It protects local runs and must be explicitly raised by the operator before more paid annotation can continue past the near-`$1` current ledger.
+- Current local annotation spend is `0.998571`; current cap is `1.0`; remaining before cap is `0.001429`.
+- Redis, Kafka/Redpanda, and ClickHouse were not installed in this fix. They remain architecture/design work because caches and brokers must not become alternate truth ahead of Palimpsest/Postgres.
+
+## 2026-06-29 - Annotation Wallet Spend And Infra Final Closeout
+
+| Item | Final State | Evidence |
+|---|---|---|
+| OpenRouter wallet balance | Provider-live only; not hardcoded. | `/api/openrouter/wallet` returned balance `17.804575`, usage `2.195425039`, credits `20.0`. |
+| Local annotation cap | Configurable local run-protection cap. | `/api/annotation/cap` and `/api/annotation/spend-config` write `runtime/annotation/config.json`. |
+| Cap/history placement | Visible on the main Annotation spend panel, not hidden as the primary control inside the wallet dropdown. | `frontend/suite.html` renders `annotationSpendPanel(...)` in the Annotation spend card. |
+| Spend history | Visible and queryable. | `/api/annotation/spend?limit=5` returned total `0.998571`, cap `1.0`, remaining `0.001429`, `721` ledger rows. |
+| Preflight truth | Blocks paid X annotation until the operator raises the local cap. | X packet preview reports cap `$1.00`, spent `$0.998571`, next estimate `$0.002099`. |
+| Redis/Kafka/ClickHouse | Truthfully shown as not configured; no runtime installed. | `/api/infra/status` reports Redis, Kafka/Redpanda, and ClickHouse unavailable/not configured. |
+| Proof screenshots | Saved and ingested to Media. | `agent-ops/proof/2026-06-29-wallet-spend-infra/annotation-wallet-cap-history.png` -> media `56e1c5e2df3867bb`; `agent-ops/proof/2026-06-29-wallet-spend-infra/suite-infra-status.png` -> media `d15f4b250441b780`. |
+
+### Operator Feedback
+
+- The system must never copy a chat-mentioned wallet balance into UI state. Wallet data is provider-live only.
+- The local annotation cap is not the OpenRouter balance. It is a Suite safety guard and should only change when the operator saves a value.
+- Redis, Kafka/Redpanda, and ClickHouse are not shortcuts for truth. They can be added later only as derived cache, orchestration, or analytics mirror layers with Palimpsest/Postgres fallback.
+- For annotation readiness, the honest state is: X is structurally ready, but paid bulk runs are locally blocked until the cap is raised above current spend plus next-packet estimate.
+
+### Correction - Final Annotation Wallet Proof
+
+The final proof screenshot after moving local cap/history into the OpenRouter wallet dropdown is `agent-ops/proof/2026-06-29-annotation-wallet-spend/annotation-wallet-dropdown-final.png`, ingested to Media as `b22f9de4c2751af1`. Earlier screenshots in the same proof folder were intermediate placement checks.

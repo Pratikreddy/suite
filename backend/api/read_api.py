@@ -3852,12 +3852,33 @@ def kafka_status_payload() -> dict[str, Any]:
     }
 
 
+def clickhouse_status_payload() -> dict[str, Any]:
+    url = os.environ.get("SUITE_CLICKHOUSE_URL") or os.environ.get("CLICKHOUSE_URL") or ""
+    host_env = os.environ.get("SUITE_CLICKHOUSE_HOST") or os.environ.get("CLICKHOUSE_HOST") or ""
+    port_env = os.environ.get("SUITE_CLICKHOUSE_PORT") or os.environ.get("CLICKHOUSE_PORT") or ""
+    configured = bool(url or host_env or port_env)
+    host, port = _split_host_port(url, 8123) if url else (host_env or "", int(port_env) if port_env.isdigit() else None)
+    probe = _tcp_probe(host, port) if configured else {"reachable": False, "detail": "ClickHouse URL/host not configured"}
+    return {
+        "component": "clickhouse",
+        "configured": configured,
+        "host": host,
+        "port": port,
+        "reachable": bool(probe.get("reachable")),
+        "status": "reachable" if probe.get("reachable") else "unavailable",
+        "detail": probe.get("detail", ""),
+        "latency_ms": probe.get("latency_ms"),
+        "next_config": "Set SUITE_CLICKHOUSE_URL or SUITE_CLICKHOUSE_HOST/SUITE_CLICKHOUSE_PORT after an analytical mirror exists; Postgres/Palimpsest remains truth.",
+    }
+
+
 def infra_status_payload() -> dict[str, Any]:
     return {
         "schema_version": "suite-infra-status-v1",
         "generated_at": datetime.now(UTC).isoformat(),
         "redis": redis_status_payload(),
         "kafka_redpanda": kafka_status_payload(),
+        "clickhouse": clickhouse_status_payload(),
     }
 
 
@@ -7003,6 +7024,10 @@ def action_post_payload(path: str, body: dict[str, Any]) -> tuple[int, dict[str,
         return annotation_run_post(body)
     if path == "/api/annotation/cancel":
         return annotation_cancel_post(body)
+    if path == "/api/annotation/spend-config":
+        return annotation_spend_config_post(body)
+    if path == "/api/annotation/cap":
+        return annotation_spend_config_post(body)
     if path == "/api/switchboard/company/add":
         return switchboard_add_company(body)
     if path == "/api/switchboard/project/add":
@@ -12379,7 +12404,16 @@ def annotation_packet_preview_payload(params: dict[str, list[str]]) -> tuple[int
     child_counts = Counter(str(r.get("row_type") or "unknown") for r in raw_refs if isinstance(r, dict))
     # --- pre-data check (must pass before any paid run) -------------------------------
     key_present = bool(ann._openrouter_api_key())
-    cap_under = ann.cap_ok()
+    estimated_next_usd = ann._estimate_openrouter_cost(  # type: ignore[attr-defined]
+        str(profile.get("model") or L["model"] or ""),
+        {
+            "input_tokens": packet.get("token_estimate", 0),
+            "output_tokens": ann._max_output_tokens(type_key),  # type: ignore[attr-defined]
+            "image_count": min(ann.MAX_MODEL_IMAGES, len(packet.get("media_refs") or [])),
+        },
+    )
+    spend_summary = ann.ledger_summary()
+    cap_under = ann.cap_ok(estimated_next_usd)
     prompt_text = str(profile.get("prompt") or "")
     lane_fields = profile.get("fields", []) or []
     fields_ok = set(lane_fields).issubset(set(L["fields"]))
@@ -12402,7 +12436,8 @@ def annotation_packet_preview_payload(params: dict[str, list[str]]) -> tuple[int
         {"check": "output_fields_lane_owned", "ok": fields_ok, "detail": ", ".join(lane_fields)},
         {"check": "openrouter_key_present", "ok": key_present,
          "detail": "configured" if key_present else "runtime/secrets/openrouter.json missing"},
-        {"check": "spend_cap_ok", "ok": cap_under, "detail": f"under ${ann.SPEND_CAP_USD:.2f} cap"},
+        {"check": "spend_cap_ok", "ok": cap_under,
+         "detail": f"cap ${ann.spend_cap_usd():.2f} · spent ${float(spend_summary.get('total') or 0):.6f} · next estimate ${estimated_next_usd:.6f}"},
         {"check": "real_only_writer", "ok": True, "detail": "mock/dry_run disabled; by:mock never written"},
     ]
     ready = all(c["ok"] for c in preflight_checks)
@@ -13056,6 +13091,34 @@ def annotation_cancel_post(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
                  "note": "run will stop after the current item finishes"}
 
 
+def annotation_spend_config_post(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+    try:
+        cap_usd = float(body.get("cap_usd"))
+    except (TypeError, ValueError):
+        return 400, {"error": "cap_usd must be a positive number"}
+    actor = str(body.get("actor") or "operator")
+    try:
+        config = ann.update_spend_config(cap_usd=cap_usd, actor=actor)
+    except ValueError as exc:
+        return 400, {"error": str(exc)}
+    summary = ann.ledger_summary()
+    return 200, {
+        "status": "saved",
+        "spend_config": config,
+        "spend_summary": summary,
+        "note": "This is the local annotation safety cap, not the OpenRouter provider wallet balance.",
+    }
+
+
+def annotation_spend_history_payload(params: dict[str, list[str]]) -> tuple[int, dict[str, Any]]:
+    raw_limit = max(1, _int_param(params, "limit", 100))
+    payload = ann.spend_history(limit=raw_limit)
+    payload["spend_config"] = ann.spend_config()
+    payload["wallet_endpoint"] = "/api/openrouter/wallet"
+    payload["note"] = "Spend ledger is local annotation run spend. Wallet balance comes live from OpenRouter."
+    return 200, payload
+
+
 def annotation_diagnostics_payload() -> dict[str, Any]:
     started = time.perf_counter()
     with db_connect() as conn:
@@ -13237,6 +13300,10 @@ def build_response(path: str, params: dict[str, list[str]] | None = None) -> tup
         return annotation_run_status_payload(params)
     if path == "/api/annotation/diagnostics":
         return 200, annotation_diagnostics_payload()
+    if path == "/api/annotation/spend":
+        return annotation_spend_history_payload(params)
+    if path == "/api/annotation/spend-history":
+        return annotation_spend_history_payload(params)
     if path == "/api/annotation/telemetry":
         return annotation_telemetry_payload(params)
     if path == "/api/openrouter/config":

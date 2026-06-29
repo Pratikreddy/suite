@@ -1015,3 +1015,107 @@ This clean branch records only Suite v1 backend brics. Historical full-suite arc
   - suite-v1-derived-read-cache-design | redis | pending | Design Redis as derived read cache only, with SQL/Palimpsest fallback on miss/down/stale.
   - suite-v1-clickhouse-analytical-mirror-design | clickhouse | pending | Evaluate ClickHouse only as analytical first-hit mirror for events/cost/latency dashboards with Postgres fallback.
   - suite-v1-card-system-cleanup-implementation | ux | pending | Continue reusable card/snippet/read-more cleanup across annotation, tools, newspaper, and suite overview.
+
+## 2026-06-29T14:09:08+05:30 | pratikr.com website deploy and map-library closeout
+- Tags: pratikr.com, public-site, analytics, whis, maps, timeline, vercel, proof
+- Summary: Deployed the public `pratikr.com` website pass and replaced the bad hand-drawn map with a library-rendered geography layer. The final Maps index uses `world-atlas/countries-110m`, `topojson-client`, and `d3-geo` to render 177 projected country paths with projected hotspots and animated routes.
+- Owner: Codex manager
+- Repo: `/Users/p/Desktop/main/pratikr`
+- Live Domain: `https://www.pratikr.com`
+- Final Commit: `78f95c9` (`Render map index with geo libraries`)
+- Related Commits:
+  - `2764542` - analytics, Whis MVP/actions, dev overlay, docs, and data animation cleanup.
+  - `4feddff` - timeline hierarchy and first map visual pass.
+  - `058e73c` - Natural Earth-derived map asset correction.
+  - `78f95c9` - D3/world-atlas library-rendered map.
+- Changed Surfaces:
+  - `frontend/src/components/visual-data-browser.tsx`
+  - `frontend/src/app/globals.css`
+  - `frontend/src/app/life/page.tsx`
+  - `frontend/src/app/life/life.module.css`
+  - `frontend/src/components/whis.tsx`
+  - `frontend/src/app/api/whis/route.ts`
+  - `frontend/src/components/dev-analytics-overlay.tsx`
+  - `frontend/src/lib/analytics-client.ts`
+  - `frontend/src/lib/posthog-server.ts`
+  - `frontend/src/lib/whis-knowledge.ts`
+  - `frontend/package.json`
+  - `frontend/package-lock.json`
+- Read Back:
+  - Maps no longer uses hand-drawn continent shapes or the deleted static `world-outline.svg`.
+  - Whis basic tour/actions are deterministic and zero-token; freeform Whis still calls `/api/whis`.
+  - Dev overlay is available after the existing dev gate and shows analytics/Whis state.
+  - Timeline now has larger year anchors, smaller side labels, modular cards, and scroll-reveal polish.
+  - Data animation keeps the liked source/icons/pulse structure without the removed creepy/stick-figure elements.
+- Verification:
+  - `npm run lint` passed.
+  - `npm test` passed: 2 files / 5 tests.
+  - `npm audit --omit=dev` passed with 0 vulnerabilities.
+  - `npm run build` passed.
+  - Vercel statuses for final commit `78f95c9`: `pratikr` success and `pratikr-96at` success.
+  - Live `https://www.pratikr.com/data` rendered `177` geography paths, `2` animated routes, `9` hotspots, no legacy `world-outline` image asset, and no `pratikr.com` 4xx responses in browser verification.
+  - Live `https://www.pratikr.com/life` loaded the Timeline page and current year groups.
+- Proof Paths:
+  - `agent-ops/proof/pratikr/2026-06-29-timeline-map-proof.md`
+  - `agent-ops/proof/pratikr/2026-06-29-live-map-d3-world-atlas.png`
+  - `agent-ops/proof/pratikr/2026-06-29-live-life-timeline.png`
+  - `agent-ops/proof/pratikr/2026-06-29-whis-tour.png`
+  - `agent-ops/proof/pratikr/2026-06-29-after-data-story-option-a-pulse.png`
+- Scope Check:
+  - No secrets written to Git or proof notes.
+  - No raw Whis prompts or private Suite/Palimpsest content recorded in public analytics notes.
+  - No paid annotation run started.
+  - No Redis, Kafka, ClickHouse, or Redpanda install.
+- Open Edges:
+  - Whis character movement remains a future enhancement; use Rive for a real character state machine, Motion for lightweight movement, or dotLottie if a finished asset is supplied.
+  - The accurate map adds `/data` JavaScript weight; future cleanup can lazy-load Maps or precompute paths from the same `world-atlas` data.
+  - PostHog analytics is implemented, but live provider dashboard/replay visibility depends on production env vars and PostHog-side checks.
+
+## 2026-06-29T21:47:00+05:30 | Suite annotation wallet spend controls closeout
+
+- Tags: suite-v1, annotation, openrouter, spend-ledger, wallet, palimpsest-ui, agent-ops
+- Summary: Fixed the annotation wallet/spend-control surface so provider wallet balance, local safety cap, and local spend history live in one OpenRouter wallet dropdown instead of a misleading separate section.
+- Changed Paths: backend/children/_shared/annotation.py, backend/api/read_api.py, frontend/suite.html, documentation/2026-06-29-suite-qol-observability-redis-kafka-plan.md, agent-ops/canonical-edits/suite-edit-log.jsonl, agent-ops/research.md, data/children/switchboard/source/local/tasks-completed.md, agent-ops/proof/2026-06-29-annotation-wallet-spend/annotation-wallet-dropdown.png
+- Agent: Codex manager
+- Read Back:
+  - OpenRouter balance is fetched live from `/api/openrouter/wallet`; it is not stored or hardcoded in Suite.
+  - Local annotation cap is a separate run-protection value stored in `runtime/annotation/config.json`.
+  - Spend history is read from `runtime/annotation/spend-ledger.jsonl` through `/api/annotation/spend`.
+  - Current live proof: provider balance `17.804575`, local annotation spend `0.998571`, cap `1.0`, remaining `0.001429`, ledger rows `721`.
+  - Proof screenshot was ingested to Media with media id `8c0578fa49a5c701`.
+- Scope Check:
+  - No paid annotation run was started by this fix.
+  - No API key or secret was logged.
+  - No Redis, Kafka/Redpanda, ClickHouse, or cache/broker runtime was installed.
+- Brick Entries:
+  - suite-v1-annotation-wallet-spend-controls | annotation | programmatic | done | annotation-wallet-spend-20260629 | Wallet dropdown exposes provider-live balance, local cap editor, local spend history, lane spend, and recent run rows | wall_id=suite-v1-annotation | parent_wall_id=suite-v1-backend | evidence_path=agent-ops/proof/2026-06-29-annotation-wallet-spend/annotation-wallet-dropdown.png | closeout_state=green | wall_membership=annotation,openrouter,spend-ledger
+- Follow-up Tasks:
+  - suite-v1-annotation-cap-operator-choice | annotation | pending | Operator must choose and save the desired higher cap before bulk paid annotation continues past the current near-$1 guard.
+  - suite-v1-start-reload-metabase-hardening | runtime | pending | Harden `start.sh reload` so Metabase slow-listen does not make the whole reload look failed after core API/UI are healthy.
+  - suite-v1-redis-kafka-clickhouse-design-gate | observability | pending | Design cache/broker/analytical mirror with Palimpsest/Postgres as source of truth before installing runtimes.
+
+## 2026-06-29T22:22:00+05:30 | Suite annotation wallet spend and infra final closeout
+
+- Tags: suite-v1, annotation, wallet, spend-ledger, openrouter, infra-status, redis, kafka, clickhouse, proof
+- Summary: Finalized the annotation wallet/spend UX so OpenRouter wallet data is provider-live, the local annotation cap is visibly editable, spend history is visible on the Annotation page, next-packet cap preflight is truthful, and Suite overview shows Redis/Kafka/ClickHouse as not configured instead of implying they are installed.
+- Changed Paths: backend/children/_shared/annotation.py, backend/api/read_api.py, frontend/suite.html, documentation/2026-06-29-suite-annotation-wallet-spend-infra-closeout.md, documentation/2026-06-29-suite-qol-observability-redis-kafka-plan.md, agent-ops/research.md, data/children/switchboard/source/local/tasks-completed.md, agent-ops/canonical-edits/suite-edit-log.jsonl
+- Agent: Codex manager
+- Tool: runtime/venv Python, node --check, curl, Chrome proof screenshots, Media ingest endpoint, explicit sync manager
+- Read Back:
+  - OpenRouter wallet balance comes from `/api/openrouter/wallet`; no UI value is hardcoded from chat.
+  - Local annotation cap is saved through `/api/annotation/cap` into `runtime/annotation/config.json`; this is separate from provider balance.
+  - Spend history is read through `/api/annotation/spend`; current proof showed total `$0.998571`, cap `$1.00`, remaining `$0.001429`, and `721` ledger rows.
+  - X packet preflight now checks current spend plus estimated next packet cost, so it correctly blocks bulk paid X annotation until the operator raises the local cap.
+  - Redis, Kafka/Redpanda, and ClickHouse were not installed; `/api/infra/status` reports them as unavailable/not configured.
+- Scope Check:
+  - No paid annotation run started by this closeout.
+  - No API key value changed or logged.
+  - No Redis, Kafka/Redpanda, or ClickHouse runtime installed.
+  - Screenshots saved under Agent Ops proof and ingested into Media.
+- Brick Entries:
+  - suite-v1-annotation-wallet-spend-visible | annotation | programmatic | done | suite-wallet-spend-infra-20260629 | Annotation page shows provider-live wallet, local cap editor, spend totals, lane spend, recent spend rows, and next-packet preflight truth | wall_id=suite-v1-annotation | parent_wall_id=suite-v1-product-ui | evidence_path=agent-ops/proof/2026-06-29-wallet-spend-infra/annotation-wallet-cap-history.png | closeout_state=green | wall_membership=annotation,wallet,spend-ledger
+  - suite-v1-infra-status-visible | observability | programmatic | done | suite-wallet-spend-infra-20260629 | Suite overview shows Redis, Kafka/Redpanda, and ClickHouse config/reachability truth without making any of them source-of-truth | wall_id=suite-v1-observability | parent_wall_id=suite-v1-backend | evidence_path=agent-ops/proof/2026-06-29-wallet-spend-infra/suite-infra-status.png | closeout_state=green | wall_membership=observability,redis,kafka,clickhouse
+- Follow-up Tasks:
+  - suite-v1-annotation-cap-raise-operator | annotation | pending | Operator must choose and save the desired local cap before paid bulk annotation continues.
+  - suite-v1-cache-broker-analytics-design | architecture | pending | Design Redis, Kafka/Redpanda, and ClickHouse as derived cache/orchestration/analytics layers with Palimpsest/Postgres fallback before any install.
+  - suite-v1-suite-overview-runtime-metrics | observability | pending | Extend Suite overview with CPU, memory, per-service latency, row deltas, endpoint latency, and run history using Palimpsest-backed projections.

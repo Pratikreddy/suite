@@ -131,7 +131,7 @@
 
 <script>
 const API = location.port === "8790" ? location.origin : `${location.protocol}//${location.hostname}:8790`;
-const st = {page:"today", todayView:"wiki", grain:"Day", focusDate:"", tool:"aichat", toolsCollapsed:false, aiBreakdownCollapsed:false, aiSrcCollapsed:false, aiModelCollapsed:false, aiThreadMode:"chat", commAutoTimer:null, financeSourcesCollapsed:false, financeSource:"", financeMonth:"", financeSelected:"", selectedAiThread:"", drill:null, activities:[], activitiesLoaded:false, streams:[], refs:[], sourceInventory:[], actions:[], actionSummary:null, health:null, toolsRegistry:null, selectedMeeting:"", detail:null, reader:"transcript", newspaper:null, article:null, openrouterWallet:null, annotation:null, annotationLoading:false, annRuns:{}, annPointer:null, annCols:null, annOffsets:{}, annViewMode:localStorage.getItem("suite.annViewMode")||"cards", annLimit:120, paperSlots:{}, paperTimer:null, suiteMenuCollapsed:false, suiteTable:"", mediaRows:null};
+const st = {page:"today", todayView:"wiki", grain:"Day", focusDate:"", tool:"aichat", toolsCollapsed:false, aiBreakdownCollapsed:false, aiSrcCollapsed:false, aiModelCollapsed:false, aiThreadMode:"chat", commAutoTimer:null, financeSourcesCollapsed:false, financeSource:"", financeMonth:"", financeSelected:"", selectedAiThread:"", drill:null, activities:[], activitiesLoaded:false, streams:[], refs:[], sourceInventory:[], actions:[], actionSummary:null, health:null, toolsRegistry:null, selectedMeeting:"", detail:null, reader:"transcript", newspaper:null, article:null, openrouterWallet:null, annotation:null, annotationSpend:null, annotationLoading:false, annRuns:{}, annPointer:null, annCols:null, annOffsets:{}, annViewMode:localStorage.getItem("suite.annViewMode")||"cards", annLimit:120, paperSlots:{}, paperTimer:null, suiteMenuCollapsed:false, suiteTable:"", mediaRows:null};
 const initialParams = new URLSearchParams(location.search);
 if(initialParams.get("page")) st.page = initialParams.get("page");
 if(st.page==="sources") st.page="annotation";
@@ -614,14 +614,15 @@ function openRouterWalletDropdown(wallet){
         <div class="metric"><b>${usage}</b><span>Provider usage</span></div>
         <div class="metric"><b>${totalCredits}</b><span>Total credits</span></div>
       </div>
-      ${keyRemain!=="—"?`<div class="prov">key remaining ${keyRemain} · provider live response${wallet.latency?` · wallet ${fmtMs(wallet.latency.total_ms)}`:""}</div>`:`<div class="prov">provider live response${wallet.latency?` · wallet ${fmtMs(wallet.latency.total_ms)}`:""}</div>`}
+      ${keyRemain!=="—"?`<div class="prov">key remaining ${keyRemain} · provider live response from OpenRouter${wallet.latency?` · wallet ${fmtMs(wallet.latency.total_ms)}`:""}</div>`:`<div class="prov">provider live response from OpenRouter${wallet.latency?` · wallet ${fmtMs(wallet.latency.total_ms)}`:""}</div>`}
       ${(errors.key||errors.credits)?`<div class="prov">${errors.key?`key: ${esc(errors.key)} · `:""}${errors.credits?`credits: ${esc(errors.credits)}`:""}</div>`:""}
+      ${annotationSpendPanel(st.annotationSpend, st.annotation)}
       <div style="display:flex;gap:6px;flex-wrap:wrap">
         <input data-openrouter-key type="password" placeholder="OpenRouter API key" autocomplete="off" style="min-width:190px;flex:1">
         <button data-openrouter-save>Save</button>
         <button data-openrouter-clear>Clear</button>
       </div>
-      <div class="prov">Key is stored locally. The annotation spend cap below is local run protection, not your OpenRouter balance.</div>
+      <div class="prov">Key is stored locally. Balance/credits are fetched live from OpenRouter; Suite does not store or hardcode the balance.</div>
     </div>
   </details>`;
 }
@@ -638,6 +639,37 @@ function bindOpenRouterConfig(root, refreshFn){
     try{ await post("/api/openrouter/config",{action:"clear"}); clear.textContent="Cleared ✓"; setTimeout(refreshFn,500); }
     catch(e){ clear.textContent="Error"; setTimeout(()=>{clear.disabled=false;clear.textContent="Clear saved key";},1200); }
   };
+}
+function annotationSpendPanel(spend,a){
+  spend=spend||{};
+  const cfg=spend.spend_config||a?.spend_config||{};
+  const cap=Number(spend.cap_usd||cfg.cap_usd||a?.cap_usd||1);
+  const total=Number(spend.total_usd||a?.spend_total_usd||0);
+  const remaining=Math.max(0,cap-total);
+  const byType=Object.entries(spend.by_type||{}).sort((x,y)=>Number(y[1])-Number(x[1])).slice(0,8);
+  const rows=(spend.rows||[]).slice(0,8);
+  return `<div class="ann-run-status show" style="display:grid;gap:8px;margin-top:8px">
+      <div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>Local cap + spend history</b><span class="prov">local ledger, not wallet balance</span></div>
+      <div class="grid4">
+        <div class="metric"><b>$${total.toFixed(4)}</b><span>local annotation spend</span></div>
+        <div class="metric"><b>$${cap.toFixed(2)}</b><span>local cap</span></div>
+        <div class="metric"><b>$${remaining.toFixed(4)}</b><span>remaining before cap</span></div>
+        <div class="metric"><b>${Number(spend.ledger_rows_total||0).toLocaleString()}</b><span>ledger rows</span></div>
+      </div>
+      <div class="prov">OpenRouter wallet is provider-live from /api/openrouter/wallet. This cap is only local run protection stored in runtime/annotation/config.json.</div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <label class="prov" for="annCapInput">Set local cap $</label>
+        <input id="annCapInput" data-ann-cap-input type="number" min="0.01" step="0.01" value="${cap.toFixed(2)}" style="width:110px;height:32px">
+        <button data-ann-cap-save>Save cap</button>
+        <span class="prov">${esc(cfg.source||"default")} ${cfg.updated_at?`· updated ${esc(humanDate(cfg.updated_at))}`:""}</span>
+      </div>
+      ${byType.length?`<div class="prov">by lane: ${byType.map(([k,v])=>`${esc(k)} $${Number(v).toFixed(4)}`).join(" · ")}</div>`:""}
+      <div class="ann-viewer-scroll" style="max-height:160px;border:1px solid var(--line);border-radius:6px">
+        <table class="ann-table" style="min-width:560px"><thead><tr><th>time</th><th>lane</th><th>cost</th><th>tokens</th><th>model</th><th>run</th></tr></thead><tbody>
+          ${rows.map(r=>`<tr><td>${esc(humanDate(r.ts||""))}</td><td>${esc(r.type||"")}</td><td>$${Number(r.usd||0).toFixed(6)}</td><td>${Number(r.total_tokens||0).toLocaleString()}</td><td><div class="ann-cell-text" style="-webkit-line-clamp:2">${esc(r.model||"")}</div></td><td><div class="ann-cell-text" style="-webkit-line-clamp:2">${esc(r.run_id||"")}</div></td></tr>`).join("")||`<tr><td colspan="6">No spend rows yet.</td></tr>`}
+        </tbody></table>
+      </div>
+  </div>`;
 }
 function aiChatBreakdown(b){
   const t=b.totals; if(!t) return `<div class="empty">Breakdown unavailable.</div>`;
@@ -1527,6 +1559,21 @@ function suiteDeltaMeta(t){
   else if(f.delta_basis) bits.push(esc(f.delta_basis));
   return bits.map(x=>`<span>${esc(x)}</span>`).join("");
 }
+function suiteInfraStrip(infra){
+  const items=[
+    ["Redis",infra?.redis],
+    ["Kafka/Redpanda",infra?.kafka_redpanda],
+    ["ClickHouse",infra?.clickhouse],
+  ];
+  return `<div class="grid3" style="margin-top:10px">${items.map(([label,x])=>{
+    x=x||{};
+    const ok=!!x.reachable, cfg=!!x.configured;
+    const cls=ok?"green":cfg?"yellow":"muted";
+    const status=ok?"reachable":cfg?"configured, unavailable":"not configured";
+    const target=x.bootstrap_servers||[x.host,x.port].filter(Boolean).join(":")||"";
+    return `<div class="metric"><b class="${cls}">${esc(status)}</b><span>${esc(label)}${target?` · ${esc(target)}`:""} · ${esc(x.next_config||"derived layer only")}</span></div>`;
+  }).join("")}</div>`;
+}
 async function renderSuite(){
   setTitle("Suite", "Product source: palimpsest father. Child tables are internal/source-detail/admin.");
   setContent(`<div id="suiteRoot"><div class="empty" style="min-height:140px">Loading suite…</div></div>`);
@@ -1554,7 +1601,7 @@ function renderSuiteOverview(s, parent, kids){
   const maxRows=Math.max(1,...kids.map(t=>Number(t.row_count||0)));
   const father=`<div class="card card-pad" style="margin-top:14px"><div class="brkrow"><div class="lab"><b style="font-size:16px">${suiteIcon("palimpsest")} ${esc(parent.name||"palimpsest")}</b><div class="prov">${esc(parent.role||"parent spine")} · mother: suite_data_registry · ${Number(parent.column_count||0)} live columns</div><div class="row-meta">${sourceBadge(parent.source_label)}${suiteDeltaMeta(parent)}</div></div><div class="track"><div class="fill" style="width:100%"></div></div><div class="stat"><b style="font-size:16px">${Number(parent.row_count||0).toLocaleString()}</b><div class="prov">${sbz(parent.size_bytes)} · spine rows</div></div></div></div>`;
   const kidRows=kids.map(t=>{const rel=(t.relations||[]).map(r=>r.from&&r.to?`${r.from} → ${r.to}`:"").filter(Boolean).join(" · ") || t.joins_to || "no live join column";return `<button class="brkrow" data-suite="${esc(t.name)}" style="text-align:left;background:none;border:0;border-bottom:1px solid var(--line);width:100%;height:auto;padding:9px 4px;cursor:pointer"><div class="lab"><b>${suiteIcon(t.name)} ${esc(t.name)}</b><div class="prov">${esc(t.role||"child")} · ${Number(t.column_count||0)} live cols · ${esc(rel)}</div><div class="row-meta">${sourceBadge(t.source_label)}${suiteDeltaMeta(t)}</div></div><div class="track"><div class="fill" style="width:${Math.round(Number(t.row_count||0)/maxRows*100)}%"></div></div><div class="stat"><b>${Number(t.row_count||0).toLocaleString()}</b><div class="prov">${sbz(t.size_bytes)}</div></div></button>`}).join("");
-  $("suiteBody").innerHTML=`${upStrip}${father}<div class="card-head" style="margin:16px 0 10px;padding:12px 14px"><strong>Child tables (${kids.length})</strong><span class="prov">internal/admin detail; product consumption prefers father rows</span></div><div class="brk">${kidRows}</div>`;
+  $("suiteBody").innerHTML=`${upStrip}${suiteInfraStrip(s.infra||{})}${father}<div class="card-head" style="margin:16px 0 10px;padding:12px 14px"><strong>Child tables (${kids.length})</strong><span class="prov">internal/admin detail; product consumption prefers father rows</span></div><div class="brk">${kidRows}</div>`;
   $("suiteBody").querySelectorAll("[data-suite]").forEach(b=>b.onclick=()=>{st.suiteTable=b.dataset.suite;renderSuite();});
 }
 async function renderSuiteTable(t){
@@ -1794,13 +1841,16 @@ async function loadAnnotation(){
   const pageStart=performance.now();
   const overviewStart=performance.now();
   const walletStart=performance.now();
-  const [annotation, openrouterWallet] = await Promise.all([
+  const spendStart=performance.now();
+  const [annotation, openrouterWallet, annotationSpend] = await Promise.all([
     json("/api/annotation/overview").then(p=>(p.client_latency_ms=performance.now()-overviewStart,p)),
     json("/api/openrouter/wallet").then(p=>(p.client_latency_ms=performance.now()-walletStart,p)).catch(()=>({configured:false,errors:{wallet:"unavailable"},latency:{total_ms:0},client_latency_ms:performance.now()-walletStart})),
+    json("/api/annotation/spend?limit=40").then(p=>(p.client_latency_ms=performance.now()-spendStart,p)).catch(()=>({rows:[],by_type:{},by_model:{},error:"spend history unavailable",client_latency_ms:performance.now()-spendStart})),
   ]);
   annotation.page_client_latency_ms=performance.now()-pageStart;
   st.annotation = annotation;
   st.openrouterWallet = openrouterWallet;
+  st.annotationSpend = annotationSpend;
   st.annotationLoading = false;
 }
 function annotationSkeleton(){
@@ -1849,7 +1899,7 @@ function renderAnnotation(){
       <div class="prov">source: palimpsest father · Contract: lane-owned fields · dense tags capped at ${Number(limits.tags_max||32)} · relationships only after annotation completion</div>
       <details>
         <summary style="cursor:pointer;font-size:12px">Latency + run boundary</summary>
-        <div class="prov" style="margin-top:6px">overview ${fmtMs(lat.total_ms)} · db ${fmtMs(lat.db_connect_ms)} · query ${fmtMs(lat.overview_query_ms)} · wallet ${fmtMs(wlat.total_ms||st.openrouterWallet?.client_latency_ms)} · page ${fmtMs(a.page_client_latency_ms)}</div>
+        <div class="prov" style="margin-top:6px">overview ${fmtMs(lat.total_ms)} · db ${fmtMs(lat.db_connect_ms)} · query ${fmtMs(lat.overview_query_ms)} · wallet ${fmtMs(wlat.total_ms||st.openrouterWallet?.client_latency_ms)} · spend ${fmtMs(st.annotationSpend?.client_latency_ms)} · page ${fmtMs(a.page_client_latency_ms)}</div>
         <div class="prov" style="margin-top:4px">Before a run: select targets, build packets, log the run, then write annotations. Prompt/input/output review stays visible per lane.</div>
       </details>
     </div>
@@ -1972,6 +2022,25 @@ function annStageCard(t,stage){
 }
 function bindAnnotation(){
   bindOpenRouterConfig(document, ()=>{ st.annotation=null; loadAnnotation().then(render); });
+  const capSave=document.querySelector("[data-ann-cap-save]");
+  const capInput=document.querySelector("[data-ann-cap-input]");
+  if(capSave&&capInput) capSave.onclick=async()=>{
+    const cap=Number(capInput.value);
+    if(!Number.isFinite(cap)||cap<=0){capInput.focus();return;}
+    capSave.disabled=true; capSave.textContent="Saving…";
+    try{
+      await post("/api/annotation/spend-config",{cap_usd:cap,actor:"suite-ui"});
+      capSave.textContent="Saved ✓";
+      st.annotation=null;
+      await loadAnnotation();
+      render();
+    }catch(e){
+      capSave.textContent="Error";
+      alert(`Cap save failed: ${e.message}`);
+    }finally{
+      setTimeout(()=>{capSave.disabled=false;capSave.textContent="Save cap";},1200);
+    }
+  };
   document.querySelectorAll("[data-saveprompt]").forEach(b=>b.onclick=async()=>{
     const ty=b.dataset.saveprompt, prompt=document.querySelector(`[data-prompt="${ty}"]`).value;
     b.disabled=true; b.textContent="Saving…";

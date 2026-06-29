@@ -7,7 +7,7 @@ Owns four things and nothing else:
      `suite_data_registry.metadata_json` (table-level row), NOT a new registry_level.
   3. The per-entity packet builder (the "max data dump" for one palimpsest_id).
   4. The on-demand annotator (OpenRouter real mode only) + the spend ledger
-     with a hard < $1 cap.
+     with a configurable local safety cap.
 
 It writes annotation output plus Palimpsest-local telemetry. Runtime JSONL ledgers
 remain append-only audit files, but the row itself gets queryable events/metadata so
@@ -55,9 +55,11 @@ ANNOTATION_CONTRACT = {
     "loop_boundary": "select_and_log_targets_before_annotation_loop",
 }
 
-SPEND_CAP_USD = 1.00
+DEFAULT_SPEND_CAP_USD = 1.00
+SPEND_CAP_USD = float(os.environ.get("SUITE_ANNOTATION_SPEND_CAP_USD", str(DEFAULT_SPEND_CAP_USD)) or DEFAULT_SPEND_CAP_USD)
 ROOT = Path(__file__).resolve().parents[3]
 RUNTIME_DIR = ROOT / "runtime" / "annotation"
+CONFIG_PATH = RUNTIME_DIR / "config.json"
 LEDGER_PATH = RUNTIME_DIR / "spend-ledger.jsonl"
 RUN_LEDGER_PATH = RUNTIME_DIR / "run-ledger.jsonl"
 SUMMARY_PATH = RUNTIME_DIR / "spend-summary.json"
@@ -532,7 +534,8 @@ def overview(conn) -> dict[str, Any]:
         "generated_at": _now(),
         "envelope_keys": list(ENVELOPE_KEYS),
         "contract": ANNOTATION_CONTRACT,
-        "cap_usd": SPEND_CAP_USD,
+        "cap_usd": float(spend.get("cap_usd") or spend_cap_usd()),
+        "spend_config": spend_config(),
         "spend_total_usd": round(float(spend.get("total", 0.0)), 4),
         "types": types,
     }
@@ -1537,7 +1540,7 @@ def annotate(
             _append_run_log({"ts": _now(), "event": "run_blocked", "run_id": run_id,
                              "type": type_key, "row_id": pid, "reason": blocked_reason,
                              "estimated_next_usd": round(estimated_preflight, 6),
-                             "cap_usd": SPEND_CAP_USD})
+                             "cap_usd": spend_cap_usd()})
             break
         try:
             raw, usage, call_latency = _call_openrouter_annotation(
@@ -2341,6 +2344,52 @@ def _append_run_log(line: dict[str, Any]) -> None:
         fh.write(json.dumps(line) + "\n")
 
 
+def spend_config() -> dict[str, Any]:
+    config = {
+        "schema_version": "suite-annotation-spend-config-v1",
+        "cap_usd": float(SPEND_CAP_USD),
+        "source": "default",
+        "path": str(CONFIG_PATH.relative_to(ROOT)),
+    }
+    if CONFIG_PATH.exists():
+        try:
+            payload = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+            cap = float(payload.get("cap_usd") or SPEND_CAP_USD)
+            if cap > 0:
+                config.update(payload if isinstance(payload, dict) else {})
+                config["cap_usd"] = round(cap, 6)
+                config["source"] = "runtime_config"
+        except Exception:
+            config["source"] = "default_config_unreadable"
+    return config
+
+
+def spend_cap_usd() -> float:
+    try:
+        cap = float(spend_config().get("cap_usd") or SPEND_CAP_USD)
+        return cap if cap > 0 else float(SPEND_CAP_USD)
+    except Exception:
+        return float(SPEND_CAP_USD)
+
+
+def update_spend_config(*, cap_usd: float, actor: str = "operator") -> dict[str, Any]:
+    if cap_usd <= 0:
+        raise ValueError("cap_usd must be positive")
+    if cap_usd > 100:
+        raise ValueError("cap_usd above 100 requires code-level approval")
+    RUNTIME_DIR.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "schema_version": "suite-annotation-spend-config-v1",
+        "cap_usd": round(float(cap_usd), 6),
+        "updated_at": _now(),
+        "updated_by": actor[:80],
+        "note": "Local annotation spend safety cap. This is not the OpenRouter provider balance.",
+    }
+    CONFIG_PATH.write_text(json.dumps(payload, indent=1) + "\n", encoding="utf-8")
+    _rebuild_summary()
+    return spend_config()
+
+
 def _rebuild_summary() -> dict[str, Any]:
     by_type: dict[str, float] = {}
     total = 0.0
@@ -2353,24 +2402,84 @@ def _rebuild_summary() -> dict[str, Any]:
             usd = float(d.get("usd") or 0.0)
             by_type[d.get("type", "?")] = by_type.get(d.get("type", "?"), 0.0) + usd
             total += usd
+    cap = spend_cap_usd()
     summary = {"generated_at": _now(), "total": round(total, 6),
-               "by_type": {k: round(v, 6) for k, v in by_type.items()}, "cap_usd": SPEND_CAP_USD}
+               "by_type": {k: round(v, 6) for k, v in by_type.items()}, "cap_usd": cap}
     RUNTIME_DIR.mkdir(parents=True, exist_ok=True)
     SUMMARY_PATH.write_text(json.dumps(summary, indent=1), encoding="utf-8")
     return summary
 
 
 def ledger_summary() -> dict[str, Any]:
+    cap = spend_cap_usd()
     if SUMMARY_PATH.exists():
         try:
-            return json.loads(SUMMARY_PATH.read_text(encoding="utf-8"))
+            payload = json.loads(SUMMARY_PATH.read_text(encoding="utf-8"))
+            if isinstance(payload, dict):
+                payload["cap_usd"] = cap
+                return payload
         except Exception:
             pass
-    return {"total": 0.0, "by_type": {}, "cap_usd": SPEND_CAP_USD}
+    return {"total": 0.0, "by_type": {}, "cap_usd": cap}
 
 
 def cap_ok(additional_usd: float = 0.0) -> bool:
-    return (float(_rebuild_summary().get("total", 0.0)) + additional_usd) < SPEND_CAP_USD
+    return (float(_rebuild_summary().get("total", 0.0)) + additional_usd) < spend_cap_usd()
+
+
+def spend_history(limit: int = 100) -> dict[str, Any]:
+    limit = max(1, min(int(limit or 100), 1000))
+    rows: list[dict[str, Any]] = []
+    by_type: dict[str, float] = {}
+    by_model: dict[str, float] = {}
+    by_run: dict[str, float] = {}
+    total = 0.0
+    ledger_rows_total = 0
+    if LEDGER_PATH.exists():
+        for raw in LEDGER_PATH.read_text(encoding="utf-8").splitlines():
+            ledger_rows_total += 1
+            try:
+                row = json.loads(raw)
+            except Exception:
+                continue
+            if not isinstance(row, dict):
+                continue
+            usd = float(row.get("usd") or 0.0)
+            total += usd
+            type_key = str(row.get("type") or "?")
+            model = str(row.get("model") or "?")
+            run_id = str(row.get("run_id") or "")
+            by_type[type_key] = by_type.get(type_key, 0.0) + usd
+            by_model[model] = by_model.get(model, 0.0) + usd
+            if run_id:
+                by_run[run_id] = by_run.get(run_id, 0.0) + usd
+            rows.append({
+                "ts": row.get("ts") or "",
+                "type": type_key,
+                "row_id": row.get("row_id") or "",
+                "run_id": run_id,
+                "model": model,
+                "tokens_in": int(row.get("tokens_in") or 0),
+                "tokens_out": int(row.get("tokens_out") or 0),
+                "total_tokens": int(row.get("total_tokens") or 0),
+                "images": int(row.get("images") or 0),
+                "usd": round(usd, 6),
+                "cost_source": row.get("cost_source") or "",
+            })
+    rows = rows[-limit:]
+    return {
+        "schema_version": "suite-annotation-spend-history-v1",
+        "generated_at": _now(),
+        "total_usd": round(total, 6),
+        "cap_usd": spend_cap_usd(),
+        "remaining_usd": round(max(0.0, spend_cap_usd() - total), 6),
+        "row_count": len(rows),
+        "ledger_rows_total": ledger_rows_total,
+        "by_type": {k: round(v, 6) for k, v in sorted(by_type.items())},
+        "by_model": {k: round(v, 6) for k, v in sorted(by_model.items(), key=lambda item: -item[1])[:20]},
+        "by_run": {k: round(v, 6) for k, v in sorted(by_run.items(), key=lambda item: -item[1])[:20]},
+        "rows": list(reversed(rows)),
+    }
 
 
 # ----------------------------------------------------------------------------- helpers
