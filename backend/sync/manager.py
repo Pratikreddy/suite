@@ -8,16 +8,21 @@ Read routes must not import or call it.
 from __future__ import annotations
 
 import argparse
+import fcntl
 import hashlib
 import json
 import os
 import re
+import shlex
+import shutil
 import sqlite3
+import socket
 import subprocess
 import sys
 import time
 import uuid
 from collections import Counter
+from contextlib import contextmanager
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import UTC, datetime
 from html.parser import HTMLParser
@@ -245,6 +250,12 @@ SOURCE_PATHS = {
 
 OPENROUTER_MODELS_URL = "https://openrouter.ai/api/v1/models"
 AICHAT_COST_SNAPSHOT = ROOT / "data" / "children" / "aichats" / "runtime" / "openrouter-model-prices.json"
+SYNC_EVENTS_LOG = ROOT / "runtime" / "events" / "sync-events.jsonl"
+SYNC_EVENTS_LOCK = ROOT / "runtime" / "locks" / "sync-events.lock"
+SYNC_FINALIZATION_LOCK = ROOT / "runtime" / "locks" / "sync-finalization.lock"
+SYNC_FINALIZATION_LOCK_KEY = "suite.sync.heavy_db_finalization.v1"
+SYNC_EVENT_TOPIC = "suite.sync.events"
+KAFKA_PRODUCER_TIMEOUT_SECONDS = 3
 
 
 class SyncBlocked(RuntimeError):
@@ -272,19 +283,318 @@ def utc_now() -> str:
     return datetime.now(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
 
+def _advisory_lock_pair(name: str) -> tuple[int, int]:
+    raw = hashlib.sha256(name.encode("utf-8")).digest()
+    return (
+        int.from_bytes(raw[:4], "big", signed=False) - (2**31),
+        int.from_bytes(raw[4:8], "big", signed=False) - (2**31),
+    )
+
+
+def _split_host_port(value: str, default_port: int = 9092) -> tuple[str, int]:
+    first = str(value or "").split(",", 1)[0].strip() or f"127.0.0.1:{default_port}"
+    if "://" in first:
+        first = first.split("://", 1)[1]
+    if ":" not in first:
+        return first, default_port
+    host, port_text = first.rsplit(":", 1)
+    try:
+        port = int(port_text)
+    except ValueError:
+        port = default_port
+    return host or "127.0.0.1", port
+
+
+def kafka_bootstrap_servers() -> str:
+    return (
+        os.environ.get("SUITE_KAFKA_BOOTSTRAP_SERVERS")
+        or os.environ.get("KAFKA_BOOTSTRAP_SERVERS")
+        or os.environ.get("REDPANDA_BROKERS")
+        or os.environ.get("KAFKA_BROKERS")
+        or "127.0.0.1:9092"
+    ).strip()
+
+
+def _tcp_reachable(host: str, port: int, timeout: float = 0.25) -> tuple[bool, str]:
+    started = time.perf_counter()
+    try:
+        with socket.create_connection((host, port), timeout=timeout):
+            elapsed = round((time.perf_counter() - started) * 1000, 2)
+            return True, f"tcp reachable in {elapsed}ms"
+    except OSError as exc:
+        return False, str(exc)[:180]
+
+
+def _kafka_producer_command(brokers: str, topic: str) -> tuple[list[str], str]:
+    override = os.environ.get("SUITE_KAFKA_PRODUCER_CMD", "").strip()
+    if override:
+        return [*shlex.split(override), topic], "SUITE_KAFKA_PRODUCER_CMD"
+    rpk = shutil.which("rpk")
+    if rpk:
+        return [rpk, "topic", "produce", topic, "--brokers", brokers], "rpk"
+    kcat = shutil.which("kcat") or shutil.which("kafkacat")
+    if kcat:
+        return [kcat, "-P", "-b", brokers, "-t", topic], "kcat"
+    console = shutil.which("kafka-console-producer")
+    if console:
+        return [console, "--bootstrap-server", brokers, "--topic", topic], "kafka-console-producer"
+    docker = shutil.which("docker")
+    compose_file = ROOT / "docker-compose.infra.yml"
+    if docker and compose_file.exists():
+        return [
+            docker,
+            "compose",
+            "-p",
+            "suite-infra",
+            "-f",
+            str(compose_file),
+            "exec",
+            "-T",
+            "redpanda",
+            "rpk",
+            "topic",
+            "produce",
+            topic,
+            "--brokers",
+            "127.0.0.1:19092",
+        ], "docker-compose-rpk"
+    return [], ""
+
+
+def _kafka_create_topic_if_needed(topic: str) -> dict[str, Any]:
+    docker = shutil.which("docker")
+    compose_file = ROOT / "docker-compose.infra.yml"
+    if not docker or not compose_file.exists():
+        return {"status": "skipped", "reason": "docker_compose_unavailable"}
+    cmd = [
+        docker,
+        "compose",
+        "-p",
+        "suite-infra",
+        "-f",
+        str(compose_file),
+        "exec",
+        "-T",
+        "redpanda",
+        "rpk",
+        "topic",
+        "create",
+        topic,
+        "--brokers",
+        "127.0.0.1:19092",
+    ]
+    proc = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True, timeout=KAFKA_PRODUCER_TIMEOUT_SECONDS)
+    if proc.returncode == 0:
+        return {"status": "ok", "producer": "docker-compose-rpk", "stdout_tail": proc.stdout[-300:]}
+    combined = f"{proc.stdout}\n{proc.stderr}".lower()
+    if "already exists" in combined or "topic_already_exists" in combined:
+        return {"status": "already_exists", "producer": "docker-compose-rpk"}
+    return {"status": "error", "producer": "docker-compose-rpk", "returncode": proc.returncode, "stderr_tail": proc.stderr[-500:]}
+
+
+def _try_kafka_emit(event: Mapping[str, Any]) -> dict[str, Any]:
+    topic = os.environ.get("SUITE_SYNC_EVENT_TOPIC", SYNC_EVENT_TOPIC).strip() or SYNC_EVENT_TOPIC
+    brokers = kafka_bootstrap_servers()
+    host, port = _split_host_port(brokers)
+    reachable, detail = _tcp_reachable(host, port)
+    if not reachable:
+        return {
+            "status": "disabled",
+            "reason": "broker_unreachable",
+            "bootstrap_servers": brokers,
+            "topic": topic,
+            "detail": detail,
+        }
+    cmd, producer = _kafka_producer_command(brokers, topic)
+    if not cmd:
+        return {
+            "status": "disabled",
+            "reason": "no_local_cli_producer",
+            "bootstrap_servers": brokers,
+            "topic": topic,
+            "detail": "install rpk, kcat, kafka-console-producer, or set SUITE_KAFKA_PRODUCER_CMD",
+        }
+    topic_create = _kafka_create_topic_if_needed(topic) if producer == "docker-compose-rpk" else {"status": "not_needed"}
+    if topic_create.get("status") == "error":
+        return {
+            "status": "error",
+            "reason": "topic_create_failed",
+            "producer": producer,
+            "bootstrap_servers": brokers,
+            "topic": topic,
+            "topic_create": topic_create,
+        }
+    try:
+        proc = subprocess.run(
+            cmd,
+            input=json.dumps(event, sort_keys=True, ensure_ascii=False) + "\n",
+            text=True,
+            capture_output=True,
+            timeout=KAFKA_PRODUCER_TIMEOUT_SECONDS,
+            cwd=str(ROOT),
+        )
+    except Exception as exc:  # noqa: BLE001
+        return {
+            "status": "error",
+            "reason": "producer_exception",
+            "producer": producer,
+            "bootstrap_servers": brokers,
+            "topic": topic,
+            "detail": str(exc)[:300],
+        }
+    if proc.returncode != 0:
+        return {
+            "status": "error",
+            "reason": "producer_returncode",
+            "producer": producer,
+            "returncode": proc.returncode,
+            "bootstrap_servers": brokers,
+            "topic": topic,
+            "stderr_tail": proc.stderr[-500:],
+        }
+    return {
+        "status": "producer_acknowledged",
+        "producer": producer,
+        "bootstrap_servers": brokers,
+        "topic": topic,
+        "topic_create": topic_create,
+        "note": "producer accepted event; consumer delivery is not asserted",
+    }
+
+
+def _append_event_jsonl(event: Mapping[str, Any]) -> dict[str, Any]:
+    SYNC_EVENTS_LOG.parent.mkdir(parents=True, exist_ok=True)
+    SYNC_EVENTS_LOCK.parent.mkdir(parents=True, exist_ok=True)
+    line = json.dumps(event, ensure_ascii=False, sort_keys=True, default=str) + "\n"
+    with SYNC_EVENTS_LOCK.open("a+", encoding="utf-8") as lock_handle:
+        fcntl.flock(lock_handle.fileno(), fcntl.LOCK_EX)
+        try:
+            with SYNC_EVENTS_LOG.open("a", encoding="utf-8") as handle:
+                handle.write(line)
+                handle.flush()
+                os.fsync(handle.fileno())
+        finally:
+            fcntl.flock(lock_handle.fileno(), fcntl.LOCK_UN)
+    return {"status": "written", "path": str(SYNC_EVENTS_LOG.relative_to(ROOT))}
+
+
+def emit_sync_event(event_type: str, **fields: Any) -> dict[str, Any]:
+    event: dict[str, Any] = {
+        "schema": "suite_sync_event_v1",
+        "event_id": uuid.uuid4().hex,
+        "event_type": event_type,
+        "created_at": utc_now(),
+        "pid": os.getpid(),
+        "engine": suite_db.engine(),
+        **fields,
+    }
+    kafka_delivery = _try_kafka_emit(event)
+    event["delivery"] = {
+        "kafka": kafka_delivery,
+        "local_jsonl": {"status": "written", "path": str(SYNC_EVENTS_LOG.relative_to(ROOT))},
+    }
+    try:
+        local_delivery = _append_event_jsonl(event)
+    except Exception as exc:  # noqa: BLE001
+        local_delivery = {"status": "error", "error_summary": str(exc)[:300]}
+    event["delivery"]["local_jsonl"] = local_delivery
+    return event["delivery"]
+
+
+@contextmanager
+def db_finalization_lock(conn: Any, *, action: str, table: str = ""):
+    started = time.perf_counter()
+    if suite_db.is_postgres():
+        key1, key2 = _advisory_lock_pair(SYNC_FINALIZATION_LOCK_KEY)
+        conn.execute("SELECT pg_advisory_lock(?, ?)", (key1, key2)).fetchone()
+        try:
+            yield {
+                "backend": "postgres_advisory_lock",
+                "key": SYNC_FINALIZATION_LOCK_KEY,
+                "action": action,
+                "table": table,
+                "wait_ms": round((time.perf_counter() - started) * 1000, 2),
+                "release": "context_exit",
+            }
+        finally:
+            try:
+                conn.execute("SELECT pg_advisory_unlock(?, ?)", (key1, key2)).fetchone()
+            except Exception:
+                pass
+        return
+    SYNC_FINALIZATION_LOCK.parent.mkdir(parents=True, exist_ok=True)
+    with SYNC_FINALIZATION_LOCK.open("a+", encoding="utf-8") as handle:
+        fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+        try:
+            yield {
+                "backend": "local_fcntl_lock_file",
+                "path": str(SYNC_FINALIZATION_LOCK.relative_to(ROOT)),
+                "action": action,
+                "table": table,
+                "wait_ms": round((time.perf_counter() - started) * 1000, 2),
+                "release": "context_exit",
+            }
+        finally:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+
+
 def action_progress(stage: str, percent: int, **extra: Any) -> None:
     path = os.environ.get("SUITE_ACTION_PROGRESS", "")
-    if not path:
-        return
     payload = {
         "stage": stage,
         "percent": max(0, min(100, int(percent))),
         "updated_at": utc_now(),
         **extra,
     }
+    if path:
+        try:
+            Path(path).write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        except OSError:
+            pass
     try:
-        Path(path).write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    except OSError:
+        emit_sync_event("action_progress", progress=payload, progress_path=path)
+    except Exception:
+        pass
+
+
+def smoke_serialization() -> dict[str, Any]:
+    with db_connect() as conn:
+        with db_finalization_lock(conn, action="smoke_serialization", table="") as lock_info:
+            pass
+        if suite_db.is_postgres():
+            try:
+                conn.rollback()
+            except Exception:
+                pass
+    delivery = emit_sync_event("sync.serialization.smoke", lock=lock_info)
+    return {
+        "status": "ok",
+        "engine": suite_db.engine(),
+        "generated_at": utc_now(),
+        "lock": lock_info,
+        "event_delivery": delivery,
+        "event_log": str(SYNC_EVENTS_LOG.relative_to(ROOT)),
+        "kafka_note": "producer success only means the event was accepted by the local producer; consumer delivery is not asserted",
+    }
+
+
+def emit_sync_completion(table: str, result: Mapping[str, Any], *, dry_run: bool, lock: Mapping[str, Any] | None = None) -> None:
+    try:
+        emit_sync_event(
+            "sync.table.completed",
+            table=table,
+            dry_run=dry_run,
+            status=result.get("status"),
+            source_rows_seen=result.get("source_rows_seen"),
+            inserted=result.get("inserted"),
+            updated=result.get("updated"),
+            skipped=result.get("skipped"),
+            pruned=result.get("pruned"),
+            db_rows_before=result.get("db_rows_before"),
+            db_rows_after=result.get("db_rows_after"),
+            lock=lock or {},
+        )
+    except Exception:
         pass
 
 
@@ -788,13 +1098,17 @@ def child_unchanged(conn: Any, record: Mapping[str, Any]) -> bool:
     registry_id = stable_registry_id("row_type", table, str(record.get("row_type") or DEFAULT_ROW_TYPE[table]))
     if record.get("child_id"):
         row = conn.execute(
-            f'SELECT content_hash, metadata_json FROM {quote_ident(table)} WHERE "{pk}" = ? LIMIT 1',
+            f"""
+            SELECT content_hash, metadata_json, row_type, source_lane_id, source_provider, consumption_lane_id
+            FROM {quote_ident(table)}
+            WHERE "{pk}" = ? LIMIT 1
+            """,
             (str(record["child_id"]),),
         ).fetchone()
     else:
         row = conn.execute(
             f"""
-            SELECT content_hash, metadata_json
+            SELECT content_hash, metadata_json, row_type, source_lane_id, source_provider, consumption_lane_id
             FROM {quote_ident(table)}
             WHERE source_record_id = ? AND row_type = ?
             ORDER BY updated_at DESC
@@ -805,6 +1119,10 @@ def child_unchanged(conn: Any, record: Mapping[str, Any]) -> bool:
     return bool(
         row
         and str(row["content_hash"] or "") == str(record.get("content_hash") or "")
+        and str(row["row_type"] or "") == str(record.get("row_type") or "")
+        and str(row["source_lane_id"] or "") == str(record.get("source_lane_id") or "")
+        and str(row["source_provider"] or "") == str(record.get("source_provider") or "")
+        and str(row["consumption_lane_id"] or "") == str(record.get("consumption_lane_id") or "")
         and metadata_has_mother(row["metadata_json"], registry_id)
     )
 
@@ -862,7 +1180,11 @@ def upsert_child(conn: Any, record: dict[str, Any], palimpsest_id: str, child_id
     record = dict(record)
     record["metadata_json"] = child_metadata_with_mother(record, palimpsest_id, child_id, registry)
     existing = conn.execute(
-        f'SELECT content_hash, metadata_json FROM {quote_ident(table)} WHERE "{pk}" = ? LIMIT 1',
+        f"""
+        SELECT content_hash, metadata_json, row_type, source_lane_id, source_provider, consumption_lane_id
+        FROM {quote_ident(table)}
+        WHERE "{pk}" = ? LIMIT 1
+        """,
         (child_id,),
     ).fetchone()
     row = dict(record)
@@ -871,6 +1193,10 @@ def upsert_child(conn: Any, record: dict[str, Any], palimpsest_id: str, child_id
     if (
         existing
         and str(existing["content_hash"] or "") == str(row.get("content_hash") or "")
+        and str(existing["row_type"] or "") == str(row.get("row_type") or "")
+        and str(existing["source_lane_id"] or "") == str(row.get("source_lane_id") or "")
+        and str(existing["source_provider"] or "") == str(row.get("source_provider") or "")
+        and str(existing["consumption_lane_id"] or "") == str(row.get("consumption_lane_id") or "")
         and metadata_has_mother(existing["metadata_json"], str(registry["registry_id"]))
     ):
         return "skipped"
@@ -987,6 +1313,7 @@ def sync_table(table: str, *, dry_run: bool = False) -> dict[str, Any]:
     if table not in CHILD_TABLES:
         raise ValueError(f"unknown child table: {table}")
     records = ADAPTERS[table]()
+    lock_info: dict[str, Any] | None = None
     with db_connect() as conn:
         missing_cols = sorted(set(REQUIRED_CHILD_COLUMNS) - table_columns(conn, table))
         if missing_cols:
@@ -998,32 +1325,33 @@ def sync_table(table: str, *, dry_run: bool = False) -> dict[str, Any]:
         pruned = 0
         errors: list[str] = []
         if not dry_run:
-            ensure_all_row_type_registries(conn, table)
-            for record in records:
+            with db_finalization_lock(conn, action="sync_table", table=table) as lock_info:
+                ensure_all_row_type_registries(conn, table)
+                for record in records:
+                    try:
+                        if child_unchanged(conn, record):
+                            skipped += 1
+                            continue
+                        palimpsest_id = existing_parent_id(conn, record) or fallback_parent_id(record)
+                        upsert_parent(conn, record, palimpsest_id)
+                        child_id = resolve_child_id(conn, record, palimpsest_id)
+                        outcome = upsert_child(conn, record, palimpsest_id, child_id)
+                        if outcome == "inserted":
+                            inserted += 1
+                        elif outcome == "updated":
+                            updated += 1
+                        else:
+                            skipped += 1
+                    except SyncBlocked:
+                        raise
+                    except Exception as exc:  # noqa: BLE001
+                        errors.append(f"{record.get('source_record_id', '')}: {exc}"[:500])
+                if table == "x" and not errors:
+                    pruned = prune_stale_x_generated_rows(conn, records)
                 try:
-                    if child_unchanged(conn, record):
-                        skipped += 1
-                        continue
-                    palimpsest_id = existing_parent_id(conn, record) or fallback_parent_id(record)
-                    upsert_parent(conn, record, palimpsest_id)
-                    child_id = resolve_child_id(conn, record, palimpsest_id)
-                    outcome = upsert_child(conn, record, palimpsest_id, child_id)
-                    if outcome == "inserted":
-                        inserted += 1
-                    elif outcome == "updated":
-                        updated += 1
-                    else:
-                        skipped += 1
-                except SyncBlocked:
-                    raise
-                except Exception as exc:  # noqa: BLE001
-                    errors.append(f"{record.get('source_record_id', '')}: {exc}"[:500])
-            if table == "x" and not errors:
-                pruned = prune_stale_x_generated_rows(conn, records)
-            try:
-                conn.commit()
-            except Exception:
-                pass
+                    conn.commit()
+                except Exception:
+                    pass
         else:
             skipped = len(records)
         after = db_count(conn, table)
@@ -1031,7 +1359,7 @@ def sync_table(table: str, *, dry_run: bool = False) -> dict[str, Any]:
     status_value = "blocked_no_source_rows" if not records else "ok"
     if errors:
         status_value = "ok_with_errors"
-    return {
+    result = {
         "table": table,
         "source_lanes": sorted({str(row.get("source_lane_id") or "") for row in records if row.get("source_lane_id")}),
         "source_rows_seen": len(records),
@@ -1045,6 +1373,8 @@ def sync_table(table: str, *, dry_run: bool = False) -> dict[str, Any]:
         "status": status_value,
         "proof": proof,
     }
+    emit_sync_completion(table, result, dry_run=dry_run, lock=lock_info)
+    return result
 
 
 def sync_all(*, dry_run: bool = False) -> dict[str, Any]:
@@ -1066,89 +1396,99 @@ def _pg_json_text_expr(column: str, key: str) -> str:
 
 def backfill_mother_metadata(table: str | None = None) -> dict[str, Any]:
     tables = [table] if table else list(CHILD_TABLES)
+    lock_info: dict[str, Any] | None = None
     with db_connect() as conn:
-        ensure_result = ensure_all_row_type_registries(conn, table)
-        results: dict[str, Any] = {}
-        for child_table in tables:
-            if child_table not in CHILD_TABLES:
-                raise ValueError(f"unknown child table: {child_table}")
-            pk = CHILD_TABLE_ID_COLUMNS[child_table]
-            default_row_type = DEFAULT_ROW_TYPE[child_table]
-            if suite_db.is_postgres():
-                updated = conn.execute(
-                    f"""
-                    UPDATE {quote_ident(child_table)} c
-                    SET metadata_json = (
-                            COALESCE(NULLIF(c.metadata_json,'')::jsonb, '{{}}'::jsonb)
-                            || jsonb_build_object(
-                                'row_type_registry_id', r.registry_id,
-                                'mother_row_type_registry_id', r.registry_id,
-                                'mother_registry', jsonb_build_object(
-                                    'registry_id', r.registry_id,
-                                    'registry_level', r.registry_level,
-                                    'child_table', r.child_table,
-                                    'row_type', r.row_type
-                                ),
-                                'parent_palimpsest_id', c.palimpsest_id,
-                                'source_fact_id', COALESCE(NULLIF(c.source_event_id,''), NULLIF(c.source_record_id,''), c."{pk}")
-                            )
-                        )::text,
-                        updated_at = CURRENT_TIMESTAMP
-                    FROM suite_data_registry r
-                    WHERE r.registry_level='row_type'
-                      AND r.child_table=?
-                      AND r.row_type=COALESCE(NULLIF(c.row_type,''), ?)
-                      AND (
-                        COALESCE(NULLIF({ _pg_json_text_expr('c.metadata_json', 'row_type_registry_id') },''),'') <> r.registry_id
-                        OR COALESCE(NULLIF({ _pg_json_text_expr('c.metadata_json', 'mother_row_type_registry_id') },''),'') <> r.registry_id
-                        OR COALESCE(NULLIF((NULLIF(c.metadata_json,'')::jsonb -> 'mother_registry' ->> 'registry_id'),''),'') <> r.registry_id
-                        OR COALESCE(NULLIF((NULLIF(c.metadata_json,'')::jsonb -> 'mother_registry' ->> 'registry_level'),''),'') <> 'row_type'
-                        OR COALESCE(NULLIF((NULLIF(c.metadata_json,'')::jsonb -> 'mother_registry' ->> 'child_table'),''),'') <> r.child_table
-                        OR COALESCE(NULLIF((NULLIF(c.metadata_json,'')::jsonb -> 'mother_registry' ->> 'row_type'),''),'') <> r.row_type
-                        OR COALESCE(NULLIF({ _pg_json_text_expr('c.metadata_json', 'parent_palimpsest_id') },''),'') <> c.palimpsest_id
-                        OR COALESCE(NULLIF({ _pg_json_text_expr('c.metadata_json', 'source_fact_id') },''),'') = ''
-                      )
-                    """,
-                    (child_table, default_row_type),
-                ).rowcount
-                results[child_table] = {"updated": int(updated if updated is not None and updated >= 0 else 0)}
-                continue
+        with db_finalization_lock(conn, action="backfill_mother_metadata", table=table or "all") as lock_info:
+            ensure_result = ensure_all_row_type_registries(conn, table)
+            results: dict[str, Any] = {}
+            for child_table in tables:
+                if child_table not in CHILD_TABLES:
+                    raise ValueError(f"unknown child table: {child_table}")
+                pk = CHILD_TABLE_ID_COLUMNS[child_table]
+                default_row_type = DEFAULT_ROW_TYPE[child_table]
+                if suite_db.is_postgres():
+                    updated = conn.execute(
+                        f"""
+                        UPDATE {quote_ident(child_table)} c
+                        SET metadata_json = (
+                                COALESCE(NULLIF(c.metadata_json,'')::jsonb, '{{}}'::jsonb)
+                                || jsonb_build_object(
+                                    'row_type_registry_id', r.registry_id,
+                                    'mother_row_type_registry_id', r.registry_id,
+                                    'mother_registry', jsonb_build_object(
+                                        'registry_id', r.registry_id,
+                                        'registry_level', r.registry_level,
+                                        'child_table', r.child_table,
+                                        'row_type', r.row_type
+                                    ),
+                                    'parent_palimpsest_id', c.palimpsest_id,
+                                    'source_fact_id', COALESCE(NULLIF(c.source_event_id,''), NULLIF(c.source_record_id,''), c."{pk}")
+                                )
+                            )::text,
+                            updated_at = CURRENT_TIMESTAMP
+                        FROM suite_data_registry r
+                        WHERE r.registry_level='row_type'
+                          AND r.child_table=?
+                          AND r.row_type=COALESCE(NULLIF(c.row_type,''), ?)
+                          AND (
+                            COALESCE(NULLIF({ _pg_json_text_expr('c.metadata_json', 'row_type_registry_id') },''),'') <> r.registry_id
+                            OR COALESCE(NULLIF({ _pg_json_text_expr('c.metadata_json', 'mother_row_type_registry_id') },''),'') <> r.registry_id
+                            OR COALESCE(NULLIF((NULLIF(c.metadata_json,'')::jsonb -> 'mother_registry' ->> 'registry_id'),''),'') <> r.registry_id
+                            OR COALESCE(NULLIF((NULLIF(c.metadata_json,'')::jsonb -> 'mother_registry' ->> 'registry_level'),''),'') <> 'row_type'
+                            OR COALESCE(NULLIF((NULLIF(c.metadata_json,'')::jsonb -> 'mother_registry' ->> 'child_table'),''),'') <> r.child_table
+                            OR COALESCE(NULLIF((NULLIF(c.metadata_json,'')::jsonb -> 'mother_registry' ->> 'row_type'),''),'') <> r.row_type
+                            OR COALESCE(NULLIF({ _pg_json_text_expr('c.metadata_json', 'parent_palimpsest_id') },''),'') <> c.palimpsest_id
+                            OR COALESCE(NULLIF({ _pg_json_text_expr('c.metadata_json', 'source_fact_id') },''),'') = ''
+                          )
+                        """,
+                        (child_table, default_row_type),
+                    ).rowcount
+                    results[child_table] = {"updated": int(updated if updated is not None and updated >= 0 else 0)}
+                    continue
 
-            rows = conn.execute(
-                f"""
-                SELECT "{pk}" AS child_id, palimpsest_id, row_type, source_record_id, source_event_id, metadata_json
-                FROM {quote_ident(child_table)}
-                """
-            ).fetchall()
-            updated = 0
-            for row in rows:
-                row_type = str(row["row_type"] or default_row_type)
-                registry = ensure_row_type_registry(conn, child_table, row_type)
-                record = {
-                    "metadata_json": row["metadata_json"],
-                    "source_event_id": row["source_event_id"],
-                    "source_record_id": row["source_record_id"],
-                }
-                metadata_json = child_metadata_with_mother(record, str(row["palimpsest_id"]), str(row["child_id"]), registry)
-                if metadata_json != str(row["metadata_json"] or "{}"):
-                    conn.execute(
-                        f"UPDATE {quote_ident(child_table)} SET metadata_json=?, updated_at=CURRENT_TIMESTAMP WHERE \"{pk}\"=?",
-                        (metadata_json, row["child_id"]),
-                    )
-                    updated += 1
-            results[child_table] = {"updated": updated}
-        try:
-            conn.commit()
-        except Exception:
-            pass
+                rows = conn.execute(
+                    f"""
+                    SELECT "{pk}" AS child_id, palimpsest_id, row_type, source_record_id, source_event_id, metadata_json
+                    FROM {quote_ident(child_table)}
+                    """
+                ).fetchall()
+                updated = 0
+                for row in rows:
+                    row_type = str(row["row_type"] or default_row_type)
+                    registry = ensure_row_type_registry(conn, child_table, row_type)
+                    record = {
+                        "metadata_json": row["metadata_json"],
+                        "source_event_id": row["source_event_id"],
+                        "source_record_id": row["source_record_id"],
+                    }
+                    metadata_json = child_metadata_with_mother(record, str(row["palimpsest_id"]), str(row["child_id"]), registry)
+                    if metadata_json != str(row["metadata_json"] or "{}"):
+                        conn.execute(
+                            f"UPDATE {quote_ident(child_table)} SET metadata_json=?, updated_at=CURRENT_TIMESTAMP WHERE \"{pk}\"=?",
+                            (metadata_json, row["child_id"]),
+                        )
+                        updated += 1
+                results[child_table] = {"updated": updated}
+            try:
+                conn.commit()
+            except Exception:
+                pass
     verification = verify_mother_metadata(table=table)
-    return {
+    result = {
         "status": "ok" if verification["status"] == "ok" else "ok_with_errors",
         "generated_at": utc_now(),
         "registry": ensure_result,
         "tables": results,
         "verification": verification,
     }
+    emit_sync_event(
+        "sync.backfill_mother.completed",
+        table=table or "all",
+        status=result["status"],
+        lock=lock_info or {},
+        verification_status=verification.get("status"),
+    )
+    return result
 
 
 def verify_mother_metadata(table: str | None = None) -> dict[str, Any]:
@@ -1345,66 +1685,68 @@ def refresh_aichat_costs(*, fetch: bool = True) -> dict[str, Any]:
     snapshot, snapshot_state = load_openrouter_price_snapshot(fetch=fetch)
     models = snapshot.get("models") if isinstance(snapshot.get("models"), Mapping) else {}
     source_stamp = str(snapshot.get("generated_at") or "")
+    lock_info: dict[str, Any] | None = None
     with db_connect() as conn:
         cols = table_columns(conn, "aichats")
         required = {"aichat_id", "row_type", "model", "total_tokens", "estimated_cost_usd", "cost_source", "cost_confidence"}
         missing = sorted(required - cols)
         if missing:
             raise SyncBlocked(f"aichats missing cost columns: {', '.join(missing)}")
-        rows = [
-            dict(row)
-            for row in conn.execute(
-                """
-                SELECT aichat_id, model, input_tokens, output_tokens, reasoning_tokens,
-                       cached_input_tokens, cache_creation_input_tokens, cache_read_input_tokens,
-                       tool_tokens, total_tokens
-                FROM aichats
-                WHERE row_type='model_usage' AND COALESCE(total_tokens, 0) > 0
-                """
-            ).fetchall()
-        ]
-        priced = missing_model = missing_price = 0
-        total_cost = 0.0
-        for row in rows:
-            row_id = str(row.get("aichat_id") or "")
-            model = str(row.get("model") or "").strip()
-            if not row_id:
-                continue
-            if not model:
-                missing_model += 1
+        with db_finalization_lock(conn, action="refresh_aichat_costs", table="aichats") as lock_info:
+            rows = [
+                dict(row)
+                for row in conn.execute(
+                    """
+                    SELECT aichat_id, model, input_tokens, output_tokens, reasoning_tokens,
+                           cached_input_tokens, cache_creation_input_tokens, cache_read_input_tokens,
+                           tool_tokens, total_tokens
+                    FROM aichats
+                    WHERE row_type='model_usage' AND COALESCE(total_tokens, 0) > 0
+                    """
+                ).fetchall()
+            ]
+            priced = missing_model = missing_price = 0
+            total_cost = 0.0
+            for row in rows:
+                row_id = str(row.get("aichat_id") or "")
+                model = str(row.get("model") or "").strip()
+                if not row_id:
+                    continue
+                if not model:
+                    missing_model += 1
+                    conn.execute(
+                        "UPDATE aichats SET estimated_cost_usd='', cost_source=?, cost_confidence='missing_model', updated_at=CURRENT_TIMESTAMP WHERE aichat_id=?",
+                        (f"openrouter_models:{source_stamp}", row_id),
+                    )
+                    continue
+                model_id, pricing = openrouter_price_for_model(models, model)
+                if not pricing:
+                    missing_price += 1
+                    conn.execute(
+                        "UPDATE aichats SET estimated_cost_usd='', cost_source=?, cost_confidence='missing_openrouter_price', updated_at=CURRENT_TIMESTAMP WHERE aichat_id=?",
+                        (f"openrouter_models:{source_stamp}:{model_id}", row_id),
+                    )
+                    continue
+                try:
+                    cost = estimate_openrouter_cost(row, pricing)
+                except ValueError:
+                    missing_price += 1
+                    conn.execute(
+                        "UPDATE aichats SET estimated_cost_usd='', cost_source=?, cost_confidence='missing_openrouter_price', updated_at=CURRENT_TIMESTAMP WHERE aichat_id=?",
+                        (f"openrouter_models:{source_stamp}:{model_id}", row_id),
+                    )
+                    continue
+                total_cost += cost
+                priced += 1
                 conn.execute(
-                    "UPDATE aichats SET estimated_cost_usd='', cost_source=?, cost_confidence='missing_model', updated_at=CURRENT_TIMESTAMP WHERE aichat_id=?",
-                    (f"openrouter_models:{source_stamp}", row_id),
+                    "UPDATE aichats SET estimated_cost_usd=?, cost_source=?, cost_confidence='openrouter_catalog_estimate', updated_at=CURRENT_TIMESTAMP WHERE aichat_id=?",
+                    (f"{cost:.10f}".rstrip("0").rstrip(".") or "0", f"openrouter_models:{source_stamp}:{model_id}", row_id),
                 )
-                continue
-            model_id, pricing = openrouter_price_for_model(models, model)
-            if not pricing:
-                missing_price += 1
-                conn.execute(
-                    "UPDATE aichats SET estimated_cost_usd='', cost_source=?, cost_confidence='missing_openrouter_price', updated_at=CURRENT_TIMESTAMP WHERE aichat_id=?",
-                    (f"openrouter_models:{source_stamp}:{model_id}", row_id),
-                )
-                continue
             try:
-                cost = estimate_openrouter_cost(row, pricing)
-            except ValueError:
-                missing_price += 1
-                conn.execute(
-                    "UPDATE aichats SET estimated_cost_usd='', cost_source=?, cost_confidence='missing_openrouter_price', updated_at=CURRENT_TIMESTAMP WHERE aichat_id=?",
-                    (f"openrouter_models:{source_stamp}:{model_id}", row_id),
-                )
-                continue
-            total_cost += cost
-            priced += 1
-            conn.execute(
-                "UPDATE aichats SET estimated_cost_usd=?, cost_source=?, cost_confidence='openrouter_catalog_estimate', updated_at=CURRENT_TIMESTAMP WHERE aichat_id=?",
-                (f"{cost:.10f}".rstrip("0").rstrip(".") or "0", f"openrouter_models:{source_stamp}:{model_id}", row_id),
-            )
-        try:
-            conn.commit()
-        except Exception:
-            pass
-    return {
+                conn.commit()
+            except Exception:
+                pass
+    result = {
         "status": "ok",
         "source": OPENROUTER_MODELS_URL,
         "snapshot": snapshot_state,
@@ -1417,6 +1759,15 @@ def refresh_aichat_costs(*, fetch: bool = True) -> dict[str, Any]:
         "missing_price": missing_price,
         "estimated_cost_usd": round(total_cost, 6),
     }
+    emit_sync_event(
+        "sync.aichat_cost_refresh.completed",
+        table="aichats",
+        status=result["status"],
+        rows_seen=result["rows_seen"],
+        rows_priced=result["rows_priced"],
+        lock=lock_info or {},
+    )
+    return result
 
 
 def load_json(path: Path, default: Any) -> Any:
@@ -3445,8 +3796,8 @@ def adapter_media() -> list[dict[str, Any]]:
                 event_at=str(entry.get("happened_at") or ""),
                 captured_at=str(entry.get("captured_at") or ""),
                 row_type=str(entry.get("media_type") or "media"),
-                source_lane_id="media_library",
-                source_provider="media-index.jsonl",
+                source_lane_id=str(entry.get("source_lane_id") or "media_library"),
+                source_provider=str(entry.get("source_provider") or "media-index.jsonl"),
                 metadata=metadata,
                 child_extra={
                     "original_path": str(entry.get("original_path") or ""),
@@ -3803,6 +4154,8 @@ def main(argv: list[str] | None = None) -> int:
     for name in ("status", "inventory"):
         p = sub.add_parser(name)
         p.add_argument("--json", action="store_true")
+    smoke = sub.add_parser("smoke-serialization")
+    smoke.add_argument("--json", action="store_true")
     dry = sub.add_parser("dry-run")
     dry.add_argument("--all", action="store_true")
     dry.add_argument("--table", choices=CHILD_TABLES)
@@ -3840,6 +4193,8 @@ def main(argv: list[str] | None = None) -> int:
         result = status()
     elif command == "inventory":
         result = inventory()
+    elif command == "smoke-serialization":
+        result = smoke_serialization()
     elif command == "dry-run":
         if args.all:
             result = sync_all(dry_run=True)

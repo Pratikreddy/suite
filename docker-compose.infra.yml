@@ -51,6 +51,7 @@ services:
       CLICKHOUSE_PASSWORD: ""
     volumes:
       - clickhouse-data:/var/lib/clickhouse
+      - ./infra/clickhouse/initdb.d:/docker-entrypoint-initdb.d:ro
     ulimits:
       nofile:
         soft: 262144

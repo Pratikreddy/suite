@@ -877,3 +877,37 @@ Proof paths:
 | Newspaper dynamic sections | `agent-ops/proof/2026-06-29-suite-infra-ui-qol/06-newspaper-dynamic-sections.png` |
 | Browser console proof | `agent-ops/proof/2026-06-29-suite-infra-ui-qol/console.json` |
 | Media ingest result | `agent-ops/proof/2026-06-29-suite-infra-ui-qol/media-ingest-results.json` |
+
+## 2026-06-29 Final Runtime Integration Closeout
+
+This section supersedes the earlier same-day follow-up rows for Redis read-through,
+Redpanda event production, ClickHouse API telemetry, meeting false-success status,
+and heavy DB finalization serialization.
+
+| Area | Status | Evidence |
+|---|---|---|
+| Redis read-through cache | done for Newspaper | `/api/search/newspaper?limit=1&proof=runtime-cache-final` returned `miss` then `hit`; live log showed about `1089ms` miss then `1ms` hit. Redis remains a rebuildable cache only. |
+| Redpanda/Kafka sync events | done for sync/action progress events | `backend/sync/manager.py smoke-serialization --json` produced to topic `suite.sync.events` with `producer=docker-compose-rpk` and `status=producer_acknowledged`; JSONL fallback still writes every event. |
+| Kafka topic bootstrap | done | Manager creates `suite.sync.events` through Docker `rpk` when no host producer is installed; `TOPIC_ALREADY_EXISTS` is treated as healthy. |
+| Heavy DB finalization serialization | done for sync manager writes | `sync_table`, `backfill_mother_metadata`, and `refresh_aichat_costs` run under Postgres advisory lock `suite.sync.heavy_db_finalization.v1`; SQLite fallback uses `runtime/locks/sync-finalization.lock`. |
+| ClickHouse API telemetry | done for read API requests | `runtime_optional.record_api_request` creates/inserts into `suite.suite_api_request_events`; live count reached `10` rows after reload/proof traffic. |
+| ClickHouse local HTTP user | done | `infra/clickhouse/initdb.d/01-suite-http-user.sql` defines local `suite` database/user for fresh infra starts; current running container was repaired with the same user. |
+| Meeting false-success status | fixed | `_action_status()` reads terminal stdout/stderr tails even in list mode; `meeting-scan-desktop-f5948f235b` now reports `failed` with `no Desktop video files found under /Users/p/Desktop`. |
+| Proof screenshots in Media | done | Three final screenshots were indexed as `desktop_screenshot` rows under source lane `desktop_screenshots`; `adapter_media` now preserves source lane/type from `media-index.jsonl`. |
+
+Final proof paths:
+
+| Proof | Path |
+|---|---|
+| Suite after reload | `agent-ops/proof/2026-06-29-runtime-cache-telemetry-final/suite-after-runtime-reload.png` |
+| Infra status | `agent-ops/proof/2026-06-29-runtime-cache-telemetry-final/infra-status-redis-redpanda-clickhouse.png` |
+| Newspaper Redis cache hit | `agent-ops/proof/2026-06-29-runtime-cache-telemetry-final/newspaper-redis-cache-hit.png` |
+
+Remaining boundaries:
+
+| Boundary | Status |
+|---|---|
+| Full Redpanda consumer queue for actions | still future work; events are produced, but action execution is not yet consumed from Kafka. |
+| Full ClickHouse mirror for Palimpsest/cost/UI/annotation history | still future work; API request telemetry table exists now, broader mirror tables/jobs do not. |
+| Redis caches for every slow endpoint | not blanket-enabled; Newspaper is the first proven cache. Add more only after measuring slow endpoints. |
+| Metabase | still down because the local jar is missing; not part of this runtime integration. |

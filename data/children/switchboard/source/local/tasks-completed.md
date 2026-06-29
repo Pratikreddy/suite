@@ -1177,3 +1177,32 @@ This clean branch records only Suite v1 backend brics. Historical full-suite arc
   - suite-v1-meeting-action-path-doctor | meetings | pending | Repair meeting scanner action path/status so wrong script roots fail loudly and never appear as successful scans.
   - suite-v1-metabase-runtime-restore | observability | pending | Restore or replace missing `runtime/metabase/metabase/metabase.jar` if the old dashboard remains part of Suite status.
   - suite-v1-vps-footprint-plan | infrastructure | pending | Plan Git object cleanup/LFS or archive split before VPS deployment; current `.git` pack and meeting data are the largest footprint drivers.
+
+## 2026-06-29T23:32:44+05:30 | Suite final runtime cache, event, telemetry, and serialization closeout
+- Tags: suite-v1, redis, redpanda, kafka, clickhouse, palimpsest, observability, runtime, media, meetings
+- Summary: Finished the first actual runtime integrations after the infra/UI QoL commit: Newspaper now uses Redis read-through cache, sync/action progress emits to Redpanda topic `suite.sync.events`, sync-manager DB finalization is serialized with a Postgres advisory lock, read API requests write to ClickHouse telemetry, meeting action false-success status is repaired, and final proof screenshots are indexed as desktop screenshot media.
+- Changed Paths: backend/api/runtime_optional.py, backend/api/read_api.py, backend/sync/manager.py, backend/tests/test_runtime_optional.py, docker-compose.infra.yml, infra/clickhouse/initdb.d/01-suite-http-user.sql, documentation/2026-06-29-suite-qol-observability-redis-kafka-plan.md, agent-ops/research.md, agent-ops/canonical-edits/suite-edit-log.jsonl, data/children/switchboard/source/local/tasks-completed.md, data/children/media/runtime/media-index.jsonl, agent-ops/proof/2026-06-29-runtime-cache-telemetry-final/
+- Agent: Codex manager with worker agents Helmholtz and Parfit.
+- Read Back:
+  - Redis cache proof: `/api/search/newspaper?limit=1&proof=runtime-cache-final` returned miss then hit; read-api log showed about `1089ms` then `1ms`.
+  - Redpanda proof: `backend/sync/manager.py smoke-serialization --json` returned `producer=docker-compose-rpk`, `status=producer_acknowledged`, `topic=suite.sync.events`.
+  - DB serialization proof: smoke used Postgres advisory lock `suite.sync.heavy_db_finalization.v1`.
+  - ClickHouse proof: `suite.suite_api_request_events` exists and live count reached `10` rows after reload/proof traffic.
+  - Meeting truth proof: `meeting-scan-desktop-f5948f235b` now reports `failed` with `no Desktop video files found under /Users/p/Desktop`.
+  - Media proof: three final proof PNGs were indexed as `source_lane_id=desktop_screenshots`, `media_type=desktop_screenshot`.
+- Scope Check:
+  - No paid annotation run started.
+  - No API keys logged.
+  - Postgres/Palimpsest remains durable truth; Redis is cache, Redpanda is event log, ClickHouse is telemetry/mirror only.
+  - Full Kafka consumer queues and full ClickHouse Palimpsest/cost/UI/annotation mirror jobs are still future work and are not claimed done.
+- Brick Entries:
+  - suite-v1-newspaper-redis-read-through-cache | redis | programmatic | done | suite-runtime-cache-telemetry-final-20260629 | Newspaper endpoint has proven Redis read-through cache with SQL/Palimpsest fallback and live miss->hit proof | wall_id=suite-v1-runtime | parent_wall_id=suite-v1-backend | evidence_path=agent-ops/proof/2026-06-29-runtime-cache-telemetry-final/newspaper-redis-cache-hit.png | closeout_state=green | wall_membership=redis,newspaper,palimpsest
+  - suite-v1-sync-event-redpanda-producer | kafka | programmatic | done | suite-runtime-cache-telemetry-final-20260629 | Sync/action progress events produce to Redpanda topic `suite.sync.events` with JSONL fallback | wall_id=suite-v1-runtime | parent_wall_id=suite-v1-backend | evidence_path=backend/sync/manager.py | closeout_state=green | wall_membership=redpanda,kafka,events
+  - suite-v1-sync-finalization-advisory-lock | database | programmatic | done | suite-runtime-cache-telemetry-final-20260629 | Heavy sync manager finalization paths are serialized with Postgres advisory lock and SQLite fcntl fallback | wall_id=suite-v1-runtime | parent_wall_id=suite-v1-backend | evidence_path=backend/sync/manager.py | closeout_state=green | wall_membership=postgres,serialization,parallel-actions
+  - suite-v1-clickhouse-api-request-telemetry | clickhouse | programmatic | done | suite-runtime-cache-telemetry-final-20260629 | Read API request telemetry creates/inserts into `suite.suite_api_request_events` and is visible through `/api/infra/status` | wall_id=suite-v1-observability | parent_wall_id=suite-v1-backend | evidence_path=agent-ops/proof/2026-06-29-runtime-cache-telemetry-final/infra-status-redis-redpanda-clickhouse.png | closeout_state=green | wall_membership=clickhouse,telemetry,api
+  - suite-v1-meeting-action-terminal-failure-truth | meetings | programmatic | done | suite-runtime-cache-telemetry-final-20260629 | Finished meeting actions inspect stdout/stderr in list mode so terminal failures do not display as `ok` | wall_id=suite-v1-meetings | parent_wall_id=suite-v1-backend | evidence_path=backend/api/read_api.py | closeout_state=green | wall_membership=meetings,actions,status
+  - suite-v1-desktop-screenshot-proof-lane | media | programmatic | done | suite-runtime-cache-telemetry-final-20260629 | Final proof screenshots are indexed under source lane `desktop_screenshots` and type `desktop_screenshot` for Palimpsest media projection | wall_id=suite-v1-media | parent_wall_id=suite-v1-agent-ops | evidence_path=data/children/media/runtime/media-index.jsonl | closeout_state=green | wall_membership=media,proof,agent-ops
+- Follow-up Tasks:
+  - suite-v1-kafka-action-consumer-queue | runtime | pending | Add actual Redpanda consumer/executor for action finalization; producer events and advisory lock exist now, but execution is not broker-consumed yet.
+  - suite-v1-clickhouse-full-observability-mirror | observability | pending | Add ClickHouse tables/jobs for costs, latency, UI events, annotation runs, workflow events, and Palimpsest aggregates beyond the API request table.
+  - suite-v1-measured-cache-expansion | redis | pending | Add more Redis read-through caches only after measuring slow endpoints; do not cache blindly.

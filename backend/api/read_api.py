@@ -40,6 +40,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from backend.api import db as suite_db
+from backend.api import runtime_optional
 from backend.api.bootstrap import agent_ops_file_status, ensure_install_layout
 from backend.mother.schema import (
     AICHATS_TYPED_COLUMNS,
@@ -3808,24 +3809,20 @@ def _tcp_probe(host: str, port: int | None, timeout: float = 0.2) -> dict[str, A
 
 
 def redis_status_payload() -> dict[str, Any]:
-    url = os.environ.get("SUITE_REDIS_URL") or os.environ.get("REDIS_URL") or ""
-    host_env = os.environ.get("SUITE_REDIS_HOST") or os.environ.get("REDIS_HOST") or ""
-    port_env = os.environ.get("SUITE_REDIS_PORT") or os.environ.get("REDIS_PORT") or ""
-    configured = bool(url or host_env or port_env)
-    host, port = _split_host_port(url, 6379) if url else (host_env or "127.0.0.1", int(port_env) if port_env.isdigit() else 6379)
-    probe = _tcp_probe(host, port)
-    source = "env" if configured else "suite-local-default"
+    probe = runtime_optional.redis_status()
     return {
         "component": "redis",
-        "configured": configured or bool(probe.get("reachable")),
-        "config_source": source,
+        "configured": bool(probe.get("configured")),
+        "config_source": probe.get("config_source", "env"),
         "role": "read-through cache and fast UI acceleration layer; Postgres/Palimpsest remains durable truth",
-        "host": host,
-        "port": port,
+        "host": probe.get("host"),
+        "port": probe.get("port"),
+        "database": probe.get("database", 0),
         "reachable": bool(probe.get("reachable")),
         "status": "reachable" if probe.get("reachable") else "unavailable",
         "detail": probe.get("detail", ""),
         "latency_ms": probe.get("latency_ms"),
+        "cache_schema_version": runtime_optional.REDIS_CACHE_SCHEMA_VERSION,
         "next_config": "Run ./start.sh infra-start for the local optional Redis/Redpanda/ClickHouse stack; override with SUITE_REDIS_URL if needed.",
     }
 
@@ -3860,24 +3857,20 @@ def kafka_status_payload() -> dict[str, Any]:
 
 
 def clickhouse_status_payload() -> dict[str, Any]:
-    url = os.environ.get("SUITE_CLICKHOUSE_URL") or os.environ.get("CLICKHOUSE_URL") or ""
-    host_env = os.environ.get("SUITE_CLICKHOUSE_HOST") or os.environ.get("CLICKHOUSE_HOST") or ""
-    port_env = os.environ.get("SUITE_CLICKHOUSE_PORT") or os.environ.get("CLICKHOUSE_PORT") or ""
-    configured = bool(url or host_env or port_env)
-    host, port = _split_host_port(url, 8123) if url else (host_env or "127.0.0.1", int(port_env) if port_env.isdigit() else 8123)
-    probe = _tcp_probe(host, port)
-    source = "env" if configured else "suite-local-default"
+    probe = runtime_optional.clickhouse_status()
     return {
         "component": "clickhouse",
-        "configured": configured or bool(probe.get("reachable")),
-        "config_source": source,
+        "configured": bool(probe.get("configured")),
+        "config_source": probe.get("config_source", "env"),
         "role": "analytical/time-series mirror candidate for observability; Postgres/Palimpsest remains durable truth until mirror jobs are added",
-        "host": host,
-        "port": port,
+        "url": probe.get("url"),
         "reachable": bool(probe.get("reachable")),
         "status": "reachable" if probe.get("reachable") else "unavailable",
         "detail": probe.get("detail", ""),
         "latency_ms": probe.get("latency_ms"),
+        "telemetry_enabled": bool(probe.get("telemetry_enabled")),
+        "telemetry_table": probe.get("table"),
+        "telemetry_schema_version": runtime_optional.CLICKHOUSE_TELEMETRY_SCHEMA_VERSION,
         "next_config": "Run ./start.sh infra-start for the local optional Redis/Redpanda/ClickHouse stack; analytical mirror jobs are a separate explicit step.",
     }
 
@@ -7652,7 +7645,51 @@ def searchability_payload(params: dict[str, list[str]] | None = None) -> dict[st
         }
 
 
+def _newspaper_cache_ttl_seconds() -> int:
+    try:
+        return max(1, min(60, int(os.environ.get("SUITE_NEWSPAPER_CACHE_TTL_SECONDS", "15"))))
+    except ValueError:
+        return 15
+
+
 def newspaper_payload(params: dict[str, list[str]]) -> dict[str, Any]:
+    started = time.perf_counter()
+    ttl_seconds = _newspaper_cache_ttl_seconds()
+    cache_key = runtime_optional.cache_key("read_api.search.newspaper", params, version="suite-private-newspaper-v1")
+    cached_payload, get_status = runtime_optional.redis_get_json(cache_key)
+    if cached_payload is not None:
+        payload = dict(cached_payload)
+        latency = dict(payload.get("latency") or {})
+        latency["cache_hit"] = True
+        latency["cache_total_ms"] = _elapsed_ms(started)
+        payload["latency"] = latency
+        payload["cache"] = {
+            "component": "redis",
+            "status": "hit",
+            "key": cache_key,
+            "ttl_seconds": ttl_seconds,
+            "get": get_status,
+        }
+        return payload
+
+    payload = _newspaper_payload_live(params)
+    set_status = runtime_optional.redis_set_json(cache_key, payload, ttl_seconds=ttl_seconds)
+    latency = dict(payload.get("latency") or {})
+    latency["cache_hit"] = False
+    latency["cache_total_ms"] = _elapsed_ms(started)
+    payload["latency"] = latency
+    payload["cache"] = {
+        "component": "redis",
+        "status": "miss",
+        "key": cache_key,
+        "ttl_seconds": ttl_seconds,
+        "get": get_status,
+        "set": set_status,
+    }
+    return payload
+
+
+def _newspaper_payload_live(params: dict[str, list[str]]) -> dict[str, Any]:
     started = time.perf_counter()
     detail = str((params.get("detail") or [""])[0]).lower() in {"1", "true", "yes", "full"}
     requested_limit = max(1, _int_param(params, "limit", 12))
@@ -11443,15 +11480,16 @@ def _intish(value: Any) -> int:
 
 def _detect_action_failure(stderr_tail: str, stdout_tail: str) -> str:
     """Best-effort failure reason for any finished action (terminal state)."""
-    payload = _json_tail_object(stdout_tail)
-    if payload:
+    for payload in (_json_tail_object(stderr_tail), _json_tail_object(stdout_tail)):
+        if not payload:
+            continue
         collect = payload.get("collect") if isinstance(payload.get("collect"), dict) else payload
         status = str(payload.get("status") or collect.get("status") or "").lower()
         failures = _intish(collect.get("failures") or collect.get("failed_items") or payload.get("failed_items"))
         error = str(payload.get("error") or collect.get("error") or "").strip()
         if status in {"ok", "completed", "complete", "success", "done"} and not failures and not error:
-            return ""
-        if status in {"failed", "error", "collect_failed", "index_failed"} or failures or error:
+            continue
+        if status in {"failed", "error", "collect_failed", "index_failed", "child_sync_failed", "failed_before_run"} or failures or error:
             return (error or str(collect.get("message") or status or "action failed"))[:200]
     blob = f"{stderr_tail}\n{stdout_tail}".lower()
     markers = ("traceback (most recent call", "error:", "exception", "failed",
@@ -13415,10 +13453,15 @@ READ_API_LOG = ROOT / "runtime" / "logs" / "read-api.log"
 def _log_request(method: str, path: str, seconds: float) -> None:
     """#17: one line per request with compute time + which engine served it. Simple,
     append-only, never raises into the request path."""
+    duration_ms = int(seconds * 1000)
     try:
         READ_API_LOG.parent.mkdir(parents=True, exist_ok=True)
         with READ_API_LOG.open("a") as fh:
-            fh.write(f"{datetime.now(UTC).isoformat()} {method} {path} {seconds * 1000:.0f}ms engine={suite_db.engine()}\n")
+            fh.write(f"{datetime.now(UTC).isoformat()} {method} {path} {duration_ms:.0f}ms engine={suite_db.engine()}\n")
+    except Exception:
+        pass
+    try:
+        runtime_optional.record_api_request(method, path, duration_ms=duration_ms, engine=suite_db.engine())
     except Exception:
         pass
 
@@ -14631,6 +14674,17 @@ def _action_status(path: Path, *, detail: bool = False) -> dict[str, Any]:
                         payload["_stdout_full_for_enrichment"] = log_text
                 except OSError:
                     payload[f"{key}_tail"] = ""
+    if payload.get("status") == "finished":
+        for key in ("stdout", "stderr"):
+            tail_key = f"{key}_tail"
+            if payload.get(tail_key):
+                continue
+            log_path = Path(str(payload.get(key) or ""))
+            if log_path.exists():
+                try:
+                    payload[tail_key] = log_path.read_text(encoding="utf-8", errors="replace")[-4000:]
+                except OSError:
+                    payload[tail_key] = ""
     if is_meeting:
         if detail:
             payload.update(_meeting_action_outputs(payload))
@@ -14696,11 +14750,13 @@ def _action_status(path: Path, *, detail: bool = False) -> dict[str, Any]:
         payload["live_updated_at"] = live.isoformat()
         payload["live_updated_seconds_ago"] = int((datetime.now(UTC) - live).total_seconds())
     # Terminal state + failure reason always visible once a run ends.
-    if payload.get("status") == "finished" and "result" not in payload:
-        reason = _detect_action_failure(str(payload.get("stderr_tail") or ""), str(payload.get("stdout_tail") or "")) if detail else ""
-        payload["result"] = "failed" if reason else "ok"
+    if payload.get("status") == "finished":
+        reason = _detect_action_failure(str(payload.get("stderr_tail") or ""), str(payload.get("stdout_tail") or ""))
         if reason:
+            payload["result"] = "failed"
             payload["result_detail"] = reason
+        elif "result" not in payload:
+            payload["result"] = "ok"
     # Generic live progress for any still-running action.
     if payload.get("status") == "running" and "progress" not in payload:
         last_line = next((ln for ln in str(payload.get("stdout_tail") or "").splitlines()[::-1] if ln.strip()), "")

@@ -29423,3 +29423,29 @@ The final proof screenshot after moving local cap/history into the OpenRouter wa
 | P1 | Add measured Redis read-through cache for the slowest UI endpoints. |
 | P1 | Add ClickHouse mirror jobs for cost, latency, API, UI, annotation, and workflow telemetry. |
 | P1 | Restore missing Metabase runtime if the old dashboard is still part of Suite status. |
+
+## 2026-06-29 Final Runtime Cache, Event, Telemetry, And Serialization Closeout
+
+| Area | Final state |
+|---|---|
+| Redis | First real read-through cache is live for `/api/search/newspaper`; proof request went from miss to hit and from about `1089ms` to `1ms`. |
+| Redpanda/Kafka | Sync/action progress events produce to `suite.sync.events` through Docker `rpk`; JSONL remains durable fallback at `runtime/events/sync-events.jsonl`. |
+| DB write serialization | Heavy sync-manager finalization now runs under Postgres advisory lock `suite.sync.heavy_db_finalization.v1`; SQLite fallback uses `runtime/locks/sync-finalization.lock`. |
+| ClickHouse | Read API request telemetry writes to `suite.suite_api_request_events`; live table count reached `10` after reload/proof traffic. |
+| ClickHouse user/bootstrap | Fresh local infra gets `infra/clickhouse/initdb.d/01-suite-http-user.sql`; current container has matching `suite` HTTP user. |
+| Meeting action truth | Finished meeting actions now inspect stdout/stderr even in list mode; `meeting-scan-desktop-f5948f235b` correctly shows failed with `no Desktop video files found under /Users/p/Desktop`. |
+| Media proof lane | Final proof screenshots are indexed as `media_type=desktop_screenshot`, `source_lane_id=desktop_screenshots`; media adapter no longer forces all proof assets into generic `media_library`. |
+| Live reload | Suite reloaded after verifying no active annotation runs; read-api PID became `8129`, UI PID `8132`. |
+
+| Proof | Path |
+|---|---|
+| Suite after reload | `agent-ops/proof/2026-06-29-runtime-cache-telemetry-final/suite-after-runtime-reload.png` |
+| Infra status | `agent-ops/proof/2026-06-29-runtime-cache-telemetry-final/infra-status-redis-redpanda-clickhouse.png` |
+| Newspaper Redis cache hit | `agent-ops/proof/2026-06-29-runtime-cache-telemetry-final/newspaper-redis-cache-hit.png` |
+
+| Still not claimed |
+|---|
+| No full Kafka consumer/action queue yet; only event production and serialization lock are done. |
+| No full ClickHouse Palimpsest/cost/UI/annotation mirror yet; only API request telemetry table is live. |
+| No blanket Redis cache on every endpoint; add caches by measured pain only. |
+| Metabase remains down until the missing local jar is restored or replaced. |
