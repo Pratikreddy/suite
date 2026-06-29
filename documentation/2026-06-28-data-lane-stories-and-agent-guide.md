@@ -20,6 +20,22 @@ Annotated at 100 percent coverage, which made partial progress look invisible.
 The board now shows a review card in Annotated as soon as a lane has completed
 rows while keeping the run card in Metadata for remaining pending rows.
 
+## Snappy UI / Slow Surface Contract
+
+Every product surface must make slowness diagnosable instead of hiding it.
+Redis does not fix all slowness, and Kafka-compatible brokers such as a future
+local Redpanda candidate do not make UI rendering fast by themselves.
+
+| Surface rule | Contract |
+|---|---|
+| Endpoint timing | Product endpoints should expose route/build/query timing where available, source label, freshness, rows returned, `total_available`, and `has_more` |
+| Click response | UI updates selected state immediately on click, shows a loading state for that selection, then fills data when the endpoint returns |
+| Big lists | Use snippets, lazy loading/load more/windowing, and truthful shown-of-total counts |
+| Child/admin reads | Expensive child-table/admin reads are labeled `source: child table/internal` and must not block Palimpsest father product views |
+| Overview | Suite Overview shows slow endpoints/actions and recent latency/failure summaries from read API logs, action ledgers, DB/catalog facts, or an explicit unavailable label |
+| Redis | Optional derived cache/status/recent-activity acceleration only after measurement |
+| Kafka/Redpanda | Kafka-compatible broker / local Redpanda is for ordered action orchestration, not UI rendering speed by itself |
+
 ## Logical Progression For New Data
 
 | Step | Layer | Required result |
@@ -89,7 +105,7 @@ Use this checklist before writing code:
 | 7 | Add structural proof: duplicate ids, missing required ids, orphan child rows, source rows seen, rows inserted/updated |
 | 8 | Add a packet builder or extend the generic packet builder; one model call must receive one canonical logical item |
 | 9 | Add lane-owned output fields and a prompt version; never rely on generic gist/tags alone |
-| 10 | Add review/failure/telemetry read surfaces before any bulk run |
+| 10 | Add review/failure/telemetry read surfaces before any bulk run, including timing and shown-of-total metadata for slow-surface diagnosis |
 | 11 | Update documentation, Agent Ops, and Switchboard with evidence and broken edges |
 | 12 | Run read-only previews and syntax checks, then only run paid annotation with a small exact-row sample or a clear cap |
 

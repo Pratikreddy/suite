@@ -77,6 +77,8 @@ PRODUCT_READ_CONTRACT = {
     "canonicalization_rule": "Many child facts can collapse into one canonical Palimpsest father row for product and annotation consumption.",
 }
 TIMESTAMP_COLUMNS = ("updated_at", "captured_at", "happened_at", "event_at", "created_at", "imported_at")
+ANNOTATION_ROWS_MAX_LIMIT = 5000
+ANNOTATION_ROWS_COMPACT_MAX_LIMIT = 200
 
 from backend.mother.registry import registry_payload as suite_registry_payload
 from backend.mother.registry import tools_payload as suite_tools_payload
@@ -3767,6 +3769,121 @@ def _elapsed_ms(start: float) -> float:
     return round((time.perf_counter() - start) * 1000, 2)
 
 
+def _split_host_port(value: str, default_port: int | None = None) -> tuple[str, int | None]:
+    text = str(value or "").strip()
+    if not text:
+        return "", default_port
+    if "://" in text:
+        parsed = urlparse(text)
+        return parsed.hostname or "", parsed.port or default_port
+    first = text.split(",", 1)[0].strip()
+    if ":" in first:
+        host, _, port_text = first.rpartition(":")
+        try:
+            return host.strip("[]") or "127.0.0.1", int(port_text)
+        except ValueError:
+            return host.strip("[]") or "127.0.0.1", default_port
+    return first, default_port
+
+
+def _tcp_probe(host: str, port: int | None, timeout: float = 0.2) -> dict[str, Any]:
+    if not host or not port:
+        return {"reachable": False, "detail": "host/port not configured"}
+    started = time.perf_counter()
+    try:
+        with socket.create_connection((host, int(port)), timeout=timeout):
+            return {"reachable": True, "detail": "tcp connect ok", "latency_ms": _elapsed_ms(started)}
+    except OSError as exc:
+        return {"reachable": False, "detail": str(exc)[:160], "latency_ms": _elapsed_ms(started)}
+
+
+def redis_status_payload() -> dict[str, Any]:
+    url = os.environ.get("SUITE_REDIS_URL") or os.environ.get("REDIS_URL") or ""
+    host_env = os.environ.get("SUITE_REDIS_HOST") or os.environ.get("REDIS_HOST") or ""
+    port_env = os.environ.get("SUITE_REDIS_PORT") or os.environ.get("REDIS_PORT") or ""
+    configured = bool(url or host_env or port_env)
+    host, port = _split_host_port(url, 6379) if url else (host_env or "", int(port_env) if port_env.isdigit() else None)
+    probe = _tcp_probe(host, port) if configured else {"reachable": False, "detail": "Redis URL/host not configured"}
+    return {
+        "component": "redis",
+        "configured": configured,
+        "host": host,
+        "port": port,
+        "reachable": bool(probe.get("reachable")),
+        "status": "reachable" if probe.get("reachable") else "unavailable",
+        "detail": probe.get("detail", ""),
+        "latency_ms": probe.get("latency_ms"),
+        "next_config": "Set SUITE_REDIS_URL or SUITE_REDIS_HOST/SUITE_REDIS_PORT; no Redis service is installed or started by Suite.",
+    }
+
+
+def kafka_status_payload() -> dict[str, Any]:
+    brokers = (
+        os.environ.get("SUITE_KAFKA_BOOTSTRAP_SERVERS")
+        or os.environ.get("KAFKA_BOOTSTRAP_SERVERS")
+        or os.environ.get("REDPANDA_BROKERS")
+        or os.environ.get("KAFKA_BROKERS")
+        or ""
+    )
+    configured = bool(brokers.strip())
+    host, port = _split_host_port(brokers, 9092)
+    probe = _tcp_probe(host, port) if configured else {"reachable": False, "detail": "Kafka/Redpanda bootstrap server not configured"}
+    return {
+        "component": "kafka_redpanda",
+        "configured": configured,
+        "bootstrap_servers": brokers,
+        "probe_host": host,
+        "probe_port": port,
+        "reachable": bool(probe.get("reachable")),
+        "status": "reachable" if probe.get("reachable") else "unavailable",
+        "detail": probe.get("detail", ""),
+        "latency_ms": probe.get("latency_ms"),
+        "next_config": "Set SUITE_KAFKA_BOOTSTRAP_SERVERS or KAFKA_BOOTSTRAP_SERVERS after a broker exists; Suite does not install Kafka/Redpanda here.",
+    }
+
+
+def infra_status_payload() -> dict[str, Any]:
+    return {
+        "schema_version": "suite-infra-status-v1",
+        "generated_at": datetime.now(UTC).isoformat(),
+        "redis": redis_status_payload(),
+        "kafka_redpanda": kafka_status_payload(),
+    }
+
+
+def runtime_resource_status() -> dict[str, Any]:
+    load_avg: list[float] = []
+    try:
+        load_avg = [round(float(value), 2) for value in os.getloadavg()]
+    except OSError:
+        load_avg = []
+    rows = []
+    for service in _service_definitions():
+        pid = _service_pid(str(service.get("pid_service") or service.get("service") or "")) if service.get("pid_service") else None
+        if not pid or not _pid_alive(pid):
+            continue
+        try:
+            raw = subprocess.check_output(["ps", "-o", "%cpu=,%mem=,rss=", "-p", str(pid)], text=True, timeout=0.5).strip()
+            parts = raw.split()
+            rows.append(
+                {
+                    "service": service.get("service"),
+                    "pid": pid,
+                    "cpu_percent": float(parts[0]) if len(parts) > 0 else None,
+                    "mem_percent": float(parts[1]) if len(parts) > 1 else None,
+                    "rss_bytes": int(parts[2]) * 1024 if len(parts) > 2 else None,
+                }
+            )
+        except (OSError, subprocess.SubprocessError, ValueError):
+            rows.append({"service": service.get("service"), "pid": pid, "cpu_percent": None, "mem_percent": None, "rss_bytes": None})
+    return {
+        "schema_version": "suite-runtime-resources-v1",
+        "load_average": load_avg,
+        "processes": rows,
+        "available": bool(load_avg or rows),
+    }
+
+
 def _mask_secret(value: str) -> str:
     text = str(value or "").strip()
     if not text:
@@ -5559,23 +5676,82 @@ def _activity_row_date(item: dict[str, Any]) -> date | None:
         return None
 
 
-def activity_index_payload() -> dict[str, Any]:
+def activity_index_payload(params: dict[str, list[str]] | None = None) -> dict[str, Any]:
+    started = time.perf_counter()
+    params = params or {}
+    detail = str((params.get("detail") or [""])[0]).lower() in {"1", "true", "yes", "full"}
     with db_connect() as conn:
-        activities = all_palimpsest_activities(conn)
-        dates = sorted({item["date"] for item in activities})
-        months = sorted({item["date"][:7] for item in activities})
-        years = sorted({int(item["date"][:4]) for item in activities if item.get("date")})
+        if detail:
+            activities = all_palimpsest_activities(conn)
+            dates = sorted({item["date"] for item in activities if item.get("date")})
+            months = sorted({item["date"][:7] for item in activities if item.get("date")})
+            years = sorted({int(item["date"][:4]) for item in activities if item.get("date") and item["date"][:4].isdigit()})
+            source_counts = Counter(item["stream"] for item in activities)
+            count = len(activities)
+        else:
+            visible_kinds = _activity_kind_sql()
+            row = conn.execute(
+                f"""
+                SELECT COUNT(*) AS c,
+                       MIN(substr(happened_at,1,10)) AS min_date,
+                       MAX(substr(happened_at,1,10)) AS max_date
+                FROM palimpsest
+                WHERE kind IN {visible_kinds}
+                  AND status='active'
+                  AND COALESCE(happened_at,'') <> ''
+                """
+            ).fetchone()
+            count = int(row["c"] or 0) if row else 0
+            dates = [str(row["min_date"] or ""), str(row["max_date"] or "")] if row else []
+            dates = [value for value in dates if value]
+            months = [
+                str(item["month"])
+                for item in conn.execute(
+                    f"""
+                    SELECT DISTINCT substr(happened_at,1,7) AS month
+                    FROM palimpsest
+                    WHERE kind IN {visible_kinds}
+                      AND status='active'
+                      AND COALESCE(happened_at,'') <> ''
+                    ORDER BY month
+                    """
+                ).fetchall()
+                if item["month"]
+            ]
+            years = [
+                int(item["year"])
+                for item in conn.execute(
+                    f"""
+                    SELECT DISTINCT substr(happened_at,1,4) AS year
+                    FROM palimpsest
+                    WHERE kind IN {visible_kinds}
+                      AND status='active'
+                      AND COALESCE(happened_at,'') <> ''
+                    ORDER BY year
+                    """
+                ).fetchall()
+                if str(item["year"] or "").isdigit()
+            ]
+            kind_to_stream = {str(config["kind"]): stream for stream, config in PALIMPSEST_ACTIVITY_STREAMS.items()}
+            source_counts = Counter()
+            for item in conn.execute(
+                f"SELECT kind, COUNT(*) AS c FROM palimpsest WHERE kind IN {visible_kinds} AND status='active' GROUP BY kind"
+            ).fetchall():
+                source_counts[kind_to_stream.get(str(item["kind"] or ""), str(item["kind"] or "unknown"))] += int(item["c"] or 0)
         payload = {
             **_node_meta(conn, payload_row(conn, "meetings")),
-            "count": len(activities),
+            "count": count,
             "min_date": dates[0] if dates else "",
             "max_date": dates[-1] if dates else "",
             "months": months,
             "years": years,
-            "source_counts": Counter(item["stream"] for item in activities),
+            "source_counts": source_counts,
+            "detail": detail,
+            "detail_endpoint": "/api/palimpsest/activity-index?detail=1",
         }
         if suite_db.is_postgres():
-            db_daily = _aichat_daily_usage_from_db(conn)
+            compact_ai = _ai_chat_compact_stats(conn) if not detail else {}
+            db_daily = [] if not detail else _aichat_daily_usage_from_db(conn, limit_days=5000)
             db_days = sorted({str(row.get("day") or "") for row in db_daily if row.get("day")})
             if db_days:
                 payload["max_date"] = max([payload["max_date"], db_days[-1]])
@@ -5583,10 +5759,16 @@ def activity_index_payload() -> dict[str, Any]:
                 payload["months"] = sorted(set(payload["months"]) | {day[:7] for day in db_days})
                 payload["years"] = sorted(set(payload["years"]) | {int(day[:4]) for day in db_days if day[:4].isdigit()})
                 payload["source_counts"]["ai_chat"] = sum(int(row.get("message_rows") or 0) for row in db_daily)
-            payload["db_daily_usage"] = db_daily
-            payload["db_latest_day"] = db_days[-1] if db_days else ""
-            payload["fallback_used"] = not bool(db_days)
-            payload["fallback_reason"] = "" if db_days else "no DB-backed aichat daily rows"
+            elif compact_ai:
+                payload["source_counts"]["ai_chat"] = int(compact_ai.get("messages") or 0)
+                if compact_ai.get("latest_day"):
+                    payload["max_date"] = max([value for value in (payload["max_date"], str(compact_ai.get("latest_day"))) if value])
+            payload["db_daily_usage"] = db_daily if detail else []
+            payload["db_latest_day"] = db_days[-1] if db_days else str(compact_ai.get("latest_day") or "")
+            payload["fallback_used"] = False
+            payload["fallback_reason"] = ""
+            payload["ai_chat_compact"] = compact_ai if not detail else {}
+        payload["latency"] = {"total_ms": _elapsed_ms(started), "detail": detail, "source": "read_api.activity_index_payload"}
         return payload
 
 
@@ -5607,9 +5789,34 @@ def calendar_payload(params: dict[str, list[str]]) -> dict[str, Any]:
         return {**_node_meta(conn, row), "year": year, "month": month, "day_counts": day_counts, "freshness": row["freshness"]}
 
 
-def token_stats_payload() -> dict[str, Any]:
+def token_stats_payload(params: dict[str, list[str]] | None = None) -> dict[str, Any]:
+    started = time.perf_counter()
+    params = params or {}
+    detail = str((params.get("detail") or [""])[0]).lower() in {"1", "true", "yes", "full"}
     if suite_db.is_postgres():
         with suite_db.connect_postgres() as conn:
+            if not detail:
+                stats = _ai_chat_compact_stats(conn)
+                return {
+                    **postgres_node_meta(),
+                    "daily": [],
+                    "monthly": [],
+                    "yearly": [],
+                    "summary": {
+                        "rows": stats["rows"],
+                        "provider_tokens": stats["provider_tokens"],
+                        "token_receipts": stats["token_receipts"],
+                        "messages": stats["messages"],
+                        "source_sessions": stats["source_sessions"],
+                    },
+                    "db_daily_usage": [],
+                    "db_latest_day": "",
+                    "fallback_used": False,
+                    "fallback_reason": "",
+                    "detail_deferred": True,
+                    "detail_endpoint": "/api/palimpsest/token-stats?detail=1",
+                    "latency": {"total_ms": _elapsed_ms(started), "detail": False, "source": "read_api.token_stats_payload"},
+                }
             usage_rows = _aichat_daily_usage_from_db(conn, limit_days=5000)
         by_day: dict[str, dict[str, Any]] = {}
         for row in usage_rows:
@@ -5677,6 +5884,19 @@ def token_stats_payload() -> dict[str, Any]:
             "db_latest_day": max((str(row.get("day") or "") for row in usage_rows), default=""),
             "fallback_used": not bool(usage_rows),
             "fallback_reason": "" if usage_rows else "no DB-backed aichat token rows",
+            "latency": {"total_ms": _elapsed_ms(started), "detail": True, "source": "read_api.token_stats_payload"},
+        }
+    if not detail:
+        with db_connect() as conn:
+            count = int(conn.execute("SELECT COUNT(*) FROM palimpsest WHERE kind='agent_session'").fetchone()[0] or 0)
+        return {
+            "daily": [],
+            "monthly": [],
+            "yearly": [],
+            "summary": {"rows": count, "provider_tokens": 0, "token_receipts": 0, "messages": 0, "source_sessions": 0},
+            "detail_deferred": True,
+            "detail_endpoint": "/api/palimpsest/token-stats?detail=1",
+            "latency": {"total_ms": _elapsed_ms(started), "detail": False, "source": "read_api.token_stats_payload"},
         }
     with db_connect() as conn:
         rows = []
@@ -5747,7 +5967,8 @@ def token_stats_payload() -> dict[str, Any]:
                     target[metric] += item[metric]
         monthly = [{"month": key[0], "stream": key[1], **value} for key, value in sorted(monthly_counter.items())]
         yearly = [{"year": key[0], "stream": key[1], **value} for key, value in sorted(yearly_counter.items())]
-        return {**_node_meta(conn, payload_row(conn, "meetings")), "daily": daily, "monthly": monthly, "yearly": yearly}
+        return {**_node_meta(conn, payload_row(conn, "meetings")), "daily": daily, "monthly": monthly, "yearly": yearly,
+                "latency": {"total_ms": _elapsed_ms(started), "detail": True, "source": "read_api.token_stats_payload"}}
 
 
 def stream_summary(activities: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -6074,11 +6295,17 @@ def _finance_tool_payload(conn: Any | None = None) -> dict[str, Any]:
     }
 
 
-def tool_payload(tool: str) -> dict[str, Any]:
+def tool_payload(tool: str, params: dict[str, list[str]] | None = None) -> dict[str, Any]:
+    started = time.perf_counter()
+    params = params or {}
+    detail = str((params.get("detail") or [""])[0]).lower() in {"1", "true", "yes", "full"}
     requested_tool = tool
     tool = {"meetings": "meeting"}.get(tool, tool)
     if suite_db.is_postgres():
-        return _tool_payload_postgres(tool, requested_tool)
+        payload = _tool_payload_postgres(tool, requested_tool, detail=detail)
+        payload.setdefault("latency", {"source": "read_api.tool_payload"})
+        payload["latency"]["total_ms"] = _elapsed_ms(started)
+        return payload
     with db_connect() as conn:
         refs = source_refs_from_db(conn)
         activities = meeting_activities_from_db(conn)
@@ -6118,7 +6345,7 @@ def tool_payload(tool: str) -> dict[str, Any]:
             },
             "aichat": lambda: {
                 "plain_what": "ChatGPT and Claude conversation lanes. Raw messages stay private.",
-                "breakdown": _ai_chat_breakdown(conn),
+                "breakdown": _ai_chat_breakdown(conn, detail=detail),
                 "actions": _actions(["local_pull", "add_export_root"]) + _held_actions(["dot47_pull"]),
             },
             "notes": lambda: {
@@ -6133,10 +6360,12 @@ def tool_payload(tool: str) -> dict[str, Any]:
         row = payload_row(conn, "source_refs")
         selected = tools[tool]
         selected_payload = selected() if callable(selected) else selected
-        return {**_node_meta(conn, row), "tool": requested_tool, **selected_payload, "freshness": row["freshness"]}
+        return {**_node_meta(conn, row), "tool": requested_tool, **selected_payload, "freshness": row["freshness"],
+                "latency": {"total_ms": _elapsed_ms(started), "tool": requested_tool, "detail": detail, "source": "read_api.tool_payload"}}
 
 
-def _tool_payload_postgres(tool: str, requested_tool: str | None = None) -> dict[str, Any]:
+def _tool_payload_postgres(tool: str, requested_tool: str | None = None, *, detail: bool = False) -> dict[str, Any]:
+    started = time.perf_counter()
     requested_tool = requested_tool or tool
     source_payload = load_json(SOURCE_REFS_PATH, {"refs": []})
     refs = source_payload.get("refs", []) or []
@@ -6177,7 +6406,7 @@ def _tool_payload_postgres(tool: str, requested_tool: str | None = None) -> dict
             },
             "aichat": lambda: {
                 "plain_what": "ChatGPT and Claude conversation lanes. Raw messages stay private.",
-                "breakdown": _ai_chat_breakdown(conn),
+                "breakdown": _ai_chat_breakdown(conn, detail=detail),
                 "actions": _actions(["local_pull", "add_export_root"]) + _held_actions(["dot47_pull"]),
             },
             "notes": lambda: {
@@ -6191,10 +6420,12 @@ def _tool_payload_postgres(tool: str, requested_tool: str | None = None) -> dict
             return {"error": "unknown tool", "tool": requested_tool}
         selected = tools[tool]
         selected_payload = selected() if callable(selected) else selected
-        return {**postgres_node_meta(str(source_payload.get("generated_at") or "")), "tool": requested_tool, **selected_payload, "freshness": freshness_for_path(SOURCE_REFS_PATH)}
+        return {**postgres_node_meta(str(source_payload.get("generated_at") or "")), "tool": requested_tool, **selected_payload, "freshness": freshness_for_path(SOURCE_REFS_PATH),
+                "latency": {"total_ms": _elapsed_ms(started), "tool": requested_tool, "detail": detail, "source": "read_api._tool_payload_postgres"}}
 
 
 def meeting_detail_payload(meeting_id: str) -> tuple[int, dict[str, Any]]:
+    started = time.perf_counter()
     safe_id = re.sub(r"[^A-Za-z0-9_.-]+", "-", meeting_id).strip("-")
     if not safe_id:
         return 400, {"error": "meeting id is required"}
@@ -6259,6 +6490,7 @@ def meeting_detail_payload(meeting_id: str) -> tuple[int, dict[str, Any]]:
     )
     if spine_row:
         artifact_summary["transcript_chars"] = int(spine_row.get("full_text_chars") or len(str(spine_row.get("full_text") or transcript or "")))
+    screenshots = meeting_screenshots_payload(safe_id, artifacts)
     return 200, {
         "schema_version": "suite-palimpsest-meeting-detail-v1",
         "meeting_id": safe_id,
@@ -6277,10 +6509,18 @@ def meeting_detail_payload(meeting_id: str) -> tuple[int, dict[str, Any]]:
         "artifact_status": artifact_status,
         "output_targets": meeting_output_targets(artifacts),
         "artifact_summary": artifact_summary,
+        "screenshots": screenshots,
         "status": manifest.get("status", "") if isinstance(manifest, dict) else "",
         "parallel_context": manifest.get("parallel_context", []) if isinstance(manifest, dict) else [],
         "transcript": transcript,
         "breakdown": breakdown,
+        "latency": {
+            "total_ms": _elapsed_ms(started),
+            "screenshot_ms": screenshots.get("latency", {}).get("total_ms"),
+            "transcript_chars": len(transcript),
+            "breakdown_chars": len(breakdown),
+            "source": "read_api.meeting_detail_payload",
+        },
     }
 
 
@@ -6347,6 +6587,58 @@ def meeting_artifact_summary(manifest: dict[str, Any], artifact_status: dict[str
     }
 
 
+def meeting_screenshots_payload(meeting_id: str, artifacts: dict[str, Any]) -> dict[str, Any]:
+    started = time.perf_counter()
+    index_path = _resolve_meeting_path(artifacts.get("screenshots_index"), meeting_id)
+    screenshots_dir = _resolve_meeting_path(artifacts.get("screenshots_dir") or artifacts.get("screenshots_mlx"), meeting_id)
+    raw_items: list[Any] = []
+    if index_path.exists() and index_path.is_file():
+        payload = load_json(index_path, [])
+        if isinstance(payload, list):
+            raw_items = payload
+        elif isinstance(payload, dict):
+            for key in ("screenshots", "items", "frames"):
+                value = payload.get(key)
+                if isinstance(value, list):
+                    raw_items = value
+                    break
+    if not raw_items and screenshots_dir.exists() and screenshots_dir.is_dir():
+        raw_items = [{"path": str(path), "time": "", "start_sec": None} for path in sorted(screenshots_dir.rglob("*")) if path.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp"}]
+    items = []
+    for idx, item in enumerate(raw_items):
+        if not isinstance(item, dict):
+            continue
+        raw_path = item.get("path") or item.get("file") or item.get("relative_path") or ""
+        path = _resolve_meeting_path(raw_path, meeting_id)
+        if not path.exists() and item.get("relative_path"):
+            path = (MEETING_EXTRACTOR_ROOT / "library" / meeting_id / str(item.get("relative_path"))).resolve()
+        items.append(
+            {
+                "index": int(item.get("interval_index") if item.get("interval_index") is not None else idx),
+                "time": str(item.get("time") or ""),
+                "start_sec": item.get("start_sec"),
+                "path": str(path) if str(path) else str(raw_path or ""),
+                "exists": path.exists() and path.is_file(),
+                "size_bytes": path.stat().st_size if path.exists() and path.is_file() else 0,
+                "detail": str(item.get("detail") or "")[:500],
+                "ocr_excerpt": str(item.get("ocr_text") or "")[:500],
+                "keywords": [str(value) for value in (item.get("keywords") or [])[:12]] if isinstance(item.get("keywords"), list) else [],
+                "importance_score": item.get("importance_score"),
+            }
+        )
+    items.sort(key=lambda row: (float(row["start_sec"]) if row.get("start_sec") is not None else float(row["index"]), row["index"]))
+    return {
+        "available": bool(items),
+        "source_label": CHILD_SOURCE_LABEL,
+        "surface_kind": "meeting artifact screenshot index",
+        "index_path": str(index_path) if str(index_path) else "",
+        "screenshots_dir": str(screenshots_dir) if str(screenshots_dir) else "",
+        "count": len(items),
+        "items": items,
+        "latency": {"total_ms": _elapsed_ms(started), "source": "read_api.meeting_screenshots_payload"},
+    }
+
+
 def _path_size(value: Any) -> int:
     if not value:
         return 0
@@ -6370,10 +6662,76 @@ def _read_text_limited(path: Path, limit: int) -> str:
         return ""
 
 
-def action_status_payload() -> dict[str, Any]:
+def _action_health_summary(actions: list[dict[str, Any]]) -> dict[str, Any]:
+    heavy_markers = ("meeting", "aichat", "x-collect", "finance", "annotation")
+    latest_success: dict[str, dict[str, Any]] = {}
+    latest_failure: dict[str, dict[str, Any]] = {}
+    running_heavy = []
+    by_type = Counter(str(action.get("action_type") or action.get("action_id") or "action") for action in actions)
+    for action in actions:
+        action_type = str(action.get("action_type") or action.get("action_id") or "action")
+        compact = {
+            "action_id": action.get("action_id"),
+            "action_type": action_type,
+            "display_name": action.get("display_name") or _action_display_name(action_type),
+            "status": action.get("status"),
+            "result": action.get("result"),
+            "updated_at": action.get("live_updated_at") or action.get("updated_at"),
+            "result_detail": action.get("result_detail") or "",
+        }
+        if str(action.get("status") or "") == "running" and any(marker in action_type for marker in heavy_markers):
+            running_heavy.append(compact)
+        if action.get("result") in {"ok", "completed_with_warnings"} or (action.get("status") == "finished" and action.get("result") in {"ok", None, ""}):
+            latest_success.setdefault(action_type, compact)
+        if action.get("result") == "failed" or action.get("error") or action.get("result_detail") and "failed" in str(action.get("result_detail")).lower():
+            latest_failure.setdefault(action_type, compact)
+    warning = ""
+    if len(running_heavy) > 1:
+        warning = f"{len(running_heavy)} heavy actions are running; avoid starting another long job until one finishes."
+    return {
+        "total": len(actions),
+        "running": sum(1 for action in actions if str(action.get("status") or "") == "running"),
+        "failed": sum(1 for action in actions if action.get("result") == "failed"),
+        "by_type": dict(sorted(by_type.items())),
+        "latest_success": latest_success,
+        "latest_failure": latest_failure,
+        "running_heavy": running_heavy,
+        "parallel_warning": warning,
+    }
+
+
+def action_status_payload(params: dict[str, list[str]] | None = None) -> dict[str, Any]:
+    started = time.perf_counter()
+    params = params or {}
+    detail = str((params.get("detail") or [""])[0]).lower() in {"1", "true", "yes", "full"}
+    action_id = str((params.get("action_id") or [""])[0]).strip()
+    limit = max(1, min(_int_param(params, "limit", 20), 200))
+    paths = [path for path in ACTIONS_DIR.glob("*.json") if not path.name.endswith(".progress.json")]
+    if action_id:
+        paths = [path for path in paths if path.stem == action_id]
+    all_actions = sorted(
+        (_action_status(path, detail=detail or bool(action_id)) for path in paths),
+        key=lambda item: item["updated_at"],
+        reverse=True,
+    )
+    total_available = len(all_actions)
+    summary = _action_health_summary(all_actions)
+    actions = all_actions
+    if not action_id:
+        actions = actions[:limit]
     return {
         "schema_version": "suite-palimpsest-actions-v1",
-        "actions": sorted((_action_status(path) for path in ACTIONS_DIR.glob("*.json") if not path.name.endswith(".progress.json")), key=lambda item: item["updated_at"], reverse=True),
+        "actions": actions,
+        "summary": summary,
+        "latency": {
+            "total_ms": _elapsed_ms(started),
+            "row_count": len(actions),
+            "total_available": total_available,
+            "has_more": bool(total_available > len(actions)),
+            "limit": limit,
+            "detail": detail,
+            "source": "read_api.action_status_payload",
+        },
     }
 
 
@@ -7173,17 +7531,20 @@ def searchability_payload(params: dict[str, list[str]] | None = None) -> dict[st
 
 
 def newspaper_payload(params: dict[str, list[str]]) -> dict[str, Any]:
-    limit = max(1, min(_int_param(params, "limit", 50), 200))
+    started = time.perf_counter()
+    detail = str((params.get("detail") or [""])[0]).lower() in {"1", "true", "yes", "full"}
+    requested_limit = max(1, _int_param(params, "limit", 12))
+    limit = max(1, min(requested_limit, 200 if detail else 12))
     with db_connect() as conn:
         row = payload_row(conn, "suite_data_gate")
-        x_sections = _categorized_x_newspaper_sections(conn, limit)
-        meeting_cards = [_newspaper_card(item) for item in _latest_search_docs(conn, "palimpsest", "meeting_transcriber", limit)]
-        timeline_cards = [_newspaper_card(item) for item in _latest_search_docs(conn, "palimpsest", "dated_timeline", max(2, limit // 2))]
-        project_cards = [_newspaper_card(item) for item in _latest_search_docs(conn, "palimpsest", "project_tree", max(2, limit // 2))]
-        publication_cards = [_newspaper_card(item) for item in _latest_search_docs(conn, "palimpsest", "newspaper", max(2, limit))]
+        x_sections = _categorized_x_newspaper_sections(conn, limit, compact=not detail, detail=detail)
+        meeting_cards = [_newspaper_card(item, compact=not detail) for item in _latest_search_docs(conn, "palimpsest", "meeting_transcriber", limit)]
+        timeline_cards = [_newspaper_card(item, compact=not detail) for item in _latest_search_docs(conn, "palimpsest", "dated_timeline", max(2, limit // 2))]
+        project_cards = [_newspaper_card(item, compact=not detail) for item in _latest_search_docs(conn, "palimpsest", "project_tree", max(2, limit // 2))]
+        publication_cards = [_newspaper_card(item, compact=not detail) for item in _latest_search_docs(conn, "palimpsest", "newspaper", max(2, limit))]
         ai_usage_cards = _ai_usage_newspaper_cards(conn, max(2, limit // 2))
         stats_cards = (timeline_cards + project_cards + publication_cards + ai_usage_cards)[:limit]
-        agent_ops_cards = [_newspaper_card(item) for item in _latest_search_docs(conn, "agent_ops", "", limit)]
+        agent_ops_cards = [_newspaper_card(item, compact=not detail) for item in _latest_search_docs(conn, "agent_ops", "", limit)]
         sections = [
             x_sections["finance"],
             x_sections["sports"],
@@ -7228,6 +7589,9 @@ def newspaper_payload(params: dict[str, list[str]]) -> dict[str, Any]:
             "privacy": "private_metadata_only",
             "source_label": PRODUCT_SOURCE_LABEL,
             "surface_kind": "product father projection",
+            "compact": not detail,
+            "detail_endpoint": "/api/search/newspaper?detail=1",
+            "requested_limit": requested_limit,
             "per_section_limit": limit,
             "items_shown": items_shown,
             "section_counts": {str(section.get("key") or section.get("title") or ""): len(section.get("cards") or []) for section in sections},
@@ -7235,23 +7599,35 @@ def newspaper_payload(params: dict[str, list[str]]) -> dict[str, Any]:
             "read_contract": PRODUCT_READ_CONTRACT,
             "sections": sections,
             "freshness": aggregate_freshness(conn),
+            "latency": {
+                "total_ms": _elapsed_ms(started),
+                "items_shown": items_shown,
+                "compact": not detail,
+                "source": "read_api.newspaper_payload",
+            },
         }
 
 
-def _categorized_x_newspaper_sections(conn: sqlite3.Connection, limit: int) -> dict[str, dict[str, Any]]:
+def _categorized_x_newspaper_sections(conn: sqlite3.Connection, limit: int, *, compact: bool = True, detail: bool = False) -> dict[str, dict[str, Any]]:
     sections = {
         "finance": {"key": "finance", "title": "Finance", "cards": [], "total_available": 0},
         "sports": {"key": "sports", "title": "Sports", "cards": [], "total_available": 0},
         "global_news": {"key": "global_news", "title": "Global News", "cards": [], "total_available": 0},
     }
-    docs = _latest_search_docs(conn, "palimpsest", "x_scraper", max(limit * 8, 80))
+    sample_limit = max(limit * 8, 80) if not detail else max(limit * 8, 800)
+    docs = _latest_search_docs(conn, "palimpsest", "x_scraper", sample_limit)
     for doc in docs:
-        card = _newspaper_card(doc)
+        card = _newspaper_card(doc, compact=compact)
         category = _tweet_category(" ".join(str(card.get(key) or "") for key in ("title", "summary", "article_text")))
         if category in sections:
             sections[category]["total_available"] += 1
             if len(sections[category]["cards"]) < limit:
                 sections[category]["cards"].append(card)
+    total_x = _latest_search_docs_count(conn, "palimpsest", "x_scraper")
+    for section in sections.values():
+        section["total_basis"] = "full_category_scan" if detail else f"categorized latest {len(docs)} of {total_x} x rows"
+        section["known_total_sample_size"] = len(docs)
+        section["overall_x_total_available"] = total_x
     return sections
 
 
@@ -7586,13 +7962,16 @@ def _latest_search_docs_count(conn: sqlite3.Connection, root_key: str, lane_key:
     return int(row["c"] or 0) if row else 0
 
 
-def _newspaper_card(row: dict[str, Any]) -> dict[str, Any]:
+def _newspaper_card(row: dict[str, Any], *, compact: bool = True) -> dict[str, Any]:
     article_text = _newspaper_article_text(row)
     title = _newspaper_card_title(row, article_text)
     body_preview = _plain_snippet(article_text or str(row.get("summary") or ""), "", 260)
     metadata = _json_payload(row.get("metadata_json"), {})
     metadata = metadata if isinstance(metadata, dict) else {}
-    return {
+    media_refs = _json_payload(row["media_refs_json"], [])
+    if compact:
+        media_refs = [item for item in media_refs if isinstance(item, dict)][:2]
+    card = {
         "item_id": row.get("item_id") or _canonical_item_id_from_search_doc(row),
         "doc_id": row["doc_id"],
         "lane_key": row["lane_key"],
@@ -7600,18 +7979,16 @@ def _newspaper_card(row: dict[str, Any]) -> dict[str, Any]:
         "date": row["event_date"],
         "title": title,
         "summary": _newspaper_card_summary(row, article_text),
-        "body_preview": body_preview,
         "status": row["status"],
         "source_ref": row["source_ref"],
         "source_label": _newspaper_source_label(row),
         "open_target": row["open_target"],
         "external_url": row["external_url"],
-        "media_refs": _json_payload(row["media_refs_json"], []),
-        "article_text": article_text,
-        "content_types": metadata.get("content_types", []),
-        "domains": metadata.get("domains", []),
-        "github_repos": metadata.get("github_repos", []),
-        "links": metadata.get("links", []),
+        "media_refs": media_refs,
+        "content_types": (metadata.get("content_types", []) or [])[:6],
+        "domains": (metadata.get("domains", []) or [])[:8],
+        "github_repos": (metadata.get("github_repos", []) or [])[:4],
+        "links": (metadata.get("links", []) or [])[:4],
         "link_count": metadata.get("link_count", 0),
         "screenshot_count": metadata.get("screenshot_count", 0),
         "source_tool": metadata.get("source_tool", ""),
@@ -7619,6 +7996,13 @@ def _newspaper_card(row: dict[str, Any]) -> dict[str, Any]:
         "annotation_state": _newspaper_annotation_state(row, article_text),
         "rating": _newspaper_rating(row, article_text),
     }
+    if compact:
+        card["body_preview"] = _plain_snippet(body_preview, "", 160)
+        card["article_text_available"] = bool(article_text)
+    else:
+        card["body_preview"] = body_preview
+        card["article_text"] = article_text
+    return card
 
 
 def _newspaper_source_label(row: dict[str, Any]) -> str:
@@ -8343,6 +8727,8 @@ def ai_visible_source(source_type: str) -> str:
 
 
 def _ai_period_usage_payload_from_db(conn: sqlite3.Connection, params: dict[str, list[str]]) -> dict[str, Any]:
+    started = time.perf_counter()
+    detail = str((params.get("detail") or [""])[0]).lower() in {"1", "true", "yes", "full"}
     filters = ["COALESCE(NULLIF(event_at,''), NULLIF(happened_at,'')) <> ''"]
     values: list[Any] = []
     v2_clause, v2_values = _aichat_v2_clause(conn)
@@ -8369,15 +8755,25 @@ def _ai_period_usage_payload_from_db(conn: sqlite3.Connection, params: dict[str,
     if month:
         filters.append("substr(COALESCE(NULLIF(event_at,''), NULLIF(happened_at,'')), 6, 2) = ?")
         values.append(f"{month:02d}")
-    rows = [dict(row) for row in conn.execute(
+    where_sql = " AND ".join(filters)
+    total_row = conn.execute(
         f"""
-        SELECT source_lane_id, source_provider, row_type, role, model, source_chat_id, source_thread_id,
-               input_tokens, output_tokens, reasoning_tokens, tool_tokens, total_tokens
+        SELECT
+          COUNT(*) AS records,
+          COUNT(DISTINCT COALESCE(NULLIF(source_thread_id,''), NULLIF(source_chat_id,''), NULLIF(aichat_chat_id,''), source_record_id)) AS threads,
+          SUM(CASE WHEN row_type='message' AND LOWER(COALESCE(role,'')) IN ('user','human') THEN 1 ELSE 0 END) AS input_messages,
+          SUM(CASE WHEN row_type='message' AND LOWER(COALESCE(role,'')) IN ('assistant','agent') THEN 1 ELSE 0 END) AS output_messages,
+          SUM(CASE WHEN row_type='chat' THEN 1 ELSE 0 END) AS metadata_records,
+          SUM(CASE WHEN row_type='token_receipt' THEN 1 ELSE 0 END) AS token_receipts,
+          SUM(CASE WHEN row_type='token_receipt' THEN COALESCE(input_tokens,0) ELSE 0 END) AS input_tokens,
+          SUM(CASE WHEN row_type='token_receipt' THEN COALESCE(output_tokens,0) ELSE 0 END) AS output_tokens,
+          SUM(CASE WHEN row_type='token_receipt' THEN COALESCE(reasoning_tokens,0) ELSE 0 END) AS thinking_tokens,
+          SUM(CASE WHEN row_type='token_receipt' THEN COALESCE(total_tokens,0) ELSE 0 END) AS provider_total
         FROM aichats
-        WHERE {' AND '.join(filters)}
+        WHERE {where_sql}
         """,
         values,
-    ).fetchall()]
+    ).fetchone()
     source_labels = {
         "codex_local": "Codex local",
         "claude_local": "Claude local",
@@ -8385,95 +8781,98 @@ def _ai_period_usage_payload_from_db(conn: sqlite3.Connection, params: dict[str,
         "claude_web": "Claude web export",
     }
     totals = {
-        "records": len(rows),
-        "threads": len({str(row.get("source_thread_id") or row.get("source_chat_id") or "") for row in rows if row.get("source_thread_id") or row.get("source_chat_id")}),
-        "input_messages": sum(1 for row in rows if row.get("row_type") == "message" and row.get("role") == "user"),
-        "output_messages": sum(1 for row in rows if row.get("row_type") == "message" and row.get("role") == "assistant"),
-        "metadata_records": sum(1 for row in rows if row.get("row_type") == "chat"),
-        "token_receipts": sum(1 for row in rows if row.get("row_type") == "token_receipt"),
-        "input_tokens": sum(int(row.get("input_tokens") or 0) for row in rows if row.get("row_type") == "token_receipt"),
-        "output_tokens": sum(int(row.get("output_tokens") or 0) for row in rows if row.get("row_type") == "token_receipt"),
-        "thinking_tokens": sum(int(row.get("reasoning_tokens") or 0) for row in rows if row.get("row_type") == "token_receipt"),
-        "provider_total": sum(int(row.get("total_tokens") or 0) for row in rows if row.get("row_type") == "token_receipt"),
+        "records": int(total_row["records"] or 0) if total_row else 0,
+        "threads": int(total_row["threads"] or 0) if total_row else 0,
+        "input_messages": int(total_row["input_messages"] or 0) if total_row else 0,
+        "output_messages": int(total_row["output_messages"] or 0) if total_row else 0,
+        "metadata_records": int(total_row["metadata_records"] or 0) if total_row else 0,
+        "token_receipts": int(total_row["token_receipts"] or 0) if total_row else 0,
+        "input_tokens": int(total_row["input_tokens"] or 0) if total_row else 0,
+        "output_tokens": int(total_row["output_tokens"] or 0) if total_row else 0,
+        "thinking_tokens": int(total_row["thinking_tokens"] or 0) if total_row else 0,
+        "provider_total": int(total_row["provider_total"] or 0) if total_row else 0,
     }
-    grouped: dict[str, list[dict[str, Any]]] = {}
-    for row in rows:
-        grouped.setdefault(str(row.get("source_lane_id") or ""), []).append(row)
     sources = []
-    for lane in ("codex_local", "claude_local", "chatgpt_web", "claude_web"):
-        source_rows = grouped.get(lane, [])
+    for row in conn.execute(
+        f"""
+        SELECT source_lane_id,
+               COUNT(*) AS records,
+               COUNT(DISTINCT COALESCE(NULLIF(source_thread_id,''), NULLIF(source_chat_id,''), NULLIF(aichat_chat_id,''), source_record_id)) AS threads,
+               SUM(CASE WHEN row_type='message' AND LOWER(COALESCE(role,'')) IN ('user','human') THEN 1 ELSE 0 END) AS input_messages,
+               SUM(CASE WHEN row_type='message' AND LOWER(COALESCE(role,'')) IN ('assistant','agent') THEN 1 ELSE 0 END) AS output_messages,
+               SUM(CASE WHEN row_type='chat' THEN 1 ELSE 0 END) AS metadata_records,
+               SUM(CASE WHEN row_type='token_receipt' THEN 1 ELSE 0 END) AS token_receipts,
+               SUM(CASE WHEN row_type='token_receipt' THEN COALESCE(input_tokens,0) ELSE 0 END) AS input_tokens,
+               SUM(CASE WHEN row_type='token_receipt' THEN COALESCE(output_tokens,0) ELSE 0 END) AS output_tokens,
+               SUM(CASE WHEN row_type='token_receipt' THEN COALESCE(reasoning_tokens,0) ELSE 0 END) AS thinking_tokens,
+               SUM(CASE WHEN row_type='token_receipt' THEN COALESCE(total_tokens,0) ELSE 0 END) AS provider_total
+        FROM aichats
+        WHERE {where_sql}
+        GROUP BY source_lane_id
+        """,
+        values,
+    ).fetchall():
+        lane = str(row["source_lane_id"] or "")
         sources.append({
-            "source": source_labels.get(lane, lane),
-            "records": len(source_rows),
-            "threads": len({str(row.get("source_thread_id") or row.get("source_chat_id") or "") for row in source_rows if row.get("source_thread_id") or row.get("source_chat_id")}),
-            "input_messages": sum(1 for row in source_rows if row.get("row_type") == "message" and row.get("role") == "user"),
-            "output_messages": sum(1 for row in source_rows if row.get("row_type") == "message" and row.get("role") == "assistant"),
-            "metadata_records": sum(1 for row in source_rows if row.get("row_type") == "chat"),
-            "token_receipts": sum(1 for row in source_rows if row.get("row_type") == "token_receipt"),
-            "input_tokens": sum(int(row.get("input_tokens") or 0) for row in source_rows if row.get("row_type") == "token_receipt"),
-            "output_tokens": sum(int(row.get("output_tokens") or 0) for row in source_rows if row.get("row_type") == "token_receipt"),
-            "thinking_tokens": sum(int(row.get("reasoning_tokens") or 0) for row in source_rows if row.get("row_type") == "token_receipt"),
-            "provider_total": sum(int(row.get("total_tokens") or 0) for row in source_rows if row.get("row_type") == "token_receipt"),
+            "source": source_labels.get(lane, lane or "Unmapped assistant source"),
+            "records": int(row["records"] or 0),
+            "threads": int(row["threads"] or 0),
+            "input_messages": int(row["input_messages"] or 0),
+            "output_messages": int(row["output_messages"] or 0),
+            "metadata_records": int(row["metadata_records"] or 0),
+            "token_receipts": int(row["token_receipts"] or 0),
+            "input_tokens": int(row["input_tokens"] or 0),
+            "output_tokens": int(row["output_tokens"] or 0),
+            "thinking_tokens": int(row["thinking_tokens"] or 0),
+            "provider_total": int(row["provider_total"] or 0),
         })
-    source_counts = {label: 0 for label in source_labels.values()}
-    record_kind_counts = Counter({
-        "conversation": 0,
-        "message": 0,
-        "metadata": 0,
-        "token_receipt": 0,
-    })
-    for row in rows:
-        lane = str(row.get("source_lane_id") or "")
-        source_counts[source_labels.get(lane, lane or "Unmapped assistant source")] = (
-            source_counts.get(source_labels.get(lane, lane or "Unmapped assistant source"), 0) + 1
-        )
-        row_type = str(row.get("row_type") or "")
+    record_kind_counts = Counter()
+    for row in conn.execute(f"SELECT row_type, COUNT(*) AS c FROM aichats WHERE {where_sql} GROUP BY row_type", values).fetchall():
+        row_type = str(row["row_type"] or "")
         if row_type == "chat":
-            record_kind_counts["conversation"] += 1
+            key = "conversation"
         elif row_type == "model_usage":
-            record_kind_counts["metadata"] += 1
+            key = "metadata"
         else:
-            record_kind_counts[row_type or "metadata"] += 1
-    model_groups: dict[tuple[str, str], dict[str, Any]] = {}
-    for row in rows:
-        lane = str(row.get("source_lane_id") or "")
-        model = str(row.get("model") or "").strip() or "model not recorded in source"
-        if row.get("row_type") not in {"message", "token_receipt"}:
-            continue
-        key = (source_labels.get(lane, lane), model)
-        bucket = model_groups.setdefault(
-            key,
-            {
-                "source": source_labels.get(lane, lane),
-                "model": model,
-                "input_messages": 0,
-                "output_messages": 0,
-                "threads": set(),
-                "input_tokens": 0,
-                "output_tokens": 0,
-                "thinking_tokens": 0,
-                "provider_total": 0,
-                "records": 0,
-            },
-        )
-        if row.get("row_type") == "message":
-            bucket["input_messages"] += 1 if row.get("role") == "user" else 0
-            bucket["output_messages"] += 1 if row.get("role") == "assistant" else 0
-        if row.get("row_type") == "token_receipt":
-            bucket["input_tokens"] += int(row.get("input_tokens") or 0)
-            bucket["output_tokens"] += int(row.get("output_tokens") or 0)
-            bucket["thinking_tokens"] += int(row.get("reasoning_tokens") or 0)
-            bucket["provider_total"] += int(row.get("total_tokens") or 0)
-        thread = str(row.get("source_thread_id") or row.get("source_chat_id") or "")
-        if thread:
-            bucket["threads"].add(thread)
-        bucket["records"] += 1
+            key = row_type or "metadata"
+        record_kind_counts[key] += int(row["c"] or 0)
+    source_counts = {item["source"]: int(item["records"] or 0) for item in sources}
     models = []
-    for bucket in model_groups.values():
-        item = dict(bucket)
-        item["threads"] = len(bucket["threads"])
-        models.append(item)
-    db_daily = _aichat_daily_usage_from_db(conn)
+    for row in conn.execute(
+        f"""
+        SELECT source_lane_id,
+               COALESCE(NULLIF(model,''), 'model not recorded in source') AS model,
+               COUNT(*) AS records,
+               COUNT(DISTINCT COALESCE(NULLIF(source_thread_id,''), NULLIF(source_chat_id,''), NULLIF(aichat_chat_id,''), source_record_id)) AS threads,
+               SUM(CASE WHEN row_type='message' AND LOWER(COALESCE(role,'')) IN ('user','human') THEN 1 ELSE 0 END) AS input_messages,
+               SUM(CASE WHEN row_type='message' AND LOWER(COALESCE(role,'')) IN ('assistant','agent') THEN 1 ELSE 0 END) AS output_messages,
+               SUM(CASE WHEN row_type='token_receipt' THEN COALESCE(input_tokens,0) ELSE 0 END) AS input_tokens,
+               SUM(CASE WHEN row_type='token_receipt' THEN COALESCE(output_tokens,0) ELSE 0 END) AS output_tokens,
+               SUM(CASE WHEN row_type='token_receipt' THEN COALESCE(reasoning_tokens,0) ELSE 0 END) AS thinking_tokens,
+               SUM(CASE WHEN row_type='token_receipt' THEN COALESCE(total_tokens,0) ELSE 0 END) AS provider_total
+        FROM aichats
+        WHERE {where_sql}
+          AND row_type IN ('message','token_receipt')
+        GROUP BY source_lane_id, COALESCE(NULLIF(model,''), 'model not recorded in source')
+        ORDER BY provider_total DESC, records DESC
+        LIMIT 200
+        """,
+        values,
+    ).fetchall():
+        lane = str(row["source_lane_id"] or "")
+        models.append({
+            "source": source_labels.get(lane, lane or "Unmapped assistant source"),
+            "model": str(row["model"] or "model not recorded in source"),
+            "input_messages": int(row["input_messages"] or 0),
+            "output_messages": int(row["output_messages"] or 0),
+            "threads": int(row["threads"] or 0),
+            "input_tokens": int(row["input_tokens"] or 0),
+            "output_tokens": int(row["output_tokens"] or 0),
+            "thinking_tokens": int(row["thinking_tokens"] or 0),
+            "provider_total": int(row["provider_total"] or 0),
+            "records": int(row["records"] or 0),
+        })
+    db_daily = _aichat_daily_usage_from_db(conn, limit_days=120) if detail else []
     return {
         "schema_version": "suite-palimpsest-ai-period-usage-v2",
         "period": _period_label(params),
@@ -8496,19 +8895,105 @@ def _ai_period_usage_payload_from_db(conn: sqlite3.Connection, params: dict[str,
         "db_latest_day": max((str(row.get("day") or "") for row in db_daily), default=""),
         "fallback_used": False,
         "fallback_reason": "",
+        "detail_deferred": not detail,
+        "detail_endpoint": "/api/palimpsest/ai-usage?detail=1",
+        "latency": {"total_ms": _elapsed_ms(started), "detail": detail, "source": "read_api._ai_period_usage_payload_from_db"},
     }
 
 
 def ai_period_usage_payload(params: dict[str, list[str]]) -> dict[str, Any]:
-    from suite.walls.assistant_usage.api import assistant_usage_for_period
+    started = time.perf_counter()
+    detail = str((params.get("detail") or [""])[0]).lower() in {"1", "true", "yes", "full"}
 
     if suite_db.is_postgres():
         with suite_db.connect_postgres() as conn:
+            if not detail:
+                stats = _ai_chat_compact_stats(conn)
+                return {
+                    "schema_version": "suite-palimpsest-ai-period-usage-summary-v1",
+                    "period": _period_label(params),
+                    "timezone": "Asia/Kolkata",
+                    "generated_at": datetime.now(UTC).isoformat(),
+                    "totals": {
+                        "records": stats["rows"],
+                        "threads": stats["source_sessions"],
+                        "input_messages": 0,
+                        "output_messages": stats["messages"],
+                        "metadata_records": 0,
+                        "token_receipts": stats["token_receipts"],
+                        "input_tokens": 0,
+                        "output_tokens": 0,
+                        "thinking_tokens": 0,
+                        "provider_total": 0,
+                    },
+                    "sources": [],
+                    "models": [],
+                    "quality": {"row_count": stats["rows"], "ok": True, "source_counts": {}, "record_kind_counts": stats.get("row_types", {})},
+                    "db_daily_usage": [],
+                    "db_latest_day": str(stats.get("latest_day") or ""),
+                    "fallback_used": False,
+                    "fallback_reason": "",
+                    "detail_deferred": True,
+                    "detail_endpoint": "/api/palimpsest/ai-usage?detail=1",
+                    "compact": True,
+                    "summary": stats,
+                    "latency": {"total_ms": _elapsed_ms(started), "detail": False, "source": "read_api.ai_period_usage_payload"},
+                }
             if _aichat_has_v2_rows(conn):
                 return _ai_period_usage_payload_from_db(conn, params)
+            stats = _ai_chat_db_stats(conn)
+            if not detail:
+                return {
+                    "schema_version": "suite-palimpsest-ai-period-usage-summary-v1",
+                    "period": _period_label(params),
+                    "timezone": "Asia/Kolkata",
+                    "generated_at": datetime.now(UTC).isoformat(),
+                    "totals": {
+                        "records": stats["rows"],
+                        "threads": stats["source_sessions"],
+                        "input_messages": 0,
+                        "output_messages": 0,
+                        "metadata_records": 0,
+                        "token_receipts": stats["token_receipts"],
+                        "input_tokens": 0,
+                        "output_tokens": 0,
+                        "thinking_tokens": 0,
+                        "provider_total": stats["provider_tokens"],
+                    },
+                    "sources": [],
+                    "models": [],
+                    "quality": {"row_count": stats["rows"], "ok": True, "source_counts": {}, "record_kind_counts": {}},
+                    "db_daily_usage": [],
+                    "db_latest_day": "",
+                    "fallback_used": True,
+                    "fallback_reason": "DB-backed assistant_usage_v2 rows not available; compact summary uses live aichats counts",
+                    "detail_deferred": True,
+                    "detail_endpoint": "/api/palimpsest/ai-usage?detail=1",
+                    "latency": {"total_ms": _elapsed_ms(started), "detail": False, "source": "read_api.ai_period_usage_payload"},
+                }
+    if not detail:
+        return {
+            "schema_version": "suite-palimpsest-ai-period-usage-summary-v1",
+            "period": _period_label(params),
+            "timezone": "Asia/Kolkata",
+            "generated_at": datetime.now(UTC).isoformat(),
+            "totals": {"records": 0, "threads": 0, "input_messages": 0, "output_messages": 0, "metadata_records": 0, "token_receipts": 0, "input_tokens": 0, "output_tokens": 0, "thinking_tokens": 0, "provider_total": 0},
+            "sources": [],
+            "models": [],
+            "quality": {"row_count": 0, "ok": True, "source_counts": {}, "record_kind_counts": {}},
+            "db_daily_usage": [],
+            "db_latest_day": "",
+            "fallback_used": True,
+            "fallback_reason": "legacy assistant usage rebuild deferred; use detail=1 for the full legacy path",
+            "detail_deferred": True,
+            "detail_endpoint": "/api/palimpsest/ai-usage?detail=1",
+            "latency": {"total_ms": _elapsed_ms(started), "detail": False, "source": "read_api.ai_period_usage_payload"},
+        }
+    from suite.walls.assistant_usage.api import assistant_usage_for_period
     payload = assistant_usage_for_period(params=params, index_root=ASSISTANT_USAGE_INDEX_ROOT)
     payload["fallback_used"] = True
     payload["fallback_reason"] = "DB-backed assistant_usage_v2 rows not available"
+    payload["latency"] = {"total_ms": _elapsed_ms(started), "detail": True, "source": "read_api.ai_period_usage_payload"}
     return payload
 
 
@@ -8711,16 +9196,54 @@ def ref_num(refs: list[dict[str, Any]], category: str) -> int:
     return 0
 
 
-def status_payload() -> dict[str, Any]:
-    record_uptime_sample()
+def status_payload(params: dict[str, list[str]] | None = None) -> dict[str, Any]:
+    started = time.perf_counter()
+    params = params or {}
+    detail = str((params.get("detail") or [""])[0]).lower() in {"1", "true", "yes", "full"}
+    timings: dict[str, float] = {}
+    t0 = time.perf_counter()
     health = health_payload()
+    timings["health_ms"] = _elapsed_ms(t0)
+    t0 = time.perf_counter()
     lane_status = lanes_payload()
+    timings["lanes_ms"] = _elapsed_ms(t0)
     totals = {"live": 0, "partial": 0, "hold": 0, "total": 0}
     for counts in lane_status.get("lane_summary", {}).values():
         for key in totals:
             totals[key] += int(counts.get(key, 0) or 0)
-    code = code_lines_payload()
-    data_lines = data_lines_payload()
+    code = {
+        "available": False,
+        "status": "deferred",
+        "detail_endpoint": "/api/status?detail=1",
+        "note": "code line inventory is deferred from the default overview because it is an expensive maintenance scan",
+    }
+    data_lines = {
+        "available": False,
+        "status": "deferred",
+        "detail_endpoint": "/api/status?detail=1",
+        "note": "data line inventory is deferred from the default overview because it is an expensive maintenance scan",
+    }
+    if detail:
+        t0 = time.perf_counter()
+        code = code_lines_payload()
+        code["available"] = True
+        timings["code_lines_ms"] = _elapsed_ms(t0)
+        t0 = time.perf_counter()
+        data_lines = data_lines_payload()
+        data_lines["available"] = True
+        timings["data_lines_ms"] = _elapsed_ms(t0)
+    t0 = time.perf_counter()
+    data_model = data_model_payload(compact=not detail)
+    timings["data_model_ms"] = _elapsed_ms(t0)
+    t0 = time.perf_counter()
+    services = service_uptime_rows()
+    timings["services_ms"] = _elapsed_ms(t0)
+    t0 = time.perf_counter()
+    actions = action_status_payload()
+    timings["actions_ms"] = _elapsed_ms(t0)
+    t0 = time.perf_counter()
+    request_latency = _request_latency_summary(500)
+    timings["request_latency_ms"] = _elapsed_ms(t0)
     lane_rows = []
     for root in lane_status.get("roots", []):
         root_key = str(root.get("root_key") or "")
@@ -8746,11 +9269,15 @@ def status_payload() -> dict[str, Any]:
         "schema_version": "suite-status-v1",
         "generated_at": datetime.now(UTC).isoformat(),
         "health": health,
-        "services": service_uptime_rows(),
+        "services": services,
         "uptime_window": uptime_window_payload(),
+        "runtime_resources": runtime_resource_status(),
+        "infra": infra_status_payload(),
+        "request_latency": request_latency,
+        "action_health": actions.get("summary", {}),
         "code_lines": code,
         "data_lines": data_lines,
-        "data_model": data_model_payload(),
+        "data_model": data_model,
         "read_contract": PRODUCT_READ_CONTRACT,
         "read_contract_audit": child_read_contract_audit(),
         "lane_totals": totals,
@@ -8758,6 +9285,12 @@ def status_payload() -> dict[str, Any]:
         "lanes": lane_rows,
         "source_modes": status_source_modes(),
         "storage": health.get("storage", DEFAULT_STORAGE),
+        "latency": {
+            **timings,
+            "total_ms": _elapsed_ms(started),
+            "detail": detail,
+            "source": "read_api.status_payload",
+        },
     }
 
 
@@ -8816,23 +9349,83 @@ def child_read_contract_audit() -> dict[str, Any]:
     }
 
 
-def data_model_payload() -> dict[str, Any]:
+def data_model_payload(*, compact: bool = False) -> dict[str, Any]:
+    started = time.perf_counter()
     approved_tables = ["palimpsest", *CHILD_TABLE_NAMES]
     pg = suite_db.is_postgres()
     conn = db_connect() if pg else sqlite3.connect(database_path(), timeout=30, factory=ClosingConnection)
     if not pg:
         conn.row_factory = sqlite3.Row
     with conn:
+        if compact:
+            tables = []
+            for table_name in approved_tables:
+                try:
+                    row_count = int(conn.execute(f"SELECT COUNT(*) AS n FROM {_quote_identifier(table_name)}").fetchone()["n"] or 0)
+                except suite_db.db_errors():
+                    row_count = 0
+                tables.append(
+                    {
+                        "name": table_name,
+                        "role": "parent timeline table" if table_name == "palimpsest" else "child data table",
+                        "source_label": PRODUCT_SOURCE_LABEL if table_name == "palimpsest" else CHILD_SOURCE_LABEL,
+                        "surface_kind": "product father projection" if table_name == "palimpsest" else "internal/admin child detail",
+                        "child_read_exception": "" if table_name == "palimpsest" else "Child rows are internal ingest/source detail; product UI should prefer the palimpsest father row.",
+                        "row_count": row_count,
+                        "row_count_basis": "count(*) compact",
+                        "size_bytes": 0,
+                        "joins_to": "" if table_name == "palimpsest" else "palimpsest.palimpsest_id",
+                        "join_column": "" if table_name == "palimpsest" else "palimpsest_id",
+                        "child_id_column": CHILD_TABLE_ID_COLUMNS.get(table_name, ""),
+                        "column_count": None,
+                        "columns": [],
+                        "relations": [],
+                        "freshness": {
+                            "latest_at": "",
+                            "last_24h_rows": None,
+                            "delta_basis": "deferred in compact status; use /api/status?detail=1 for exact freshness scans",
+                        },
+                    }
+                )
+            return {
+                "schema_version": "suite-data-model-v1",
+                "compact": True,
+                "approved_tables": approved_tables,
+                "parent_table": "palimpsest",
+                "join_rule": "Every non-parent table has palimpsest_id as a foreign key to palimpsest.palimpsest_id.",
+                "read_contract": PRODUCT_READ_CONTRACT,
+                "read_contract_audit": child_read_contract_audit(),
+                "type_source_contract": {
+                    "status": "active guardrail",
+                    "spine_rule": "product UI reads/proclaims palimpsest father rows; child rows are internal/source-detail/admin unless explicitly labeled",
+                    "type_field": "kind",
+                    "source_identity_fields": ["source_system", "source_record_id", "source_path"],
+                    "metadata_lanes": ["metadata_json", "annotation_json", "label", "tags_json"],
+                    "rule": "Compact status uses live row estimates; exact columns/sizes/freshness are detail-only.",
+                },
+                "tables": tables,
+                "latency": {
+                    "total_ms": _elapsed_ms(started),
+                    "table_count": len(tables),
+                    "compact": True,
+                    "source": "read_api.data_model_payload",
+                },
+            }
         # Real on-disk size per table: dbstat on SQLite, pg_total_relation_size on Postgres.
         size_by_table: dict[str, int] = {}
         try:
             if pg:
-                for row in conn.execute(
-                    "SELECT tablename AS name, pg_total_relation_size(quote_ident(tablename)) AS bytes "
-                    "FROM pg_tables WHERE schemaname='public'"
-                ):
+                size_rows = (
+                    conn.execute(
+                        "SELECT tablename AS name, pg_total_relation_size(quote_ident(tablename)) AS bytes "
+                        "FROM pg_tables WHERE schemaname='public'"
+                    )
+                    if not compact
+                    else []
+                )
+                for row in size_rows:
                     size_by_table[str(row["name"])] = int(row["bytes"] or 0)
-            else:
+            elif not compact:
                 for row in conn.execute("SELECT name, SUM(pgsize) AS bytes FROM dbstat GROUP BY name"):
                     size_by_table[str(row["name"])] = int(row["bytes"] or 0)
         except suite_db.db_errors():
@@ -8852,6 +9445,12 @@ def data_model_payload() -> dict[str, Any]:
                 return []
 
         def table_freshness(table_name: str, columns: list[str]) -> dict[str, Any]:
+            if compact:
+                return {
+                    "latest_at": "",
+                    "last_24h_rows": None,
+                    "delta_basis": "deferred in compact status; use /api/status?detail=1 for freshness scans",
+                }
             stamp_col = next((col for col in TIMESTAMP_COLUMNS if col in columns), "")
             if not stamp_col:
                 return {
@@ -8924,6 +9523,7 @@ def data_model_payload() -> dict[str, Any]:
             )
     return {
         "schema_version": "suite-data-model-v1",
+        "compact": compact,
         "approved_tables": approved_tables,
         "parent_table": "palimpsest",
         "join_rule": "Every non-parent table has palimpsest_id as a foreign key to palimpsest.palimpsest_id.",
@@ -8944,6 +9544,12 @@ def data_model_payload() -> dict[str, Any]:
             "rule": "Use existing metadata first. Ask before adding durable columns, public tables, or new id levels.",
         },
         "tables": tables,
+        "latency": {
+            "total_ms": _elapsed_ms(started),
+            "table_count": len(tables),
+            "compact": compact,
+            "source": "read_api.data_model_payload",
+        },
     }
 
 
@@ -8966,10 +9572,18 @@ def registry_api_payload(params: dict[str, list[str]] | None = None) -> dict[str
 
 
 def tools_registry_api_payload() -> dict[str, Any]:
-    return suite_tools_payload(
-        data_model=data_model_payload(),
+    started = time.perf_counter()
+    payload = suite_tools_payload(
+        data_model=data_model_payload(compact=True),
         db_registry_rows=_suite_registry_rows(),
     )
+    payload["latency"] = {
+        "total_ms": _elapsed_ms(started),
+        "children": len(payload.get("children") or []),
+        "tools": len(payload.get("tools") or []),
+        "source": "read_api.tools_registry_api_payload",
+    }
+    return payload
 
 
 def _aichat_thread_key(row: dict[str, Any]) -> str:
@@ -9477,22 +10091,25 @@ def aichat_thread_payload(thread_id: str, params: dict[str, list[str]] | None = 
 
 
 def observability_payload(params: dict[str, list[str]] | None = None) -> dict[str, Any]:
+    started = time.perf_counter()
     params = params or {}
     limit = max(50, min(_int_param(params, "limit", 1000), 5000))
+    detail = str((params.get("detail") or [""])[0]).lower() in {"1", "true", "yes", "full"}
     with db_connect() as conn:
         return {
             "schema_version": "suite-observability-v1",
             "generated_at": datetime.now(UTC).isoformat(),
             "storage": active_storage_info(),
             "request_latency": _request_latency_summary(limit),
-            "table_storage": _table_storage_summary(conn),
-            "text_coverage": _palimpsest_inline_text_coverage(conn),
-            "pg_statements": _pg_stat_statement_summary(conn),
+            "table_storage": _table_storage_summary(conn) if detail else {"deferred": True, "detail_endpoint": "/api/palimpsest/observability?detail=1"},
+            "text_coverage": _palimpsest_inline_text_coverage(conn) if detail else {"deferred": True, "detail_endpoint": "/api/palimpsest/observability?detail=1"},
+            "pg_statements": _pg_stat_statement_summary(conn) if detail else [],
             "source_lane_health": _latest_source_lane_observability(),
             "notes": [
                 "read_only: this endpoint reads request logs, Postgres sizes, pg_stat_statements, palimpsest text coverage, and source-lane snapshots",
                 "no product rows are written here",
             ],
+            "latency": {"total_ms": _elapsed_ms(started), "detail": detail, "source": "read_api.observability_payload"},
         }
 
 
@@ -11771,9 +12388,9 @@ def annotation_rows_payload(params: dict[str, list[str]]) -> tuple[int, dict[str
     type_key = (params.get("type") or [""])[0]
     run_id = (params.get("run_id") or [""])[0].strip()
     raw_limit = max(1, int((params.get("limit") or ["20"])[0]))
-    # Review buttons may ask for the full annotated count. Keep a hard ceiling,
-    # but do not silently cap non-run review at 100.
-    limit = min(2000, raw_limit)
+    offset = max(0, _int_param(params, "offset", 0))
+    detail = str((params.get("detail") or [""])[0]).lower() in {"1", "true", "yes", "full"}
+    limit = min(ANNOTATION_ROWS_MAX_LIMIT if detail else ANNOTATION_ROWS_COMPACT_MAX_LIMIT, raw_limit)
     if type_key not in ann.LANES:
         return 400, {"error": "unknown type", "type": type_key}
     kind = ann.LANES[type_key]["kind"]
@@ -11788,7 +12405,8 @@ def annotation_rows_payload(params: dict[str, list[str]]) -> tuple[int, dict[str
         run_status = ann.run_status(run_id) if run_id else {}
         total_available = 0
         if run_id:
-            run_rows = (run_status.get("row_ids") or [])[:limit]
+            all_run_rows = run_status.get("row_ids") or []
+            run_rows = all_run_rows[offset:offset + limit]
             total_available = int(run_status.get("completed_rows") or len(run_status.get("row_ids") or []))
             if run_rows:
                 run_order = {str(pid): i for i, pid in enumerate(run_rows)}
@@ -11810,8 +12428,8 @@ def annotation_rows_payload(params: dict[str, list[str]]) -> tuple[int, dict[str
             rows = conn.execute(
                 "SELECT palimpsest_id, title, happened_at, annotation_json, source_path, metadata_json, events_json "
                 "FROM palimpsest WHERE kind=? AND annotation_json <> '{}' "
-                "ORDER BY happened_at DESC LIMIT ?",
-                (kind, limit),
+                "ORDER BY happened_at DESC LIMIT ? OFFSET ?",
+                (kind, limit, offset),
             ).fetchall()
         query_ms = _elapsed_ms(query_started)
         out = []
@@ -11821,6 +12439,8 @@ def annotation_rows_payload(params: dict[str, list[str]]) -> tuple[int, dict[str
                 annobj = json.loads(d.get("annotation_json") or "{}")
             except Exception:
                 annobj = {}
+            if not detail:
+                annobj = _compact_annotation_value(annobj)
             meta = _json_payload(d.get("metadata_json"), {})
             telemetry = meta.get("annotation_telemetry") if isinstance(meta, dict) else {}
             telemetry = telemetry if isinstance(telemetry, dict) else {}
@@ -11851,6 +12471,8 @@ def annotation_rows_payload(params: dict[str, list[str]]) -> tuple[int, dict[str
     return 200, {"schema_version": "suite-annotation-rows-v1", "type": type_key,
                  "source_label": PRODUCT_SOURCE_LABEL,
                  "surface_kind": "annotation review father rows",
+                 "compact": not detail,
+                 "detail_endpoint": "/api/annotation/rows?detail=1",
                  "read_contract": PRODUCT_READ_CONTRACT,
                  "viewer_columns": ann.LANES[type_key]["viewer_columns"], "rows": out,
                  "latency": {
@@ -11861,8 +12483,12 @@ def annotation_rows_payload(params: dict[str, list[str]]) -> tuple[int, dict[str
                      "packet_fallbacks": packet_fetches,
                      "row_count": len(out),
                      "total_available": total_available,
-                     "has_more": bool(total_available > len(out)),
+                     "has_more": bool(offset + len(out) < total_available),
                      "limit": limit,
+                     "offset": offset,
+                     "requested_limit": raw_limit,
+                     "max_limit": ANNOTATION_ROWS_MAX_LIMIT if detail else ANNOTATION_ROWS_COMPACT_MAX_LIMIT,
+                     "detail": detail,
                      "run_id": run_id,
                      "run_completed_rows": int(run_status.get("completed_rows") or 0) if run_id else 0,
                      "run_failed_rows": int(run_status.get("failed_rows") or 0) if run_id else 0,
@@ -12054,6 +12680,27 @@ def _annotation_col_value(annotation_obj: dict[str, Any], col: str) -> Any:
         else:
             return ""
     return cur
+
+
+def _compact_annotation_value(value: Any, *, limit: int = 900, depth: int = 0) -> Any:
+    if isinstance(value, str):
+        if len(value) <= limit:
+            return value
+        return value[:limit].rstrip() + "...[truncated]"
+    if isinstance(value, list):
+        max_items = 10 if depth < 2 else 5
+        out = [_compact_annotation_value(item, limit=limit, depth=depth + 1) for item in value[:max_items]]
+        if len(value) > max_items:
+            out.append(f"...[{len(value) - max_items} more]")
+        return out
+    if isinstance(value, dict):
+        max_items = 30 if depth < 2 else 12
+        items = list(value.items())
+        out = {str(k): _compact_annotation_value(v, limit=limit, depth=depth + 1) for k, v in items[:max_items]}
+        if len(items) > max_items:
+            out["_truncated_keys"] = len(items) - max_items
+        return out
+    return value
 
 
 def _annotation_row_id_from_status(status: dict[str, Any]) -> str:
@@ -12482,7 +13129,9 @@ def build_response(path: str, params: dict[str, list[str]] | None = None) -> tup
     if path == "/api/openrouter/wallet":
         return 200, openrouter_wallet_payload()
     if path == "/api/status":
-        return 200, status_payload()
+        return 200, status_payload(params)
+    if path == "/api/infra/status":
+        return 200, infra_status_payload()
     if path == "/api/read-contract":
         return 200, child_read_contract_audit()
     if path == "/api/registry":
@@ -12543,11 +13192,11 @@ def build_response(path: str, params: dict[str, list[str]] | None = None) -> tup
     if path == "/api/palimpsest/activities":
         return 200, activities_payload(params)
     if path == "/api/palimpsest/activity-index":
-        return 200, activity_index_payload()
+        return 200, activity_index_payload(params)
     if path == "/api/palimpsest/calendar":
         return 200, calendar_payload(params)
     if path == "/api/palimpsest/token-stats":
-        return 200, token_stats_payload()
+        return 200, token_stats_payload(params)
     if path == "/api/palimpsest/ai-usage":
         return 200, ai_period_usage_payload(params)
     if path == "/api/palimpsest/aichat/recent-threads":
@@ -12557,11 +13206,11 @@ def build_response(path: str, params: dict[str, list[str]] | None = None) -> tup
     if path == "/api/palimpsest/observability":
         return 200, observability_payload(params)
     if path.startswith("/api/palimpsest/tool/"):
-        return 200, tool_payload(path.rsplit("/", 1)[-1])
+        return 200, tool_payload(path.rsplit("/", 1)[-1], params)
     if path.startswith("/api/palimpsest/meeting/"):
         return meeting_detail_payload(path.rsplit("/", 1)[-1])
     if path == "/api/palimpsest/actions":
-        return 200, action_status_payload()
+        return 200, action_status_payload(params)
     return 404, {"error": "not found", "path": path}
 
 
@@ -13058,6 +13707,73 @@ def _ai_chat_db_stats(conn: sqlite3.Connection | None = None) -> dict[str, int]:
             conn.close()
 
 
+def _ai_chat_compact_stats(conn: sqlite3.Connection | None = None) -> dict[str, Any]:
+    """Cheap exact counts for first-paint AI chat UI.
+
+    This intentionally avoids distinct-thread scans, per-day grouping, model
+    rollups, and token sums. Those are available from detail endpoints, but they
+    are too expensive for default page/status loads.
+    """
+    close_conn = False
+    if conn is None:
+        conn = db_connect()
+        close_conn = True
+    try:
+        rows = int(conn.execute("SELECT COUNT(*) AS c FROM aichats").fetchone()["c"] or 0)
+        row_types = {
+            str(row["row_type"] or ""): int(row["c"] or 0)
+            for row in conn.execute("SELECT row_type, COUNT(*) AS c FROM aichats GROUP BY row_type").fetchall()
+        }
+        latest_action = _latest_ai_chat_pull_output()
+        progress = latest_action.get("progress") if isinstance(latest_action.get("progress"), dict) else {}
+        pull_stats = latest_action.get("pull_stats") if isinstance(latest_action.get("pull_stats"), dict) else {}
+        if not pull_stats:
+            pull_stats = _parse_ai_chat_pull_output(str(latest_action.get("stdout_tail") or ""))
+        latest_day = ""
+        updated_at = str(progress.get("updated_at") or latest_action.get("updated_at") or latest_action.get("created_at") or "")
+        if updated_at:
+            latest_day = updated_at[:10]
+        return {
+            "rows": rows,
+            "text_rows": 0,
+            "messages": int(row_types.get("message", 0)),
+            "token_receipts": int(row_types.get("token_receipt", 0)),
+            "tool_calls": int(row_types.get("tool_call", 0)),
+            "model_usage": int(row_types.get("model_usage", 0)),
+            "provider_tokens": 0,
+            "source_types": 0,
+            "source_families": 0,
+            "source_sessions": int(row_types.get("chat", 0)),
+            "row_types": row_types,
+            "latest_action_id": str(latest_action.get("action_id") or ""),
+            "latest_action_result": str(latest_action.get("result") or latest_action.get("status") or ""),
+            "latest_action_stage": str(progress.get("stage") or ""),
+            "latest_day": latest_day,
+            "latest_pull_inserted": int(pull_stats.get("sync_inserted") or pull_stats.get("inserted") or 0),
+            "latest_pull_updated": int(pull_stats.get("sync_updated") or pull_stats.get("updated") or 0),
+            "cost_detail_deferred": True,
+            "token_detail_deferred": True,
+        }
+    except Exception:
+        return {
+            "rows": 0,
+            "text_rows": 0,
+            "messages": 0,
+            "token_receipts": 0,
+            "tool_calls": 0,
+            "model_usage": 0,
+            "provider_tokens": 0,
+            "source_types": 0,
+            "source_families": 0,
+            "source_sessions": 0,
+            "row_types": {},
+            "latest_day": "",
+        }
+    finally:
+        if close_conn:
+            conn.close()
+
+
 def _ai_chat_source_family(source_type: str) -> str:
     if source_type == "chatgpt_web_export":
         return "ChatGPT web export"
@@ -13326,7 +14042,7 @@ def _x_breakdown(conn: sqlite3.Connection | None = None) -> dict[str, Any]:
             conn.close()
 
 
-def _ai_chat_breakdown(conn: sqlite3.Connection | None = None) -> dict[str, Any]:
+def _ai_chat_breakdown(conn: sqlite3.Connection | None = None, *, detail: bool = False) -> dict[str, Any]:
     """Father-grain composition for the AI chats view: totals, per-source, per-model — all
     read live from the `aichats` child table. Uses only plain GROUP BY scans (the FILTER
     form planned into multi-second seq-scans); token authority is the `model_usage` rollup —
@@ -13358,8 +14074,8 @@ def _ai_chat_breakdown(conn: sqlite3.Connection | None = None) -> dict[str, Any]
                 entry["chats"] += count
             elif rt == "message":
                 entry["responses"] += count
-        # model_usage is the provider-token authority. Cost comes from the OpenRouter
-        # catalog estimate fields populated by the sync manager, not from receipts.
+        # model_usage is the provider-token authority. Use grouped aggregation by
+        # lane/model so the default tool page does not stream every receipt row.
         provider_tokens = 0
         estimated_cost_usd = 0.0
         priced_rows = 0
@@ -13367,10 +14083,16 @@ def _ai_chat_breakdown(conn: sqlite3.Connection | None = None) -> dict[str, Any]
         models: dict[str, dict[str, Any]] = {}
         for row in conn.execute(
             """
-            SELECT source_lane_id AS lane, model, COALESCE(total_tokens, 0) AS tokens,
-                   estimated_cost_usd, cost_confidence
+            SELECT source_lane_id AS lane,
+                   COALESCE(NULLIF(model,''), '(unknown)') AS model,
+                   COUNT(*) AS rows,
+                   COALESCE(SUM(total_tokens), 0) AS tokens,
+                   COALESCE(SUM(CASE WHEN COALESCE(cost_confidence,'') = 'openrouter_catalog_estimate' OR COALESCE(CAST(estimated_cost_usd AS TEXT),'') <> '' THEN estimated_cost_usd ELSE 0 END), 0) AS cost_usd,
+                   SUM(CASE WHEN COALESCE(cost_confidence,'') = 'openrouter_catalog_estimate' OR COALESCE(CAST(estimated_cost_usd AS TEXT),'') <> '' THEN 1 ELSE 0 END) AS priced_rows,
+                   SUM(CASE WHEN COALESCE(cost_confidence,'') = 'openrouter_catalog_estimate' OR COALESCE(CAST(estimated_cost_usd AS TEXT),'') <> '' THEN 0 ELSE 1 END) AS missing_cost_rows
             FROM aichats
             WHERE row_type = 'model_usage' AND COALESCE(total_tokens, 0) > 0
+            GROUP BY source_lane_id, COALESCE(NULLIF(model,''), '(unknown)')
             """
         ).fetchall():
             lane = str(row["lane"] or "")
@@ -13378,25 +14100,21 @@ def _ai_chat_breakdown(conn: sqlite3.Connection | None = None) -> dict[str, Any]
             provider_tokens += tok
             source_slot = sources.setdefault(lane, {"lane": lane, "chats": 0, "responses": 0, "count": 0, "tokens": 0, "cost_usd": 0.0, "priced_rows": 0})
             source_slot["tokens"] = int(source_slot.get("tokens", 0)) + tok
-            cost = _positive_float(row["estimated_cost_usd"])
-            cost_confidence = str(row["cost_confidence"] or "")
-            is_priced = cost_confidence == "openrouter_catalog_estimate" or bool(str(row["estimated_cost_usd"] or "").strip())
-            if is_priced:
-                estimated_cost_usd += cost
-                priced_rows += 1
-                source_slot["cost_usd"] = float(source_slot.get("cost_usd", 0.0)) + cost
-                source_slot["priced_rows"] = int(source_slot.get("priced_rows", 0)) + 1
-            else:
-                missing_cost_rows += 1
+            cost = _positive_float(row["cost_usd"])
+            row_priced = int(row["priced_rows"] or 0)
+            row_missing = int(row["missing_cost_rows"] or 0)
+            estimated_cost_usd += cost
+            priced_rows += row_priced
+            missing_cost_rows += row_missing
+            source_slot["cost_usd"] = float(source_slot.get("cost_usd", 0.0)) + cost
+            source_slot["priced_rows"] = int(source_slot.get("priced_rows", 0)) + row_priced
             name = (str(row["model"] or "").split(",")[0].strip()) or "(unknown)"
             model_slot = models.setdefault(name, {"model": name, "tokens": 0, "chats": 0, "cost_usd": 0.0, "priced_rows": 0, "missing_cost_rows": 0})
             model_slot["tokens"] += tok
-            model_slot["chats"] += 1
+            model_slot["chats"] += int(row["rows"] or 0)
             model_slot["cost_usd"] += cost
-            if is_priced:
-                model_slot["priced_rows"] += 1
-            else:
-                model_slot["missing_cost_rows"] += 1
+            model_slot["priced_rows"] += row_priced
+            model_slot["missing_cost_rows"] += row_missing
         # dominant upstream provider per lane — live, the real source_provider on the rows.
         # Read from the 'chat' rows only (a few thousand) so it stays fast.
         provider_by_lane: dict[str, str] = {}
@@ -13441,7 +14159,7 @@ def _ai_chat_breakdown(conn: sqlite3.Connection | None = None) -> dict[str, Any]
             "messages": kind_counts.get("message", 0),
             "source_sessions": kind_counts.get("chat", 0),
         }
-        insultbench = _ai_chat_insultbench_counter(conn)
+        insultbench = _ai_chat_insultbench_counter(conn) if detail else {"deferred": True, "detail_endpoint": "/api/palimpsest/tool/aichat?detail=1"}
         return {
             "table": "aichats",
             "parent_table": "palimpsest",
@@ -13460,12 +14178,13 @@ def _ai_chat_breakdown(conn: sqlite3.Connection | None = None) -> dict[str, Any]
             "insultbench": insultbench,
             "by_source": by_source,
             "by_model": by_model,
-            "source_deltas": _ai_chat_source_deltas(),
-            "last_pull": _ai_chat_pull_stats(conn, fast_db_stats),
+            "source_deltas": _ai_chat_source_deltas() if detail else {},
+            "last_pull": _ai_chat_pull_stats(conn, fast_db_stats, detail=detail),
             "db_daily_usage": [],
             "db_latest_day": db_latest_day,
             "fallback_used": not bool(kind_counts),
             "fallback_reason": "" if kind_counts else "no DB-backed aichat rows",
+            "detail_deferred": not detail,
         }
     except Exception:
         return {}
@@ -13474,11 +14193,11 @@ def _ai_chat_breakdown(conn: sqlite3.Connection | None = None) -> dict[str, Any]
             conn.close()
 
 
-def _ai_chat_pull_stats(conn: sqlite3.Connection | None = None, db_stats: dict[str, int] | None = None) -> dict[str, Any]:
+def _ai_chat_pull_stats(conn: sqlite3.Connection | None = None, db_stats: dict[str, int] | None = None, *, detail: bool = False) -> dict[str, Any]:
     latest = _latest_ai_chat_pull_output()
     stats = latest.get("pull_stats") if isinstance(latest.get("pull_stats"), dict) else _parse_ai_chat_pull_output(latest.get("stdout_tail") or "")
     db_stats = db_stats or _ai_chat_db_stats(conn)
-    model_deltas = _ai_chat_model_deltas(conn, latest)
+    model_deltas = _ai_chat_model_deltas(conn, latest) if detail else {}
     previous = _previous_ai_chat_pull_output(exclude_action_id=str(latest.get("action_id") or ""))
     previous_stats = previous.get("pull_stats") if isinstance(previous.get("pull_stats"), dict) else _parse_ai_chat_pull_output(previous.get("stdout_tail") or "")
     current_rows = int(stats.get("row_count") or 0)
@@ -13671,7 +14390,7 @@ def _write_action(payload: dict[str, Any]) -> None:
     (ACTIONS_DIR / f"{payload['action_id']}.json").write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
 
-def _action_status(path: Path) -> dict[str, Any]:
+def _action_status(path: Path, *, detail: bool = False) -> dict[str, Any]:
     try:
         payload = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
@@ -13688,19 +14407,25 @@ def _action_status(path: Path) -> dict[str, Any]:
     payload["display_name"] = _action_display_name(str(payload.get("action_type") or payload.get("action_id") or "action"))
     action_type = str(payload.get("action_type") or "")
     is_meeting = action_type.startswith("meeting")
-    wants_full_stdout = is_meeting or action_type == "aichat-local-pull"
-    for key in ("stdout", "stderr"):
-        log_path = Path(str(payload.get(key) or ""))
-        if log_path.exists():
-            try:
-                log_text = log_path.read_text(encoding="utf-8", errors="replace")
-                payload[f"{key}_tail"] = log_text[-2000:]
-                if key == "stdout" and wants_full_stdout:
-                    payload["_stdout_full_for_enrichment"] = log_text
-            except OSError:
-                payload[f"{key}_tail"] = ""
+    wants_full_stdout = detail and (is_meeting or action_type == "aichat-local-pull")
+    if detail:
+        for key in ("stdout", "stderr"):
+            log_path = Path(str(payload.get(key) or ""))
+            if log_path.exists():
+                try:
+                    log_text = log_path.read_text(encoding="utf-8", errors="replace")
+                    payload[f"{key}_tail"] = log_text[-4000:]
+                    if key == "stdout" and wants_full_stdout:
+                        payload["_stdout_full_for_enrichment"] = log_text
+                except OSError:
+                    payload[f"{key}_tail"] = ""
     if is_meeting:
-        payload.update(_meeting_action_outputs(payload))
+        if detail:
+            payload.update(_meeting_action_outputs(payload))
+        else:
+            meeting_id = str(payload.get("meeting_id") or "") or _meeting_id_from_action_source(payload)
+            if meeting_id:
+                payload["meeting_id"] = meeting_id
         payload.pop("_stdout_full_for_enrichment", None)
         progress = _meeting_progress(str(payload.get("meeting_id") or ""))
         if progress:
@@ -13722,7 +14447,7 @@ def _action_status(path: Path) -> dict[str, Any]:
                     payload["progress"] = progress
             except (OSError, json.JSONDecodeError):
                 pass
-        stats = _parse_ai_chat_pull_output(payload.get("_stdout_full_for_enrichment") or payload.get("stdout_tail") or "")
+        stats = _parse_ai_chat_pull_output(payload.get("_stdout_full_for_enrichment") or payload.get("stdout_tail") or "") if detail else {}
         payload.pop("_stdout_full_for_enrichment", None)
         if not stats and isinstance(payload.get("pull_stats"), dict):
             stats = payload["pull_stats"]
@@ -13735,7 +14460,9 @@ def _action_status(path: Path) -> dict[str, Any]:
             payload["result"] = "failed"
             payload["result_detail"] = "terminated before assistant pull completed"
     if action_type == "x-collect-fresh":
-        stats = _parse_x_pull_output(payload.get("stdout_tail") or "")
+        stats = _parse_x_pull_output(payload.get("stdout_tail") or "") if detail else {}
+        if not stats and isinstance(payload.get("x_pull_stats"), dict):
+            stats = payload["x_pull_stats"]
         if stats:
             payload["x_pull_stats"] = stats
             if stats.get("status") in {"completed", "ok", "success", "done"} and not int(stats.get("failures") or 0):
@@ -13758,7 +14485,7 @@ def _action_status(path: Path) -> dict[str, Any]:
         payload["live_updated_seconds_ago"] = int((datetime.now(UTC) - live).total_seconds())
     # Terminal state + failure reason always visible once a run ends.
     if payload.get("status") == "finished" and "result" not in payload:
-        reason = _detect_action_failure(str(payload.get("stderr_tail") or ""), str(payload.get("stdout_tail") or ""))
+        reason = _detect_action_failure(str(payload.get("stderr_tail") or ""), str(payload.get("stdout_tail") or "")) if detail else ""
         payload["result"] = "failed" if reason else "ok"
         if reason:
             payload["result_detail"] = reason

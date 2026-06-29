@@ -854,7 +854,7 @@ This clean branch records only Suite v1 backend brics. Historical full-suite arc
 - Changed Paths: backend/children/aichats/sync.py, backend/children/meetings/meeting_bric.py, documentation/2026-06-29-suite-qol-observability-redis-kafka-plan.md, agent-ops/research.md, agent-ops/canonical-edits/suite-edit-log.jsonl, data/children/switchboard/source/local/tasks-completed.md, data/children/media/runtime/media-index.jsonl
 - Agent: Codex manager + implementation worker
 - Tool: Suite action API, Postgres constraint audit, meeting doctor, media ingest, canonical Agent Ops writer
-- Read Back: The AI-chat failure was a hot-path Postgres DDL deadlock, not a model/export/rate-limit issue. The meeting failure was a stale script path, not Kafka/Redis. Kafka-style orchestration is still needed for safe parallel writers; Redis is for fast derived read/status surfaces, not durable truth.
+- Read Back: The AI-chat failure was a hot-path Postgres DDL deadlock, not a model/export/rate-limit issue. The meeting failure was a stale script path, not Kafka/Redis. Kafka-compatible broker orchestration is still needed for safe parallel writers, with local Redpanda only a candidate if infrastructure work is later approved; Redis is for measured derived read/status surfaces, not durable truth.
 - Scope Check: No paid annotation was started by this fix. No Redis/Kafka installed. No full meeting video processing run. No data deleted.
 - Verification:
   - `py_compile` passed for AI chat sync and meeting scripts.
@@ -873,3 +873,62 @@ This clean branch records only Suite v1 backend brics. Historical full-suite arc
   - suite-v1-redis-read-status-cache-design | observability | pending | Design Redis only for derived cache/status/time-series surfaces, keeping Palimpsest/Postgres durable truth.
   - suite-v1-meeting-full-run-proof | meetings | pending | Run one real meeting scanner action after operator approval to prove video-specific ffmpeg/transcription/diarization path.
   - suite-v1-hot-path-ddl-audit | postgres | pending | Audit all action paths for runtime DDL and move schema repairs to explicit operator/migration commands.
+
+## 2026-06-29T09:54:56+05:30 | Suite data-product contract and slow-surface documentation
+- Tags: suite-v1, data-contract, palimpsest, annotation, observability, redis, kafka, redpanda, ux
+- Summary: Added a docs-only Suite data-product contract with high-to-low task priorities, explicit done/pending statuses, mother/father/child ID rules, adding-data checklists, annotation versioning, structured content storage, cost/performance tracking, and Snappy UI / Slow Surface requirements.
+- Changed Paths: documentation/2026-06-29-suite-qol-observability-redis-kafka-plan.md, documentation/2026-06-28-data-lane-stories-and-agent-guide.md, documentation/2026-06-21-suite-current-data-system.md, agent-ops/research.md, data/children/switchboard/source/local/tasks-completed.md
+- Agent: Codex doc/contract agent
+- Tool: Local file inspection and markdown-only edits
+- Read Back: Normal product UI reads Palimpsest father projections; child-table reads are admin/debug/source-detail exceptions and must be labeled. Redis is optional derived cache/status acceleration only after measurement. Kafka-compatible broker / local Redpanda candidate is for ordered action orchestration, not UI rendering speed by itself.
+- Scope Check: No frontend code, backend code, DB rows, service reload, paid annotation, commit, push, Redis install, Kafka install, or Redpanda install.
+- Verification:
+  - `07cd9b6` is present at `HEAD -> main` and `origin/main`, so the AI chat/meeting parallel-action fix items are marked done.
+  - Existing docs record `aichat-local-pull-14be7afeb3` finished `ok`.
+  - Existing docs record meeting doctor `status=ready` and `process_meeting_exists=true`.
+  - Contract docs now include Snappy UI / Slow Surface rules: endpoint timing/row-count metadata, immediate selected state, loading state, big-list windowing/load more, shown-of-total counts, slow endpoint/action summaries, and child/admin read boundaries.
+- Brick Entries:
+  - suite-v1-data-product-contract-docs | data-contract | manual | done | suite-data-product-contract-20260629 | Mother/father/child contract, adding-data checklists, annotation versioning, structured content, and cost/performance ledger rules documented | wall_id=suite-v1-data-system | parent_wall_id=suite-v1 | evidence_path=documentation/2026-06-29-suite-qol-observability-redis-kafka-plan.md | closeout_state=green | wall_membership=palimpsest,data-contract,annotation
+  - suite-v1-snappy-ui-slow-surfaces-contract | observability | manual | active | suite-data-product-contract-20260629 | Product endpoints and UI surfaces must expose timing/row-count metadata and truthful loading/shown-of-total behavior before Redis/cache claims | wall_id=suite-v1-observability | parent_wall_id=suite-v1 | evidence_path=documentation/2026-06-21-suite-current-data-system.md | closeout_state=amber | wall_membership=ux,observability,performance
+  - suite-v1-kafka-compatible-action-orchestration-contract | orchestration | manual | active | suite-data-product-contract-20260629 | Kafka-compatible broker topics and local Redpanda candidate documented for ordered action orchestration while Postgres/Palimpsest remains durable truth | wall_id=suite-v1-observability | parent_wall_id=suite-v1 | evidence_path=documentation/2026-06-29-suite-qol-observability-redis-kafka-plan.md | closeout_state=amber | wall_membership=orchestration,kafka,redpanda,postgres
+- Follow-up Tasks:
+  - suite-v1-action-writer-orchestrator | orchestration | pending | Add a narrow action queue/lock policy so heavy write jobs are serialized or coordinated before optional Kafka-compatible broker work.
+  - suite-v1-hot-path-ddl-audit | postgres | pending | Audit all action paths for runtime DDL and move schema repairs to explicit operator/migration commands.
+  - suite-v1-slow-surface-endpoint-metadata | observability | pending | Add route/query/build timing, row counts, total_available, has_more, source labels, and freshness to product endpoints.
+  - suite-v1-suite-overview-latency-summary | observability | pending | Show slow endpoints/actions and recent latency/failure summaries from real logs, action ledgers, and DB/catalog facts.
+  - suite-v1-child-read-contract-linter | data-contract | pending | Warn or fail when product UI reads expensive child/admin data without labels or blocks father product views.
+
+## 2026-06-29T10:53:40+05:30 | Suite snappy UI and Palimpsest-first QoL implementation
+- Tags: suite-v1, ux, annotation, newspaper, media, meetings, bots, observability, palimpsest, proof-media
+- Summary: Implemented the high-priority snappy UI fixes after the data-product contract: compact default endpoints, bounded annotation review, running-card movement, media row previews, meeting screenshot browsing, Bots placeholder, fixed-section newspaper, and live reload/proof.
+- Changed Paths: backend/api/read_api.py, frontend/suite.html, documentation/2026-06-29-suite-qol-observability-redis-kafka-plan.md, documentation/2026-06-28-data-lane-stories-and-agent-guide.md, documentation/2026-06-21-suite-current-data-system.md, agent-ops/research.md, data/children/switchboard/source/local/tasks-completed.md, data/children/media/runtime/media-index.jsonl
+- Agent: Codex manager with documentation and implementation subagents
+- Tool: Suite live API timing checks, temp API verification, live reload, headless Chrome proof, media ingest
+- Read Back: Product UI should feel immediate: selected state first, bounded loading/data fill second, and expensive detail behind explicit detail or paging. Palimpsest father remains the normal product source. Child-table/media/meeting detail reads are labeled admin/source-detail exceptions.
+- Scope Check: No paid annotation run was started by this task. No Redis/Kafka/Redpanda service was installed. No schema migration. No data deletion.
+- Verification:
+  - `runtime/venv/bin/python -m py_compile backend/api/read_api.py` passed.
+  - Extracted `frontend/suite.html` script passed `node --check`.
+  - Temp API verified compact defaults before live reload.
+  - Live reload completed through `./start.sh reload`; read-api PID `90673`, UI PID `90676`.
+  - Live route timings after reload: AI usage `~72 ms`, token stats `~41 ms`, activity index `~330 ms`, newspaper compact `~630 ms`, annotation rows `~524 ms` for capped 200 rows, infra status `~1 ms`.
+  - Annotation review screenshot proves `120 shown of 526`, snippets/read-more, cards, source label, paging, cost/tokens/model, and media.
+  - Media tool screenshot proves real media rows render from the media table.
+  - Meeting screenshot screenshot proves browseable screenshot tab beside video/transcript.
+  - 13 proof screenshots submitted to media ingest; 12 new media index rows and 1 duplicate hash reuse.
+- Proof Paths:
+  - before: agent-ops/proof/2026-06-29-before-snappy-ui/
+  - after: agent-ops/proof/2026-06-29-after-snappy-ui/
+- Brick Entries:
+  - suite-v1-annotation-review-qol | annotation | programmatic | done | suite-snappy-ui-20260629 | Annotation review now uses bounded cards/table view with snippets, read-more, column picker, paging, media, and telemetry | wall_id=suite-v1-annotation | parent_wall_id=suite-v1-product-ui | evidence_path=frontend/suite.html | closeout_state=green | wall_membership=annotation,ux,palimpsest
+  - suite-v1-annotation-running-card-move | annotation | programmatic | done | suite-snappy-ui-20260629 | A lane in an active annotation run moves visually into Annotated with live progress instead of staying only in Metadata checked | wall_id=suite-v1-annotation | parent_wall_id=suite-v1-product-ui | evidence_path=frontend/suite.html | closeout_state=green | wall_membership=annotation,kanban,ux
+  - suite-v1-default-slow-surface-compaction | observability | programmatic | done | suite-snappy-ui-20260629 | Default AI/status/newspaper/annotation read routes avoid heavyweight scans and expose detail endpoints or paging | wall_id=suite-v1-observability | parent_wall_id=suite-v1-backend | evidence_path=backend/api/read_api.py | closeout_state=green | wall_membership=performance,read-api,palimpsest
+  - suite-v1-media-tool-row-preview | media | programmatic | done | suite-snappy-ui-20260629 | Media tool now renders real media table rows and can ingest screenshots without pretending the page is empty | wall_id=suite-v1-media | parent_wall_id=suite-v1-tools | evidence_path=frontend/suite.html | closeout_state=green | wall_membership=media,tools,screenshots
+  - suite-v1-meeting-screenshot-browser | meetings | programmatic | done | suite-snappy-ui-20260629 | Meeting detail view has a Screenshots tab using existing screenshot index metadata | wall_id=suite-v1-meetings | parent_wall_id=suite-v1-tools | evidence_path=frontend/suite.html | closeout_state=green | wall_membership=meetings,screenshots,ux
+  - suite-v1-bots-placeholder-page | bots | programmatic | done | suite-snappy-ui-20260629 | Bots page exists as placeholder only with no execution wired | wall_id=suite-v1-bots | parent_wall_id=suite-v1-tools | evidence_path=frontend/suite.html | closeout_state=green | wall_membership=bots,tools
+- Follow-up Tasks:
+  - suite-v1-real-action-orchestrator | orchestration | pending | Add a real Kafka-compatible/Redpanda-backed or equivalent durable action orchestration design before encouraging parallel heavy writers.
+  - suite-v1-redis-derived-status-cache | redis | pending | Add Redis only for derived status/read/time-series acceleration after a design that keeps Palimpsest/Postgres as durable truth.
+  - suite-v1-status-compact-under-500ms | observability | pending | Further reduce compact `/api/status` below 500 ms by caching health/lane/data-model snapshots.
+  - suite-v1-media-repair-audit | media | pending | Audit old media rows with missing stored/original paths and repair or mark them unavailable.
+  - suite-v1-child-read-linter | data-contract | pending | Enforce the Palimpsest father-first product read rule with automated UI/API checks.

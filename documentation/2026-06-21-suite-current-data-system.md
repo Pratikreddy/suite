@@ -48,6 +48,21 @@ The current read API exposes this as `/api/read-contract` and also embeds the
 contract in `/api/status`, `/api/data/table`, `/api/search/newspaper`, and
 `/api/annotation/rows`.
 
+## Snappy UI / Slow Surface Contract
+
+The data contract includes perceived-performance proof. A product endpoint or
+page can be slow, but it must expose enough facts to debug why.
+
+| Rule | Current contract |
+|---|---|
+| Timing metadata | Product endpoints should expose route/build/query timing where available, row counts, `total_available`, `has_more`, data source, and freshness |
+| Immediate UI response | Clicks update selected state immediately, then show loading state, then fill data |
+| Big-list handling | Use snippets, lazy loading/load more/windowing, and truthful shown-of-total counts |
+| Child/admin cost | Expensive child-table/admin reads are labeled and do not block Palimpsest father product views |
+| Overview latency | Suite Overview must include slow endpoints/actions plus recent latency/failure summaries from real logs, action ledgers, DB/catalog facts, or explicit unavailable labels |
+| Redis boundary | Redis is optional derived cache/status acceleration only after measurement; it is not a universal slowness fix |
+| Kafka/Redpanda boundary | Kafka-compatible broker / local Redpanda candidate is for ordered action orchestration, not UI rendering speed by itself |
+
 ## 2026-06-28 UX/Data-Contract Pass
 
 | Area | Current behavior |

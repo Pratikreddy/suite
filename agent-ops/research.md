@@ -29119,7 +29119,7 @@ Three Suite actions were launched close together: AI chat local pull, X collect 
 
 ### Redis/Kafka/SQL interpretation
 
-This incident supports the orchestration requirement, but the immediate failure was not solved by replacing Postgres. Postgres remains the durable Palimpsest ledger. Kafka-style orchestration is the right future layer for sequencing write jobs and preventing multiple heavy writers from colliding. Redis is useful for fast read/status/cache/time-series surfaces, but it is not the durable source of truth and would not by itself fix a Postgres DDL deadlock.
+This incident supports the orchestration requirement, but the immediate failure was not solved by replacing Postgres. Postgres remains the durable Palimpsest ledger. Kafka-compatible broker orchestration is the right future layer for sequencing write jobs and preventing multiple heavy writers from colliding, with local Redpanda only a candidate if infrastructure work is later approved. Redis is useful for measured derived read/status/cache/time-series surfaces, but it is not the durable source of truth and would not by itself fix a Postgres DDL deadlock.
 
 ### Proof
 
@@ -29135,3 +29135,60 @@ This incident supports the orchestration requirement, but the immediate failure 
 - Add a real action orchestrator/queue before encouraging multiple heavy writers in parallel.
 - Keep Postgres as durable truth; evaluate Kafka for event sequencing and Redis for derived status/read acceleration only.
 - Meeting scanner is now past the missing-script bug, but next real run can still fail on video-specific ffmpeg/transcription/diarization issues; that needs its own action proof.
+
+## 2026-06-29 - Suite data-product contract and slow-surface documentation
+
+- Scope: documentation/contract only. No frontend code, backend code, DB rows, service reload, paid annotation, commit, or push.
+- Updated the 2026-06-29 QoL/observability plan with a high-to-low task list, explicit done/pending statuses, mother/father/child data contract, adding-data checklists, annotation versioning, structured content storage, cost/performance event tracking, and Kafka/Redis/Postgres boundaries.
+- Added Snappy UI / Slow Surface contract: product endpoints should expose timing and row-count metadata; UI selected state updates immediately before loading/data fill; big lists use snippets/lazy loading/load more/windowing and truthful shown-of-total counts; expensive child/admin reads are labeled and do not block Palimpsest father product views.
+- Corrected orchestration language to Kafka-compatible broker / local Redpanda candidate and kept Redis as optional derived cache/status acceleration only after measurement.
+- Current proof used for done statuses: `07cd9b6` is `HEAD -> main` and `origin/main`; previous docs record `aichat-local-pull-14be7afeb3` finished `ok` and meeting doctor was `ready` with `process_meeting_exists=true`.
+- Changed docs: `documentation/2026-06-29-suite-qol-observability-redis-kafka-plan.md`, `documentation/2026-06-28-data-lane-stories-and-agent-guide.md`, `documentation/2026-06-21-suite-current-data-system.md`.
+- Remaining work is implementation only after approval: action orchestrator/queue, hot-path DDL audit, slow endpoint/action summaries in Suite Overview, child-read linter, annotation packet/current-row UI proof, meeting screenshot browser, Tools stable-id recency ordering, and Redis/Kafka architecture design.
+
+## 2026-06-29 - Snappy UI implementation and proof closeout
+
+- Scope: backend/UI implementation, live reload, proof screenshot capture, proof media ingest, and documentation closeout.
+- Commit base before this closeout: `07cd9b6 fix(suite): harden parallel action pulls`.
+- Product read contract kept: normal product surfaces label Palimpsest father as the preferred read source; child reads remain admin/source-detail exceptions.
+- Implemented default compact read paths for slow AI/status surfaces:
+  - `/api/palimpsest/ai-usage` default now defers expensive detail and returns compact DB-backed summary.
+  - `/api/palimpsest/token-stats` default now defers expensive detail and returns compact DB-backed summary.
+  - `/api/palimpsest/activity-index` default now avoids the full AI daily scan.
+  - `/api/status` compact data model avoids full table column/size/freshness scans.
+  - `/api/search/newspaper` compact mode returns fixed-section cards with source totals instead of huge full payloads.
+  - `/api/annotation/rows` compact mode is capped, paged, and truthfully reports `total_available` and `has_more`.
+- Implemented UI QoL:
+  - Annotation review has cards/table modes, snippets, read-more, column picker, paging, and source labels.
+  - Running annotation cards move into the Annotated lane immediately while progress is live.
+  - Media tool now renders real media rows from the media table, not only an ingest form.
+  - Meeting tool now has a screenshots tab using meeting screenshot index rows.
+  - Bots page exists as a placeholder only.
+  - Tools menu ordering uses stable tool IDs plus activity/recency scoring.
+  - Newspaper uses fixed Daily Prophet sections with rotating cards and shown-of-total counts.
+- Live route timings after reload:
+  - `/api/palimpsest/ai-usage`: about `72 ms`.
+  - `/api/palimpsest/token-stats`: about `41 ms`.
+  - `/api/palimpsest/activity-index`: about `330 ms`.
+  - `/api/palimpsest/tool/aichat`: about `187 ms`.
+  - `/api/search/newspaper?limit=200`: about `630 ms`, compact.
+  - `/api/annotation/rows?type=x&limit=2000`: about `524 ms`, capped to 200 rows with `has_more=true`.
+  - `/api/status`: about `953 ms`, compact.
+  - `/api/infra/status`: about `1 ms`.
+- Live reload:
+  - `./start.sh reload` completed.
+  - New tracked live read API PID: `90673`.
+  - Palimpsest UI PID: `90676`.
+- Proof screenshots:
+  - Before: `/Users/p/Desktop/suite/agent-ops/proof/2026-06-29-before-snappy-ui/`.
+  - After: `/Users/p/Desktop/suite/agent-ops/proof/2026-06-29-after-snappy-ui/`.
+  - After proof includes Suite overview, Newspaper, Annotation Kanban, Annotation review cards, Media tool, Meeting screenshots tab, and Bots page.
+- Proof screenshots ingested into media:
+  - 13 screenshots submitted to `/api/palimpsest/actions/media/ingest`.
+  - 12 new media index rows, 1 duplicate image hash reused.
+- Broken edges left:
+  - Exact `/api/status` compact route is under one second but still spends time in health/lanes/data model; cache/status snapshots can improve it further.
+  - Full `?detail=1` AI usage/token/activity routes remain intentionally heavy and should not be default UI loads.
+  - Some media rows point at missing older originals/stored assets; the grid now removes broken image boxes, but a media repair audit is still useful.
+  - Redis/Kafka/Redpanda are documented but not installed or introduced as runtime dependencies.
+  - Action queue/orchestrator is still pending; current fix improves surfaces but does not yet add a real Kafka-compatible broker.

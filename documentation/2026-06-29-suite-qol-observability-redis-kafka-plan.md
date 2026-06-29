@@ -18,6 +18,34 @@ below.
 | Media ingestion | Manual desktop screenshots are `lane=screenshots`, `type=desktop_screenshot` unless schema docs say otherwise |
 | Bots | Placeholder page only |
 
+## Priority Task List
+
+Status words are literal. Done rows are struck through only when current repo
+files or pushed commit state prove the work exists.
+
+| Priority | Status | Task | Required proof / next check |
+|---:|---|---|---|
+| P0 | ~~done~~ | ~~AI chat hot-path DDL deadlock fix is pushed in commit `07cd9b6` on `origin/main`.~~ | Verified by `git log`: `07cd9b6 (HEAD -> main, origin/main) fix(suite): harden parallel action pulls`. |
+| P0 | ~~done~~ | ~~Meeting scanner processor path fix is pushed in commit `07cd9b6` on `origin/main`.~~ | Verified by `git log`: same pushed commit. |
+| P0 | ~~done~~ | ~~Fresh AI chat action `aichat-local-pull-14be7afeb3` finished `ok`.~~ | Recorded in this doc and `agent-ops/research.md`; re-check action API before using as live-current proof. |
+| P0 | ~~done~~ | ~~Meeting doctor reports `ready` and `process_meeting_exists=true`.~~ | Recorded in this doc and `agent-ops/research.md`; re-run doctor before a new real meeting run. |
+| P0 | pending | Add action writer orchestrator/queue policy so heavy writers are serialized or coordinated before concurrent use. | Define idempotency keys, lock scope, retry/dead-letter behavior, and event packet shape before code. |
+| P0 | pending | Audit all action paths for runtime DDL and move schema repair into explicit operator/migration commands. | Produce path list plus pass/fail result; no hidden DDL in normal pull/annotation/meeting actions. |
+| P0 | pending | Enforce product read contract: normal UI reads Palimpsest father projections; direct child reads are admin/debug/source-detail only. | Add or run a route/read-surface audit and label every exception. |
+| P0 | pending | Add Snappy UI / Slow Surface contract to product endpoints and views. | Endpoints expose timing/row-count metadata; UI selected state updates immediately, then loading state, then data fill. |
+| P0 | pending | Build annotation review operator surface that always shows snippets, read-more, column picker, fixed bounded box, and all matching completed rows. | Verify against `/api/annotation/rows` and browser/review page for a real lane. |
+| P0 | pending | Fix dynamic packet panel so it follows the current packet/row, not the first stale packet. | Verify with a moving run or packet sequence and exact row/run id in the panel. |
+| P1 | pending | Show annotation lane/card running state and preserve partial-review behavior while a lane still has pending rows. | Verify card movement/status while a run is active and completed rows are reviewable. |
+| P1 | pending | Add Tools dynamic ordering by recent activity without click misrouting. | Route by stable tool id, not display index; verify reordered clicks and deep links. |
+| P1 | pending | Keep Newspaper fixed sections with rotating Palimpsest-backed stories; no hardcoded `36` as truth. | Verify section totals/count metadata from Palimpsest/read API. |
+| P1 | pending | Add meeting screenshot browser alongside video/transcript. | Browse ordered screenshots in the same meeting context with transcript/video identity. |
+| P1 | pending | Restore Suite overview live observability: CPU, memory, ports, DB sizes, code lines, action health, feature guard table, deltas. | Source every metric from read API/logs/process/catalog facts or label unavailable. |
+| P2 | pending | Keep Bots as a placeholder page only. | Page must not imply bot orchestration/autonomy/scheduled execution exists. |
+| P2 | pending | Design Redis derived cache/status/recent-activity/time-series surfaces after measuring slow surfaces. | Architecture note only; cache must be rebuildable and never durable truth. |
+| P2 | pending | Design Kafka-compatible action orchestration using local Redpanda as the candidate if installation is later approved. | Architecture note only; topics/events must replay into Postgres/Palimpsest truth. |
+| P2 | pending | Add structured content block/document storage plan for rich documents. | Store native blocks/metadata, not one giant plain-text blob. |
+| P2 | pending | Add cost/performance event ledger contract for every AI/API/tool/memory request. | Events flow into Palimpsest event ledger with human/agent actor metadata. |
+
 ## Requirements
 
 ### Product UI Read Rule
@@ -79,6 +107,32 @@ agents.
 Do not let a lane look idle while a paid or long-running annotation job is
 active. Do not hide completed rows behind old low caps such as 20, 36, or 50
 rows.
+
+### Snappy UI / Slow Surfaces
+
+Do not hide slow surfaces behind vague language. Redis is not a universal
+slowness fix. Do not make performance claims without measurement from the
+current endpoint, browser proof, logs, or catalog facts.
+
+Contract:
+
+- Every product endpoint should expose enough timing and row-count metadata to
+  debug perceived slowness: route time, query/build time where available,
+  rows scanned/returned, `total_available`, `has_more`, cache status if any,
+  data source, and freshness timestamp.
+- UI must update selected state immediately on click, show a loading state for
+  the selected surface, then fill data when the endpoint returns.
+- Big lists must use snippets, lazy loading/load more/windowing, and truthful
+  shown-of-total counts.
+- Expensive child-table/admin reads must be labeled as
+  `source: child table/internal` and should not block Palimpsest father product
+  views.
+- Suite Overview must include slow endpoints/actions and recent latency/failure
+  summaries from real read API logs, action ledgers, DB/catalog facts, or
+  explicitly labeled unavailable sources.
+- Redis is optional derived cache/status acceleration only after measurement.
+- Kafka-compatible broker / local Redpanda is for ordered action
+  orchestration; it does not make UI rendering fast by itself.
 
 ### Newspaper
 
@@ -214,10 +268,12 @@ Palimpsest father spine as the source of truth.
 
 This incident is the clearest current example of why Suite needs explicit
 action orchestration before encouraging multiple heavy writers in parallel.
-Postgres remains the durable Palimpsest ledger. Kafka-style orchestration should
-sequence or coordinate write jobs. Redis can accelerate read/status projections,
-recent-activity ordering, and time-series-style dashboards, but it is not the
-source of truth and would not by itself fix a Postgres DDL lock.
+Postgres remains the durable Palimpsest ledger. Kafka-compatible orchestration
+should sequence or coordinate write jobs. A local Redpanda broker is the
+candidate for development only if an infrastructure install is later approved.
+Redis can accelerate measured read/status projections, recent-activity
+ordering, and time-series-style dashboards, but it is not the source of truth
+and would not by itself fix a Postgres DDL lock.
 
 Verification:
 
@@ -248,9 +304,11 @@ Bad fits:
 Redis cache entries must be rebuildable from Postgres, files, logs, or another
 approved source of truth. Cache misses must degrade to the canonical read path.
 
-### Kafka
+### Kafka-Compatible Broker
 
-Use Kafka only after sequencing needs exceed the current direct-write model.
+Use a Kafka-compatible broker only after sequencing needs exceed the current
+direct-write model. Local Redpanda is the candidate for local development if
+installation is later approved; do not install it as part of documentation work.
 
 Good fits:
 
@@ -265,10 +323,24 @@ Bad fits:
 - Adding a broker before event names, idempotency keys, retry rules, and
   dead-letter handling are documented.
 - Making UI reads depend on a live broker.
+- Treating the broker as a UI rendering speed fix by itself.
 
-Kafka events must carry stable IDs: source lane, source record/event ID,
+Kafka topics to reserve:
+
+| Topic | Event role |
+|---|---|
+| `suite.actions.requested` | accepted operator/API action requests with actor, feature, scope, and idempotency key |
+| `suite.actions.started` | worker-start acknowledgement with process/worker and input packet id |
+| `suite.actions.progress` | bounded progress updates for UI/status and recent activity |
+| `suite.actions.completed` | successful completion with output packet id, affected row ids, counts, and duration |
+| `suite.actions.failed` | failed/cancelled/dead-letter result with failure reason and retry state |
+| `suite.metrics.events` | cost, latency, token, route, tool, memory, and storage measurements |
+| `suite.ui.events` | UI navigation/click/activity telemetry needed for recent ordering and misrouting diagnosis |
+
+Events must carry stable IDs: source lane, source record/event ID,
 registry/mother/type IDs, father `palimpsest_id` when known, child ID when
-known, idempotency key, event version, and timestamp.
+known, idempotency key, event version, run/action id, packet id, actor metadata,
+and timestamp.
 
 ### Source-Of-Truth Rule
 
@@ -278,7 +350,166 @@ known, idempotency key, event version, and timestamp.
 | Typed child tables | Source/detail truth under registry contract |
 | Files/logs/proof artifacts | Evidence inputs where explicitly referenced |
 | Redis | Rebuildable cache/acceleration only |
-| Kafka | Rebuildable/replayable event orchestration only |
+| Kafka-compatible broker / local Redpanda candidate | Rebuildable/replayable event orchestration only |
+
+## Suite Data Contract
+
+| Layer | Role | Required IDs / fields |
+|---|---|---|
+| Mother/control registry | `suite_data_registry` defines table, row type, source lane, consumption lane, privacy, ID rules, cardinality, and product/admin classification. | `mother_registry_id`, `row_type_registry_id` or equivalent type id, `source_lane_id`, table/lane/consumption contracts |
+| Father/Palimpsest canonical product row | One canonical product/search/timeline/annotation row per logical item. Normal product UI reads this by default. | `suite_data_id` or equivalent canonical id, `palimpsest_id` / `father_id`, `mother_registry_id`, `row_type`, `source_lane_id`, `source_record_id`, `source_uri`, `metadata_json`, `annotation_json`, event/telemetry refs |
+| Child typed/detail/provenance row | Typed source detail, bounded child evidence, assets, or provenance under a father row. Child reads are exceptions, not the default product surface. | child primary `data_id`, `palimpsest_id` / `father_id`, `mother_registry_id`, `row_type_registry_id`, `source_lane_id`, `source_record_id`, `source_uri`, `parent_id` and `sequence` for bounded nested children |
+
+Hard rules:
+
+- No father row without registry-derived IDs.
+- No child row without registry-derived IDs.
+- No child row without a father `palimpsest_id` unless an explicit pre-father
+  staging contract says so.
+- Normal product UI reads Palimpsest father projections only.
+- Child-table reads must be labeled `source: child table/internal` and the
+  reason must be one of `admin`, `debug`, `ingest`, `source-detail`, or
+  `operator drilldown`.
+- Expensive child/admin reads must not block father product views; load them as
+  explicit detail panes, admin pages, or drilldowns with timing/row-count
+  metadata.
+
+## Adding Or Extending Data
+
+### New Source Lane
+
+1. Prove the source exists and name its owner: file, DB, API, export, ledger,
+   media store, or manual action.
+2. Add/confirm a mother registry contract for `source_lane_id`, privacy,
+   source URI shape, allowed row types, and consumption lanes.
+3. Define stable `source_record_id` and, when needed, `source_event_id`.
+4. Define the father mapping: `suite_data_id` or equivalent,
+   `palimpsest_id`/`father_id`, `mother_registry_id`, `row_type_registry_id`,
+   `source_lane_id`, `source_record_id`, and `source_uri`.
+5. Define the child/detail mapping only if bounded evidence or typed detail is
+   needed: child `data_id`, father id, row type id, `parent_id`/`sequence` for
+   bounded children.
+6. Add read-only preflight, duplicate/orphan checks, and expected endpoint
+   timing/row-count metadata before any write task.
+
+### New Child Table / Data Type
+
+1. Write the product story: one logical item, default product view, and
+   admin/source-detail exceptions.
+2. Register table, row types, source lanes, consumption lanes, privacy, ID
+   rules, and cardinality in the mother/control registry.
+3. Mint deterministic IDs: `suite_data_id` or equivalent,
+   `palimpsest_id`/`father_id`, child `data_id`, `mother_registry_id`,
+   `row_type_registry_id`, `source_lane_id`, `source_record_id`, `source_uri`.
+4. Upsert the father Palimpsest projection first, then child detail rows linked
+   to the father.
+5. Keep children bounded. If many raw source rows exist, store them as
+   provenance refs or raw staging, not product rows.
+6. Add proof checks: duplicate father IDs, duplicate child IDs, missing required
+   IDs, child orphans, row counts, source rows seen, and slow-surface metadata.
+
+### New `row_type` Inside Existing Table
+
+1. Confirm the row type is bounded support/provenance, not a new primary
+   product item disguised as detail.
+2. Add/confirm `row_type_registry_id` or equivalent type id in the registry.
+3. Require `mother_registry_id`, `palimpsest_id`/`father_id`,
+   `source_lane_id`, `source_record_id`, `data_id`, and `source_uri`.
+4. Use `parent_id` and `sequence` for bounded nested children such as comments,
+   screenshots, steps, table rows, or transcript segments.
+5. Update packet/read construction only if the product or model needs the new
+   evidence.
+6. Add diagnostics for child rows per father and excessive child counts.
+
+### New Annotation Profile / Version
+
+1. Name the profile/version, lane, model/provider route, packet builder, output
+   schema, quality gates, retry policy, and spend cap.
+2. Run packet preview against exact row IDs before any paid run.
+3. Do not overwrite old annotations blindly.
+4. Write versioned rows/results: current `annotation_json` plus preserved prior
+   versions in `annotation_json.versions[]` or an equivalent version table.
+5. Review UI/API must show version, cost, latency, tokens/model, failure reason,
+   packet id, run id, row id, and retry/version lineage.
+6. Bulk drag/drop annotates pending unannotated rows. Retrying v0 to v1 must use
+   exact row IDs and explicit version preservation.
+
+### New Media / Screenshot Subtype
+
+1. Default manual desktop/browser/app screenshots to `lane=screenshots`,
+   `type=desktop_screenshot`.
+2. Create a new subtype only when the media has distinct product behavior,
+   identity rules, or annotation expectations.
+3. Link media to a father row with `palimpsest_id`/`father_id`,
+   `mother_registry_id`, `source_lane_id`, `source_record_id`, `source_uri`,
+   media `data_id`, and, when ordered, `parent_id`/`sequence`.
+4. Store dimensions, hash, file path/URI, OCR/layout refs, and capture context
+   in structured metadata.
+5. Product pages consume the father projection; media/source browsers may read
+   child details if labeled as source-detail/admin.
+
+## Annotation Versioning Contract
+
+- Never overwrite an old annotation blindly.
+- Every annotation result must carry `annotation_version`, profile id,
+  model/provider/route, packet id, run id, row id, status, and timestamps.
+- Review surfaces must show version, cost, latency, input/output/cached/
+  reasoning/tool tokens, model, provider, failure reason, packet id, and run id.
+- Failed rows are first-class review rows with reason, raw model status when
+  safe, retry eligibility, and packet reference.
+- Version comparisons must be possible without reading private raw payloads into
+  Git-facing docs.
+
+## Structured Content Storage Plan
+
+Store rich content as native structured blocks in `metadata_json` or dedicated
+structured-block fields. Do not collapse documents into one giant plain-text
+blob except as a derived search preview.
+
+| Block type | Required structure |
+|---|---|
+| document | document id, source URI, title, language, source timestamps, block order |
+| heading | level, text, anchor/id, parent section |
+| paragraph | text, inline marks/entities, source offsets when available |
+| list | ordered/unordered, item blocks, nesting level |
+| quote | text/blocks, attribution/source ref when known |
+| code block | language, code text, file/path ref, fenced/raw form |
+| table | schema/columns, rows/cells, caption, units, source range |
+| chart | chart type, series, axes, units, data table ref, image/media ref |
+| image | media id, alt/OCR/layout text, dimensions, source ref |
+| diagram | diagram type, nodes/edges or native representation, image/media ref |
+
+Existing library candidates to research later: ProseMirror/Tiptap document JSON,
+Portable Text, Pandoc AST, Unstructured/LlamaParse/Docling-style extraction,
+Apache Arrow/DuckDB for tabular blocks, and OCR/layout blocks. Selection is a
+future research task; this contract only says Suite should preserve structured
+blocks and derived plain text separately.
+
+## Cost And Performance Tracking Contract
+
+Every AI request, API route, tool call, memory operation, generated asset, and
+workflow action must emit a Palimpsest event-ledger-compatible event using the
+same event schema and actor metadata.
+
+Required dimensions:
+
+- actor: `human`, `agent`, service/worker id, user/session/workspace when safe.
+- feature/page/workflow/conversation/document/generated asset/API endpoint.
+- model/provider/route and tool calls.
+- total cost plus currency and estimate/provider-billing classification.
+- input, output, cached, reasoning, tool, and total tokens. Provider
+  `total_tokens` remains the reported total; token details are components and
+  are not added on top.
+- latency breakdown: queue, prompt/build, provider, tool, DB, render, total.
+- retries, failures, success status, failure reason, and retry/dead-letter id.
+- memory reads/writes with source refs/counts, not raw private payload dumps.
+- packet id, run id, action id, idempotency key, parent workflow id, and
+  Palimpsest father id when applicable.
+
+Events flow into the Palimpsest event ledger first. Redis may cache derived
+recent/status/time-series views from those events. A Kafka-compatible broker may
+sequence or replay those events later, but Postgres/Palimpsest remains durable
+truth.
 
 ## Implementation Checklist
 
@@ -296,10 +527,11 @@ Use this as a future-agent checklist before code work starts.
 | 8 | Add meeting screenshot browser | 26 screenshots browseable with video/transcript context |
 | 9 | Move recency into Tools | Stable IDs prevent click misrouting |
 | 10 | Restore observability | CPU/memory/ports/code lines/repo sizes/API latency/row counts/guarded features |
-| 11 | Treat screenshots consistently | `lane=screenshots`, `type=desktop_screenshot` unless schema says otherwise |
-| 12 | Keep Redis/Kafka as optional plan | No install, restart, broker dependency, or source-of-truth change without approval |
-| 13 | Verify with live read surfaces where allowed | Screenshots, endpoint responses, row counts, or generated report |
-| 14 | Document risks and follow-ups | Concise report with exact next tasks |
+| 11 | Preserve Snappy UI / Slow Surface contract | selected state first, loading state second, data fill third; timing and shown-of-total metadata present |
+| 12 | Treat screenshots consistently | `lane=screenshots`, `type=desktop_screenshot` unless schema says otherwise |
+| 13 | Keep Redis/Kafka as optional plan | No install, restart, broker dependency, or source-of-truth change without approval |
+| 14 | Verify with live read surfaces where allowed | Screenshots, endpoint responses, row counts, or generated report |
+| 15 | Document risks and follow-ups | Concise report with exact next tasks |
 
 ## Dos And Don'ts
 
@@ -348,6 +580,37 @@ When picking up this work:
    install or service dependency.
 8. Report exact files changed, exact risks, and exact follow-up tasks. Do not
    commit or push unless explicitly requested.
+
+## 2026-06-29 Implementation Closeout
+
+| Item | Status | Evidence |
+|---|---|---|
+| Compact default AI usage route | done | `/api/palimpsest/ai-usage` about `72 ms` after live reload |
+| Compact default token stats route | done | `/api/palimpsest/token-stats` about `41 ms` after live reload |
+| Compact default activity index route | done | `/api/palimpsest/activity-index` about `330 ms` after live reload |
+| Compact status data model | done | `/api/status` avoids full detail scans by default; about `953 ms` after live reload |
+| Annotation review bounded first load | done | `/api/annotation/rows?type=x&limit=2000` capped to 200 rows with `has_more=true` |
+| Annotation review QoL | done | Cards/table modes, snippets, read-more, column picker, paging, media, cost/latency/token fields |
+| Running annotation card movement | done | Active run buckets into Annotated lane immediately while progress is live |
+| Media tool row preview | done | Tool renders live media table rows and ingest form |
+| Meeting screenshot browser | done | Meeting detail has Screenshots tab using screenshot index rows |
+| Bots placeholder | done | Bots page exists with no execution wired |
+| Newspaper fixed sections | done | Daily Prophet fixed sections rotate cards and disclose shown-of-total counts |
+| Proof screenshots | done | `agent-ops/proof/2026-06-29-before-snappy-ui/` and `agent-ops/proof/2026-06-29-after-snappy-ui/` |
+| Proof screenshots in media | done | 13 screenshots submitted to media ingest; 12 new media index rows, 1 duplicate reused |
+| Redis runtime dependency | not done | Intentionally not installed; remains design/approval item |
+| Kafka/Redpanda runtime dependency | not done | Intentionally not installed; remains design/approval item |
+
+### Remaining High-Priority Follow-Ups
+
+| Priority | Task | Reason |
+|---:|---|---|
+| 1 | Real action orchestrator design | Parallel heavy writers still need durable queue/locking; Kafka-compatible/Redpanda is a candidate, not installed yet |
+| 2 | `/api/status` under 500 ms | Compact route is usable but still spends time in health/lane/data model probes |
+| 3 | Media repair audit | Some old media rows still point at missing files; UI now hides broken images but data should be repaired/marked |
+| 4 | Child-read linter | Palimpsest father-first product rule should be enforced automatically, not only documented |
+| 5 | Redis derived cache design | Only for rebuildable status/read/time-series acceleration; not durable truth |
+| 6 | Full detail endpoint strategy | Heavy `?detail=1` routes should remain explicit and never block first paint |
 
 ## Open Risks
 
