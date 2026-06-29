@@ -9838,8 +9838,10 @@ def _aichat_context_noise(text: str) -> bool:
 
 
 def aichat_recent_threads_payload(params: dict[str, list[str]]) -> dict[str, Any]:
+    started = time.perf_counter()
     limit = min(100, max(1, _int_param(params, "limit", 25)))
-    sample = min(25000, max(1000, _int_param(params, "sample", 10000)))
+    sample = min(25000, max(1000, _int_param(params, "sample", 8000)))
+    source_preview = str((params.get("source_preview") or ["0"])[0] or "").strip().lower() in {"1", "true", "yes"}
     filters = []
     values: list[Any] = []
     date_filter = str((params.get("date") or [""])[0] or "").strip()
@@ -9937,7 +9939,7 @@ def aichat_recent_threads_payload(params: dict[str, list[str]]) -> dict[str, Any
         models = sorted(item.pop("_models", set()))
         item["models"] = models[:6]
         item["model_count"] = len(models)
-        if (
+        if source_preview and (
             not item.get("has_text")
             or _aichat_generic_title(str(item.get("title") or ""))
             or _aichat_context_noise(str(item.get("title") or ""))
@@ -9957,10 +9959,12 @@ def aichat_recent_threads_payload(params: dict[str, list[str]]) -> dict[str, Any
         "sample_rows": sample,
         "filters": {"date": date_filter, "year": year_filter, "month_day": month_day_filter},
         "threads": threads,
+        "latency": {"total_ms": _elapsed_ms(started), "sample_rows": sample, "thread_count": len(threads), "source_preview": source_preview, "source": "read_api.aichat_recent_threads_payload"},
     }
 
 
 def aichat_thread_payload(thread_id: str, params: dict[str, list[str]] | None = None) -> tuple[int, dict[str, Any]]:
+    started = time.perf_counter()
     params = params or {}
     thread_id = unquote(str(thread_id or "")).strip()
     if not thread_id:
@@ -9976,18 +9980,21 @@ def aichat_thread_payload(thread_id: str, params: dict[str, list[str]] | None = 
                tool_tokens, total_tokens
         FROM aichats
     """
-    order_limit = """
-        WHERE aichat_chat_id = ?
-           OR source_thread_id = ?
-           OR source_conversation_id = ?
-           OR source_session_id = ?
-           OR source_chat_id = ?
-           OR source_record_id = ?
-           OR palimpsest_id = ?
+    order_sql = """
         ORDER BY COALESCE(NULLIF(event_at,''), NULLIF(happened_at,''), NULLIF(created_at,'')) ASC,
                  source_row_number ASC
         LIMIT ?
     """
+    key_hint = str((params.get("key") or [""])[0] or "").strip()
+    safe_keys = {
+        "source_chat_id",
+        "aichat_chat_id",
+        "source_thread_id",
+        "source_conversation_id",
+        "source_session_id",
+        "source_record_id",
+        "palimpsest_id",
+    }
     if thread_id.startswith(("item:", "aichat_chat_")):
         sql = base_select + """
         WHERE aichat_chat_id = ?
@@ -9997,11 +10004,28 @@ def aichat_thread_payload(thread_id: str, params: dict[str, list[str]] | None = 
         LIMIT ?
         """
         query_args: tuple[Any, ...] = (thread_id, thread_id, limit)
+        query_mode = "father_or_chat_id"
     else:
-        sql = base_select + order_limit
-        query_args = (thread_id, thread_id, thread_id, thread_id, thread_id, thread_id, thread_id, limit)
-    with db_connect() as conn:
-        rows = [dict(row) for row in conn.execute(sql, query_args).fetchall()]
+        fallback_keys = ("source_chat_id", "aichat_chat_id", "source_thread_id", "source_conversation_id", "source_session_id", "palimpsest_id")
+        ordered_keys = [key_hint] if key_hint in safe_keys else []
+        ordered_keys.extend([key for key in fallback_keys if key not in ordered_keys])
+        sql = ""
+        query_args = ()
+        rows = []
+        query_mode = ""
+        with db_connect() as conn:
+            for key in ordered_keys:
+                candidate_sql = base_select + f" WHERE {key} = ? " + order_sql
+                candidate_rows = [dict(row) for row in conn.execute(candidate_sql, (thread_id, limit)).fetchall()]
+                if candidate_rows:
+                    rows = candidate_rows
+                    query_mode = key
+                    break
+        sql = ""
+        query_args = ()
+    if sql:
+        with db_connect() as conn:
+            rows = [dict(row) for row in conn.execute(sql, query_args).fetchall()]
     messages = []
     source_paths: dict[str, Path | None] = {}
     source_record_groups: dict[tuple[str, str], set[str]] = {}
@@ -10087,6 +10111,7 @@ def aichat_thread_payload(thread_id: str, params: dict[str, list[str]] | None = 
         "message_count": sum(1 for item in messages if item["row_type"] == "message"),
         "readable_message_count": sum(1 for item in messages if item["content_text"]),
         "messages": messages,
+        "latency": {"total_ms": _elapsed_ms(started), "query_mode": query_mode, "row_count": len(rows), "source": "read_api.aichat_thread_payload"},
     }
 
 

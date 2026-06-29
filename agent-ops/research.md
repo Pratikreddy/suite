@@ -29227,3 +29227,30 @@ This incident supports the orchestration requirement, but the immediate failure 
   should move through one reusable taxonomy rather than one-off fixes: compact
   card, media card, metric card, review card, table snippet cell, status card,
   and source-detail card.
+
+## 2026-06-29 - Meeting and AI-chat QoL proof pass
+
+- Scope: fixed two live Tool-page bugs from operator screenshots without adding Redis/Kafka/ClickHouse or touching unrelated surfaces.
+- Parallel agent: Arendt (`019f123f-1b9a-75b2-a1fb-3c15c3f7ba1d`) did the read-only QA pass and identified the exact hot spots: meeting selected state was not forced before detail fetch, AI-chat cards were unbounded, and AI-chat thread detail was using a slow broad key lookup for large threads.
+- Implemented fixes:
+  - Meeting list rows now compare selected ids as strings and toggle `.active` immediately on click before the detail request returns.
+  - Meeting detail fetch now has a stale-response guard so rapid clicks do not overwrite the currently selected meeting.
+  - AI-chat recent cards are fixed-height/clamped and no longer expand the layout with huge titles/previews.
+  - AI-chat thread detail defaults to 500 rows and exposes Load more instead of fetching thousands of rows on first click.
+  - AI-chat thread detail uses `source_chat_id` hint first, avoiding the slow broad `source_record_id` OR path.
+  - AI-chat recent-thread list no longer scans local source JSONL files for card previews by default; full local text remains in the selected detail pane.
+  - Added `?thread=` deep-link support for AI-chat proof and agent navigation.
+- Live timings after reload:
+  - `/api/palimpsest/tool/meeting`: 14 meetings, about `214 ms`.
+  - `/api/palimpsest/aichat/recent-threads?limit=30&sample=8000`: 12 threads, warm call about `822 ms`, `source_preview=false`.
+  - `/api/palimpsest/aichat/thread/<id>?limit=500&key=source_chat_id`: 500 rows, about `365 ms`, query mode `source_chat_id`.
+- Proof screenshots:
+  - `/Users/p/Desktop/suite/agent-ops/proof/2026-06-29-meeting-aichat-qol/meeting-selected-screenshots.png`
+  - `/Users/p/Desktop/suite/agent-ops/proof/2026-06-29-meeting-aichat-qol/aichat-selected-thread.png`
+- Proof screenshots ingested into media:
+  - `meeting-selected-screenshots.png` -> media id `4d3796dd5ace0283`, stored path `data/children/media/runtime/4d3796dd5ace0283.webp`.
+  - `aichat-selected-thread.png` -> media id `ccf634b7f0d51d7e`, stored path `data/children/media/runtime/ccf634b7f0d51d7e.webp`.
+- Broken edges left:
+  - AI-chat recent threads is much faster than the source-scan version but still close to one second on warm calls; this should become a cached derived read model only after the Redis design is approved.
+  - AI-chat card titles can still contain blunt user-entered text because they are real private conversation titles/snippets; the UI now clamps them, but a semantic title-cleaning pass is a separate product decision.
+  - Meeting screenshot tab is now usable, but a future media repair audit should still verify old screenshot/original paths.

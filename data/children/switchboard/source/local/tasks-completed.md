@@ -950,3 +950,34 @@ This clean branch records only Suite v1 backend brics. Historical full-suite arc
   - suite-v1-clickhouse-analytical-mirror-design | clickhouse | pending | Define event/outbox or sync feed, schemas, high-water marks, freshness metadata, fallback behavior, and first candidate dashboards before any install.
   - suite-v1-card-system-implementation | ux | pending | Implement the reusable card taxonomy after the planning doc is reviewed: compact card, review card, media card, metric card, status card, and table snippet cell.
   - suite-v1-card-proof-screenshots | agent-ops | pending | Capture before/after screenshots for all affected card surfaces and ingest them into media as Agent Ops/developer proof screenshots.
+
+## 2026-06-29T13:12:25+05:30 | Suite meeting and AI-chat QoL proof pass
+- Tags: suite-v1, tools, meetings, aichats, ux, performance, screenshots, proof-media
+- Summary: Fixed the live Meeting Extractor selected-row highlight/stale-detail behavior and tightened AI-chat recent cards plus selected-thread detail loading after operator screenshots showed stuck selection, ugly cards, and slow detail loads.
+- Changed Paths: backend/api/read_api.py, frontend/suite.html, agent-ops/research.md, data/children/switchboard/source/local/tasks-completed.md
+- Agent: Codex manager with read-only QA subagent Arendt
+- Tool: Live API timing checks, `./start.sh reload`, headless Chrome screenshots, media ingest endpoint
+- Read Back: Redis is not currently powering these views. The immediate fix is SQL/API/UI discipline: bounded recent cards, selected state first, narrow keyed thread detail query, and Load more for large AI-chat threads. Redis remains a future derived cache only after design approval.
+- Scope Check: No Redis, Kafka, ClickHouse, or Redpanda install. No paid annotation run. No schema migration. No data deletion.
+- Verification:
+  - `runtime/venv/bin/python -m py_compile backend/api/read_api.py` passed.
+  - Extracted `frontend/suite.html` script passed `node --check`.
+  - `git diff --check` passed for touched code files.
+  - Live reload completed; read API PID `96266`, UI PID `96269`.
+  - Meeting tool endpoint: 14 meetings, about 214 ms.
+  - AI-chat recent threads: 12 shown from sample 8000, warm call about 822 ms, `source_preview=false`.
+  - AI-chat selected thread: 500 rows, about 365 ms, query mode `source_chat_id`.
+- Proof Paths:
+  - agent-ops/proof/2026-06-29-meeting-aichat-qol/meeting-selected-screenshots.png
+  - agent-ops/proof/2026-06-29-meeting-aichat-qol/aichat-selected-thread.png
+- Media Proof:
+  - meeting screenshot proof media id `4d3796dd5ace0283`, stored `data/children/media/runtime/4d3796dd5ace0283.webp`
+  - AI-chat screenshot proof media id `ccf634b7f0d51d7e`, stored `data/children/media/runtime/ccf634b7f0d51d7e.webp`
+- Brick Entries:
+  - suite-v1-meeting-selected-state-qol | meetings | programmatic | done | suite-tools-qol-20260629 | Meeting Extractor now highlights the selected meeting immediately and ignores stale detail responses from prior clicks | wall_id=suite-v1-meetings | parent_wall_id=suite-v1-tools | evidence_path=frontend/suite.html | closeout_state=green | wall_membership=meetings,ux,tools
+  - suite-v1-aichat-card-detail-qol | aichats | programmatic | done | suite-tools-qol-20260629 | AI-chat recent cards are clamped and selected-thread detail uses bounded keyed loading with Load more | wall_id=suite-v1-aichats | parent_wall_id=suite-v1-tools | evidence_path=frontend/suite.html | closeout_state=green | wall_membership=aichats,ux,performance
+  - suite-v1-aichat-recent-source-preview-gate | performance | programmatic | done | suite-tools-qol-20260629 | Recent-thread cards no longer scan local source JSONL files by default; full text loads only in selected detail | wall_id=suite-v1-observability | parent_wall_id=suite-v1-backend | evidence_path=backend/api/read_api.py | closeout_state=green | wall_membership=aichats,performance,read-api
+- Follow-up Tasks:
+  - suite-v1-aichat-recent-read-cache | redis | pending | After Redis design approval, cache the bounded AI-chat recent-thread payload as a derived read model with SQL fallback.
+  - suite-v1-aichat-title-cleaning-policy | aichats | pending | Decide whether private blunt user-entered chat text should be transformed into semantic display titles or only clamped as-is.
+  - suite-v1-meeting-screenshot-media-audit | meetings | pending | Audit old meeting screenshot/original paths and mark or repair missing assets.
