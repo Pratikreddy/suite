@@ -3925,8 +3925,9 @@ def openrouter_wallet_payload() -> dict[str, Any]:
         "configured": bool(key),
         "source": config.get("source", ""),
         "masked": config.get("masked", ""),
-        "local_estimated_spend_usd": round(float(local_spend.get("estimated_cost_usd") or 0.0), 6),
-        "local_spend_source": local_spend.get("source", ""),
+        "local_model_usage_estimated_cost_usd": round(float(local_spend.get("estimated_cost_usd") or 0.0), 6),
+        "local_model_usage_source": local_spend.get("source", ""),
+        "local_model_usage_note": "Internal aichats model-usage estimate; not the OpenRouter wallet balance.",
         "priced_model_usage_rows": int(local_spend.get("priced_model_usage_rows") or 0),
         "missing_cost_rows": int(local_spend.get("missing_cost_rows") or 0),
         "latency": {"local_spend_ms": local_spend.get("query_ms", 0.0)},
@@ -7172,10 +7173,17 @@ def searchability_payload(params: dict[str, list[str]] | None = None) -> dict[st
 
 
 def newspaper_payload(params: dict[str, list[str]]) -> dict[str, Any]:
-    limit = max(1, min(_int_param(params, "limit", 10), 50))
+    limit = max(1, min(_int_param(params, "limit", 50), 200))
     with db_connect() as conn:
         row = payload_row(conn, "suite_data_gate")
         x_sections = _categorized_x_newspaper_sections(conn, limit)
+        meeting_cards = [_newspaper_card(item) for item in _latest_search_docs(conn, "palimpsest", "meeting_transcriber", limit)]
+        timeline_cards = [_newspaper_card(item) for item in _latest_search_docs(conn, "palimpsest", "dated_timeline", max(2, limit // 2))]
+        project_cards = [_newspaper_card(item) for item in _latest_search_docs(conn, "palimpsest", "project_tree", max(2, limit // 2))]
+        publication_cards = [_newspaper_card(item) for item in _latest_search_docs(conn, "palimpsest", "newspaper", max(2, limit))]
+        ai_usage_cards = _ai_usage_newspaper_cards(conn, max(2, limit // 2))
+        stats_cards = (timeline_cards + project_cards + publication_cards + ai_usage_cards)[:limit]
+        agent_ops_cards = [_newspaper_card(item) for item in _latest_search_docs(conn, "agent_ops", "", limit)]
         sections = [
             x_sections["finance"],
             x_sections["sports"],
@@ -7183,24 +7191,35 @@ def newspaper_payload(params: dict[str, list[str]]) -> dict[str, Any]:
             {
                 "key": "meetings",
                 "title": "Meetings / What Was Discussed",
-                "cards": [_newspaper_card(item) for item in _latest_search_docs(conn, "palimpsest", "meeting_transcriber", limit)],
+                "cards": meeting_cards,
+                "total_available": _latest_search_docs_count(conn, "palimpsest", "meeting_transcriber"),
             },
             {
                 "key": "stats_maps",
                 "title": "Stats / Maps",
-                "cards": (
-                    [_newspaper_card(item) for item in _latest_search_docs(conn, "palimpsest", "dated_timeline", max(2, limit // 2))]
-                    + [_newspaper_card(item) for item in _latest_search_docs(conn, "palimpsest", "project_tree", max(2, limit // 2))]
-                    + [_newspaper_card(item) for item in _latest_search_docs(conn, "palimpsest", "newspaper", max(2, limit))]
-                    + _ai_usage_newspaper_cards(conn, max(2, limit // 2))
-                )[:limit],
+                "cards": stats_cards,
+                "total_available": (
+                    _latest_search_docs_count(conn, "palimpsest", "dated_timeline")
+                    + _latest_search_docs_count(conn, "palimpsest", "project_tree")
+                    + _latest_search_docs_count(conn, "palimpsest", "newspaper")
+                    + _ai_usage_newspaper_count(conn)
+                ),
             },
             {
                 "key": "agent_ops",
                 "title": "Agent Ops",
-                "cards": [_newspaper_card(item) for item in _latest_search_docs(conn, "agent_ops", "", limit)],
+                "cards": agent_ops_cards,
+                "total_available": _latest_search_docs_count(conn, "agent_ops", ""),
             },
         ]
+        for section in sections:
+            shown = len(section.get("cards") or [])
+            total_available = int(section.get("total_available") if section.get("total_available") is not None else shown)
+            section["shown"] = shown
+            section["per_section_limit"] = limit
+            section["total_available"] = total_available
+            section["has_more"] = bool(total_available > shown)
+        items_shown = sum(len(section.get("cards") or []) for section in sections)
         return {
             **_node_meta(conn, row),
             "schema_version": "suite-private-newspaper-v1",
@@ -7209,6 +7228,10 @@ def newspaper_payload(params: dict[str, list[str]]) -> dict[str, Any]:
             "privacy": "private_metadata_only",
             "source_label": PRODUCT_SOURCE_LABEL,
             "surface_kind": "product father projection",
+            "per_section_limit": limit,
+            "items_shown": items_shown,
+            "section_counts": {str(section.get("key") or section.get("title") or ""): len(section.get("cards") or []) for section in sections},
+            "section_totals": {str(section.get("key") or section.get("title") or ""): int(section.get("total_available") or 0) for section in sections},
             "read_contract": PRODUCT_READ_CONTRACT,
             "sections": sections,
             "freshness": aggregate_freshness(conn),
@@ -7217,16 +7240,18 @@ def newspaper_payload(params: dict[str, list[str]]) -> dict[str, Any]:
 
 def _categorized_x_newspaper_sections(conn: sqlite3.Connection, limit: int) -> dict[str, dict[str, Any]]:
     sections = {
-        "finance": {"key": "finance", "title": "Finance", "cards": []},
-        "sports": {"key": "sports", "title": "Sports", "cards": []},
-        "global_news": {"key": "global_news", "title": "Global News", "cards": []},
+        "finance": {"key": "finance", "title": "Finance", "cards": [], "total_available": 0},
+        "sports": {"key": "sports", "title": "Sports", "cards": [], "total_available": 0},
+        "global_news": {"key": "global_news", "title": "Global News", "cards": [], "total_available": 0},
     }
     docs = _latest_search_docs(conn, "palimpsest", "x_scraper", max(limit * 8, 80))
     for doc in docs:
         card = _newspaper_card(doc)
         category = _tweet_category(" ".join(str(card.get(key) or "") for key in ("title", "summary", "article_text")))
-        if category in sections and len(sections[category]["cards"]) < limit:
-            sections[category]["cards"].append(card)
+        if category in sections:
+            sections[category]["total_available"] += 1
+            if len(sections[category]["cards"]) < limit:
+                sections[category]["cards"].append(card)
     return sections
 
 
@@ -7541,6 +7566,26 @@ def _latest_search_docs(conn: sqlite3.Connection, root_key: str, lane_key: str, 
     return [_search_doc_row_from_item(conn, dict(row)) for row in conn.execute(sql, values)]
 
 
+def _latest_search_docs_count(conn: sqlite3.Connection, root_key: str, lane_key: str) -> int:
+    filters = ["i.status = 'active'"]
+    values: list[Any] = []
+    if root_key:
+        root_sql = _root_filter_sql(root_key)
+        filters.append(root_sql)
+        if "?" in root_sql:
+            values.append(root_key)
+    if lane_key:
+        lane_sql = _lane_filter_sql(lane_key)
+        filters.append(lane_sql)
+        if "?" in lane_sql:
+            values.append(lane_key)
+    row = conn.execute(
+        f"SELECT COUNT(*) AS c FROM palimpsest i WHERE {' AND '.join(filters)}",
+        values,
+    ).fetchone()
+    return int(row["c"] or 0) if row else 0
+
+
 def _newspaper_card(row: dict[str, Any]) -> dict[str, Any]:
     article_text = _newspaper_article_text(row)
     title = _newspaper_card_title(row, article_text)
@@ -7799,6 +7844,21 @@ def _ai_usage_newspaper_cards(conn: sqlite3.Connection, limit: int) -> list[dict
         }
         for row in rows
     ]
+
+
+def _ai_usage_newspaper_count(conn: sqlite3.Connection) -> int:
+    row = conn.execute(
+        """
+        SELECT COUNT(*) AS c
+        FROM (
+            SELECT substr(happened_at, 1, 10) AS event_date
+            FROM palimpsest
+            WHERE kind = 'agent_session'
+            GROUP BY substr(happened_at, 1, 10)
+        ) d
+        """
+    ).fetchone()
+    return int(row["c"] or 0) if row else 0
 
 
 def palimpsest_code_lines(conn: sqlite3.Connection) -> int:
@@ -11726,8 +11786,10 @@ def annotation_rows_payload(params: dict[str, list[str]]) -> tuple[int, dict[str
     with db_connect() as conn:
         query_started = time.perf_counter()
         run_status = ann.run_status(run_id) if run_id else {}
+        total_available = 0
         if run_id:
             run_rows = (run_status.get("row_ids") or [])[:limit]
+            total_available = int(run_status.get("completed_rows") or len(run_status.get("row_ids") or []))
             if run_rows:
                 run_order = {str(pid): i for i, pid in enumerate(run_rows)}
                 placeholders = ",".join("?" for _ in run_rows)
@@ -11741,6 +11803,10 @@ def annotation_rows_payload(params: dict[str, list[str]]) -> tuple[int, dict[str
             else:
                 rows = []
         else:
+            total_available = int(conn.execute(
+                "SELECT COUNT(*) AS c FROM palimpsest WHERE kind=? AND annotation_json <> '{}'",
+                (kind,),
+            ).fetchone()["c"] or 0)
             rows = conn.execute(
                 "SELECT palimpsest_id, title, happened_at, annotation_json, source_path, metadata_json, events_json "
                 "FROM palimpsest WHERE kind=? AND annotation_json <> '{}' "
@@ -11794,6 +11860,8 @@ def annotation_rows_payload(params: dict[str, list[str]]) -> tuple[int, dict[str
                      "packet_fallback_ms": round(packet_ms, 2),
                      "packet_fallbacks": packet_fetches,
                      "row_count": len(out),
+                     "total_available": total_available,
+                     "has_more": bool(total_available > len(out)),
                      "limit": limit,
                      "run_id": run_id,
                      "run_completed_rows": int(run_status.get("completed_rows") or 0) if run_id else 0,
@@ -13162,11 +13230,12 @@ def _x_breakdown(conn: sqlite3.Connection | None = None) -> dict[str, Any]:
         latest_date = str(latest["d"]) if latest and latest["d"] else ""
         new_count = int(latest["c"] or 0) if latest else 0
         posts = []
+        latest_posts_limit = 120
         if latest_date:
             for row in conn.execute(
                 "SELECT title, summary, body_text, happened_at, source_record_id, metadata_json FROM palimpsest "
-                "WHERE kind = 'tweet' AND substr(captured_at,1,10) = ? ORDER BY happened_at DESC LIMIT 120",
-                (latest_date,),
+                "WHERE kind = 'tweet' AND substr(captured_at,1,10) = ? ORDER BY happened_at DESC LIMIT ?",
+                (latest_date, latest_posts_limit),
             ).fetchall():
                 source_id = str(row["source_record_id"] or "")
                 text = str(row["body_text"] or "") or _clean_x_post_text(_x_post_text(source_id, ""))
@@ -13241,6 +13310,10 @@ def _x_breakdown(conn: sqlite3.Connection | None = None) -> dict[str, Any]:
             "total": total,
             "latest_date": latest_date,
             "new_count": new_count,
+            "latest_posts_total": new_count,
+            "latest_posts_shown": len(posts),
+            "latest_posts_limit": latest_posts_limit,
+            "latest_posts_has_more": bool(new_count > len(posts)),
             "last_pull_date": last_pull_date,
             "last_pull_new": last_pull_new,
             "last_pull": latest_pull_stats,

@@ -249,7 +249,7 @@ async function pollActionsOnce(){
     }
   }
 }
-async function loadNewspaper(){st.newspaper=await json(`/api/search/newspaper?limit=8&t=${Date.now()}`)}
+async function loadNewspaper(){st.newspaper=await json(`/api/search/newspaper?limit=200&t=${Date.now()}`)}
 function renderStreams(){
   $("streams").innerHTML = st.streams.map(x=>`<div class="stream"><span>${icon(x.key)}</span><span>${esc(x.plain_name)}</span><b>${Number(x.count||0).toLocaleString()}</b></div>`).join("") || `<div class="muted">Loading streams...</div>`;
 }
@@ -566,24 +566,28 @@ function aiChatShell(){
 function openRouterWalletDropdown(wallet){
   wallet=wallet||{};
   const credits=wallet.credits||{}, key=wallet.key||{}, errors=wallet.errors||{};
-  const balance=credits.balance===null||credits.balance===undefined?"—":usd(credits.balance);
+  const hasLiveBalance=credits.balance!==null&&credits.balance!==undefined;
+  const balance=hasLiveBalance?usd(credits.balance):"—";
+  const usage=credits.total_usage===null||credits.total_usage===undefined?"—":usd(credits.total_usage);
+  const totalCredits=credits.total_credits===null||credits.total_credits===undefined?"—":usd(credits.total_credits);
   const keyRemain=key.limit_remaining===null||key.limit_remaining===undefined?"—":usd(key.limit_remaining);
-  const status=wallet.configured?`OpenRouter · ${esc(wallet.masked||"configured")}`:"OpenRouter · add key";
+  const status=wallet.configured?(hasLiveBalance?`OpenRouter · live ${balance}`:`OpenRouter · ${esc(wallet.masked||"configured")}`):"OpenRouter · add key";
   return `<details class="or-wallet">
     <summary>${status}</summary>
     <div class="or-wallet-menu">
       <div class="or-wallet-grid">
-        <div class="metric"><b>${usd(wallet.local_estimated_spend_usd||0)}</b><span>Local AI spend</span></div>
-        <div class="metric"><b>${keyRemain}</b><span>Key remaining</span></div>
-        <div class="metric"><b>${balance}</b><span>Credits balance</span></div>
+        <div class="metric"><b>${balance}</b><span>OpenRouter balance</span></div>
+        <div class="metric"><b>${usage}</b><span>Provider usage</span></div>
+        <div class="metric"><b>${totalCredits}</b><span>Total credits</span></div>
       </div>
+      ${keyRemain!=="—"?`<div class="prov">key remaining ${keyRemain} · provider live response${wallet.latency?` · wallet ${fmtMs(wallet.latency.total_ms)}`:""}</div>`:`<div class="prov">provider live response${wallet.latency?` · wallet ${fmtMs(wallet.latency.total_ms)}`:""}</div>`}
       ${(errors.key||errors.credits)?`<div class="prov">${errors.key?`key: ${esc(errors.key)} · `:""}${errors.credits?`credits: ${esc(errors.credits)}`:""}</div>`:""}
       <div style="display:flex;gap:6px;flex-wrap:wrap">
         <input data-openrouter-key type="password" placeholder="OpenRouter API key" autocomplete="off" style="min-width:190px;flex:1">
         <button data-openrouter-save>Save</button>
         <button data-openrouter-clear>Clear</button>
       </div>
-      <div class="prov">Stored locally only. Credits may require an OpenRouter management key.</div>
+      <div class="prov">Key is stored locally. The annotation spend cap below is local run protection, not your OpenRouter balance.</div>
     </div>
   </details>`;
 }
@@ -611,7 +615,7 @@ function aiChatBreakdown(b){
 	    ["Conversations",Number(t.conversations||0).toLocaleString()],
 	    ["Responses",Number(t.responses||0).toLocaleString()],
 	    ["Provider tokens",kmTok(t.provider_tokens)],
-	    ["Money spent",usd(t.estimated_cost_usd)],
+	    ["Estimated catalog cost",usd(t.estimated_cost_usd)],
 	    ["Insult messages",Number(t.insult_messages||insult.matched_messages||0).toLocaleString()],
 	    ["Tool calls",Number(t.tool_calls||0).toLocaleString()],
 	    ["Models",Number(t.models||0)],
@@ -623,7 +627,7 @@ function aiChatBreakdown(b){
     return `<div class="brkrow">
       <div class="lab"><b title="${esc(tip)}">${esc(s.family)}</b><div class="prov">${esc(s.provider||"")} · ${esc(s.table||tbl)}${s.company?" · "+esc(s.company):""}</div>${edit}</div>
       <div class="track"><div class="fill" style="width:${w}%"></div></div>
-      <div class="stat"><b>${Number(s.count||0).toLocaleString()}</b>${d>0?` <span class="delta">+${Number(d).toLocaleString()} new</span>`:""}<div class="prov">${Number(s.responses||0).toLocaleString()} resp · ${kmTok(s.tokens)} tok · ${usd(s.cost_usd)}</div></div>
+      <div class="stat"><b>${Number(s.count||0).toLocaleString()}</b>${d>0?` <span class="delta">+${Number(d).toLocaleString()} new</span>`:""}<div class="prov">${Number(s.responses||0).toLocaleString()} resp · ${kmTok(s.tokens)} tok · est ${usd(s.cost_usd)}</div></div>
     </div>`;
   }).join("");
   const modelRows=models.map(m=>{
@@ -636,7 +640,7 @@ function aiChatBreakdown(b){
     return `<div class="brkrow">
       <div class="lab"><b>${esc(m.model)}</b></div>
       <div class="track"><div class="fill" style="width:${w}%"></div></div>
-      <div class="stat"><b>${kmTok(m.tokens)} tok · ${usd(m.cost_usd)}</b>${delta}<div class="prov">${Number(m.chats||0).toLocaleString()} chats · ${Number(m.priced_rows||0).toLocaleString()} priced</div></div>
+      <div class="stat"><b>${kmTok(m.tokens)} tok · est ${usd(m.cost_usd)}</b>${delta}<div class="prov">${Number(m.chats||0).toLocaleString()} chats · ${Number(m.priced_rows||0).toLocaleString()} priced</div></div>
     </div>`;
   }).join("");
 	  return `<div class="grid4" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr))">${head.map(x=>`<div class="metric"><b>${x[1]}</b><span>${x[0]}</span></div>`).join("")}</div>
@@ -841,7 +845,9 @@ function xPostsViewer(b, drilled){
     title=`Posts · ${esc(st.drill.year)}${st.drill.md?" · "+esc(st.drill.md):""}`;
     posts=drillRows("x").slice(0,120).map(a=>({title:a.title,text:a.detail||"",date:a.event_at||a.date,open:a.open_target||a.external_url||a.source_path||"",media_refs:[],links:[],content_types:[]}));
   } else {
-    title=`Latest posts${b.latest_date?" · captured "+esc(humanDate(b.latest_date)):""} · ${Number(b.new_count||0)}`;
+    const shown=Number(b.latest_posts_shown||(b.latest_posts||[]).length);
+    const total=Number(b.latest_posts_total||b.new_count||shown);
+    title=`Latest posts${b.latest_date?" · captured "+esc(humanDate(b.latest_date)):""} · ${shown.toLocaleString()} shown of ${total.toLocaleString()}${b.latest_posts_has_more?" · more available":""}`;
     posts=(b.latest_posts||[]).map(p=>({title:p.title,text:p.text,date:p.date,open:"",media_refs:p.media_refs||[],links:p.links||[],content_types:p.content_types||[],github_repos:p.github_repos||[]}));
   }
   const hidden=st.xPostsCollapsed?"display:none":"";
@@ -1294,10 +1300,12 @@ function drillViewer(stream){
 let _lastActionFilter="";
 function actionHistory(filter){
   _lastActionFilter=filter||"";
-  const rows=st.actions.filter(a=>!filter||String(a.action_type||a.action_id||"").includes(filter)).slice(0,8);
+  const filtered=st.actions.filter(a=>!filter||String(a.action_type||a.action_id||"").includes(filter));
+  const rows=filtered.slice(0,8);
   const running=rows.some(a=>String(a.status)==="running");
   if(running) startActionPoll();
-  return `<div id="actionHistory" class="card card-pad" style="margin-top:12px"><strong>Action status</strong>${running?` <span class="yellow" style="font-size:11px">live · auto-refreshing</span>`:""}<table><thead><tr><th>Action</th><th>Status</th><th>Progress</th><th>Started</th><th>Output</th></tr></thead><tbody>${rows.map(a=>`<tr><td>${esc(a.display_name||a.action_type)}</td><td>${actionStatusCell(a)}</td><td>${actionProgressCell(a)}</td><td>${esc(humanDate(a.created_at||""))}</td><td>${esc(actionOutput(a))}</td></tr>`).join("")||`<tr><td colspan="5" class="muted">No actions recorded.</td></tr>`}</tbody></table></div>`;
+  const shown=`${rows.length.toLocaleString()} shown of ${filtered.length.toLocaleString()}${filter?` filtered`:""}`;
+  return `<div id="actionHistory" class="card card-pad" style="margin-top:12px"><div class="card-head" style="margin:-14px -14px 10px"><strong>Action status</strong><span class="prov">${shown}${running?` · live auto-refreshing`:""}</span></div><table><thead><tr><th>Action</th><th>Status</th><th>Progress</th><th>Started</th><th>Output</th></tr></thead><tbody>${rows.map(a=>`<tr><td>${esc(a.display_name||a.action_type)}</td><td>${actionStatusCell(a)}</td><td>${actionProgressCell(a)}</td><td>${esc(humanDate(a.created_at||""))}</td><td>${esc(actionOutput(a))}</td></tr>`).join("")||`<tr><td colspan="5" class="muted">No actions recorded.</td></tr>`}</tbody></table></div>`;
 }
 
 function actionStatusCell(a){
@@ -1522,7 +1530,7 @@ async function renderNewspaper(){
           <h2>${esc(editionTitle)}</h2>
           <div class="sub">Private edition. Fixed sections rotate stories from the current newspaper/search source.</div>
         </div>
-        <div class="paper-meta"><span>${esc(humanDate(editionDate))}</span><span class="source-badge">${esc(st.newspaper?.source_label||"source: palimpsest father")}</span><span>${allCards.length} items</span></div>
+        <div class="paper-meta"><span>${esc(humanDate(editionDate))}</span><span class="source-badge">${esc(st.newspaper?.source_label||"source: palimpsest father")}</span><span>${Number(st.newspaper?.items_shown||allCards.length).toLocaleString()} shown</span>${st.newspaper?.per_section_limit?`<span>section cap ${Number(st.newspaper.per_section_limit).toLocaleString()}</span>`:""}</div>
       </header>
       <div class="paper-grid fixed">
         ${PAPER_FIXED_SECTIONS.map(def=>paperSlot(def,slots[def.key]||[])).join("")}
@@ -1542,10 +1550,11 @@ function paperSlots(sections){
   for(const def of PAPER_FIXED_SECTIONS){
     const cards=[];
     for(const key of def.match){
-      for(const card of ((byKey[key]||{}).cards||[])){
+      const section=byKey[key]||{};
+      for(const card of (section.cards||[])){
         const id=card.source_ref||card.open_target||card.title||JSON.stringify(card).slice(0,80);
         if(def.key!=="meetings_ai" && used.has(id)) continue;
-        cards.push({...card,_section:(byKey[key]||{}).title||key});
+        cards.push({...card,_section:section.title||key,_section_total:Number(section.total_available||0),_section_shown:Number(section.shown||(section.cards||[]).length),_section_has_more:!!section.has_more});
         used.add(id);
       }
     }
@@ -1562,8 +1571,12 @@ function paperSlot(def,cards){
   const index=cards.length?Number(st.paperSlots[def.key]||0)%cards.length:0;
   const card=cards[index];
   const count=cards.length;
+  const totals=cards.map(c=>Number(c._section_total||0)).filter(Boolean);
+  const total=totals.length?Math.max(...totals):count;
+  const more=cards.some(c=>c._section_has_more) || total>count;
+  const countLabel=more?`${count.toLocaleString()} shown of ${total.toLocaleString()}`:count.toLocaleString();
   return `<section class="paper-section paper-slot ${def.lead?"lead-slot":""}">
-    <h3><span>${esc(def.title)} · ${count}</span><button class="paper-next" data-paper-next="${esc(def.key)}" ${count<2?"disabled":""}>Next</button></h3>
+    <h3><span>${esc(def.title)} · ${countLabel}</span><button class="paper-next" data-paper-next="${esc(def.key)}" ${count<2?"disabled":""}>Next</button></h3>
     ${card?newspaperCard({title:card._section||def.title,key:def.key},card,Boolean(def.lead)):`<div class="paper-card"><p>No items yet.</p></div>`}
   </section>`;
 }
@@ -1702,7 +1715,7 @@ async function loadAnnotation(){
   const walletStart=performance.now();
   const [annotation, openrouterWallet] = await Promise.all([
     json("/api/annotation/overview").then(p=>(p.client_latency_ms=performance.now()-overviewStart,p)),
-    json("/api/openrouter/wallet").then(p=>(p.client_latency_ms=performance.now()-walletStart,p)).catch(()=>({configured:false,local_estimated_spend_usd:0,errors:{wallet:"unavailable"},latency:{total_ms:0},client_latency_ms:performance.now()-walletStart})),
+    json("/api/openrouter/wallet").then(p=>(p.client_latency_ms=performance.now()-walletStart,p)).catch(()=>({configured:false,errors:{wallet:"unavailable"},latency:{total_ms:0},client_latency_ms:performance.now()-walletStart})),
   ]);
   annotation.page_client_latency_ms=performance.now()-pageStart;
   st.annotation = annotation;
@@ -1718,8 +1731,8 @@ function renderAnnotation(){
   const spendBar=`<div class="track" style="height:14px"><div class="fill" style="width:${Math.min(100,100*spent/cap)}%;background:${over?'rgba(239,68,68,.55)':'rgba(34,197,94,.3)'}"></div></div>`;
   setContent(`
     <div class="card card-pad ann-spend-card" style="margin-bottom:12px;display:grid;gap:8px">
-      <div class="ann-spend-head"><strong>Spend</strong>
-        <div class="ann-spend-actions">${openRouterWalletDropdown(st.openrouterWallet)}<span class="prov">$${spent.toFixed(4)} / $${cap.toFixed(2)} cap${over?' · CAP REACHED':''}</span></div></div>
+      <div class="ann-spend-head"><strong>Annotation spend cap</strong>
+        <div class="ann-spend-actions">${openRouterWalletDropdown(st.openrouterWallet)}<span class="prov">local annotation run cap: $${spent.toFixed(4)} / $${cap.toFixed(2)}${over?' · CAP REACHED':''}</span></div></div>
       ${spendBar}
       <div class="prov">Envelope (fixed every lane): ${a.envelope_keys.join(" · ")}</div>
       <div class="prov">source: palimpsest father · Contract: lane-owned fields · dense tags capped at ${Number(limits.tags_max||32)} · relationships only after annotation completion</div>
@@ -2299,9 +2312,11 @@ async function showAnnViewer(ty,runId="",limit=2000){
   const lat=p.latency||{};
   const runDone=Number(lat.run_completed_rows||0);
   const runFailed=Number(lat.run_failed_rows||0);
-  const title=runId?`Review: ${ty} — ${(p.rows||[]).length}/${runDone||((p.rows||[]).length)} finished${runFailed?` · ${runFailed} failed`:""}`:`${ty} — ${(p.rows||[]).length} annotated`;
+  const shown=Number(lat.row_count||(p.rows||[]).length);
+  const total=Number(lat.total_available||(runId?runDone:shown)||shown);
+  const title=runId?`Review: ${ty} — ${shown.toLocaleString()} shown of ${(runDone||total).toLocaleString()} finished${runFailed?` · ${runFailed} failed`:""}`:`${ty} — ${shown.toLocaleString()} shown of ${total.toLocaleString()} annotated${lat.has_more?" · more available":""}`;
   const review=st.annViewMode==="cards"?annCards(p.rows||[],defs,selected):annTable(p.rows||[],defs,selected);
-  v.innerHTML=`<div class="card ann-viewer-card"><div class="card-head"><strong>${esc(title)}</strong><span class="prov" style="text-align:right;white-space:normal;overflow-wrap:anywhere">rows ${fmtMs(lat.total_ms)} · query ${fmtMs(lat.query_ms)} · media ${Number(lat.media_refs||0)} · limit ${Number(lat.limit||safeLimit).toLocaleString()}${runId?` · ${esc(runId)}`:""}</span></div>
+  v.innerHTML=`<div class="card ann-viewer-card"><div class="card-head"><strong>${esc(title)}</strong><span class="prov" style="text-align:right;white-space:normal;overflow-wrap:anywhere">rows ${fmtMs(lat.total_ms)} · query ${fmtMs(lat.query_ms)} · media ${Number(lat.media_refs||0)} · limit ${Number(lat.limit||safeLimit).toLocaleString()}${lat.has_more?" · capped":""}${runId?` · ${esc(runId)}`:""}</span></div>
     ${annViewerControls(ty,runId,safeLimit,defs,selected,p.source_label)}${review}</div>`;
   bindAnnViewer(v,ty,runId,safeLimit,defs);
 }

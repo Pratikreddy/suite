@@ -94,6 +94,39 @@ both `suite` trees are namespace packages so `suite.walls.assistant_usage` still
   - `notes` adapter is correctly blocked because no real OCR/source rows exist.
   - Switchboard still relies on manual `tasks-completed.md` edits for task closeout; there is no Suite-local structured task append/verify command exposed here yet.
 
+## 2026-06-29 - Live wallet and dynamic count cleanup
+
+- Summary: Removed misleading wallet-style local spend from the OpenRouter UI/API, increased the Daily Prophet newspaper to a live dynamic Palimpsest-backed section view, and added "shown of total" labels to capped product surfaces.
+- Changed paths:
+  - `backend/api/read_api.py`
+  - `frontend/suite.html`
+  - `data/children/media/runtime/media-index.jsonl`
+  - `agent-ops/research.md`
+  - `agent-ops/canonical-edits/suite-edit-log.jsonl`
+  - `data/children/switchboard/source/local/tasks-completed.md`
+- Fixes:
+  - OpenRouter wallet now shows live provider balance, provider usage, and total credits. Internal local model-usage estimate is named `local_model_usage_estimated_cost_usd` and explicitly marked as not the wallet balance.
+  - Annotation spend cap is labeled as a local run-protection cap, not provider balance.
+  - Newspaper now requests a larger live payload and exposes `items_shown`, `per_section_limit`, `section_counts`, `section_totals`, and per-section `has_more`.
+  - X latest posts now shows `120 shown of 369` when the list is capped.
+  - Annotation review now shows `526 shown of 526 annotated` and exposes `total_available` / `has_more` in the rows payload.
+  - Action history now says how many rows are shown out of the filtered action set.
+  - AI-chat cost labels now say "Estimated catalog cost" instead of "Money spent".
+- Verification:
+  - `runtime/venv/bin/python -m py_compile backend/api/read_api.py` passed.
+  - Extracted `frontend/suite.html` script passed `node --check`.
+  - `git diff --check -- frontend/suite.html backend/api/read_api.py` passed.
+  - Live `/api/openrouter/wallet` returns provider balance `$17.805043`, no old `local_estimated_spend_usd` key, and the internal estimate note.
+  - Live `/api/search/newspaper?limit=200` returns `580` shown, cap `200`, and section totals for capped sections.
+  - Live `/api/palimpsest/tool/x` returns latest post metadata: `120` shown of `369`, `has_more=true`.
+  - Live `/api/annotation/rows?type=x&limit=2000` returns `526` shown of `526`, `has_more=false`.
+  - Browser proof ran with `consoleMessages=[]`.
+- Proof media:
+  - wallet final: media `item:7fabc38c85da526182e1ecafe441a992`, palimpsest `item:fc8167200e3f5b8c9967232a6c0254f8`
+  - newspaper final: media `item:3fc51578effa507e9505676b606aebfd`, palimpsest `item:b76002f399635fcea9bcdcceea4428c1`
+  - X latest shown-total final: media `item:05b42d96ffa0532e97e8b89b9b1fe5ef`, palimpsest `item:a99369bb33b559e58b3770cb26b5a089`
+  - annotation review shown-total final: media `item:a2a95dbe97965e5aaee449f5292a3d72`, palimpsest `item:3918bba41f925e4191b4e94bb12730cb`
+
 ## 2026-06-28 - Annotation X v1 dense visual contract
 
 - Summary: Kept the existing 205 X annotations as `v0` first-pass rows and made `x-v1-dense-visual-20260628` the current X annotation contract for future paid/retry work.

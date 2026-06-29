@@ -29084,3 +29084,23 @@ Proof media IDs:
 - 2026-06-28-ux-after-suite-overview.png: media item:fdbd623563ee5b799d651757c5253ae2 -> palimpsest item:c30d222a27ee5b0dada389c52bd4b119
 - 2026-06-28-ux-after-newspaper.png: media item:f14f489a17d3578fb5e3cf8c2adc1c4b -> palimpsest item:2c4b3169e208501baf758579a3458c00
 - 2026-06-28-ux-after-tools-nav.png: media item:7d7522aeabfd518895667a11c68fb68e -> palimpsest item:c2835eccc58852e88b55bccf2e88f922
+
+## 2026-06-29 - Wallet truth and capped-count cleanup
+
+- Fixed the OpenRouter wallet surface so it shows provider balance only. Current live provider balance verified at `$17.805043`; the old `local_estimated_spend_usd` key is gone from `/api/openrouter/wallet`.
+- Internal model-usage cost remains available as `local_model_usage_estimated_cost_usd` with an explicit note that it is not the OpenRouter wallet balance.
+- Annotation spend cap is now labeled as local run protection, not provider balance.
+- Newspaper now returns dynamic section metadata: `items_shown`, `per_section_limit`, `section_counts`, `section_totals`, and per-section `has_more`. Live proof: `580` shown, cap `200`; global news and stats/maps disclose more available.
+- X latest posts now discloses cap state: `120` shown of `369`, `has_more=true`.
+- Annotation review now discloses complete review state: `526` shown of `526`, `has_more=false`, with snippets/read-more/columns/media intact.
+- Action status now shows displayed rows out of filtered total.
+- AI chat cost label changed from `Money spent` to `Estimated catalog cost` to avoid confusing catalog estimates with provider billing.
+- Final proof screenshots were captured and ingested into media + Palimpsest.
+
+Proof media:
+- wallet final: media `item:7fabc38c85da526182e1ecafe441a992`, palimpsest `item:fc8167200e3f5b8c9967232a6c0254f8`
+- newspaper final: media `item:3fc51578effa507e9505676b606aebfd`, palimpsest `item:b76002f399635fcea9bcdcceea4428c1`
+- X latest shown-total final: media `item:05b42d96ffa0532e97e8b89b9b1fe5ef`, palimpsest `item:a99369bb33b559e58b3770cb26b5a089`
+- annotation review shown-total final: media `item:a2a95dbe97965e5aaee449f5292a3d72`, palimpsest `item:3918bba41f925e4191b4e94bb12730cb`
+
+Broken edge left as follow-up: add a linter so any capped UI/API array must expose `total_available` and `has_more`, and keep provider billing separate from catalog-estimated local model usage.

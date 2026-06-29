@@ -819,3 +819,31 @@ This clean branch records only Suite v1 backend brics. Historical full-suite arc
   - suite-v1-pull-delta-ledger | observability | pending | Persist exact per-pull/per-sync row deltas so Suite Overview can show "added by this pull" instead of only latest/last-24h.
   - suite-v1-product-read-contract-linter | data-contract | pending | Fail or warn when a normal product UI route reads child tables without an explicit exception label.
   - suite-v1-child-detail-loading-polish | ux | pending | Replace remaining child/tool loading placeholders with bounded skeletons and stale-data fallback where possible.
+
+## 2026-06-29T08:27:05+05:30 | Suite live wallet and capped-count cleanup
+- Tags: suite-v1, openrouter, newspaper, annotation, x, ux, proof-media
+- Summary: Removed misleading OpenRouter wallet/local-spend presentation and added explicit shown-of-total disclosure to capped product surfaces.
+- Changed Paths: frontend/suite.html, backend/api/read_api.py, documentation/2026-06-16-suite-cleanup-and-polling-changelog.md, agent-ops/research.md, agent-ops/canonical-edits/suite-edit-log.jsonl, data/children/switchboard/source/local/tasks-completed.md, data/children/media/runtime/media-index.jsonl
+- Agent: Codex manager + read-only audit subagent
+- Tool: Suite live API checks, Playwright browser proof, media ingest, explicit media sync, canonical Agent Ops writer
+- Read Back: OpenRouter wallet must show provider balance only; local annotation cap and internal model-usage estimates are separate. Any capped list must say how many rows are shown out of total available.
+- Scope Check: No paid annotation run started. No data deleted. Suite was reloaded only after backend/frontend syntax checks passed.
+- Verification:
+  - `py_compile backend/api/read_api.py` passed.
+  - Extracted `frontend/suite.html` script passed `node --check`.
+  - Live `/api/openrouter/wallet` returns balance `$17.805043` and no `local_estimated_spend_usd`.
+  - Live `/api/search/newspaper?limit=200` returns `580` shown with per-section totals.
+  - Live `/api/palimpsest/tool/x` returns `120` shown of `369` latest posts.
+  - Live `/api/annotation/rows?type=x&limit=2000` returns `526` shown of `526` annotated rows.
+  - Browser proof had `consoleMessages=[]`.
+- Proof Media:
+  - wallet final: media item:7fabc38c85da526182e1ecafe441a992 -> palimpsest item:fc8167200e3f5b8c9967232a6c0254f8
+  - newspaper final: media item:3fc51578effa507e9505676b606aebfd -> palimpsest item:b76002f399635fcea9bcdcceea4428c1
+  - X latest shown-total final: media item:05b42d96ffa0532e97e8b89b9b1fe5ef -> palimpsest item:a99369bb33b559e58b3770cb26b5a089
+  - annotation review shown-total final: media item:a2a95dbe97965e5aaee449f5292a3d72 -> palimpsest item:3918bba41f925e4191b4e94bb12730cb
+- Brick Entries:
+  - suite-v1-openrouter-wallet-truthful-balance | wallet-ui | programmatic | done | wallet-live-balance-20260629 | OpenRouter wallet UI/API shows provider balance and labels internal model-usage estimate as not wallet balance | wall_id=suite-v1-annotation-cost | parent_wall_id=suite-v1 | evidence_path=frontend/suite.html | closeout_state=green | wall_membership=openrouter,cost,ui
+  - suite-v1-dynamic-shown-of-total-caps | ux | programmatic | done | shown-total-20260629 | Newspaper, X latest posts, annotation review, and actions disclose shown-of-total counts where lists are capped | wall_id=suite-v1-product-ui | parent_wall_id=suite-v1 | evidence_path=backend/api/read_api.py | closeout_state=green | wall_membership=ux,palimpsest,dynamic-data
+- Follow-up Tasks:
+  - suite-v1-capped-list-contract-linter | ux | pending | Add an automated check for UI/API payloads that return capped arrays without total_available/has_more metadata.
+  - suite-v1-provider-billing-ledger | cost | pending | Add a provider-billing ledger separate from catalog-estimated model usage so wallet, local estimates, and annotation run spend cannot be confused.
