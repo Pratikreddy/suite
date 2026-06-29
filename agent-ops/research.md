@@ -29192,3 +29192,38 @@ This incident supports the orchestration requirement, but the immediate failure 
   - Some media rows point at missing older originals/stored assets; the grid now removes broken image boxes, but a media repair audit is still useful.
   - Redis/Kafka/Redpanda are documented but not installed or introduced as runtime dependencies.
   - Action queue/orchestrator is still pending; current fix improves surfaces but does not yet add a real Kafka-compatible broker.
+
+## 2026-06-29 - SQL-to-cache product rule and card-system planning kickoff
+
+- Scope: documentation/agent-contract update, ClickHouse layer clarification,
+  and delegated card-planning round.
+- User decision captured: Postgres/Palimpsest remains the canonical system of
+  record; Redis is acceptable only as a derived read-model cache for UI speed,
+  status snapshots, recent activity, time-series windows, and card/list payloads.
+- Required runtime shape:
+  - canonical path: `source/action -> Postgres/Palimpsest -> API -> UI`
+  - fast path: `source/action -> Postgres/Palimpsest -> Redis cache -> API -> UI`
+  - fallback path: `Redis miss/down/stale -> Postgres/Palimpsest direct read -> UI`
+- Hard rule: Redis may make the UI faster when warm, but a cold or failed Redis
+  cache must not make the UI wrong. No annotation truth, finance truth, meeting
+  artifact truth, cost/event truth, or durable ID can live only in Redis.
+- ClickHouse rule: ClickHouse can be a first-hit analytical serving mirror for
+  append-heavy events, logs, costs, latency, annotation telemetry, newspaper
+  rollups, UI interactions, and agent/tool timelines. It cannot own canonical
+  Palimpsest rows, IDs, source ingestion, current annotation values, finance
+  truth, or meeting artifact truth.
+- Required analytical fallback:
+  - fast path: `API -> ClickHouse mirror -> UI`
+  - fallback path: `ClickHouse stale/down/missing -> Postgres/Palimpsest -> UI`
+- Added root Suite agent instructions at `AGENTS.md` and updated
+  `agent-ops/AGENTS.md` so future agents see this before editing code.
+- Updated data-system docs:
+  - `documentation/2026-06-29-suite-qol-observability-redis-kafka-plan.md`
+  - `documentation/2026-06-21-suite-current-data-system.md`
+  - `documentation/2026-06-28-data-lane-stories-and-agent-guide.md`
+- Delegated card-system cleanup planning to a separate agent with one-file write
+  scope: `documentation/2026-06-29-suite-card-system-cleanup-plan.md`.
+- Remaining implementation principle: after backend/system soundness, card work
+  should move through one reusable taxonomy rather than one-off fixes: compact
+  card, media card, metric card, review card, table snippet cell, status card,
+  and source-detail card.

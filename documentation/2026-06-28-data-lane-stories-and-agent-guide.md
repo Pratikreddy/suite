@@ -34,7 +34,36 @@ local Redpanda candidate do not make UI rendering fast by themselves.
 | Child/admin reads | Expensive child-table/admin reads are labeled `source: child table/internal` and must not block Palimpsest father product views |
 | Overview | Suite Overview shows slow endpoints/actions and recent latency/failure summaries from read API logs, action ledgers, DB/catalog facts, or an explicit unavailable label |
 | Redis | Optional derived cache/status/recent-activity acceleration only after measurement |
+| ClickHouse | Optional analytical mirror for events/logs/costs/latency/rollups after SQL truth is proven |
 | Kafka/Redpanda | Kafka-compatible broker / local Redpanda is for ordered action orchestration, not UI rendering speed by itself |
+
+## Cache Use For Future Agents
+
+When a lane or card becomes slow, do not jump straight to a new source of truth.
+The logical order is:
+
+```text
+write path: source/action -> mother registry -> father palimpsest -> child detail
+read path:  palimpsest father or labeled child exception -> optional Redis cache -> UI
+fallback:   Redis miss/down/stale -> same SQL read path -> UI
+```
+
+Agent rules:
+
+- Add the SQL/Palimpsest query first and prove it is correct.
+- Add timing, row count, `total_available`, `has_more`, source label, and
+  freshness metadata before adding cache.
+- Only then add Redis as a derived read-model cache for the specific slow shape.
+- Use ClickHouse only when the slow shape is analytical: event history, logs,
+  costs, latency, rollups, or dashboard scans across many rows.
+- Cache keys must include lane/table/version/freshness. UI should expose
+  `cache=hit|miss|bypass|stale` when useful.
+- If Redis is unavailable, the UI must still work from SQL. It can be slower,
+  but it cannot show fake counts, old balances, or stale card rows as truth.
+- Do not use Redis for annotation writes, source ingestion, finance truth,
+  meeting artifacts, durable IDs, or cost events.
+- If ClickHouse is unavailable or stale, the API must fall back to
+  Postgres/Palimpsest and expose the fallback in response metadata.
 
 ## Logical Progression For New Data
 

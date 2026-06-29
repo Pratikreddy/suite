@@ -18,6 +18,119 @@ below.
 | Media ingestion | Manual desktop screenshots are `lane=screenshots`, `type=desktop_screenshot` unless schema docs say otherwise |
 | Bots | Placeholder page only |
 
+## SQL -> Cache -> UI Principle
+
+Redis should be treated as a speed layer in front of SQL, not as a second truth.
+The product rule is:
+
+```text
+source/action/import
+  -> Postgres + Palimpsest durable truth
+  -> derived Redis read-model cache, if configured
+  -> API
+  -> UI
+```
+
+The fallback rule is equally important:
+
+```text
+Redis miss / Redis down / stale cache version
+  -> bypass cache
+  -> read Postgres + Palimpsest directly
+  -> rebuild or refresh cache asynchronously when safe
+```
+
+Hard rules:
+
+- Postgres/Palimpsest remains the canonical store for every durable row, event,
+  annotation, cost, meeting artifact, source fact, finance row, and identity.
+- Redis may cache UI-ready projections, status snapshots, recent activity,
+  shown-of-total counts, slow endpoint summaries, and card/list payloads.
+- Redis must not be required for correctness. A cold cache should make the UI
+  slower, not wrong.
+- Cache payloads need freshness metadata: source table/lane, version or
+  high-water mark, generated_at, TTL policy, and fallback reason when bypassed.
+- Every cacheable API response should still expose source labels:
+  `source: palimpsest father` or `source: child table/internal`.
+- Cache invalidation must be event/version based where possible, not a hidden
+  timer that can silently serve old data.
+- Do not cache fake balances, fake row counts, fake newspaper totals, or any
+  value that is not traceable back to Postgres/Palimpsest.
+
+Decision:
+
+| Layer | Role | Can be source of truth? |
+|---|---|---:|
+| Postgres | durable runtime database | yes |
+| Palimpsest father rows | product/search/timeline/annotation truth | yes |
+| Typed child tables | ingest/source-detail truth linked to father | yes, internally |
+| Redis | derived read cache/status/time-series/card payloads | no |
+| ClickHouse | analytical serving mirror for events/logs/costs/large dashboard scans | no |
+| UI localStorage | preference/selection only | no |
+| Kafka/Redpanda | ordered action/event transport if approved | no |
+
+## ClickHouse Analytical Mirror
+
+ClickHouse makes sense for Palimpsest-style analytical reads when the question
+is "scan/slice/aggregate a lot of events quickly." It should not be treated as
+the row owner. The product shape should be:
+
+```text
+canonical write:
+  source/action/import -> Postgres + Palimpsest
+
+analytical mirror:
+  Postgres/Palimpsest event outbox or CDC/sync -> ClickHouse
+
+fast analytical read:
+  API -> ClickHouse mirror -> UI
+
+fallback read:
+  ClickHouse unavailable/stale/missing -> API -> Postgres/Palimpsest -> UI
+```
+
+Use ClickHouse for:
+
+| Good ClickHouse fit | Why |
+|---|---|
+| AI request cost and latency events | append-heavy, time-windowed, grouped by model/feature/user/workflow |
+| UI interaction telemetry | many small append events queried by page/session/action |
+| API route latency logs | percentile and time-series dashboards |
+| Annotation telemetry | per-run/per-row cost, tokens, failures, quality flags |
+| Newspaper/source aggregation | fast grouped slices across many Palimpsest father rows |
+| Suite status history | table sizes, row growth, slow endpoints, action success/failure over time |
+| Agent behavior events | actor/session/tool/action timelines and rollups |
+
+Do not use ClickHouse for:
+
+| Bad ClickHouse fit | Reason |
+|---|---|
+| source-of-truth writes | Postgres/Palimpsest owns durable row truth |
+| row ID minting | IDs come from mother/registry/father/child contracts |
+| annotation_json current value | father row remains current product truth |
+| finance transaction truth | SQL remains auditable durable ledger |
+| meeting artifact truth | artifact paths/validation remain canonical in SQL/source storage |
+| arbitrary UI state | use URL/localStorage/API state, not analytical mirror truth |
+
+Minimum mirror contract:
+
+- Every ClickHouse row must have `palimpsest_id` when tied to a product item.
+- Every event row must have `event_id`, `event_type`, `occurred_at`,
+  `actor_type`, `actor_id`, `surface`, `workflow_id`, and `schema_version`.
+- Every mirrored batch must record a high-water mark so the API can say
+  `clickhouse_fresh=true|false`.
+- If ClickHouse is stale or unreachable, the API must bypass it and use SQL.
+- The UI must expose source/fallback metadata for analytical cards:
+  `source=clickhouse_mirror`, `fallback=postgres`, or `source=palimpsest`.
+
+Redis vs ClickHouse:
+
+| Layer | Best for | Not for |
+|---|---|---|
+| Redis | hot key/value read models, current status snapshots, recent activity, short TTL card payloads | analytical scans, durable truth |
+| ClickHouse | event/log/telemetry/time-series aggregation and fast dashboard scans | OLTP writes, canonical row ownership |
+| Postgres/Palimpsest | durable truth, identity, current product rows, fallback reads | pretending every dashboard scan must be instant without a mirror |
+
 ## Priority Task List
 
 Status words are literal. Done rows are struck through only when current repo
@@ -218,7 +331,8 @@ the source that would be needed.
 | Typed child table | Source detail, admin/ingest, bounded evidence, operator drilldown |
 | `suite_data_registry` | Mother/control contract for row types, IDs, source lanes, and consumption lanes |
 | Runtime/log/catalog metrics | Observability inputs |
-| Redis | Optional derived cache or time-series acceleration only |
+| Redis | Optional derived hot cache/status/recent-activity acceleration only |
+| ClickHouse | Optional analytical mirror for append-heavy events, logs, cost, latency, and dashboard scans |
 | Kafka | Optional event sequencing/orchestration only |
 
 GET/read routes must not perform durable ingest writes. If a read surface needs
@@ -253,10 +367,11 @@ Examples:
 Do not create a new lane/type just because a file name is novel. Naming changes
 should follow schema documentation and registry contracts.
 
-## Redis/Kafka Safe Architecture
+## Redis/ClickHouse/Kafka Safe Architecture
 
-Redis and Kafka are optional accelerators. They do not replace Postgres or the
-Palimpsest father spine as the source of truth.
+Redis, ClickHouse, and Kafka-compatible brokers are optional supporting layers.
+They do not replace Postgres or the Palimpsest father spine as the source of
+truth.
 
 ## 2026-06-29 Parallel Action Incident
 
@@ -271,9 +386,10 @@ action orchestration before encouraging multiple heavy writers in parallel.
 Postgres remains the durable Palimpsest ledger. Kafka-compatible orchestration
 should sequence or coordinate write jobs. A local Redpanda broker is the
 candidate for development only if an infrastructure install is later approved.
-Redis can accelerate measured read/status projections, recent-activity
-ordering, and time-series-style dashboards, but it is not the source of truth
-and would not by itself fix a Postgres DDL lock.
+Redis can accelerate measured read/status projections and recent-activity
+ordering. ClickHouse can serve append-heavy analytical dashboards over events,
+costs, latency, and logs. Neither is the source of truth, and neither would by
+itself fix a Postgres DDL lock.
 
 Verification:
 
@@ -291,7 +407,7 @@ Good fits:
 
 - Read-through cache for expensive status/read projections.
 - Short-lived route/result cache with explicit TTLs.
-- Lightweight counters or time-series-style recent activity snapshots.
+- Lightweight counters and recent activity snapshots.
 - Last-used/recent-activity ordering for Tools if local storage is not enough.
 
 Bad fits:
@@ -303,6 +419,32 @@ Bad fits:
 
 Redis cache entries must be rebuildable from Postgres, files, logs, or another
 approved source of truth. Cache misses must degrade to the canonical read path.
+
+### ClickHouse
+
+Use ClickHouse only after a narrow analytical mirror design is approved.
+
+Good fits:
+
+- AI request cost/latency history across model, feature, workflow, actor, and
+  page.
+- API route latency percentiles and error rates over time.
+- UI interaction events and session/page/action analytics.
+- Annotation run telemetry and row quality flags.
+- Newspaper/source rollups across many Palimpsest father rows.
+- Agent behavior and tool-call event history.
+
+Bad fits:
+
+- Primary source for Palimpsest father rows, child rows, or registry identity.
+- Current annotation value or current finance transaction value.
+- Write path for source ingestion.
+- Required dependency for normal Suite boot before fallback reads are proven.
+
+ClickHouse mirror rows must be replayable or rebuildable from Postgres,
+Palimpsest events, read API logs, action ledgers, and approved source files.
+Every API surface using ClickHouse must expose freshness/high-water metadata and
+must fall back to SQL when the mirror is stale or unavailable.
 
 ### Kafka-Compatible Broker
 

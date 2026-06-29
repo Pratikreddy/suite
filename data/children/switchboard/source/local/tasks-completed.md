@@ -932,3 +932,21 @@ This clean branch records only Suite v1 backend brics. Historical full-suite arc
   - suite-v1-status-compact-under-500ms | observability | pending | Further reduce compact `/api/status` below 500 ms by caching health/lane/data-model snapshots.
   - suite-v1-media-repair-audit | media | pending | Audit old media rows with missing stored/original paths and repair or mark them unavailable.
   - suite-v1-child-read-linter | data-contract | pending | Enforce the Palimpsest father-first product read rule with automated UI/API checks.
+
+## 2026-06-29T12:27:23+05:30 | Suite SQL-to-cache contract and card planning kickoff
+- Tags: suite-v1, redis, clickhouse, postgres, palimpsest, cache, analytics, card-system, agent-docs, ux
+- Summary: Recorded the hard product rule that Redis is a derived read-model cache only, ClickHouse is only an analytical serving mirror if later approved, and Postgres/Palimpsest remains durable truth; started a separate card-system planning round for reusable, bounded, dynamic card layouts across Suite.
+- Changed Paths: AGENTS.md, agent-ops/AGENTS.md, documentation/2026-06-29-suite-qol-observability-redis-kafka-plan.md, documentation/2026-06-21-suite-current-data-system.md, documentation/2026-06-28-data-lane-stories-and-agent-guide.md, documentation/2026-06-29-suite-card-system-cleanup-plan.md, agent-ops/research.md, data/children/switchboard/source/local/tasks-completed.md
+- Agent: Codex manager + delegated card-planning agent
+- Tool: Local documentation updates and bounded subagent planning
+- Read Back: SQL/Postgres remains the canonical database. Palimpsest father rows remain the normal product read surface. Redis can sit between SQL and UI as a rebuildable cache, but UI correctness must fall back to SQL when Redis is missing, down, or stale. ClickHouse can later sit as a first-hit analytical mirror for events/logs/costs/latency dashboards, but stale or unavailable ClickHouse must fall back to SQL too.
+- Scope Check: No Redis install, ClickHouse install, Kafka install, Redpanda install, service reload, paid annotation, or frontend card code change in this documentation step.
+- Brick Entries:
+  - suite-v1-sql-to-cache-contract | redis | manual | done | suite-cache-contract-20260629 | Root and Agent Ops instructions now state Postgres/Palimpsest truth, optional Redis read-model cache, and SQL fallback on cache miss/down/stale | wall_id=suite-v1-observability | parent_wall_id=suite-v1-backend | evidence_path=AGENTS.md | closeout_state=green | wall_membership=redis,postgres,palimpsest,agents
+  - suite-v1-clickhouse-analytical-mirror-contract | clickhouse | manual | active | suite-cache-contract-20260629 | ClickHouse documented as optional first-hit analytical mirror for events/logs/costs/latency with SQL fallback and no durable truth ownership | wall_id=suite-v1-observability | parent_wall_id=suite-v1-backend | evidence_path=documentation/2026-06-29-suite-qol-observability-redis-kafka-plan.md | closeout_state=amber | wall_membership=clickhouse,analytics,palimpsest,postgres
+  - suite-v1-card-system-planning-round | ux | delegated | active | suite-cache-contract-20260629 | Separate agent is drafting a reusable card taxonomy and cleanup plan before more one-off card fixes | wall_id=suite-v1-product-ui | parent_wall_id=suite-v1 | evidence_path=documentation/2026-06-29-suite-card-system-cleanup-plan.md | closeout_state=amber | wall_membership=cards,ux,annotation,newspaper,tools
+- Follow-up Tasks:
+  - suite-v1-redis-derived-read-model-design | redis | pending | Define exact cacheable response shapes, cache keys, TTL/version/freshness fields, invalidation, and SQL fallback behavior before implementation.
+  - suite-v1-clickhouse-analytical-mirror-design | clickhouse | pending | Define event/outbox or sync feed, schemas, high-water marks, freshness metadata, fallback behavior, and first candidate dashboards before any install.
+  - suite-v1-card-system-implementation | ux | pending | Implement the reusable card taxonomy after the planning doc is reviewed: compact card, review card, media card, metric card, status card, and table snippet cell.
+  - suite-v1-card-proof-screenshots | agent-ops | pending | Capture before/after screenshots for all affected card surfaces and ingest them into media as Agent Ops/developer proof screenshots.

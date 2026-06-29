@@ -24,3 +24,24 @@
 - Streamlit UI checks should use `streamlit.testing.v1.AppTest` when localhost browser navigation is blocked.
 - Token displays must treat provider `total_tokens` as the reported total. Cached, reasoning, tool, and other details are component/detail fields and must not be added again on top of the provider total.
 - Meeting extraction rows must resolve from action status to the meeting id, manifest, compressed proxy video, transcript, screenshots, and artifact validation state.
+
+## Suite Runtime Contract
+
+- Postgres/Palimpsest is the durable source of truth. Redis, if introduced, is
+  only a derived read-model cache for speed/status/time-series/card payloads.
+- The fast path may be `Postgres/Palimpsest -> Redis cache -> API -> UI`, but
+  the fallback path must always be `Redis miss/down/stale -> Postgres/Palimpsest
+  direct read`.
+- Never store business truth, annotation truth, finance truth, meeting truth, or
+  system IDs only in Redis.
+- Kafka-compatible orchestration / local Redpanda is a future action-event
+  sequencing layer, not a UI-rendering shortcut. Do not install Redis, Kafka, or
+  Redpanda without explicit approval.
+- ClickHouse, if introduced later, is an analytical serving mirror for
+  high-volume events/costs/latencies/logs/dashboard reads. It must be populated
+  from Postgres/Palimpsest via outbox/CDC/sync and must fall back to SQL when
+  unavailable or stale.
+- Normal product UI reads Palimpsest father projections. Child-table reads are
+  admin/debug/source-detail exceptions and must be visibly labeled.
+- Card and table surfaces must avoid overflow: use snippets, read-more,
+  line-clamps, paging, and column pickers instead of giant text columns.

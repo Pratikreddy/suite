@@ -61,7 +61,57 @@ page can be slow, but it must expose enough facts to debug why.
 | Child/admin cost | Expensive child-table/admin reads are labeled and do not block Palimpsest father product views |
 | Overview latency | Suite Overview must include slow endpoints/actions plus recent latency/failure summaries from real logs, action ledgers, DB/catalog facts, or explicit unavailable labels |
 | Redis boundary | Redis is optional derived cache/status acceleration only after measurement; it is not a universal slowness fix |
+| ClickHouse boundary | ClickHouse is an optional analytical mirror for append-heavy events/logs/costs/latency/dashboard scans; it is not durable row truth |
 | Kafka/Redpanda boundary | Kafka-compatible broker / local Redpanda candidate is for ordered action orchestration, not UI rendering speed by itself |
+
+## Cache Contract
+
+The runtime may add Redis as a derived read-model cache, but only behind the
+Postgres/Palimpsest truth layer.
+
+```text
+canonical path: source/action -> Postgres/Palimpsest -> API -> UI
+fast path:      source/action -> Postgres/Palimpsest -> Redis cache -> API -> UI
+fallback path:  Redis miss/down/stale -> Postgres/Palimpsest -> API -> UI
+```
+
+This means:
+
+- A cache miss can make a view slower, but it must not make it incorrect.
+- A stale cache must be detectable by version/freshness metadata and bypassed.
+- UI cards/lists should be cacheable as read models only after their underlying
+  Palimpsest father or child-source exception is clear.
+- Redis is acceptable for recent activity, status snapshots, endpoint summaries,
+  route latency windows, expensive count summaries, and UI-ready card payloads.
+- Redis is not acceptable as the only home for annotation results, action
+  outcomes, source rows, IDs, meeting artifacts, finance rows, or cost events.
+- Cache rebuilding must be possible from Postgres/Palimpsest without any private
+  data loss.
+
+## Analytical Mirror Contract
+
+ClickHouse can become a first-hit analytical layer for heavy read questions, but
+only as a mirror populated from Palimpsest/Postgres events, logs, or approved
+sync/outbox rows.
+
+```text
+fast analytics:
+  API -> ClickHouse mirror -> UI
+
+fallback analytics:
+  ClickHouse stale/down/missing -> Postgres/Palimpsest -> UI
+```
+
+Good ClickHouse surfaces are cost analytics, model latency, API route
+percentiles, UI interaction telemetry, annotation run history, newspaper/source
+rollups, and agent/tool behavior timelines.
+
+Bad ClickHouse surfaces are canonical writes, identity minting, current
+`annotation_json`, finance truth, meeting artifact truth, source ingestion
+truth, and anything that must be correct even if the analytical mirror is down.
+
+Every ClickHouse-backed response must expose freshness and fallback metadata:
+`source=clickhouse_mirror`, high-water mark, generated_at, and fallback status.
 
 ## 2026-06-28 UX/Data-Contract Pass
 
