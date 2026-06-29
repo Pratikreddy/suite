@@ -21,8 +21,10 @@ from pathlib import Path
 from typing import Any
 
 
-MEETING_ROOT = Path(__file__).resolve().parents[1]
-PROCESS_MEETING = MEETING_ROOT / "scripts" / "process_meeting.py"
+CODE_ROOT = Path(__file__).resolve().parent
+SUITE_ROOT = CODE_ROOT.parents[2]
+MEETING_ROOT = SUITE_ROOT / "data" / "children" / "meetings"
+PROCESS_MEETING = CODE_ROOT / "process_meeting.py"
 DESKTOP = Path("/Users/p/Desktop")
 STATE_DIR = MEETING_ROOT / "state" / "bric_runs"
 AGENT_OPS_MIRROR_DIR: Path | None = None

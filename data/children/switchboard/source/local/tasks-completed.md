@@ -847,3 +847,29 @@ This clean branch records only Suite v1 backend brics. Historical full-suite arc
 - Follow-up Tasks:
   - suite-v1-capped-list-contract-linter | ux | pending | Add an automated check for UI/API payloads that return capped arrays without total_available/has_more metadata.
   - suite-v1-provider-billing-ledger | cost | pending | Add a provider-billing ledger separate from catalog-estimated model usage so wallet, local estimates, and annotation run spend cannot be confused.
+
+## 2026-06-29T08:58:00+05:30 | Suite parallel action failure closeout
+- Tags: suite-v1, aichats, meetings, postgres, orchestration, redis-kafka-plan, proof-media
+- Summary: Fixed the two concrete failures seen when AI chat local pull, X collect fresh, and Meeting Scan Desktop were launched close together. X completed; AI chat deadlocked on runtime schema DDL; meeting scanner pointed at a missing processor path.
+- Changed Paths: backend/children/aichats/sync.py, backend/children/meetings/meeting_bric.py, documentation/2026-06-29-suite-qol-observability-redis-kafka-plan.md, agent-ops/research.md, agent-ops/canonical-edits/suite-edit-log.jsonl, data/children/switchboard/source/local/tasks-completed.md, data/children/media/runtime/media-index.jsonl
+- Agent: Codex manager + implementation worker
+- Tool: Suite action API, Postgres constraint audit, meeting doctor, media ingest, canonical Agent Ops writer
+- Read Back: The AI-chat failure was a hot-path Postgres DDL deadlock, not a model/export/rate-limit issue. The meeting failure was a stale script path, not Kafka/Redis. Kafka-style orchestration is still needed for safe parallel writers; Redis is for fast derived read/status surfaces, not durable truth.
+- Scope Check: No paid annotation was started by this fix. No Redis/Kafka installed. No full meeting video processing run. No data deleted.
+- Verification:
+  - `py_compile` passed for AI chat sync and meeting scripts.
+  - Postgres legacy `*_palimpsest_id_key` constraint count is `0` for all child tables.
+  - Fresh proof action `aichat-local-pull-14be7afeb3` finished `ok` after the patch: 52.194s total, 300 inserted, 2 updated.
+  - `backend/children/meetings/tools.py doctor` returned `status=ready` and `process_meeting_exists=true`.
+  - Proof image and 7 root Desktop screenshots were ingested into media as screenshot lane/type.
+- Proof Media:
+  - action fix proof: agent-ops/proof/2026-06-29-suite-parallel-action-fixes-proof.png
+- Brick Entries:
+  - suite-v1-aichat-hot-path-ddl-deadlock-fix | aichats | programmatic | done | suite-parallel-action-failure-20260629 | AI chat local pull no longer runs absent legacy constraint DDL in the normal child sync path | wall_id=suite-v1-aichats | parent_wall_id=suite-v1-backend | evidence_path=backend/children/aichats/sync.py | closeout_state=green | wall_membership=aichats,postgres,actions
+  - suite-v1-meeting-scanner-processor-path-fix | meetings | programmatic | done | suite-parallel-action-failure-20260629 | Meeting scanner now resolves the real meeting processor and keeps artifact root in data/children/meetings | wall_id=suite-v1-meetings | parent_wall_id=suite-v1-backend | evidence_path=backend/children/meetings/meeting_bric.py | closeout_state=green | wall_membership=meetings,actions
+  - suite-v1-action-orchestration-gap | orchestration | manual | active | suite-parallel-action-failure-20260629 | Parallel action failure recorded as evidence for queue/orchestrator design before encouraging multiple heavy writers | wall_id=suite-v1-observability | parent_wall_id=suite-v1 | evidence_path=documentation/2026-06-29-suite-qol-observability-redis-kafka-plan.md | closeout_state=amber | wall_membership=orchestration,redis,kafka,postgres
+- Follow-up Tasks:
+  - suite-v1-action-writer-orchestrator | orchestration | pending | Add a narrow action queue/lock policy so heavy write jobs are serialized or coordinated before optional Kafka.
+  - suite-v1-redis-read-status-cache-design | observability | pending | Design Redis only for derived cache/status/time-series surfaces, keeping Palimpsest/Postgres durable truth.
+  - suite-v1-meeting-full-run-proof | meetings | pending | Run one real meeting scanner action after operator approval to prove video-specific ffmpeg/transcription/diarization path.
+  - suite-v1-hot-path-ddl-audit | postgres | pending | Audit all action paths for runtime DDL and move schema repairs to explicit operator/migration commands.

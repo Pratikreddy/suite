@@ -294,9 +294,46 @@ def ensure_registry_constraint(conn: Any) -> None:
     )
 
 
+def _pg_constraint_exists(conn: Any, table: str, constraint_name: str) -> bool:
+    row = conn.execute(
+        """
+        SELECT 1
+        FROM pg_constraint
+        WHERE conrelid = to_regclass(?)
+          AND conname = ?
+        LIMIT 1
+        """,
+        (f"public.{table}", constraint_name),
+    ).fetchone()
+    return row is not None
+
+
+def _sqlite_unique_palimpsest_indexes(conn: sqlite3.Connection, table: str) -> list[str]:
+    names: list[str] = []
+    for row in conn.execute(f'PRAGMA index_list("{table}")'):
+        if not int(row["unique"] or 0):
+            continue
+        index_name = str(row["name"] or "")
+        indexed_cols = [str(info["name"] or "") for info in conn.execute(f'PRAGMA index_info("{index_name}")')]
+        if indexed_cols == ["palimpsest_id"]:
+            names.append(index_name)
+    return names
+
+
 def drop_child_palimpsest_unique(conn: Any, table: str) -> None:
     if suite_db.is_postgres():
-        conn.execute(f"ALTER TABLE {table} DROP CONSTRAINT IF EXISTS {table}_palimpsest_id_key")
+        constraint_name = f"{table}_palimpsest_id_key"
+        if not _pg_constraint_exists(conn, table, constraint_name):
+            return
+        try:
+            conn.execute("SET LOCAL lock_timeout = '750ms'")
+            conn.execute(f'ALTER TABLE "{table}" DROP CONSTRAINT IF EXISTS "{constraint_name}"')
+            conn.execute("SET LOCAL lock_timeout = DEFAULT")
+        except suite_db.db_errors() as exc:
+            raise RuntimeError(
+                f"{table}.{constraint_name} still exists but could not be dropped without waiting for a lock; "
+                "retry the one-time schema repair when writers are idle"
+            ) from exc
     elif table == "aichats":
         relax_sqlite_aichats_unique(conn)
 
@@ -357,12 +394,13 @@ def ensure_aichat_schema(conn: Any) -> None:
 def relax_sqlite_aichats_unique(conn: sqlite3.Connection) -> None:
     # SQLite cannot drop a UNIQUE table constraint in place. Rebuild only when a
     # unique index on palimpsest_id is still present. The live Suite path is PG.
-    indexes = list(conn.execute("PRAGMA index_list(aichats)"))
-    if not any(int(row["unique"] or 0) for row in indexes):
+    legacy_indexes = _sqlite_unique_palimpsest_indexes(conn, "aichats")
+    if not legacy_indexes:
         return
-    cols = [row["name"] for row in conn.execute("PRAGMA table_info(aichats)")]
-    if "row_type" not in cols:
-        return
+    raise RuntimeError(
+        "SQLite aichats still has legacy UNIQUE(palimpsest_id) index(es): "
+        f"{', '.join(legacy_indexes)}; run an explicit one-time table rebuild outside normal local pull"
+    )
 
 
 def registry_row(level: str, *, child_table: str = "", row_type: str = "", source_lane_id: str = "",

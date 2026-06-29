@@ -29104,3 +29104,34 @@ Proof media:
 - annotation review shown-total final: media `item:a2a95dbe97965e5aaee449f5292a3d72`, palimpsest `item:3918bba41f925e4191b4e94bb12730cb`
 
 Broken edge left as follow-up: add a linter so any capped UI/API array must expose `total_available` and `has_more`, and keep provider billing separate from catalog-estimated local model usage.
+
+## 2026-06-29 - Parallel Action Failure Closeout
+
+### What happened
+
+Three Suite actions were launched close together: AI chat local pull, X collect fresh, and Meeting Scan Desktop. X completed. AI chat and Meeting Scan failed for different concrete reasons.
+
+| Lane | Result | Root cause | Fix status |
+|---|---|---|---|
+| AI chat local pull | failed before fix, passed after fix | normal child sync ran Postgres DDL (`ALTER TABLE ... DROP CONSTRAINT IF EXISTS`) and took `AccessExclusiveLock`, deadlocking with another writer | fixed in `backend/children/aichats/sync.py` |
+| Meeting Scan Desktop | failed before fix | meeting wrapper resolved processor to missing `backend/children/scripts/process_meeting.py`; real processor is `backend/children/meetings/process_meeting.py` | fixed in `backend/children/meetings/meeting_bric.py` |
+| X collect fresh | completed | did not hit those shared failure points | no fix needed for this incident |
+
+### Redis/Kafka/SQL interpretation
+
+This incident supports the orchestration requirement, but the immediate failure was not solved by replacing Postgres. Postgres remains the durable Palimpsest ledger. Kafka-style orchestration is the right future layer for sequencing write jobs and preventing multiple heavy writers from colliding. Redis is useful for fast read/status/cache/time-series surfaces, but it is not the durable source of truth and would not by itself fix a Postgres DDL deadlock.
+
+### Proof
+
+- Fresh proof action: `aichat-local-pull-14be7afeb3` finished `ok` after the patch.
+- AI pull latency: 52.194s total; child sync 44.63s; 300 inserted and 2 updated.
+- Meeting doctor now reports `status=ready`, `process_meeting_exists=true`, and meeting root `/Users/p/Desktop/suite/data/children/meetings`.
+- Proof screenshot ingested to media: `/Users/p/Desktop/suite/agent-ops/proof/2026-06-29-suite-parallel-action-fixes-proof.png`.
+- Seven root Desktop screenshots were ingested as `lane=screenshots`, `type=desktop_screenshot`.
+
+### Remaining work
+
+- Do not run schema-changing DDL in hot action paths. Migration/repair work needs explicit operator mode.
+- Add a real action orchestrator/queue before encouraging multiple heavy writers in parallel.
+- Keep Postgres as durable truth; evaluate Kafka for event sequencing and Redis for derived status/read acceleration only.
+- Meeting scanner is now past the missing-script bug, but next real run can still fail on video-specific ffmpeg/transcription/diarization issues; that needs its own action proof.
