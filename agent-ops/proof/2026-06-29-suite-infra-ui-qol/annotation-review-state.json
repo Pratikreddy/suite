@@ -1,0 +1,11 @@
+{
+  "buttons": [],
+  "state": {
+    "title": "📜 Palimpsest",
+    "viewer": true,
+    "table": true,
+    "cards": 120,
+    "text": "☰\n📜 Palimpsest\n🕰️\nOn This Day\n🧰\nTools\n🗂️\nSuite\n🏷️\nAnnotation\n🗞️\nNewspaper\nStreams\n🎬\nMeetings\n14\n𝕏\nX posts\n1,454\n💬\nAI chats\n6,749\n💳\nFinance\n11,502\n#\nPalimpsest LOC\n42,814\nAnnotation\nInserted → metadata checked → annotated → relationships later.\n↻ Refresh\nAPI health\nAnnotation spend cap\nOpenRouter · live $17.80\nlocal annotation run cap: $0.9986 / $3.00\nEnvelope (fixed every lane): v · by · model · at · confidence · gist · type · tags · entities · safety · fields\nsource: palimpsest father · Contract: lane-owned fields · dense tags capped at 32 · relationships only after annotation completion\nLatency + run boundary\nINSERTED · 0\nraw data is in Suite\nNo cards\nMETADATA CHECKED · 12\npacket, prompt, fields, model\n𝕏 X posts\nready\ngoogle/gemini-2.5-flash-lite · 🖼️ multimodal · 17 fields\nPrompt / input / output (review / edit)\nView 526 annotated\n📊 Charts\nready\ngoogle/gemini-2.5-flash-lite · 🖼️ multimodal · 11 fields\nPrompt / input / output (review / edit)\nView 1 annotated\n🗺️ Maps\nre"
+  },
+  "logs": []
+}

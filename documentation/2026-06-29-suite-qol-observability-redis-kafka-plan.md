@@ -796,3 +796,84 @@ Redis, Kafka/Redpanda, and ClickHouse are still design items only. This pass pro
 ### Operating Rule
 
 The OpenRouter wallet is provider truth. The local annotation cap is Suite run protection. Do not raise it automatically from code or chat text; the operator must type the desired cap inside the OpenRouter wallet dropdown and save it before paid annotation can continue past the current guard.
+
+## 2026-06-29 Infra Runtime, UI QoL, Cleanup, And Failure Closeout
+
+This section supersedes earlier same-day notes that said Redis, Kafka/Redpanda,
+and ClickHouse were design-only. The runtimes now exist locally. Cache jobs,
+brokered action queues, and ClickHouse mirror jobs are still future work.
+
+| Area | Status | Evidence |
+|---|---|---|
+| Redis runtime | done | `./start.sh infra-status` shows `redis` alive/listening on `127.0.0.1:6379`; `redis-cli ping` returned `PONG` |
+| Kafka-compatible broker | done | Redpanda runs locally and exposes Kafka API on `127.0.0.1:9092`; `rpk cluster info` resolved broker `127.0.0.1:9092` |
+| ClickHouse runtime | done | `curl http://127.0.0.1:8123/ping` returned `Ok.` |
+| Suite launcher | done | `./start.sh infra-start`, `infra-stop`, `infra-reload`, `infra-status`, and `infra-logs` are wired |
+| Suite API infra truth | done | `/api/infra/status` reports all three reachable and states Postgres/Palimpsest remains durable truth |
+| Suite overview infra strip | done | `agent-ops/proof/2026-06-29-suite-infra-ui-qol/01-suite-overview-infra.png` |
+| Annotation review QoL | done | Review surface shows `120 shown of 526`, page size, next/prev, card/table toggle, column picker, snippets, and read-more |
+| Tools routing/card clamp | done | Media/AI chat/Bots routes are guarded against stale async renders; cards clamp long text |
+| Newspaper dynamic truth | done | Newspaper shows Palimpsest-backed sections, shown-of-total counts, and API section cap metadata instead of a fake static count |
+| Bots page | done | Placeholder page exists and labels itself as no backend/bot execution wired |
+| Proof screenshots in media | done | 8 proof screenshots compressed into `data/children/media/runtime/*.webp`; media sync proof has duplicate/missing/orphan counts `0` |
+| Safe cleanup archive | done | `/Users/p/Desktop/suite-backups/suite-local-clutter-20260629T165223Z.tar.zst` archives 665 MiB of untracked/cache/log clutter into 235 MiB |
+| Metabase reload blocker | mitigated | Missing `runtime/metabase/metabase/metabase.jar` no longer blocks Suite reload; status truthfully shows Metabase down |
+| Redis read-model integration | not done | Runtime exists; API/UI cache read-through jobs are not built yet |
+| Redpanda action queue integration | not done | Broker exists; action writers do not yet produce/consume topics |
+| ClickHouse analytical mirror jobs | not done | Runtime exists; no Palimpsest/cost/telemetry mirror tables or sync jobs are built yet |
+
+Runtime contract:
+
+```text
+Postgres + Palimpsest = durable truth
+Redis = optional derived read-through cache
+Redpanda = optional Kafka-compatible event orchestration layer
+ClickHouse = optional analytical/time-series mirror
+UI = projections from API, with source labels and fallback metadata
+```
+
+Parallel-action failure diagnosis:
+
+| Failure | Cause | Current status |
+|---|---|---|
+| AI chat local pull failed at 35% on 2026-06-29 08:19/08:37 IST | Postgres deadlock while routine AI pull attempted schema DDL (`ALTER TABLE media DROP CONSTRAINT`) while another writer touched `suite_data_registry` | `07cd9b6` added lock-timeout mitigation; this pass changed routine `run_sync()` to `ensure_aichat_schema(repair=False)` so normal pulls validate schema instead of running DDL |
+| Meeting scan/extractor failed around 08:19 IST | Wrong process path/root: tried `backend/children/scripts/process_meeting.py`; real path is `backend/children/meetings/process_meeting.py` | Later state shows correct path and successful run; keep meeting doctor before bulk meeting runs |
+| X scraper worked while others failed | X collector completed with saved posts/replies and sync rows | No X-specific repair needed in this closeout |
+
+Remaining hardening:
+
+| Priority | Task | Reason |
+|---:|---|---|
+| P0 | Remove all remaining schema DDL from normal writer/pull paths | Prevent deadlocks during parallel action runs |
+| P0 | Add a single-writer/advisory-lock or Redpanda-backed DB-write queue for heavy action finalization | Parallel collection is fine; DB writes touching registry/father/children should be serialized |
+| P0 | Fix action result correctness so subprocess stderr/return-code failures cannot display as `ok` | Meeting scan status can mislead when no eligible files exist |
+| P1 | Build Redis read-through cache only after measuring slow endpoints | Cache must be rebuildable and never source of truth |
+| P1 | Build ClickHouse mirror tables/jobs for cost, latency, API calls, UI events, and annotation telemetry | Runtime is up, but no analytical mirror exists yet |
+
+Footprint audit after safe cleanup:
+
+| Path / area | Size / result |
+|---|---:|
+| Suite total before cleanup | about `10G` |
+| Suite total after cleanup | about `9.7G` |
+| Agent Ops before cleanup | `774M` |
+| Agent Ops after cleanup | `159M` |
+| Cleanup archive | `235M` `.tar.zst` |
+| Archived source size | `665M` |
+| Largest product data area | `data/children/meetings` at `2.4G` |
+| X child data | `790M` |
+| Runtime venv | `467M` |
+| Git objects | about `4.8G` total, `4.4G` packed |
+
+Proof paths:
+
+| Proof | Path |
+|---|---|
+| Suite overview infra | `agent-ops/proof/2026-06-29-suite-infra-ui-qol/01-suite-overview-infra.png` |
+| Annotation board QoL | `agent-ops/proof/2026-06-29-suite-infra-ui-qol/02-annotation-board-qol.png` |
+| Annotation review container | `agent-ops/proof/2026-06-29-suite-infra-ui-qol/03b-annotation-review-container.png` |
+| Bots placeholder | `agent-ops/proof/2026-06-29-suite-infra-ui-qol/04-tools-bots-placeholder.png` |
+| AI chat card clamp | `agent-ops/proof/2026-06-29-suite-infra-ui-qol/05-tools-aichat-card-clamp.png` |
+| Newspaper dynamic sections | `agent-ops/proof/2026-06-29-suite-infra-ui-qol/06-newspaper-dynamic-sections.png` |
+| Browser console proof | `agent-ops/proof/2026-06-29-suite-infra-ui-qol/console.json` |
+| Media ingest result | `agent-ops/proof/2026-06-29-suite-infra-ui-qol/media-ingest-results.json` |

@@ -47,16 +47,17 @@
     .layout.ai-chat-layout{grid-template-columns:minmax(240px,340px) minmax(0,1fr)}
     .layout.ai-chat-layout>.card{min-width:0;overflow:hidden}
     .layout.meeting{grid-template-columns:minmax(240px,.72fr) minmax(0,1.28fr)}.layout.meeting.mlist-collapsed{grid-template-columns:40px minmax(0,1fr)}.layout.meeting.mlist-collapsed>.card>.card-pad{display:none}.layout.meeting.mlist-collapsed>.card>.card-head strong,.layout.meeting.mlist-collapsed>.card>.card-head span{display:none}.mlist-toggle{width:30px;height:30px;padding:0}
-    .card{background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow);overflow:hidden}
+    .card{background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow);overflow:hidden;min-width:0}
     .card-pad{padding:14px}.card-head{padding:12px 14px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;align-items:center;background:var(--panel2)}
-    .metric{padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
-    .metric b{display:block;font-size:18px}.metric span{font-size:12px;color:var(--muted)}
+    .metric{padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);min-width:0;overflow:hidden}
+    .metric b{display:block;font-size:18px;overflow-wrap:anywhere}.metric span{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
     .seg{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.seg button{height:32px}.seg input{height:32px;max-width:160px}
     .list{display:grid;gap:8px}.row{height:auto;min-height:42px;width:100%;min-width:0;text-align:left;border:1px solid var(--line);border-radius:7px;background:#0d130f;padding:10px;display:grid;gap:6px}
     .row.active{border-color:rgba(34,197,94,.9);background:linear-gradient(90deg,rgba(34,197,94,.18),rgba(34,197,94,.06));box-shadow:inset 3px 0 0 rgba(34,197,94,.9),0 0 0 1px rgba(34,197,94,.12)}
-    .row-title{font-weight:720;overflow-wrap:anywhere}.row-meta{font-size:12px;color:var(--muted);display:flex;gap:8px;flex-wrap:wrap}
+    .row-title{font-weight:720;overflow-wrap:anywhere}.row-meta{font-size:12px;color:var(--muted);display:flex;gap:8px;flex-wrap:wrap}.row-meta span{min-width:0;overflow-wrap:anywhere}
+    .clip-1,.clip-2,.clip-3,.clip-4{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}.clip-1{-webkit-line-clamp:1}.clip-2{-webkit-line-clamp:2}.clip-3{-webkit-line-clamp:3}.clip-4{-webkit-line-clamp:4}.snippet{max-height:8.5em;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}.scroll-box{max-height:62vh;overflow:auto}.safe-text{min-width:0;overflow-wrap:anywhere}
     .x-post-row{grid-template-columns:minmax(0,1fr) 126px;align-items:center;column-gap:12px;min-height:92px}.x-post-main{display:grid;gap:6px;min-width:0}.x-post-side{width:126px;justify-self:end;display:grid;gap:6px}.x-thumb{width:126px;height:72px;border:1px solid var(--line);border-radius:6px;object-fit:cover;background:#050806;display:block}.x-thumb.video{display:grid;place-items:center;color:var(--yellow);font-size:12px}.x-link-chips{display:flex;gap:5px;justify-content:flex-end;flex-wrap:wrap}.x-link-chip{height:24px;font-size:11px;padding:0 7px;border-color:rgba(56,189,248,.42);color:#b8e8ff;background:rgba(56,189,248,.08)}
-    .split{display:grid;grid-template-columns:280px minmax(0,1fr);gap:14px;align-items:start}.split [data-tool]{height:42px}.split>.list{align-self:start;position:sticky;top:0}
+    .split{display:grid;grid-template-columns:280px minmax(0,1fr);gap:14px;align-items:start}.split [data-tool]{height:auto;min-height:42px}.split>.list{align-self:start;position:sticky;top:0}.tool-btn{display:grid!important;grid-template-columns:auto minmax(0,1fr) auto;align-items:center}.tool-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tool-reason{justify-self:end;font-size:10px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 6px;max-width:86px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     .tools-toggle{width:34px;padding:0;justify-self:start}.split.tools-collapsed{grid-template-columns:52px minmax(0,1fr)}.split.tools-collapsed>.list{padding:8px}.split.tools-collapsed .tool-label{display:none}.split.tools-collapsed [data-tool],.split.tools-collapsed [data-suite]{padding:0;justify-content:center}
     .brk{display:grid;gap:9px}.brkrow{display:grid;grid-template-columns:170px minmax(0,1fr) 168px;gap:12px;align-items:center}.brkrow .lab{overflow:hidden}.brkrow .lab b{font-weight:720;display:block;overflow-wrap:anywhere}.prov{font:11px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--muted)}.track{position:relative;height:20px;background:#0d130f;border:1px solid var(--line);border-radius:5px;overflow:hidden}.track .fill{position:absolute;left:0;top:0;bottom:0;background:rgba(34,197,94,.28)}.brkrow .stat{text-align:right;font-variant-numeric:tabular-nums;min-width:0;overflow-wrap:anywhere}.brkrow .stat b{font-weight:720;display:block}.delta{color:#4ade80;font-weight:800}.brkrow .web-path{margin-top:6px;width:100%;height:28px;font-size:12px;padding:0 8px}.brkrow .lab b[title]{cursor:help;border-bottom:1px dotted var(--line)}
     .collsec .card-head{cursor:pointer;user-select:none}.collsec .caret{display:inline-block;transition:transform .15s;color:var(--muted);font-size:11px}.collsec.collapsed .caret{transform:rotate(-90deg)}.collsec.collapsed .secbody{display:none}.collsec .brkrow{grid-template-columns:130px minmax(0,1fr) 116px;gap:8px}
@@ -69,11 +70,11 @@
     .spk{display:block;padding:2px 0}.spk b{font-weight:700}.spk1 b{color:#60a5fa}.spk2 b{color:#34d399}.spk3 b{color:#fbbf24}
     video{width:100%;aspect-ratio:16/10;background:#020403;display:block}audio{width:100%}
     .tabs{display:flex;gap:6px;padding:10px;border-bottom:1px solid var(--line);background:var(--panel2)}
-    .path{font-size:11px;color:var(--muted);overflow-wrap:anywhere}.empty{border:1px dashed var(--line);border-radius:8px;min-height:160px;display:grid;place-items:center;color:var(--muted)}
+    .path{font-size:11px;color:var(--muted);overflow-wrap:anywhere}.empty{border:1px dashed var(--line);border-radius:8px;min-height:160px;display:grid;place-items:center;color:var(--muted);text-align:center;padding:12px}
     table{width:100%;border-collapse:collapse;font-size:12px}th,td{border-bottom:1px solid var(--line);padding:8px;text-align:left;vertical-align:top}th{color:var(--muted);font-weight:700}
     .calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px}.day{min-height:74px;border:1px solid var(--line);border-radius:7px;background:#0d130f;padding:8px;text-align:left}.day.has{border-color:rgba(34,197,94,.55);background:rgba(34,197,94,.08)}.day:not(.has):not(.active){background:transparent;border-color:transparent;box-shadow:none}.day.out{visibility:hidden}
     .hours{display:grid;gap:8px;margin-top:12px}.hour-row{display:grid;grid-template-columns:72px minmax(0,1fr);gap:10px;align-items:start}.hour-label{color:#76a0ff;font-weight:800}.hour-items{display:grid;grid-template-columns:repeat(3,minmax(180px,1fr));gap:8px}
-    .kanban{display:grid;grid-template-columns:repeat(4,minmax(220px,1fr));gap:10px;align-items:start}.lane{background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:260px;min-width:0;overflow:hidden}.lane h3{font-size:13px;text-transform:uppercase;color:var(--muted);margin:0;padding:11px 11px 4px}.lane-sub{color:var(--muted);font-size:12px;padding:0 11px 10px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.lane-body{padding:10px;display:grid;gap:8px;min-height:180px}.lane-body.drop-ready{outline:1px dashed rgba(74,222,128,.45);outline-offset:-6px}.lane-body.drop-hot{background:rgba(34,197,94,.08);outline-color:rgba(74,222,128,.85)}.source-card{border:1px solid var(--line);background:#0d130f;border-radius:7px;padding:9px;display:grid;gap:5px;min-width:0;overflow:hidden}.source-card>*{min-width:0}.source-card[draggable=true]{cursor:grab}.source-card.dragging{opacity:.55}.source-card b{overflow-wrap:anywhere}.source-card .tag{font-size:11px;color:var(--yellow)}.source-card .prov{white-space:normal;overflow-wrap:anywhere}.source-card textarea{max-width:100%;box-sizing:border-box}.ann-progress{border:1px solid var(--line);border-radius:6px;background:#0a100c;padding:8px;display:grid;gap:5px;font-size:12px;color:var(--muted)}.ann-progress.done{border-color:rgba(74,222,128,.45);color:#86efac}.ann-progress.warn{border-color:rgba(234,179,8,.55);color:#f8e7a1}.ann-progress.error{border-color:rgba(239,68,68,.55);color:#fca5a5}.ann-progress .track{height:8px}.ann-run-status{border:1px solid var(--line);border-radius:7px;background:#0d130f;padding:8px 10px;font-size:12px;color:var(--muted);display:none}.ann-run-status.show{display:block}.ann-viewer-card{height:min(68vh,760px);display:grid;grid-template-rows:auto auto 1fr}.ann-viewer-card .card-head{position:sticky;top:0;z-index:2}.ann-viewer-controls{padding:9px 12px;border-bottom:1px solid var(--line);background:#0f1512;display:grid;gap:8px}.ann-col-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:5px}.ann-col-grid label{font-size:11px;color:var(--muted);display:flex;align-items:center;gap:5px}.ann-col-grid input{width:14px;height:14px}.ann-viewer-scroll{overflow:auto;min-height:0;padding:0}.ann-table{table-layout:fixed;min-width:1060px}.ann-table th{position:sticky;top:0;background:#101812;z-index:1}.ann-table td{vertical-align:top;max-width:360px;overflow-wrap:anywhere}.ann-table td:nth-child(1){width:150px}.ann-table td:nth-child(2){width:150px}.ann-cell-text{white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}.ann-cell.expanded .ann-cell-text{display:block;max-height:none}.ann-cell button{height:24px;margin-top:5px;font-size:11px;padding:0 7px}.ann-card-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px;padding:10px}.ann-review-card{border:1px solid var(--line);border-radius:7px;background:#0d130f;padding:10px;display:grid;gap:8px;min-width:0}.ann-review-card .ann-media{max-height:96px;overflow:hidden}.ann-review-field{display:grid;gap:3px}.ann-review-field b{font-size:11px;color:var(--muted);text-transform:uppercase}.source-badge{display:inline-flex;align-items:center;border:1px solid rgba(56,189,248,.38);background:rgba(56,189,248,.08);color:#cdeefe;border-radius:999px;padding:3px 8px;font:11px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace}.source-badge.child{border-color:rgba(234,179,8,.45);background:rgba(234,179,8,.08);color:#f8e7a1}.ann-spend-card{overflow:visible;position:relative;z-index:5}.ann-spend-head{display:flex;justify-content:space-between;align-items:center;gap:10px;min-width:0}.ann-spend-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:end;min-width:0}.or-wallet{position:relative;z-index:20}.or-wallet[open]{z-index:90}.or-wallet summary{list-style:none;cursor:pointer;border:1px solid var(--line);border-radius:6px;background:#0d130f;padding:7px 9px;font-size:12px;color:var(--ink);white-space:nowrap}.or-wallet summary::-webkit-details-marker{display:none}.or-wallet[open] .or-wallet-menu{display:grid}.or-wallet-menu{position:absolute;right:0;top:34px;z-index:100;width:min(420px,82vw);display:none;gap:8px;border:1px solid var(--line);border-radius:8px;background:#101812;padding:10px;box-shadow:0 14px 40px rgba(0,0,0,.35)}.or-wallet-menu input{height:32px}.or-wallet-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.or-wallet-grid .metric{padding:7px}.or-wallet-grid .metric b{font-size:14px}
+    .kanban{display:grid;grid-template-columns:repeat(4,minmax(220px,1fr));gap:10px;align-items:start}.lane{background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:260px;min-width:0;overflow:hidden}.lane h3{font-size:13px;text-transform:uppercase;color:var(--muted);margin:0;padding:11px 11px 4px}.lane-sub{color:var(--muted);font-size:12px;padding:0 11px 10px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.lane-body{padding:10px;display:grid;gap:8px;min-height:180px}.lane-body.drop-ready{outline:1px dashed rgba(74,222,128,.45);outline-offset:-6px}.lane-body.drop-hot{background:rgba(34,197,94,.08);outline-color:rgba(74,222,128,.85)}.source-card{border:1px solid var(--line);background:#0d130f;border-radius:7px;padding:9px;display:grid;gap:5px;min-width:0;overflow:hidden}.source-card>*{min-width:0}.source-card[draggable=true]{cursor:grab}.source-card.dragging{opacity:.55}.source-card.running{border-color:rgba(74,222,128,.72);box-shadow:inset 3px 0 0 rgba(74,222,128,.75)}.source-card b{overflow-wrap:anywhere}.source-card .tag{font-size:11px;color:var(--yellow)}.source-card .prov{white-space:normal;overflow-wrap:anywhere}.source-card textarea{max-width:100%;box-sizing:border-box}.ann-progress{border:1px solid var(--line);border-radius:6px;background:#0a100c;padding:8px;display:grid;gap:5px;font-size:12px;color:var(--muted)}.ann-progress.done{border-color:rgba(74,222,128,.45);color:#86efac}.ann-progress.warn{border-color:rgba(234,179,8,.55);color:#f8e7a1}.ann-progress.error{border-color:rgba(239,68,68,.55);color:#fca5a5}.ann-progress .track{height:8px}.ann-run-status{border:1px solid var(--line);border-radius:7px;background:#0d130f;padding:8px 10px;font-size:12px;color:var(--muted);display:none}.ann-run-status.show{display:block}.ann-viewer-card{height:min(72vh,820px);display:grid;grid-template-rows:auto auto 1fr}.ann-viewer-card .card-head{position:sticky;top:0;z-index:2}.ann-viewer-controls{padding:9px 12px;border-bottom:1px solid var(--line);background:#0f1512;display:grid;gap:8px}.ann-col-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:5px}.ann-col-grid label{font-size:11px;color:var(--muted);display:flex;align-items:center;gap:5px}.ann-col-grid input{width:14px;height:14px}.ann-viewer-scroll{overflow:auto;min-height:0;padding:0}.ann-table{table-layout:fixed;min-width:1060px}.ann-table th{position:sticky;top:0;background:#101812;z-index:1}.ann-table td{vertical-align:top;max-width:360px;overflow-wrap:anywhere}.ann-table td:nth-child(1){width:150px}.ann-table td:nth-child(2){width:150px}.ann-cell-text{white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}.ann-cell.expanded .ann-cell-text{display:block;max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:5px;padding:6px;background:#0a100c}.ann-cell button{height:24px;margin-top:5px;font-size:11px;padding:0 7px}.ann-card-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px;padding:10px}.ann-review-card{border:1px solid var(--line);border-radius:7px;background:#0d130f;padding:10px;display:grid;gap:8px;min-width:0;align-content:start}.ann-review-card .ann-media{max-height:96px;overflow:hidden}.ann-review-field{display:grid;gap:3px;min-width:0}.ann-review-field b{font-size:11px;color:var(--muted);text-transform:uppercase}.source-badge{display:inline-flex;align-items:center;border:1px solid rgba(56,189,248,.38);background:rgba(56,189,248,.08);color:#cdeefe;border-radius:999px;padding:3px 8px;font:11px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace}.source-badge.child{border-color:rgba(234,179,8,.45);background:rgba(234,179,8,.08);color:#f8e7a1}.ann-spend-card{overflow:visible;position:relative;z-index:5}.ann-spend-head{display:flex;justify-content:space-between;align-items:center;gap:10px;min-width:0}.ann-spend-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:end;min-width:0}.or-wallet{position:relative;z-index:20}.or-wallet[open]{z-index:90}.or-wallet summary{list-style:none;cursor:pointer;border:1px solid var(--line);border-radius:6px;background:#0d130f;padding:7px 9px;font-size:12px;color:var(--ink);white-space:nowrap}.or-wallet summary::-webkit-details-marker{display:none}.or-wallet[open] .or-wallet-menu{display:grid}.or-wallet-menu{position:absolute;right:0;top:34px;z-index:100;width:min(420px,82vw);display:none;gap:8px;border:1px solid var(--line);border-radius:8px;background:#101812;padding:10px;box-shadow:0 14px 40px rgba(0,0,0,.35)}.or-wallet-menu input{height:32px}.or-wallet-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.or-wallet-grid .metric{padding:7px}.or-wallet-grid .metric b{font-size:14px}
     .ann-side{position:fixed;right:14px;top:92px;bottom:14px;width:min(470px,calc(100vw - 28px));z-index:70;border:1px solid var(--line);background:linear-gradient(180deg,#101812,#0b120d);border-radius:10px;box-shadow:0 18px 55px rgba(0,0,0,.5);display:grid;grid-template-rows:auto 1fr;overflow:hidden}.ann-side[hidden]{display:none}
     .ann-side-head{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:11px 13px;border-bottom:1px solid var(--line);background:#0e1611}.ann-side-title{display:flex;gap:8px;align-items:center;font-size:13px;min-width:0}.ann-side-title b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ann-side-tag{font-size:10px;text-transform:uppercase;letter-spacing:.05em;border:1px solid var(--line);border-radius:999px;padding:2px 8px;color:var(--muted);white-space:nowrap}.ann-side-tag.live{color:#86efac;border-color:rgba(74,222,128,.5);background:rgba(34,197,94,.12)}.ann-side-tag.blocked{color:#fca5a5;border-color:rgba(239,68,68,.5);background:rgba(239,68,68,.1)}
     .ann-side-body{padding:12px;overflow-y:auto;overflow-x:hidden;display:grid;gap:11px;align-content:start;min-height:0}
@@ -144,6 +145,17 @@ const initialAnnRun = initialParams.get("run_id") || "";
 const initialAnnLimit = Number(initialParams.get("annlimit") || 120);
 const PAGE_LABELS={today:["🕰️","On This Day"],tools:["🧰","Tools"],suite:["🗂️","Suite"],annotation:["🏷️","Annotation"],newspaper:["🗞️","Newspaper"]};
 const TOOL_LABELS={aichat:["💬","AI chats"],meeting:["🎬","Meetings"],x:["𝕏","X Scraper"],communications:["✉️","Communications"],finance:["💳","Finances"],notes:["🖊️","Notes"],media:["🖼️","Media"],switchboard:["🔀","Switchboard"],agentops:["🛠️","Agent Ops"],bots:["🤖","Bots"]};
+const TOOL_ALIASES={ai_chat:"aichat",aichats:"aichat",chat:"aichat",meetings:"meeting",meeting_extractor:"meeting",finances:"finance",money:"finance",medias:"media",bot:"bots"};
+function normalizeTool(tool){tool=String(tool||"aichat").toLowerCase();return TOOL_ALIASES[tool]||tool}
+st.tool=normalizeTool(st.tool);
+function activateTool(tool){
+  st.page="tools";
+  st.tool=normalizeTool(tool);
+  st.drill=null;
+  rememberPage("tools");
+  rememberTool(st.tool);
+}
+function isActiveTool(tool){return st.page==="tools" && normalizeTool(st.tool)===normalizeTool(tool) && $("toolBody")}
 function rememberPage(page){try{localStorage.setItem("suite.lastPage",page)}catch{} renderRecentNav();}
 function toolHits(){try{return JSON.parse(localStorage.getItem("suite.toolHits")||"{}")||{};}catch{return {};}}
 function rememberTool(tool){
@@ -165,7 +177,7 @@ function renderRecentNav(){
   el.classList.toggle("show",bits.length>0);
   el.innerHTML=bits.length?`<div class="recent-label">Recent</div>${bits.join("")}`:"";
   el.querySelectorAll("[data-recent-page]").forEach(b=>b.onclick=()=>{st.page=b.dataset.recentPage;st.drill=null;rememberPage(st.page);render();});
-  el.querySelectorAll("[data-recent-tool]").forEach(b=>b.onclick=()=>{st.page="tools";st.tool=b.dataset.recentTool;st.drill=null;rememberPage("tools");rememberTool(st.tool);render();});
+  el.querySelectorAll("[data-recent-tool]").forEach(b=>b.onclick=()=>{activateTool(b.dataset.recentTool);render();});
 }
 const TIMELINE_STREAMS={
   meeting:{icon:"🎬",label:"Meetings",tool:"meeting",show:true,count:rows=>rows.length,summary:meetingStreamSummary},
@@ -285,6 +297,7 @@ function humanDate(value){
 
 function render(){
   if(st.page==="sources") st.page="annotation";
+  st.tool=normalizeTool(st.tool);
   document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===st.page));
   renderRecentNav();
   if(st.page==="today") return renderToday();
@@ -480,7 +493,7 @@ function bindTypeCards(){
 function openStreamViewer(stream, year, md, scope="day"){
   st.drill = {stream, year, md, scope};
   st.page = "tools";
-  st.tool = streamConfig(stream).tool || "aichat";
+  st.tool = normalizeTool(streamConfig(stream).tool || "aichat");
   render();
 }
 function renderCalendar(rows){
@@ -529,12 +542,12 @@ function yearCalendar(rows){
 }
 function activityRow(a){
   return `<div class="row" data-meeting="${a.stream==="meeting"?esc(a.source_record_id):""}" data-open="${esc(a.open_target||a.external_url||a.source_path||"")}">
-    <div class="row-title">${icon(a.stream)} ${esc(a.title)}</div>
-    <div class="row-meta"><span>${esc(humanDate(a.date))}</span><span>${esc(a.status)}</span><span>${esc(a.detail)}</span></div>
+	    <div class="row-title clip-2">${icon(a.stream)} ${esc(a.title)}</div>
+	    <div class="row-meta"><span>${esc(humanDate(a.date))}</span><span>${esc(a.status)}</span><span class="clip-2">${esc(a.detail)}</span></div>
     ${a.stream==="ai_chat"?`<div class="row-meta">provider ${Number(a.token_count||0).toLocaleString()} · in ${Number(a.input_token_count||0).toLocaleString()} · out ${Number(a.output_token_count||0).toLocaleString()} · ${esc(aiGroup(a))}</div>`:""}
   </div>`;
 }
-function bindActivityRows(){document.querySelectorAll(".row[data-meeting]").forEach(r=>{r.onclick=()=>{if(r.dataset.meeting){st.page="tools";st.tool="meeting";renderTools();selectMeeting(r.dataset.meeting)}else if(r.dataset.open)openTarget(r.dataset.open)}})}
+function bindActivityRows(){document.querySelectorAll(".row[data-meeting]").forEach(r=>{r.onclick=()=>{if(r.dataset.meeting){activateTool("meeting");renderTools();selectMeeting(r.dataset.meeting)}else if(r.dataset.open)openTarget(r.dataset.open)}})}
 
 const TOOL_PAGE={
   aichats:["aichat","💬","AI chats"],
@@ -556,14 +569,21 @@ function orderedToolItems(reg){
   const streamByPage={meeting:"meeting",x:"x",communications:"communications",finance:"finance",media:"media",aichat:"ai_chat"};
   return Object.entries(TOOL_PAGE).map(([table,def],idx)=>{
     const page=def[0], hit=hits[page]||{};
-    return {table,page,icon:def[1],label:def[2],status:(byTable[table]||{}).status||"active",lanes:(byTable[table]||{}).source_lane_count||0,idx,score:Number(hit.last||0)/1000+Number(activityCounts[streamByPage[page]]||0)};
+    const localLast=Number(hit.last||0), activity=Number(activityCounts[streamByPage[page]]||0);
+    return {table,page,icon:def[1],label:def[2],status:(byTable[table]||{}).status||"active",lanes:(byTable[table]||{}).source_lane_count||0,idx,localLast,activity,score:localLast/1000+activity};
   }).sort((a,b)=>(b.score-a.score)||a.idx-b.idx);
+}
+function toolReason(t){
+  if(t.localLast) return "recent";
+  if(t.activity) return `${Number(t.activity).toLocaleString()}`;
+  if(t.lanes) return `${Number(t.lanes).toLocaleString()} lane${Number(t.lanes)===1?"":"s"}`;
+  return t.status||"";
 }
 function renderToolsShell(reg){
   const items=orderedToolItems(reg||{});
-  setContent(`<div class="split${st.toolsCollapsed?" tools-collapsed":""}"><div class="card card-pad list"><button id="toolsToggle" class="tools-toggle" title="${st.toolsCollapsed?"Expand tools":"Collapse tools"}">☰</button>${items.map(t=>`<button data-tool="${t.page}" class="${st.tool===t.page?"active":""}" title="${esc(t.label)} · ${esc(t.status)} · ${Number(t.lanes||0)} lane(s)">${t.icon} <span class="tool-label">${esc(t.label)}</span></button>`).join("")}</div><div id="toolBody"><div class="card card-pad"><div class="empty" style="min-height:140px">Loading ${esc((TOOL_LABELS[st.tool]||["",st.tool])[1])}...</div></div></div></div>`);
+  setContent(`<div class="split${st.toolsCollapsed?" tools-collapsed":""}"><div class="card card-pad list"><button id="toolsToggle" class="tools-toggle" title="${st.toolsCollapsed?"Expand tools":"Collapse tools"}">☰</button><div class="prov">sorted by recent use, then local activity</div>${items.map(t=>`<button data-tool="${t.page}" class="tool-btn ${st.tool===t.page?"active":""}" title="${esc(t.label)} · ${esc(t.status)} · ${Number(t.lanes||0)} lane(s)${t.localLast?` · last used ${esc(humanDate(new Date(t.localLast).toISOString()))}`:""}">${t.icon} <span class="tool-label">${esc(t.label)}</span><span class="tool-reason">${esc(toolReason(t))}</span></button>`).join("")}</div><div id="toolBody"><div class="card card-pad"><div class="empty" style="min-height:140px">Loading ${esc((TOOL_LABELS[st.tool]||["",st.tool])[1])}...</div></div></div></div>`);
   $("toolsToggle").onclick=()=>{st.toolsCollapsed=!st.toolsCollapsed;const s=document.querySelector(".split");s.classList.toggle("tools-collapsed",st.toolsCollapsed);$("toolsToggle").title=st.toolsCollapsed?"Expand tools":"Collapse tools"};
-  document.querySelectorAll("[data-tool]").forEach(b=>b.onclick=()=>{st.tool=b.dataset.tool;st.drill=null;rememberTool(st.tool);renderToolsShell(st.toolsRegistry);renderSelectedTool();});
+  document.querySelectorAll("[data-tool]").forEach(b=>b.onclick=()=>{st.tool=normalizeTool(b.dataset.tool);st.drill=null;rememberTool(st.tool);renderToolsShell(st.toolsRegistry);renderSelectedTool();});
 }
 async function renderTools(){
   setTitle("Tools", "Registered Suite tools. Simple data adapters stay in Suite unless they need a button.");
@@ -574,6 +594,7 @@ async function renderTools(){
   return renderSelectedTool();
 }
 function renderSelectedTool(){
+  st.tool=normalizeTool(st.tool);
   if(st.tool==="meeting") return renderToolMeeting();
   if(st.tool==="x") return renderToolX();
   if(st.tool==="communications") return renderToolCommunications();
@@ -728,6 +749,7 @@ function aiChatBreakdown(b){
     </section>`;
 }
 async function renderToolAi(){
+  if(!isActiveTool("aichat")) return;
   $("toolBody").innerHTML=aiChatShell();
   $("localPull").onclick=()=>{
     const web=document.querySelector("#aichatBreakdown .web-path");
@@ -736,6 +758,7 @@ async function renderToolAi(){
   };
   renderAiThreadShell();
   const p=await toolPayload("aichat");
+  if(!isActiveTool("aichat")) return;
   const el=$("aichatBreakdown");
   if(el){
     el.innerHTML=aiChatBreakdown(p.breakdown||{});
@@ -749,11 +772,13 @@ async function renderToolAi(){
   }
 }
 async function renderAiThreadShell(){
+  if(!isActiveTool("aichat")) return;
   const shell=$("aiThreadShell"); if(!shell)return;
   const drilled=st.drill && st.drill.stream==="ai_chat";
   const drillDate=drilled && st.drill.year && st.drill.md ? `${st.drill.year}-${st.drill.md}` : "";
   const qs=drillDate ? `limit=100&sample=8000&date=${encodeURIComponent(drillDate)}` : "limit=30&sample=8000";
-  let p; try{p=await json(`/api/palimpsest/aichat/recent-threads?${qs}`)}catch(e){shell.innerHTML=`<div class="empty">Thread list unavailable.</div>`;return}
+  let p; try{p=await json(`/api/palimpsest/aichat/recent-threads?${qs}`)}catch(e){if(isActiveTool("aichat")) shell.innerHTML=`<div class="empty">Thread list unavailable.</div>`;return}
+  if(!isActiveTool("aichat") || !$("aiThreadShell")) return;
   const threads=p.threads||[];
   const scope=drilled?`<div class="pill yellow" style="margin:0 0 10px">Viewing AI chats for ${esc(st.drill.year)}${st.drill.md ? ` · ${esc(st.drill.md)}` : ""}</div>`:"";
   shell.innerHTML=`<div class="card"><div class="card-head"><strong>${drilled?"Scoped threads":"Recently updated threads"}</strong><span>${threads.length} shown</span></div><div class="card-pad list scroll">${scope}${threads.map(t=>`<button class="row thread-card ${st.selectedAiThread===t.thread_id?"active":""}" data-ath="${esc(t.thread_id)}"><div class="row-title">${esc(t.title||t.thread_id)}</div><div class="thread-id">${esc(t.thread_id)}</div><div class="row-meta"><span>${esc(humanDate(t.latest_at))}</span><span>${Number(t.messages||0).toLocaleString()} msg</span><span>${t.has_text?(Number(t.text_rows||0)?`${Number(t.text_rows||0).toLocaleString()} text`:"local text"):"metadata"}</span><span>${esc(aiLaneLabel(t.source_lane_id,t.source_provider))}</span>${Number(t.model_count||0)>1?`<span>${Number(t.model_count||0)} models</span>`:t.model?`<span>${esc(t.model)}</span>`:""}${Number(t.tokens||0)?`<span>${kmTok(t.tokens)} tok</span>`:""}</div>${t.preview?`<div class="muted">${esc(t.preview)}</div>`:""}</button>`).join("")||`<div class="empty">No matching threads.</div>`}</div></div><div id="aiThreadReader" class="card card-pad"><div class="empty">Select a thread.</div></div>`;
@@ -867,7 +892,7 @@ async function selectAiThread(id){
   const reader=$("aiThreadReader"); if(reader)reader.innerHTML=`<div class="empty">Loading thread…</div>`;
   const detailLimit=Number(st.aiThreadLimit||500);
   let p; try{p=await json(`/api/palimpsest/aichat/thread/${encodeURIComponent(id)}?limit=${detailLimit}&key=source_chat_id`)}catch(e){if(reader)reader.innerHTML=`<div class="empty">Thread unavailable.</div>`;return}
-  if(st.selectedAiThread!==id) return;
+  if(st.selectedAiThread!==id || !isActiveTool("aichat")) return;
   const raw=(p.messages||[]).filter(m=>m.content_text||m.role||m.row_type);
   const chatRows=raw.filter(aiIsConversationMessage);
   const dataRows=aiDisplayItems(raw);
@@ -1156,6 +1181,7 @@ function updateFinanceSelected(rows, allStatements){
 }
 async function renderToolFinance(){
   const p=await toolPayload("finance"), b=p.breakdown||{}, counts=b.counts||{}, ready=b.readiness||{};
+  if(!isActiveTool("finance")) return;
   const allRows=(b.preview_transactions||[]);
   const rows=financeFilteredRows(allRows);
   if(st.financeSelected && !rows.some(r=>financeRowId(r)===st.financeSelected)) st.financeSelected="";
@@ -1203,6 +1229,7 @@ function renderToolSwitchboard(){
 async function renderToolCommunications(){
   if(st.commAutoTimer) clearTimeout(st.commAutoTimer);
   const payload=await json("/api/data/table?table=communications&limit=200").catch(()=>({rows:[],row_count:0}));
+  if(!isActiveTool("communications")) return;
   const rows=(payload.rows||[]).map(commRow).sort((a,b)=>String(a.at).localeCompare(String(b.at)));
   const latest=rows[rows.length-1];
   const mediaRows=rows.filter(r=>Number(r.media_count||0)>0).length;
@@ -1276,6 +1303,7 @@ function commMedia(items){
 async function renderToolMedia(){
   let p={rows:[],row_count:0,source_label:"source: child table/internal · media → palimpsest father"};
   try{p=await json("/api/data/table?table=media&limit=120")}catch{}
+  if(!isActiveTool("media")) return;
   const rows=p.rows||[];
   $("toolBody").innerHTML=`<div class="card card-pad"><h2>🖼️ Media<span class="srctag">${esc(p.source_label||"source: child table/internal · media → palimpsest father")}</span></h2>
     <p class="muted">Compress any image / screenshot into the single media store. The compressed copy and its metadata land in the <code>media</code> table — separate from meetings.</p>
@@ -1300,10 +1328,10 @@ function mediaCard(r){
   const tags=(meta.tags||[]).slice(0,4).join(" · ");
   return `<div class="media-card">
     ${path?`<img src="${esc(media(path))}" data-media-path="${esc(path)}" loading="lazy" alt="" onerror="this.remove()">`:""}
-    <b>${esc(r.title||r.media_id||"media")}</b>
-    <p>${esc(r.summary||meta.description||"")}</p>
+    <b class="clip-2">${esc(r.title||r.media_id||"media")}</b>
+    <p class="clip-3">${esc(r.summary||meta.description||"")}</p>
     <div class="row-meta"><span>${esc(r.media_type||r.row_type||"media")}</span><span>${esc(r.source_lane_id||"")}</span><span>${bytes(r.stored_size_bytes||r.original_size_bytes||0)}</span></div>
-    ${tags?`<div class="prov">${esc(tags)}</div>`:""}
+    ${tags?`<div class="prov clip-2">${esc(tags)}</div>`:""}
   </div>`;
 }
 function safeJson(value,fallback){
@@ -1313,16 +1341,18 @@ function safeJson(value,fallback){
 }
 async function renderToolNotes(){
   const p=await toolPayload("notes");
+  if(!isActiveTool("notes")) return;
   $("toolBody").innerHTML=`<div class="card card-pad"><h2>🖊️ Notes<span class="srctag">source: child table/internal · notes → palimpsest father</span></h2>
     <p class="muted">Scanned handwritten notes become searchable text in the live notes table. Extraction is <b>local only</b> — nothing leaves this Mac.</p>
     ${metricGrid(p.metrics)}
     <p class="muted" style="margin-top:12px">Preview files are not counted as ingested notes. A note appears here only after a row exists in the <code>notes</code> table and its father row exists in <code>palimpsest</code>.</p>
   </div>`;
 }
-function renderToolAgentOps(){$("toolBody").innerHTML=`<div class="card card-pad"><h2>🛠️ Agent Ops Sync <span class="pill yellow">not built</span><span class="srctag">source: child table/internal · agentops → palimpsest father</span></h2><p class="muted">Agent Ops is a reserved tool slot. This mirrors the Streamlit placeholder.</p><button disabled>Sync Agent Ops</button></div>`}
-function renderToolBots(){$("toolBody").innerHTML=`<div class="card card-pad"><h2>🤖 Bots <span class="pill yellow">placeholder</span></h2><p class="muted">Reserved page only. No bot execution is wired here.</p></div>`}
+function renderToolAgentOps(){$("toolBody").innerHTML=`<div class="card card-pad"><h2>🛠️ Agent Ops Sync <span class="pill yellow">not built</span><span class="srctag">source: child table/internal · agentops → palimpsest father</span></h2><p class="muted clip-3">Agent Ops is a reserved tool slot. This mirrors the Streamlit placeholder.</p><button disabled>Sync Agent Ops</button></div>`}
+function renderToolBots(){$("toolBody").innerHTML=`<div class="card card-pad"><h2>🤖 Bots <span class="pill yellow">placeholder</span><span class="srctag">source: UI registry only</span></h2><p class="muted clip-3">Reserved page entry. No bot rows, bot execution, or backend endpoint is wired in this frontend-only pass.</p><div class="grid3" style="margin-top:12px"><div class="metric"><b>0</b><span>bot runs exposed</span></div><div class="metric"><b>none</b><span>backend endpoint</span></div><div class="metric"><b>truthful placeholder</b><span>no synthetic data</span></div></div></div>`}
 async function renderToolMeeting(){
   const mp=await toolPayload("meeting");
+  if(!isActiveTool("meeting")) return;
   const meetingSrc=(mp.meetings&&mp.meetings.length)?mp.meetings:st.activities.filter(a=>a.stream==="meeting");
   const all=meetingSrc.filter(a=>(!st.drill || st.drill.stream!=="meeting" || String(a.date||"").slice(0,4)===st.drill.year));
   // One physical recording shows up twice: the extracted meeting + a "raw archive/deletion"
@@ -1363,8 +1393,8 @@ function meetingScreenshotsHtml(shots){
   if(!shots.available || !items.length) return `<div class="empty">No screenshots available for this meeting.</div>`;
   return `<div class="shot-grid">${items.map(s=>`<div class="shot-card">
     <img src="${esc(media(s.path))}" data-shot-path="${esc(s.path)}" loading="lazy" alt="">
-    <b>${esc(s.time||`${Number(s.start_sec||0).toFixed(0)}s`)}</b>
-    <p>${esc(s.detail||s.ocr_excerpt||"")}</p>
+    <b class="clip-2">${esc(s.time||`${Number(s.start_sec||0).toFixed(0)}s`)}</b>
+    <p class="clip-3">${esc(s.detail||s.ocr_excerpt||"")}</p>
     <div class="row-meta"><span>score ${Number(s.importance_score||0).toFixed(2)}</span><span>${bytes(s.size_bytes||0)}</span></div>
   </div>`).join("")}</div>`;
 }
@@ -1403,8 +1433,8 @@ function drillViewer(stream){
   return `<div class="card card-pad" style="margin-top:12px">
     <div class="card-head" style="margin:-14px -14px 12px"><strong>${esc(title)}</strong><span>${esc(countLabel)}</span></div>
     <div class="list scroll">${rows.slice(0,80).map(a=>`<div class="row" data-open="${esc(a.open_target||a.external_url||a.source_path||"")}">
-      <div class="row-title">${icon(a.stream)} ${esc(a.title)}</div>
-      <div class="row-meta"><span>${esc(humanDate(a.event_at||a.date))}</span><span>${esc(a.status)}</span><span>${esc(a.detail)}</span></div>
+	      <div class="row-title clip-2">${icon(a.stream)} ${esc(a.title)}</div>
+	      <div class="row-meta"><span>${esc(humanDate(a.event_at||a.date))}</span><span>${esc(a.status)}</span><span class="clip-2">${esc(a.detail)}</span></div>
       ${stream==="ai_chat"?`<div class="row-meta"><span>${esc(aiGroup(a))}</span><span>${esc(a.record_kind||"metadata")}</span><span>${esc(a.role||"")}</span><span>${Number(a.token_count||0) ? `${Number(a.token_count||0).toLocaleString()} provider tokens` : "token receipts unavailable"}</span></div>`:""}
     </div>`).join("") || `<div class="empty">No matching activity.</div>`}</div>
   </div>`;
@@ -1418,7 +1448,7 @@ function actionHistory(filter){
   const running=rows.some(a=>String(a.status)==="running");
   if(running) startActionPoll();
   const shown=`${rows.length.toLocaleString()} shown of ${filtered.length.toLocaleString()}${filter?` filtered`:""}`;
-  return `<div id="actionHistory" class="card card-pad" style="margin-top:12px"><div class="card-head" style="margin:-14px -14px 10px"><strong>Action status</strong><span class="prov">${shown}${running?` · live auto-refreshing`:""}</span></div><table><thead><tr><th>Action</th><th>Status</th><th>Progress</th><th>Started</th><th>Output</th></tr></thead><tbody>${rows.map(a=>`<tr><td>${esc(a.display_name||a.action_type)}</td><td>${actionStatusCell(a)}</td><td>${actionProgressCell(a)}</td><td>${esc(humanDate(a.created_at||""))}</td><td>${esc(actionOutput(a))}</td></tr>`).join("")||`<tr><td colspan="5" class="muted">No actions recorded.</td></tr>`}</tbody></table></div>`;
+	  return `<div id="actionHistory" class="card card-pad" style="margin-top:12px"><div class="card-head" style="margin:-14px -14px 10px"><strong>Action status</strong><span class="prov">${shown}${running?` · live auto-refreshing`:""}</span></div><table><thead><tr><th>Action</th><th>Status</th><th>Progress</th><th>Started</th><th>Output</th></tr></thead><tbody>${rows.map(a=>`<tr><td><div class="clip-2">${esc(a.display_name||a.action_type)}</div></td><td>${actionStatusCell(a)}</td><td>${actionProgressCell(a)}</td><td>${esc(humanDate(a.created_at||""))}</td><td><div class="clip-3">${esc(actionOutput(a))}</div></td></tr>`).join("")||`<tr><td colspan="5" class="muted">No actions recorded.</td></tr>`}</tbody></table></div>`;
 }
 
 function actionStatusCell(a){
@@ -1505,13 +1535,13 @@ function chipList(arr, cls="prov"){
 }
 function laneCards(lanes){
   return `<div class="lane-grid">${(lanes||[]).map(l=>`<div class="lane-card">
-    <b>${esc(l.label||l.lane_id)}</b>
+    <b class="clip-2">${esc(l.label||l.lane_id)}</b>
     <div class="row-meta"><span>${esc(l.lane_id||"")}</span><span>${esc(l.mechanism||l.consumer||"")}</span><span>${esc(l.status||"")}</span></div>
-    ${l.storage_structure?`<div class="prov">${esc(l.storage_structure)}</div>`:""}
+    ${l.storage_structure?`<div class="prov clip-2">${esc(l.storage_structure)}</div>`:""}
     ${(l.tools||[]).length?`<div class="data-points">${(l.tools||[]).map(t=>`<span class="tool-chip">${esc(t.label||t.tool_id)} · ${esc(t.mechanism||"tool")}</span>`).join("")}</div>`:""}
     ${(l.data_points||[]).length?`<div class="data-points">${(l.data_points||[]).map(d=>`<span class="data-point">${esc(d)}</span>`).join("")}</div>`:""}
-    ${l.current_path?`<div class="path">now: ${esc(l.current_path)}</div>`:""}
-    ${l.target_home?`<div class="path">target: ${esc(l.target_home)}</div>`:""}
+    ${l.current_path?`<div class="path clip-2">now: ${esc(l.current_path)}</div>`:""}
+    ${l.target_home?`<div class="path clip-2">target: ${esc(l.target_home)}</div>`:""}
     ${l.move_status?`<div class="prov">${esc(l.move_status)}</div>`:""}
   </div>`).join("")||`<div class="empty">No lanes registered.</div>`}</div>`;
 }
@@ -1638,6 +1668,11 @@ const PAPER_FIXED_SECTIONS=[
   {key:"ops",title:"Ops",match:["agent_ops"]},
   {key:"meetings_ai",title:"Meetings / AI",match:["meetings","stats_maps"]}
 ];
+function paperSourceLabel(payload, cardCount){
+  if(payload?.source_label) return payload.source_label;
+  if(cardCount>0) return "source: /api/search/newspaper dynamic rows";
+  return "source unavailable: /api/search/newspaper returned no cards";
+}
 async function renderNewspaper(){
   setTitle("Newspaper", "Private daily newspaper: tweet text, meeting summaries, AI usage, and Agent Ops. · palimpsest");
   if(!st.article){
@@ -1651,15 +1686,17 @@ async function renderNewspaper(){
   const editionDate = st.newspaper?.edition_date || allCards.map(card => card.date).filter(Boolean).sort().pop() || new Date().toISOString().slice(0, 10);
   const editionTitle = st.newspaper?.edition_title || "Palimpsest Daily Prophet";
   const slots=paperSlots(sections);
+  const sourceLabel=paperSourceLabel(st.newspaper,allCards.length);
   setContent(`
     <div class="paper">
       <header class="paper-mast">
         <div>
           <h2>${esc(editionTitle)}</h2>
-          <div class="sub">Private edition. Fixed sections rotate stories from the current newspaper/search source.</div>
+          <div class="sub">Private edition. Fixed sections rotate real cards from the current newspaper/search payload; empty sections mean no matching rows.</div>
         </div>
-        <div class="paper-meta"><span>${esc(humanDate(editionDate))}</span><span class="source-badge">${esc(st.newspaper?.source_label||"source: palimpsest father")}</span><span>${Number(st.newspaper?.items_shown||allCards.length).toLocaleString()} shown${Number(st.newspaper?.items_total_available||0)>0?` of ${Number(st.newspaper.items_total_available).toLocaleString()}`:""}</span>${st.newspaper?.per_section_limit?`<span>section cap ${Number(st.newspaper.per_section_limit).toLocaleString()}</span>`:""}</div>
+        <div class="paper-meta"><span>${esc(humanDate(editionDate))}</span><span class="source-badge">${esc(sourceLabel)}</span><span>${Number(st.newspaper?.items_shown||allCards.length).toLocaleString()} shown${Number(st.newspaper?.items_total_available||0)>0?` of ${Number(st.newspaper.items_total_available).toLocaleString()}`:""}</span>${st.newspaper?.per_section_limit?`<span>API section cap ${Number(st.newspaper.per_section_limit).toLocaleString()}</span>`:""}</div>
       </header>
+      ${allCards.length?``:`<div class="paper-section"><div class="paper-card"><p>No newspaper cards returned by the API. Nothing is being fabricated here.</p></div></div>`}
       <div class="paper-grid fixed">
         ${PAPER_FIXED_SECTIONS.map(def=>paperSlot(def,slots[def.key]||[])).join("")}
       </div>
@@ -1817,18 +1854,18 @@ function sourceCard(r){
   ].filter(Boolean);
   const tokenTypes = r.token_types ? Object.entries(r.token_types).filter(([,v])=>Number(v||0)).map(([k,v])=>`${k} ${Number(v||0).toLocaleString()}`) : [];
   const providers = r.providers ? Object.entries(r.providers).map(([k,v])=>`${k} ${Number(v||0).toLocaleString()}`) : [];
-  return `<div class="source-card">
-    <b>${esc(r.source || "source")}</b>
+	  return `<div class="source-card">
+	    <b class="clip-2">${esc(r.source || "source")}</b>
     ${r.feature_key?`<div class="row-meta"><span>${esc(r.feature_root)}.${esc(r.feature_key)}</span><span>${esc(r.feature_label||"")}</span></div>`:""}
     ${r.feature_flow?`<div class="row-meta"><span>${r.feature_flow.map(esc).join(" -> ")}</span></div>`:""}
     <div class="row-meta"><span>${Number(r.records||0).toLocaleString()} records</span>${meta.map(x=>`<span>${esc(x)}</span>`).join("")}</div>
     ${providers.length?`<div class="row-meta">${providers.map(x=>`<span>${esc(x)}</span>`).join("")}</div>`:""}
     ${r.record_kinds?`<div class="row-meta">${Object.entries(r.record_kinds).map(([k,v])=>`<span>${esc(k)} ${Number(v||0).toLocaleString()}</span>`).join("")}</div>`:""}
     ${tokenTypes.length?`<div class="row-meta">${tokenTypes.map(x=>`<span>${esc(x)}</span>`).join("")}</div>`:""}
-    ${r.model_breakdown?`<div class="row-meta">${r.model_breakdown.slice(0,4).map(m=>`<span>${esc(m.model)} · ${Number(m.records||0).toLocaleString()} rec · ${Number(m.provider_tokens||0).toLocaleString()} tok</span>`).join("")}</div>`:""}
-    ${(r.limitations||[]).length?`<div class="row-meta">${r.limitations.map(x=>`<span>${esc(x)}</span>`).join("")}</div>`:""}
-    <div class="path">${esc(r.summary || "")}</div>
-  </div>`;
+	    ${r.model_breakdown?`<div class="row-meta">${r.model_breakdown.slice(0,4).map(m=>`<span class="clip-1">${esc(m.model)} · ${Number(m.records||0).toLocaleString()} rec · ${Number(m.provider_tokens||0).toLocaleString()} tok</span>`).join("")}</div>`:""}
+	    ${(r.limitations||[]).length?`<div class="row-meta">${r.limitations.map(x=>`<span>${esc(x)}</span>`).join("")}</div>`:""}
+	    <div class="path clip-3">${esc(r.summary || "")}</div>
+	  </div>`;
 }
 
 function aiGroup(r){const t=r.source_type||""; if(t.startsWith("codex"))return"Codex local"; if(t.startsWith("claude_code")||t.startsWith("claude_desktop"))return"Claude local"; if(t==="chatgpt_web_export")return"ChatGPT web export"; if(t==="claude_web_export")return"Claude web export"; return"Unmapped assistant source"}
@@ -1893,7 +1930,7 @@ function renderAnnotation(){
   setContent(`
     <div class="card card-pad ann-spend-card" style="margin-bottom:12px;display:grid;gap:8px">
       <div class="ann-spend-head"><strong>Annotation spend cap</strong>
-        <div class="ann-spend-actions">${openRouterWalletDropdown(st.openrouterWallet)}<span class="prov">local annotation run cap: $${spent.toFixed(4)} / $${cap.toFixed(2)}${over?' · CAP REACHED':''}</span></div></div>
+        <div class="ann-spend-actions">${openRouterWalletDropdown(st.openrouterWallet)}<span class="prov">local annotation spend/cap: $${spent.toFixed(4)} / $${cap.toFixed(2)}${over?' · CAP REACHED':''}</span></div></div>
       ${spendBar}
       <div class="prov">Envelope (fixed every lane): ${a.envelope_keys.join(" · ")}</div>
       <div class="prov">source: palimpsest father · Contract: lane-owned fields · dense tags capped at ${Number(limits.tags_max||32)} · relationships only after annotation completion</div>
@@ -1943,7 +1980,12 @@ function annotationKanban(types){
 }
 function annCardAttrs(t,stage){
   const canDrag=stage==="metadata" && Number(t.unannotated||0)>0 && t.status==="ready";
-  return `class="source-card" data-anncard="${esc(t.type)}" data-annstage="${esc(stage)}" data-annlabel="${esc(t.label)}" data-annpending="${Number(t.unannotated||0)}"${canDrag?` draggable="true" title="Drag to Annotated to start a real OpenRouter run for pending rows"`:""}`;
+  const running=annTypeRunning(t.type);
+  return `class="source-card${running?" running":""}" data-anncard="${esc(t.type)}" data-annstage="${esc(stage)}" data-annlabel="${esc(t.label)}" data-annpending="${Number(t.unannotated||0)}"${canDrag?` draggable="true" title="Drag to Annotated to start a real OpenRouter run for pending rows"`:""}`;
+}
+function annTypeRunning(ty){
+  const run=(st.annRuns||{})[ty]||{};
+  return !!(run.run_id && !run.complete && !run.error && !run.blocked_reason);
 }
 function annProgressHtml(t){
   const run=(st.annRuns||{})[t.type];
@@ -1969,12 +2011,15 @@ function annProgressHtml(t){
   </div>`;
 }
 function annStageCard(t,stage){
+  const running=annTypeRunning(t.type);
   const pill=t.status==="ready"?`<span class="tag" style="color:#4ade80">ready</span>`:`<span class="tag" style="color:#fbbf24">${esc(t.status)}</span>`;
   const mm=t.multimodal?"🖼️ multimodal":"📝 text";
   const title=`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><strong>${t.icon} ${esc(t.label)}</strong>${pill}</div>`;
+  const runNote=running?`<div class="pill green" style="justify-self:start;margin-top:3px">running now · source status ${esc(t.status||"metadata checked")}</div>`:"";
   if(stage==="inserted") return `<div ${annCardAttrs(t,stage)}>
-      ${title}
-      ${annProgressHtml(t)}
+	      ${title}
+	      ${runNote}
+	      ${annProgressHtml(t)}
       <div class="grid3" style="margin-top:8px">
         <div class="metric"><b>${t.total.toLocaleString()}</b><span>total</span></div>
         <div class="metric"><b>${t.new.toLocaleString()}</b><span>new</span></div>
@@ -1983,8 +2028,9 @@ function annStageCard(t,stage){
       <div class="prov" style="margin-top:8px">child table captured · ${esc(t.type)}</div>
     </div>`;
   if(stage==="metadata") return `<div ${annCardAttrs(t,stage)}>
-      ${title}
-      ${annProgressHtml(t)}
+	      ${title}
+	      ${runNote}
+	      ${annProgressHtml(t)}
       <div class="prov" style="margin-top:8px">${esc(t.model)} · ${mm} · ${Number(t.fields?.length||0)} fields</div>
       <details><summary style="cursor:pointer;font-size:12px">Prompt / input / output (review / edit)</summary>
         <div style="display:grid;gap:6px;margin-top:6px">
@@ -1998,20 +2044,21 @@ function annStageCard(t,stage){
           <pre data-previewout="${esc(t.type)}" style="display:none;white-space:pre-wrap;font-size:11px;background:#0d130f;border:1px solid var(--line);border-radius:5px;padding:8px;max-height:240px;overflow:auto"></pre>
         </div>
       </details>
-      ${t.annotated?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:2px"><button data-annview="${esc(t.type)}" data-annlimit="${Number(t.annotated||0)}">View ${t.annotated} annotated</button></div>`:''}
-    </div>`;
+	      ${t.annotated?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:2px"><button data-annview="${esc(t.type)}" data-anncount="${Number(t.annotated||0)}">View ${Number(t.annotated||0).toLocaleString()} annotated</button></div>`:''}
+	    </div>`;
   if(stage==="annotated") return `<div ${annCardAttrs(t,stage)}>
-      ${title}
-      ${annProgressHtml(t)}
+	      ${title}
+	      ${runNote || (t.status&&t.status!=="annotated"?`<div class="pill yellow" style="justify-self:start;margin-top:3px">source status ${esc(t.status)} · annotated rows exist</div>`:"")}
+	      ${annProgressHtml(t)}
       <div class="grid3" style="margin-top:8px">
-        <div class="metric"><b class="green">${t.annotated.toLocaleString()}</b><span>annotated</span></div>
-        <div class="metric"><b>${t.unannotated.toLocaleString()}</b><span>left</span></div>
-        <div class="metric"><b>${t.coverage}%</b><span>coverage</span></div>
+	        <div class="metric"><b class="green">${t.annotated.toLocaleString()}</b><span>ann.</span></div>
+	        <div class="metric"><b>${t.unannotated.toLocaleString()}</b><span>left</span></div>
+	        <div class="metric"><b>${t.coverage}%</b><span>cov.</span></div>
       </div>
       <div class="track" title="${t.coverage}% annotated" style="margin-top:8px"><div class="fill" style="width:${t.coverage}%"></div></div>
       <div class="prov" style="margin-top:8px">spent $${(t.spend_usd||0).toFixed(4)} · ${t.coverage>=100?"all annotated":"not complete"}</div>
-      ${t.annotated?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:2px"><button data-annview="${esc(t.type)}" data-annlimit="${Number(t.annotated||0)}">View ${t.annotated} annotated</button></div>`:''}
-    </div>`;
+	      ${t.annotated?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:2px"><button data-annview="${esc(t.type)}" data-anncount="${Number(t.annotated||0)}">View ${Number(t.annotated||0).toLocaleString()} annotated</button></div>`:''}
+	    </div>`;
   return `<div ${annCardAttrs(t,stage)}>
       ${title}
       ${annProgressHtml(t)}
@@ -2053,8 +2100,12 @@ function bindAnnotation(){
     catch(e){ pre.style.display="block"; pre.textContent="error: "+e.message; }
   });
   document.querySelectorAll("[data-packet]").forEach(b=>b.onclick=()=>showPacketPreview(b.dataset.packet));
-  document.querySelectorAll("[data-annview]").forEach(b=>b.onclick=()=>showAnnViewer(b.dataset.annview,"",Number(b.dataset.annlimit||2000)));
+  document.querySelectorAll("[data-annview]").forEach(b=>b.onclick=()=>annOpenViewer(b.dataset.annview,""));
   bindAnnotationDragDrop();
+}
+function annOpenViewer(ty,runId="",limit=st.annLimit||120){
+  st.annOffsets[`${ty}:${runId||""}`]=0;
+  return showAnnViewer(ty,runId,limit);
 }
 async function showPacketPreview(ty){
   showAnnSide(annSideHead(ty,"loading","building"), `<div class="empty">Building real packet preview…</div>`);
@@ -2101,7 +2152,7 @@ function annLiveStrip(run){
   const lastRow=[...tail].reverse().find(e=>e&&e.event==="row_written");
   const lastCost=lastRow?Number(lastRow.usd||0):null;
   const cancelling=!run.complete&&!run.error;
-  const row=(run.active_row&&run.active_row.row_id)?run.active_row:(run.last_row||{});
+  const row=annRunCurrentRow(run);
   const ps=row.packet_summary||{};
   const currentTitle=row.title||ps.title||row.row_id||"";
   const currentData=row.data_id||ps.data_id||"";
@@ -2143,9 +2194,20 @@ function annLiveState(run){
   if(wrote){done.add(6);done.add(7);}
   return {done, active: wrote?8:6, live:true};       // model→envelope→write are what's happening now
 }
+function annRunCurrentRow(run){
+  const candidates=[run?.active_row,run?.current_row,run?.current_item,run?.current_packet,run?.last_row,run?.last_item];
+  return candidates.find(x=>x&&typeof x==="object")||{};
+}
+function annRowIdentity(row){
+  return String(row?.row_id||row?.palimpsest_id||row?.source_record_id||row?.data_id||row?.id||row?.packet_id||"");
+}
 function annFlowHtml(ty,p,run,live){
-  const s=p.packet_summary||{}, out=p.output_contract||{}, prompt=p.prompt||{}, target=p.target||{};
-  const id=p.canonical_identity||{};
+  const row=annRunCurrentRow(run);
+  const s={...(p.packet_summary||{}),...(row.packet_summary||{})}, out=p.output_contract||{}, prompt=p.prompt||{}, target={...(p.target||{}),...(row.target||{})};
+  const id={...(p.canonical_identity||{}),...(row.canonical_identity||{})};
+  if(row.title && !target.title) target.title=row.title;
+  if(row.palimpsest_id && !s.father_id) s.father_id=row.palimpsest_id;
+  if(row.data_id && !id.data_id) id.data_id=row.data_id;
   const counts=Object.entries(s.child_counts||{}).map(([k,v])=>`${esc(k)} ${Number(v||0)}`).join(" · ")||"—";
   const mediaRefs=(s.media_refs||[]).slice(0,3);
   const env=(out.fixed_envelope_keys||[]);
@@ -2203,14 +2265,22 @@ async function pollAnnotationRunStatus(ty,runId){
   return p;
 }
 function annLiveRowId(run){
-  const active=run&&run.active_row&&run.active_row.row_id?String(run.active_row.row_id):"";
-  const last=run&&run.last_row&&run.last_row.row_id?String(run.last_row.row_id):"";
-  return active||last;
+  return annRowIdentity(annRunCurrentRow(run));
 }
 async function refreshAnnSidePacketForRun(ty,run){
   if(!st.annSide || st.annSide.ty!==ty) return;
+  const row=annRunCurrentRow(run);
   const rowId=annLiveRowId(run);
-  if(!rowId || st.annSide.liveRowId===rowId) return;
+  const fallbackId=rowId || [row.title,row.data_id,row.palimpsest_id,row.source_record_id].filter(Boolean).join(":");
+  if(!fallbackId) return;
+  if(st.annSide.liveRowId===fallbackId) return;
+  const previewPatch={};
+  if(row.packet_summary) previewPatch.packet_summary=row.packet_summary;
+  if(row.target) previewPatch.target=row.target;
+  else if(row.title) previewPatch.target={...(st.annSide.preview?.target||{}),title:row.title};
+  if(row.canonical_identity) previewPatch.canonical_identity=row.canonical_identity;
+  if(Object.keys(previewPatch).length) st.annSide={...(st.annSide||{}),ty,preview:{...(st.annSide.preview||{}),...previewPatch},liveRowId:fallbackId};
+  if(!rowId) return;
   try{
     const p=await json(`/api/annotation/packet-preview?type=${encodeURIComponent(ty)}&row_id=${encodeURIComponent(rowId)}`);
     st.annSide={ty,preview:p,liveRowId:rowId};
@@ -2287,7 +2357,7 @@ async function followAnnotationRun(ty,runId,limit){
       await loadAnnotation();
       renderAnnotation();
       annSideRender(ty);
-      if(Number(status.completed_rows||0)>0) await showAnnViewer(ty,runId,Math.min(2000,Math.max(20,Number(status.completed_rows||0))));
+      if(Number(status.completed_rows||0)>0) await annOpenViewer(ty,runId,st.annLimit||120);
       return;
     }
   }
@@ -2454,10 +2524,13 @@ function annRenderCell(row,key){
 function annViewerControls(ty,runId,limit,defs,selected,sourceLabel,lat){
   const offset=Number(lat?.offset||0), rowCount=Number(lat?.row_count||0), total=Number(lat?.total_available||0);
   const pageEnd=Math.min(total||offset+rowCount,offset+rowCount);
+  const pageSize=Number(lat?.limit||limit||120);
   return `<div class="ann-viewer-controls">
     <div class="seg">
       <span class="source-badge">${esc(sourceLabel||"source: palimpsest father")}</span>
       <span class="prov">${total?`${(offset+1).toLocaleString()}–${pageEnd.toLocaleString()} of ${total.toLocaleString()}`:`${rowCount.toLocaleString()} shown`}</span>
+      <label class="prov" for="annPageSize">page size</label>
+      <select id="annPageSize" data-ann-limit>${[50,120,200].map(n=>`<option value="${n}" ${pageSize===n?"selected":""}>${n}</option>`).join("")}</select>
       <button data-ann-page="prev" ${offset<=0?"disabled":""}>← Prev</button>
       <button data-ann-page="next" ${lat?.has_more?"":"disabled"}>Next →</button>
       <button data-ann-mode="table" class="${st.annViewMode==="table"?"primary":""}">Table</button>
@@ -2491,6 +2564,8 @@ function bindAnnViewer(v,ty,runId,limit,defs,lat){
     st.annOffsets[key]=Math.max(0,b.dataset.annPage==="next"?current+pageSize:current-pageSize);
     showAnnViewer(ty,runId,limit);
   });
+  const limitSelect=v.querySelector("[data-ann-limit]");
+  if(limitSelect) limitSelect.onchange=()=>{st.annLimit=Number(limitSelect.value||120);st.annOffsets[key]=0;showAnnViewer(ty,runId,st.annLimit);};
   const reset=v.querySelector("[data-ann-reset-cols]");
   if(reset) reset.onclick=()=>{annSaveCols(ANN_DEFAULT_COLS.filter(c=>defs.some(d=>d.key===c))); showAnnViewer(ty,runId,limit);};
 }
@@ -2503,7 +2578,8 @@ function showMediaOverlay(path){
 async function showAnnViewer(ty,runId="",limit=2000){
   const v=$("annViewer"); v.innerHTML=`<div class="empty">Loading ${esc(ty)} annotations…</div>`;
   const runQuery=runId?`&run_id=${encodeURIComponent(runId)}`:"";
-  const safeLimit=Math.min(200,Math.max(1,Number(limit||120)));
+  const safeLimit=Math.min(200,Math.max(1,Number(limit||st.annLimit||120)));
+  st.annLimit=safeLimit;
   const offset=Number(st.annOffsets[`${ty}:${runId||""}`]||0);
   let p; try{ p=await json(`/api/annotation/rows?type=${ty}&limit=${safeLimit}&offset=${offset}${runQuery}`); }catch(e){ v.innerHTML=`<div class="empty">${esc(e.message)}</div>`; return; }
   const defs=annColumnDefs(p.viewer_columns||[]);

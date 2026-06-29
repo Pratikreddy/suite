@@ -271,15 +271,23 @@ def source_lane_from_provider(provider: str) -> str:
     }.get(provider, provider or "unknown")
 
 
-def ensure_columns(conn: Any, table: str, columns: Mapping[str, str]) -> None:
+def ensure_columns(conn: Any, table: str, columns: Mapping[str, str], *, repair: bool = True) -> None:
     present = {row["name"] for row in conn.execute(f'PRAGMA table_info("{table}")')}
+    missing = [name for name in columns if name not in present]
+    if missing and not repair:
+        raise RuntimeError(
+            f"{table} missing typed column(s): {', '.join(missing)}; "
+            "run `backend/children/aichats/sync.py --typed-ready --repair-schema --json` while writers are idle"
+        )
     for name, declaration in columns.items():
         if name not in present:
             conn.execute(f'ALTER TABLE "{table}" ADD COLUMN "{name}" {declaration}')
 
 
-def ensure_registry_constraint(conn: Any) -> None:
+def ensure_registry_constraint(conn: Any, *, repair: bool = True) -> None:
     if not suite_db.is_postgres():
+        return
+    if not repair:
         return
     conn.execute("ALTER TABLE suite_data_registry DROP CONSTRAINT IF EXISTS suite_data_registry_registry_level_check")
     conn.execute(
@@ -320,11 +328,16 @@ def _sqlite_unique_palimpsest_indexes(conn: sqlite3.Connection, table: str) -> l
     return names
 
 
-def drop_child_palimpsest_unique(conn: Any, table: str) -> None:
+def drop_child_palimpsest_unique(conn: Any, table: str, *, repair: bool = True) -> None:
     if suite_db.is_postgres():
         constraint_name = f"{table}_palimpsest_id_key"
         if not _pg_constraint_exists(conn, table, constraint_name):
             return
+        if not repair:
+            raise RuntimeError(
+                f"{table}.{constraint_name} still exists; "
+                "run `backend/children/aichats/sync.py --typed-ready --repair-schema --json` while writers are idle"
+            )
         try:
             conn.execute("SET LOCAL lock_timeout = '750ms'")
             conn.execute(f'ALTER TABLE "{table}" DROP CONSTRAINT IF EXISTS "{constraint_name}"')
@@ -335,6 +348,11 @@ def drop_child_palimpsest_unique(conn: Any, table: str) -> None:
                 "retry the one-time schema repair when writers are idle"
             ) from exc
     elif table == "aichats":
+        if not repair and _sqlite_unique_palimpsest_indexes(conn, "aichats"):
+            raise RuntimeError(
+                "SQLite aichats still has legacy UNIQUE(palimpsest_id) index; "
+                "run typed-ready repair outside normal local pull"
+            )
         relax_sqlite_aichats_unique(conn)
 
 
@@ -349,24 +367,27 @@ def child_typed_indexes(table: str) -> list[str]:
     ]
 
 
-def ensure_all_child_typed_schema(conn: Any) -> None:
-    create_palimpsest_schema(conn, reset=False)
-    ensure_registry_constraint(conn)
+def ensure_all_child_typed_schema(conn: Any, *, repair: bool = True) -> None:
+    if repair:
+        create_palimpsest_schema(conn, reset=False)
+    ensure_registry_constraint(conn, repair=repair)
     for table in CHILD_TABLE_NAMES:
         columns = dict(CHILD_TYPED_COLUMNS)
         if table == "aichats":
             columns.update(AICHATS_TYPED_COLUMNS)
             columns["conversation_text"] = "TEXT NOT NULL DEFAULT ''"
-        ensure_columns(conn, table, columns)
-        drop_child_palimpsest_unique(conn, table)
-        for sql in child_typed_indexes(table):
+        ensure_columns(conn, table, columns, repair=repair)
+        drop_child_palimpsest_unique(conn, table, repair=repair)
+        if repair:
+            for sql in child_typed_indexes(table):
+                conn.execute(sql)
+    if repair:
+        for _, sql in SUITE_DATA_REGISTRY_INDEXES:
             conn.execute(sql)
-    for _, sql in SUITE_DATA_REGISTRY_INDEXES:
-        conn.execute(sql)
 
 
-def ensure_aichat_schema(conn: Any) -> None:
-    ensure_all_child_typed_schema(conn)
+def ensure_aichat_schema(conn: Any, *, repair: bool = True) -> None:
+    ensure_all_child_typed_schema(conn, repair=repair)
     indexes = [
         "CREATE INDEX IF NOT EXISTS ix_aichats_palimpsest ON aichats(palimpsest_id)",
         "CREATE INDEX IF NOT EXISTS ix_aichats_chat_type ON aichats(aichat_chat_id,row_type)",
@@ -385,10 +406,11 @@ def ensure_aichat_schema(conn: Any) -> None:
         "CREATE INDEX IF NOT EXISTS ix_aichats_event_year_expr ON aichats(substr(COALESCE(NULLIF(event_at,''),NULLIF(happened_at,''),NULLIF(created_at,'')),1,4))",
         "CREATE INDEX IF NOT EXISTS ix_aichats_content_hash ON aichats(content_hash)",
     ]
-    for sql in indexes:
-        conn.execute(sql)
-    for _, sql in SUITE_DATA_REGISTRY_INDEXES:
-        conn.execute(sql)
+    if repair:
+        for sql in indexes:
+            conn.execute(sql)
+        for _, sql in SUITE_DATA_REGISTRY_INDEXES:
+            conn.execute(sql)
 
 
 def relax_sqlite_aichats_unique(conn: sqlite3.Connection) -> None:
@@ -753,13 +775,13 @@ def backfill_child_typed_rows(conn: Any) -> dict[str, int]:
     return touched
 
 
-def run_typed_ready() -> dict[str, Any]:
+def run_typed_ready(*, repair_schema: bool = False) -> dict[str, Any]:
     started = now_iso()
     with suite_db.connect_postgres() if suite_db.is_postgres() else sqlite3.connect(ROOT / "runtime" / "db" / "suite-v1.5.sqlite3") as conn:
         if not suite_db.is_postgres():
             conn.row_factory = sqlite3.Row
         before = table_snapshot(conn)
-        ensure_all_child_typed_schema(conn)
+        ensure_all_child_typed_schema(conn, repair=repair_schema)
         registry_count = seed_registry(conn)
         touched = backfill_child_typed_rows(conn)
         after = table_snapshot(conn)
@@ -778,19 +800,20 @@ def run_typed_ready() -> dict[str, Any]:
             orphan_counts[table] = int(conn.execute(f'SELECT COUNT(*) AS n FROM "{table}" c LEFT JOIN palimpsest p ON p.palimpsest_id=c.palimpsest_id WHERE p.palimpsest_id IS NULL').fetchone()["n"] or 0)
             duplicate_pk[table] = int(conn.execute(f'SELECT COUNT(*) AS n FROM (SELECT "{id_col}" FROM "{table}" GROUP BY "{id_col}" HAVING COUNT(*)>1) d').fetchone()["n"] or 0)
         registry_rows = int(conn.execute("SELECT COUNT(*) AS n FROM suite_data_registry").fetchone()["n"] or 0)
-    return {
-        "ok": True,
-        "started_at": started,
-        "finished_at": now_iso(),
-        "before": before,
-        "after": after,
-        "registry_rows_seeded_attempted": registry_count,
-        "registry_rows": registry_rows,
-        "rows_touched": touched,
-        "missing": missing,
-        "orphan_counts": orphan_counts,
-        "duplicate_primary_key_groups": duplicate_pk,
-    }
+        return {
+            "ok": True,
+            "started_at": started,
+            "finished_at": now_iso(),
+            "repair_schema": repair_schema,
+            "before": before,
+            "after": after,
+            "registry_rows_seeded_attempted": registry_count,
+            "registry_rows": registry_rows,
+            "rows_touched": touched,
+            "missing": missing,
+            "orphan_counts": orphan_counts,
+            "duplicate_primary_key_groups": duplicate_pk,
+        }
 
 
 def existing_chat_map(conn: Any) -> dict[tuple[str, str], dict[str, str]]:
@@ -1369,7 +1392,7 @@ def run_sync(lanes: set[str] | None = None) -> dict[str, Any]:
             conn.row_factory = sqlite3.Row
         before["palimpsest"] = int(conn.execute("SELECT COUNT(*) FROM palimpsest").fetchone()[0])
         before["aichats"] = int(conn.execute("SELECT COUNT(*) FROM aichats").fetchone()[0])
-        ensure_aichat_schema(conn)
+        ensure_aichat_schema(conn, repair=False)
         registry_count = seed_registry(conn)
         backfilled = backfill_existing_aichats(conn)
         chat_map = existing_chat_map(conn)
@@ -1417,13 +1440,16 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--typed-ready", action="store_true", help="Prepare all child tables for registry-backed typed rows without source sync")
+    parser.add_argument("--repair-schema", action="store_true", help="Allow explicit schema DDL/repair. Never use this from routine pulls while writers are active.")
     parser.add_argument("--lane", action="append", choices=sorted(PARSERS), help="Sync only one source lane; may be repeated")
     parser.add_argument("--web-export-dir", default=str(Path.home() / "Downloads"), help="Folder containing ChatGPT/Claude web exports")
     args = parser.parse_args()
     web_export_dir = Path(args.web_export_dir).expanduser()
     AI_SOURCE_LANES["chatgpt_web"]["root"] = web_export_dir
     AI_SOURCE_LANES["claude_web"]["root"] = web_export_dir
-    result = run_typed_ready() if args.typed_ready else run_sync(set(args.lane or []))
+    if args.repair_schema and not args.typed_ready:
+        parser.error("--repair-schema is only valid with --typed-ready")
+    result = run_typed_ready(repair_schema=args.repair_schema) if args.typed_ready else run_sync(set(args.lane or []))
     print(json.dumps(result, indent=2, sort_keys=True) if args.json else result)
     return 0
 

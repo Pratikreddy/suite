@@ -1119,3 +1119,61 @@ This clean branch records only Suite v1 backend brics. Historical full-suite arc
   - suite-v1-annotation-cap-raise-operator | annotation | pending | Operator must choose and save the desired local cap before paid bulk annotation continues.
   - suite-v1-cache-broker-analytics-design | architecture | pending | Design Redis, Kafka/Redpanda, and ClickHouse as derived cache/orchestration/analytics layers with Palimpsest/Postgres fallback before any install.
   - suite-v1-suite-overview-runtime-metrics | observability | pending | Extend Suite overview with CPU, memory, per-service latency, row deltas, endpoint latency, and run history using Palimpsest-backed projections.
+
+## 2026-06-29T22:34:57+05:30 | pratikr.com exact resume PDF, Whis tour, PostHog blocker, and map-card deploy
+
+- Tags: pratikr, vercel, resume, whis, posthog, maps, proof
+- Owner: Codex local.
+- Status: completed and deployed, with PostHog production env still externally blocked.
+- Commit: `53905b30bf2189f5a9dad93c91032545a798e454` on `/Users/p/Desktop/main/pratikr` `main`.
+- Live: `https://www.pratikr.com`; Vercel checks `pratikr` and `pratikr-96at` both succeeded.
+- Done:
+  - Exact `/Users/p/Desktop/Pratik_Reddy_Resume.pdf` deployed as `/resume/pratik-reddy-resume.pdf`.
+  - Previous public resume PDF kept at `frontend/public/resume/archive/pratik-reddy-resume-previous.pdf`.
+  - Whis animation and tour persistence updated; no-token tour stores only `{"v":1,"index":0}`.
+  - Map hotspots changed to yellow/orange-yellow while geography outline stays green.
+  - PostHog implementation path, dev overlay state, and docs updated without storing secrets or raw Whis prompts.
+- Verification:
+  - `npm run lint`, `npm test`, `git diff --check`, `npm audit --omit=dev`, and `npm run build` passed.
+  - Live resume PDF hash matched the source PDF: `b569e4c5d1febefa190b977c66ef44ef9fdc4663ecd8fd2d5a66a0d0666a341f`.
+  - Live home, maps, and Whis tour screenshots saved under `agent-ops/proof/pratikr/`.
+- Remaining:
+  - Add `NEXT_PUBLIC_POSTHOG_KEY` and `NEXT_PUBLIC_POSTHOG_HOST` to Vercel, redeploy, and capture live event/session replay proof.
+  - Wire SEO/Search Console/Bing/social tracking.
+  - Build internal Whis usage/cost history dashboard.
+  - Optional Whis streaming and route-size/image-manifest polish.
+
+## 2026-06-29T23:22:00+05:30 | Suite infra runtime, UI QoL, and parallel-action hardening closeout
+
+- Tags: suite-v1, palimpsest, observability, redis, redpanda, kafka, clickhouse, annotation, ui-qol, agent-ops, media
+- Summary: Completed the local Redis/Redpanda/ClickHouse runtime pass, annotation/tools/newspaper/Bots UI QoL pass, AI-chat deadlock mitigation, proof screenshot ingestion, and safe Suite footprint cleanup. Cache jobs, queue consumers, and ClickHouse mirror jobs are intentionally recorded as follow-ups, not claimed done.
+- Changed Paths: docker-compose.infra.yml, start.sh, backend/api/read_api.py, backend/children/aichats/sync.py, frontend/suite.html, documentation/2026-06-29-suite-qol-observability-redis-kafka-plan.md, agent-ops/canonical-edits/suite-edit-log.jsonl, agent-ops/research.md, data/children/switchboard/source/local/tasks-completed.md, agent-ops/proof/2026-06-29-suite-infra-ui-qol/
+- Agent: Codex manager with worker agents Darwin, Franklin, and Linnaeus.
+- Read Back:
+  - Redis is running locally as a rebuildable cache layer on `127.0.0.1:6379`.
+  - Redpanda is running locally as the Kafka-compatible broker on `127.0.0.1:9092`.
+  - ClickHouse is running locally as the analytical/time-series mirror candidate on `127.0.0.1:8123`.
+  - Postgres + Palimpsest remain durable truth. Redis, Redpanda, and ClickHouse are not source-of-truth systems.
+  - Annotation review is bounded and reusable: snippets, read-more, column picker, table/cards toggle, page size, next/prev.
+  - Tools routes are guarded against stale async renders; AI-chat cards clamp long text; Bots placeholder exists; newspaper sections show dynamic Palimpsest-backed counts.
+  - AI-chat local pull failures were traced to routine schema DDL under parallel writes; normal AI sync now validates schema without repair DDL.
+  - Safe cleanup archive: `/Users/p/Desktop/suite-backups/suite-local-clutter-20260629T165223Z.tar.zst`.
+- Scope Check:
+  - No API keys logged.
+  - No paid annotation run started by this closeout.
+  - No Redis/Redpanda/ClickHouse source-of-truth claim made.
+  - Existing unrelated pratikr proof folder and backend child state were left unstaged.
+- Brick Entries:
+  - suite-v1-infra-runtime-stack | observability | programmatic | done | suite-infra-ui-qol-20260629 | Redis, Redpanda, and ClickHouse runtimes are installed, started, health-checked, and surfaced through `/api/infra/status` with Palimpsest truth contract | wall_id=suite-v1-observability | parent_wall_id=suite-v1-backend | evidence_path=agent-ops/proof/2026-06-29-suite-infra-ui-qol/01-suite-overview-infra.png | closeout_state=green | wall_membership=redis,kafka,clickhouse,observability
+  - suite-v1-annotation-review-qol | annotation | programmatic | done | suite-infra-ui-qol-20260629 | Annotation review uses reusable bounded cards/table UI with snippets, read-more, column picker, pagination, and no giant overflowing cells | wall_id=suite-v1-annotation | parent_wall_id=suite-v1-product-ui | evidence_path=agent-ops/proof/2026-06-29-suite-infra-ui-qol/03b-annotation-review-container.png | closeout_state=green | wall_membership=annotation,ui-qol
+  - suite-v1-tools-routing-and-card-qol | tools | programmatic | done | suite-infra-ui-qol-20260629 | Tools routes are normalized/guarded, AI-chat recent cards clamp long text, and Bots placeholder exists | wall_id=suite-v1-tools | parent_wall_id=suite-v1-product-ui | evidence_path=agent-ops/proof/2026-06-29-suite-infra-ui-qol/05-tools-aichat-card-clamp.png | closeout_state=green | wall_membership=tools,ui-qol
+  - suite-v1-newspaper-dynamic-sections | newspaper | programmatic | done | suite-infra-ui-qol-20260629 | Newspaper page uses fixed sections with dynamic Palimpsest-backed story counts instead of a misleading static small count | wall_id=suite-v1-newspaper | parent_wall_id=suite-v1-product-ui | evidence_path=agent-ops/proof/2026-06-29-suite-infra-ui-qol/06-newspaper-dynamic-sections.png | closeout_state=green | wall_membership=newspaper,palimpsest
+  - suite-v1-aichat-no-routine-ddl | aichats | programmatic | done | suite-infra-ui-qol-20260629 | Routine AI-chat sync no longer attempts schema repair DDL; repair is explicit and operator-run while writers are idle | wall_id=suite-v1-aichats | parent_wall_id=suite-v1-backend | evidence_path=backend/children/aichats/sync.py | closeout_state=green | wall_membership=aichats,deadlock-hardening
+  - suite-v1-proof-screenshots-media-sync | media | programmatic | done | suite-infra-ui-qol-20260629 | Eight before/after proof screenshots were compressed and ingested into the Media lane, then media sync kept duplicate/missing/orphan counts at zero | wall_id=suite-v1-media | parent_wall_id=suite-v1-agent-ops | evidence_path=agent-ops/proof/2026-06-29-suite-infra-ui-qol/media-ingest-results.json | closeout_state=green | wall_membership=media,proof
+- Follow-up Tasks:
+  - suite-v1-redpanda-action-write-queue | runtime | pending | Serialize heavy action finalization through Redpanda or advisory locks so AI chat, X, and meeting runs can collect in parallel without DB finalization deadlocks.
+  - suite-v1-redis-read-through-cache | runtime | pending | Add measured Redis read-through caches only for slow UI projections, with SQL/Palimpsest fallback and rebuild support.
+  - suite-v1-clickhouse-telemetry-mirror | observability | pending | Mirror cost, latency, API calls, UI events, annotation runs, and workflow events into ClickHouse for time-series analytics.
+  - suite-v1-meeting-action-path-doctor | meetings | pending | Repair meeting scanner action path/status so wrong script roots fail loudly and never appear as successful scans.
+  - suite-v1-metabase-runtime-restore | observability | pending | Restore or replace missing `runtime/metabase/metabase/metabase.jar` if the old dashboard remains part of Suite status.
+  - suite-v1-vps-footprint-plan | infrastructure | pending | Plan Git object cleanup/LFS or archive split before VPS deployment; current `.git` pack and meeting data are the largest footprint drivers.

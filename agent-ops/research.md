@@ -29371,3 +29371,55 @@ This incident supports the orchestration requirement, but the immediate failure 
 ### Correction - Final Annotation Wallet Proof
 
 The final proof screenshot after moving local cap/history into the OpenRouter wallet dropdown is `agent-ops/proof/2026-06-29-annotation-wallet-spend/annotation-wallet-dropdown-final.png`, ingested to Media as `b22f9de4c2751af1`. Earlier screenshots in the same proof folder were intermediate placement checks.
+
+## 2026-06-29T22:34:57+05:30 | pratikr.com exact resume PDF, Whis tour, PostHog blocker, and map-card deploy
+
+- Status: deployed and live-verified on `https://www.pratikr.com` at commit `53905b30bf2189f5a9dad93c91032545a798e454`.
+- Resume: `/resume/pratik-reddy-resume.pdf` byte-matches `/Users/p/Desktop/Pratik_Reddy_Resume.pdf` (`b569e4c5d1febefa190b977c66ef44ef9fdc4663ecd8fd2d5a66a0d0666a341f`). The previous public PDF is kept at `frontend/public/resume/archive/pratik-reddy-resume-previous.pdf`.
+- Whis: animation added; the no-token tour persists through route changes and stores only `{"v":1,"index":0}`. Live proof shows `Next tour stop` after routing to `/data`.
+- Maps: on-map hotspots changed to yellow/orange-yellow while the world geography outline remains green.
+- PostHog: code path, dev overlay, and docs are in place, but production capture remains blocked because local and Vercel are missing `NEXT_PUBLIC_POSTHOG_KEY` and `NEXT_PUBLIC_POSTHOG_HOST`.
+- Verification: `npm run lint`, `npm test`, `git diff --check`, `npm audit --omit=dev`, `npm run build`; Vercel statuses `pratikr` and `pratikr-96at` success; live PDF hash, home, maps, and Whis checks passed.
+- Proof: `/Users/p/Desktop/suite/agent-ops/proof/pratikr/2026-06-29-live-home-exact-pdf.png`, `/Users/p/Desktop/suite/agent-ops/proof/pratikr/2026-06-29-live-map-hotspots-yellow.png`, `/Users/p/Desktop/suite/agent-ops/proof/pratikr/2026-06-29-live-whis-tour-persisted.png`.
+- Open edges: PostHog env plus redeploy/live replay proof; SEO/Search Console/Bing/social; internal Whis usage/cost dashboard; optional Whis streaming; data copy, image-manifest, and route-size polish.
+
+## 2026-06-29 - Suite Infra Runtime, UI QoL, Failure Diagnosis, And Footprint Closeout
+
+| Area | Status | Evidence |
+|---|---|---|
+| Redis runtime | done | Local Redis is reachable on `127.0.0.1:6379`; `redis-cli ping` returned `PONG`. |
+| Kafka-compatible runtime | done | Redpanda is running and exposes Kafka API on `127.0.0.1:9092`; `rpk cluster info` resolves the broker. |
+| ClickHouse runtime | done | ClickHouse is reachable on `127.0.0.1:8123`; `/ping` returned `Ok.` |
+| Durable truth | unchanged | Postgres + Palimpsest remain source of truth; Redis/Redpanda/ClickHouse are derived runtime layers only. |
+| UI QoL | done | Annotation review now has bounded scroll, snippets/read-more, column picker, cards/table toggle, and pagination; tools/newspaper/Bots/Aichats have targeted fixes. |
+| AI-chat failure | mitigated | Routine AI chat sync now validates schema with `repair=False` instead of running DDL during normal pulls. |
+| Cleanup | done | One compressed archive created at `/Users/p/Desktop/suite-backups/suite-local-clutter-20260629T165223Z.tar.zst`; Suite footprint dropped about `10G` to `9.7G`. |
+| Screenshot proof | done | Proofs saved under `agent-ops/proof/2026-06-29-suite-infra-ui-qol/` and ingested into Media. |
+
+### Failure Cause
+
+| Symptom | Cause | Fix/Status |
+|---|---|---|
+| AI chat local pull failed at 35% | Routine pull attempted schema DDL while another writer touched shared registry/father/child state, causing a Postgres deadlock. | Normal `run_sync()` no longer performs schema repair; explicit repair remains a separate operator command. |
+| Meeting extractor failed in parallel run | Wrong process path/root was used for the meeting processor. | Recorded as a follow-up to harden meeting doctor/action status. |
+| UI felt stale or non-dynamic | Review table was huge, text overflowed, some routes used stale async renders, and newspaper had capped/unclear count labels. | UI QoL pass added bounded surfaces, source labels, route guards, and dynamic counts. |
+
+### Product Contract
+
+| Layer | Contract |
+|---|---|
+| Postgres + Palimpsest | Durable product truth and primary projection source. |
+| Child tables | Ingestion/detail store; product UI should prefer Palimpsest/father projections except explicit admin/source-detail pages. |
+| Redis | Rebuildable read-through cache only. |
+| Redpanda/Kafka | Event orchestration/write finalization queue only. |
+| ClickHouse | Analytical/time-series mirror only. |
+
+### Still Not Done
+
+| Priority | Task |
+|---:|---|
+| P0 | Serialize heavy DB finalization through advisory locks or Redpanda-backed queue. |
+| P0 | Remove remaining routine schema DDL from all normal writer paths. |
+| P1 | Add measured Redis read-through cache for the slowest UI endpoints. |
+| P1 | Add ClickHouse mirror jobs for cost, latency, API, UI, annotation, and workflow telemetry. |
+| P1 | Restore missing Metabase runtime if the old dashboard is still part of Suite status. |

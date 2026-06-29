@@ -3812,18 +3812,21 @@ def redis_status_payload() -> dict[str, Any]:
     host_env = os.environ.get("SUITE_REDIS_HOST") or os.environ.get("REDIS_HOST") or ""
     port_env = os.environ.get("SUITE_REDIS_PORT") or os.environ.get("REDIS_PORT") or ""
     configured = bool(url or host_env or port_env)
-    host, port = _split_host_port(url, 6379) if url else (host_env or "", int(port_env) if port_env.isdigit() else None)
-    probe = _tcp_probe(host, port) if configured else {"reachable": False, "detail": "Redis URL/host not configured"}
+    host, port = _split_host_port(url, 6379) if url else (host_env or "127.0.0.1", int(port_env) if port_env.isdigit() else 6379)
+    probe = _tcp_probe(host, port)
+    source = "env" if configured else "suite-local-default"
     return {
         "component": "redis",
-        "configured": configured,
+        "configured": configured or bool(probe.get("reachable")),
+        "config_source": source,
+        "role": "read-through cache and fast UI acceleration layer; Postgres/Palimpsest remains durable truth",
         "host": host,
         "port": port,
         "reachable": bool(probe.get("reachable")),
         "status": "reachable" if probe.get("reachable") else "unavailable",
         "detail": probe.get("detail", ""),
         "latency_ms": probe.get("latency_ms"),
-        "next_config": "Set SUITE_REDIS_URL or SUITE_REDIS_HOST/SUITE_REDIS_PORT; no Redis service is installed or started by Suite.",
+        "next_config": "Run ./start.sh infra-start for the local optional Redis/Redpanda/ClickHouse stack; override with SUITE_REDIS_URL if needed.",
     }
 
 
@@ -3836,19 +3839,23 @@ def kafka_status_payload() -> dict[str, Any]:
         or ""
     )
     configured = bool(brokers.strip())
-    host, port = _split_host_port(brokers, 9092)
-    probe = _tcp_probe(host, port) if configured else {"reachable": False, "detail": "Kafka/Redpanda bootstrap server not configured"}
+    effective_brokers = brokers.strip() or "127.0.0.1:9092"
+    host, port = _split_host_port(effective_brokers, 9092)
+    probe = _tcp_probe(host, port)
+    source = "env" if configured else "suite-local-default"
     return {
         "component": "kafka_redpanda",
-        "configured": configured,
-        "bootstrap_servers": brokers,
+        "configured": configured or bool(probe.get("reachable")),
+        "config_source": source,
+        "role": "event orchestration log for concurrent Suite actions; not a source-of-truth store",
+        "bootstrap_servers": effective_brokers,
         "probe_host": host,
         "probe_port": port,
         "reachable": bool(probe.get("reachable")),
         "status": "reachable" if probe.get("reachable") else "unavailable",
         "detail": probe.get("detail", ""),
         "latency_ms": probe.get("latency_ms"),
-        "next_config": "Set SUITE_KAFKA_BOOTSTRAP_SERVERS or KAFKA_BOOTSTRAP_SERVERS after a broker exists; Suite does not install Kafka/Redpanda here.",
+        "next_config": "Run ./start.sh infra-start for the local optional Redis/Redpanda/ClickHouse stack; override with SUITE_KAFKA_BOOTSTRAP_SERVERS if needed.",
     }
 
 
@@ -3857,18 +3864,21 @@ def clickhouse_status_payload() -> dict[str, Any]:
     host_env = os.environ.get("SUITE_CLICKHOUSE_HOST") or os.environ.get("CLICKHOUSE_HOST") or ""
     port_env = os.environ.get("SUITE_CLICKHOUSE_PORT") or os.environ.get("CLICKHOUSE_PORT") or ""
     configured = bool(url or host_env or port_env)
-    host, port = _split_host_port(url, 8123) if url else (host_env or "", int(port_env) if port_env.isdigit() else None)
-    probe = _tcp_probe(host, port) if configured else {"reachable": False, "detail": "ClickHouse URL/host not configured"}
+    host, port = _split_host_port(url, 8123) if url else (host_env or "127.0.0.1", int(port_env) if port_env.isdigit() else 8123)
+    probe = _tcp_probe(host, port)
+    source = "env" if configured else "suite-local-default"
     return {
         "component": "clickhouse",
-        "configured": configured,
+        "configured": configured or bool(probe.get("reachable")),
+        "config_source": source,
+        "role": "analytical/time-series mirror candidate for observability; Postgres/Palimpsest remains durable truth until mirror jobs are added",
         "host": host,
         "port": port,
         "reachable": bool(probe.get("reachable")),
         "status": "reachable" if probe.get("reachable") else "unavailable",
         "detail": probe.get("detail", ""),
         "latency_ms": probe.get("latency_ms"),
-        "next_config": "Set SUITE_CLICKHOUSE_URL or SUITE_CLICKHOUSE_HOST/SUITE_CLICKHOUSE_PORT after an analytical mirror exists; Postgres/Palimpsest remains truth.",
+        "next_config": "Run ./start.sh infra-start for the local optional Redis/Redpanda/ClickHouse stack; analytical mirror jobs are a separate explicit step.",
     }
 
 
@@ -3876,6 +3886,7 @@ def infra_status_payload() -> dict[str, Any]:
     return {
         "schema_version": "suite-infra-status-v1",
         "generated_at": datetime.now(UTC).isoformat(),
+        "truth_contract": "Postgres/Palimpsest is durable truth. Redis is cache, Kafka/Redpanda is event orchestration, ClickHouse is an optional analytical mirror.",
         "redis": redis_status_payload(),
         "kafka_redpanda": kafka_status_payload(),
         "clickhouse": clickhouse_status_payload(),

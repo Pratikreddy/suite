@@ -11,16 +11,20 @@ PID_DIR="${SUITE_PID_DIR:-$ROOT/runtime/pids}"
 LOG_DIR="${SUITE_LOG_DIR:-$ROOT/runtime/logs}"
 # Switchboard is now served by the read-api at /switchboard (plain HTML, no Streamlit).
 MANAGED_SERVICES=(read-api palimpsest-ui matrix-collector metabase portchecker)
-STATUS_SERVICES=(read-api switchboard palimpsest-ui matrix-collector metabase postgres matrix-synapse portchecker)
+STATUS_SERVICES=(read-api switchboard palimpsest-ui matrix-collector metabase postgres matrix-synapse redis redpanda clickhouse portchecker)
 MATRIX_COLLECTOR="$ROOT/backend/children/communications/tools.py"
 MATRIX_COMPOSE_DIR="$ROOT/data/children/communications/matrix"
 MATRIX_COMPOSE="$MATRIX_COMPOSE_DIR/docker-compose.yml"
+INFRA_COMPOSE="$ROOT/docker-compose.infra.yml"
 METABASE_ROOT="$ROOT/runtime/metabase/metabase"
 METABASE_JAR="$METABASE_ROOT/metabase.jar"
 PORTCHECKER_OUTPUT="$ROOT/runtime/logs/portchecker.jsonl"
 METABASE_PORT="${METABASE_PORT:-3030}"
 POSTGRES_PORT="${SUITE_PG_PORT:-5433}"
 MATRIX_PORT="${SUITE_MATRIX_PORT:-8008}"
+REDIS_PORT="${SUITE_REDIS_PORT:-6379}"
+REDPANDA_PORT="${SUITE_REDPANDA_PORT:-9092}"
+CLICKHOUSE_PORT="${SUITE_CLICKHOUSE_PORT:-8123}"
 
 cd "$ROOT"
 
@@ -71,6 +75,9 @@ service_port() {
     metabase) printf '%s\n' "$METABASE_PORT" ;;
     postgres) printf '%s\n' "$POSTGRES_PORT" ;;
     matrix-synapse) printf '%s\n' "$MATRIX_PORT" ;;
+    redis) printf '%s\n' "$REDIS_PORT" ;;
+    kafka|redpanda) printf '%s\n' "$REDPANDA_PORT" ;;
+    clickhouse) printf '%s\n' "$CLICKHOUSE_PORT" ;;
     portchecker) printf '%s\n' "-" ;;
     *) return 1 ;;
   esac
@@ -79,6 +86,7 @@ service_port() {
 service_host() {
   case "$1" in
     matrix-synapse) printf '%s\n' "$MATRIX_HOST" ;;
+    redis|kafka|redpanda|clickhouse) printf '127.0.0.1\n' ;;
     *) printf '%s\n' "$SERVICE_HOST" ;;
   esac
 }
@@ -92,6 +100,9 @@ service_url() {
     metabase) printf 'http://%s:%s/api/health\n' "$SERVICE_HOST" "$METABASE_PORT" ;;
     postgres) printf 'postgresql://%s:%s/suite\n' "$SERVICE_HOST" "$POSTGRES_PORT" ;;
     matrix-synapse) printf 'http://%s:%s/health\n' "$MATRIX_HOST" "$MATRIX_PORT" ;;
+    redis) printf 'redis://%s:%s\n' "127.0.0.1" "$REDIS_PORT" ;;
+    kafka|redpanda) printf 'kafka://%s:%s\n' "127.0.0.1" "$REDPANDA_PORT" ;;
+    clickhouse) printf 'http://%s:%s/ping\n' "127.0.0.1" "$CLICKHOUSE_PORT" ;;
     portchecker) printf '%s\n' "$PORTCHECKER_OUTPUT" ;;
     *) return 1 ;;
   esac
@@ -245,12 +256,14 @@ start_service() {
       ;;
     metabase)
       if [[ ! -f "$METABASE_JAR" ]]; then
-        printf 'Missing Metabase jar: %s\n' "$METABASE_JAR" >&2
-        return 1
+        printf 'Metabase optional service skipped; missing jar: %s\n' "$METABASE_JAR" >&2
+        rm -f "$pidfile"
+        return 0
       fi
       if [[ ! -x "$JAVA_BIN" ]] && ! command -v "$JAVA_BIN" >/dev/null 2>&1; then
-        printf 'Missing Java runtime for Metabase: %s\n' "$JAVA_BIN" >&2
-        return 1
+        printf 'Metabase optional service skipped; missing Java runtime: %s\n' "$JAVA_BIN" >&2
+        rm -f "$pidfile"
+        return 0
       fi
       (cd "$METABASE_ROOT" && MB_JETTY_PORT="$METABASE_PORT" exec "$JAVA_BIN" --add-modules jdk.zipfs -jar "$METABASE_JAR") >>"$log" 2>&1 &
       ;;
@@ -295,7 +308,11 @@ wait_for_all() {
   wait_for_service read-api
   wait_for_service palimpsest-ui
   wait_for_service matrix-collector
-  wait_for_service metabase
+  if [[ -f "$METABASE_JAR" ]]; then
+    wait_for_service metabase
+  else
+    printf 'metabase skipped: missing %s\n' "$METABASE_JAR" >&2
+  fi
   wait_for_service portchecker
 }
 
@@ -320,6 +337,75 @@ stop_matrix_stack() {
   [[ -f "$MATRIX_COMPOSE" ]] || return 0
   command -v docker >/dev/null 2>&1 || return 0
   (cd "$MATRIX_COMPOSE_DIR" && docker compose down)
+}
+
+require_docker_for_infra() {
+  if [[ ! -f "$INFRA_COMPOSE" ]]; then
+    printf 'Missing Suite infra compose file: %s\n' "$INFRA_COMPOSE" >&2
+    exit 1
+  fi
+  if ! command -v docker >/dev/null 2>&1; then
+    printf 'Docker not found; cannot manage Redis/Redpanda/ClickHouse infra.\n' >&2
+    exit 1
+  fi
+}
+
+wait_for_infra_service() {
+  local service="$1" port i
+  port="$(service_port "$service")"
+  for i in {1..120}; do
+    if is_port_listening "$port"; then
+      return 0
+    fi
+    sleep 0.5
+  done
+  printf '%s did not listen on port %s within 60s.\n' "$service" "$port" >&2
+  docker compose -p suite-infra -f "$INFRA_COMPOSE" logs --tail 40 "$service" >&2 || true
+  return 1
+}
+
+wait_for_infra_all() {
+  wait_for_infra_service redis
+  wait_for_infra_service redpanda
+  wait_for_infra_service clickhouse
+}
+
+cmd_infra_start() {
+  require_docker_for_infra
+  docker compose -p suite-infra -f "$INFRA_COMPOSE" up -d
+  wait_for_infra_all
+  cmd_infra_status
+}
+
+cmd_infra_stop() {
+  require_docker_for_infra
+  docker compose -p suite-infra -f "$INFRA_COMPOSE" down
+}
+
+cmd_infra_reload() {
+  require_docker_for_infra
+  docker compose -p suite-infra -f "$INFRA_COMPOSE" down
+  docker compose -p suite-infra -f "$INFRA_COMPOSE" up -d
+  wait_for_infra_all
+  cmd_infra_status
+}
+
+cmd_infra_status() {
+  if [[ -f "$INFRA_COMPOSE" ]] && command -v docker >/dev/null 2>&1; then
+    docker compose -p suite-infra -f "$INFRA_COMPOSE" ps
+  else
+    printf 'Suite infra compose unavailable or Docker missing.\n'
+  fi
+  printf '\nSuite listener status:\n'
+  printf '%-17s %-15s %-6s %-8s %-7s %-10s %s\n' service host port pid alive listening url
+  status_row redis
+  status_row redpanda
+  status_row clickhouse
+}
+
+cmd_infra_logs() {
+  require_docker_for_infra
+  docker compose -p suite-infra -f "$INFRA_COMPOSE" logs --tail 120 "$@"
 }
 
 cmd_start() {
@@ -409,12 +495,14 @@ status_row() {
     listening="n/a"
   elif [[ "$service" == "matrix-synapse" ]] && tcp_listening "$host" "$port"; then
     listening="yes"
+  elif [[ "$service" == "redis" || "$service" == "kafka" || "$service" == "redpanda" || "$service" == "clickhouse" ]] && tcp_listening "$host" "$port"; then
+    listening="yes"
   elif is_port_listening "$port"; then
     listening="yes"
   else
     listening="no"
   fi
-  if [[ "$service" == "postgres" || "$service" == "matrix-synapse" ]]; then
+  if [[ "$service" == "postgres" || "$service" == "matrix-synapse" || "$service" == "redis" || "$service" == "kafka" || "$service" == "redpanda" || "$service" == "clickhouse" ]]; then
     if [[ "$listening" == "yes" ]]; then alive="yes"; else alive="no"; fi
   fi
   printf '%-17s %-15s %-6s %-8s %-7s %-10s %s\n' "$service" "$host" "$port" "$pid" "$alive" "$listening" "$url"
@@ -449,7 +537,7 @@ cmd_tail() {
 foreground() {
   require_runtimes
   printf 'No command supplied. Starting Suite v%s in foreground; Ctrl-C stops managed app services.\n' "$SUITE_VERSION"
-  printf 'For nohup/background control use: ./start.sh start|stop|reload|restart|status|logs|tail\n'
+  printf 'For nohup/background control use: ./start.sh start|stop|reload|restart|status|logs|tail|infra-start|infra-stop|infra-reload|infra-status|infra-logs\n'
   pids=()
   cleanup() {
     for pid in "${pids[@]:-}"; do
@@ -476,7 +564,7 @@ foreground() {
 }
 
 usage() {
-  printf 'Usage: ./start.sh {start|stop|reload|restart|status|logs|tail}\n'
+  printf 'Usage: ./start.sh {start|stop|reload|restart|status|logs|tail|infra-start|infra-stop|infra-reload|infra-status|infra-logs}\n'
   printf 'No argument starts all services in foreground for backward compatibility.\n'
 }
 
@@ -487,6 +575,11 @@ case "${1:-}" in
   status) cmd_status ;;
   logs) cmd_logs ;;
   tail) cmd_tail ;;
+  infra-start) cmd_infra_start ;;
+  infra-stop) cmd_infra_stop ;;
+  infra-reload) cmd_infra_reload ;;
+  infra-status) cmd_infra_status ;;
+  infra-logs) shift; cmd_infra_logs "$@" ;;
   "") foreground ;;
   -h|--help|help) usage ;;
   *)
