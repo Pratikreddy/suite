@@ -29254,3 +29254,38 @@ This incident supports the orchestration requirement, but the immediate failure 
   - AI-chat recent threads is much faster than the source-scan version but still close to one second on warm calls; this should become a cached derived read model only after the Redis design is approved.
   - AI-chat card titles can still contain blunt user-entered text because they are real private conversation titles/snippets; the UI now clamps them, but a semantic title-cleaning pass is a separate product decision.
   - Meeting screenshot tab is now usable, but a future media repair audit should still verify old screenshot/original paths.
+
+## 2026-06-29T14:01:15+05:30 | Suite dynamic data UI proof closeout
+
+- Tags: suite-v1, annotation, newspaper, media, aichats, local-llm, dot47, proof-screenshots
+- Summary: Closed the immediate dynamic-data UI gaps found during the operator review. Newspaper no longer presents a tiny false 36/12-item view; compact newspaper reports shown-of-total from the Palimpsest father projection. Media no longer fetches only 36 rows; the tool pulls the bounded full visible window. AI-chat tool breakdown no longer returns an empty object; it reads live DB-backed totals. A `.47` Ollama status-only endpoint now reports installed local models without generation, pulls, or spend.
+- Changed Paths: backend/api/read_api.py, frontend/suite.html, agent-ops/proof/2026-06-29-dynamic-ui-pass-before, agent-ops/proof/2026-06-29-dynamic-ui-pass-after
+- Agent: Codex manager with delegated UI/backend/QA agents, integrated locally after agents timed out.
+- Tool: Live API timing checks, `./start.sh reload`, headless Chrome screenshots, media ingest endpoint, py_compile, extracted JS `node --check`.
+- Read Back: Normal product surfaces should show Palimpsest father projections and truthful shown-of-total counts. Child-table pages remain source-detail/admin exceptions and must say so. Proof screenshots are now first-class media rows under the media lane.
+- Scope Check: No paid annotation run started. No Redis/Kafka/ClickHouse/Redpanda install. No `.47` generation call or model pull. No schema migration. No data deletion.
+- Verification:
+  - `runtime/venv/bin/python -m py_compile backend/api/read_api.py backend/children/_shared/annotation.py` passed.
+  - Extracted `frontend/suite.html` script passed `node --check`.
+  - Live `/api/search/newspaper?limit=200`: 181 shown of 2540 available, per-section cap 50.
+  - Live `/api/data/table?table=media&limit=120`: 113 rows visible after proof ingest.
+  - Live `/api/palimpsest/tool/aichat`: 6484 conversations, 178302 responses, 4 sources, 14 models.
+  - Live `/api/local-llm/status`: `.47` Ollama reachable, 7 installed models, status-only no generation.
+  - Live `/api/openrouter/wallet`: provider balance 17.804575, no wallet errors.
+  - Live services reloaded through `./start.sh reload`; read-api PID 70397, UI PID 70400.
+- Proof Paths:
+  - before: agent-ops/proof/2026-06-29-dynamic-ui-pass-before/
+  - after: agent-ops/proof/2026-06-29-dynamic-ui-pass-after/
+- Media Proof:
+  - 11 screenshots submitted to media ingest: before annotation/newspaper/suite-overview/tools-aichat/tools-meeting; after annotation/newspaper/suite-overview/tools-aichat/tools-meeting/tools-media.
+  - New media ids: 5c27ea4ca9720dfe, 83de8fdfe5b6f7aa, 7023d9465b7e68ed, ac5c6d52ac757715, ee51940aa1e88045, c1fa169b4e6d952a, 8aef8a0f91daeb94, 6fdf525d3792eec2, 822018eaa4283b16, 6d9cab5cef48b5aa, 834dccef9d96c5c1.
+- Brick Entries:
+  - suite-v1-newspaper-dynamic-count-truth | newspaper | programmatic | done | suite-dynamic-ui-20260629 | Newspaper compact view now requests a larger bounded Palimpsest father projection and shows 181 shown of 2540 instead of a false tiny count | wall_id=suite-v1-newspaper | parent_wall_id=suite-v1-product-ui | evidence_path=frontend/suite.html | closeout_state=green | wall_membership=newspaper,palimpsest,dynamic-data
+  - suite-v1-media-visible-row-window | media | programmatic | done | suite-dynamic-ui-20260629 | Media tool now fetches 120 rows and currently shows all 113 media rows, including proof screenshots | wall_id=suite-v1-media | parent_wall_id=suite-v1-tools | evidence_path=frontend/suite.html | closeout_state=green | wall_membership=media,screenshots,tools
+  - suite-v1-aichat-breakdown-repair | aichats | programmatic | done | suite-dynamic-ui-20260629 | AI-chat tool breakdown now uses Postgres-safe cost aggregation and returns real DB-backed totals instead of empty breakdown | wall_id=suite-v1-aichats | parent_wall_id=suite-v1-tools | evidence_path=backend/api/read_api.py | closeout_state=green | wall_membership=aichats,performance,read-api
+  - suite-v1-dot47-status-only-probe | local-llm | programmatic | done | suite-dynamic-ui-20260629 | Added status-only `.47` Ollama inventory endpoint for fallback readiness without generation, pulls, or spend | wall_id=suite-v1-local-llm | parent_wall_id=suite-v1-backend | evidence_path=backend/api/read_api.py | closeout_state=green | wall_membership=dot47,ollama,annotation-fallback
+- Follow-up Tasks:
+  - suite-v1-real-action-orchestrator-design | orchestration | pending | Design Kafka-compatible or Redpanda-backed durable action queue before encouraging parallel heavy writers; Postgres remains durable truth.
+  - suite-v1-derived-read-cache-design | redis | pending | Design Redis as derived read cache only, with SQL/Palimpsest fallback on miss/down/stale; do not let Redis own truth.
+  - suite-v1-clickhouse-analytical-mirror-design | clickhouse | pending | Evaluate ClickHouse only as analytical first-hit mirror for events/cost/latency dashboards with Postgres fallback, not as canonical store.
+  - suite-v1-card-system-cleanup-implementation | ux | pending | Continue reusable card/snippet/read-more cleanup across annotation, tools, newspaper, and suite overview.

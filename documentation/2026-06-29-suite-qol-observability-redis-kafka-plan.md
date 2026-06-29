@@ -764,3 +764,19 @@ When picking up this work:
 | Observability becomes too large | A heavy stack can distract from local Suite truth | Start with existing read API, logs, DB catalog, and process snapshots |
 | Redis/Kafka become accidental truth | Caches/brokers can drift from Palimpsest/Postgres | Make them rebuildable and optional, with explicit source-of-truth docs |
 | Screenshot taxonomy fragments | Media becomes hard to search and annotate | Default manual desktop screenshots to `screenshots/desktop_screenshot` |
+
+## 2026-06-29 Dynamic Data UI Proof Closeout
+
+| Item | Status | Evidence |
+|---|---|---|
+| Newspaper false low count | fixed | `/api/search/newspaper?limit=200` reports `181 shown of 2540`, compact section cap `50` |
+| Media 36-row cap | fixed | `/api/data/table?table=media&limit=120` reports `113` rows and shows all `113` |
+| AI-chat breakdown unavailable | fixed | `/api/palimpsest/tool/aichat` reports `6484` conversations, `178302` responses, `4` sources, `14` model rows |
+| OpenRouter balance | verified dynamic | `/api/openrouter/wallet` returns provider balance `17.804575`; not a hardcoded UI value |
+| `.47` local LLM fallback readiness | added status-only probe | `/api/local-llm/status` reaches Ollama on `.47`, lists `7` installed models, and runs no generation |
+| Proof screenshots | captured | `agent-ops/proof/2026-06-29-dynamic-ui-pass-before/` and `agent-ops/proof/2026-06-29-dynamic-ui-pass-after/` |
+| Proof screenshots in Media | done | `11` before/after screenshots submitted through `/api/palimpsest/actions/media/ingest` |
+
+### Current Guardrail
+
+Redis, Kafka/Redpanda, and ClickHouse are still design items only. This pass proved the immediate failures were mostly API/UI discipline problems: bounded dynamic reads, truthful shown-of-total counts, explicit child-table exception labels, and Postgres-safe aggregation. Do not install a broker/cache/analytical mirror until the source-of-truth, rebuild, fallback, and failure-mode plan is approved.

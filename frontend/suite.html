@@ -265,7 +265,7 @@ async function pollActionsOnce(){
     }
   }
 }
-async function loadNewspaper(){st.newspaper=await json(`/api/search/newspaper?limit=12&t=${Date.now()}`)}
+async function loadNewspaper(){st.newspaper=await json(`/api/search/newspaper?limit=200&t=${Date.now()}`)}
 function renderStreams(){
   $("streams").innerHTML = st.streams.map(x=>`<div class="stream"><span>${icon(x.key)}</span><span>${esc(x.plain_name)}</span><b>${Number(x.count||0).toLocaleString()}</b></div>`).join("") || `<div class="muted">Loading streams...</div>`;
 }
@@ -1243,7 +1243,7 @@ function commMedia(items){
 }
 async function renderToolMedia(){
   let p={rows:[],row_count:0,source_label:"source: child table/internal · media → palimpsest father"};
-  try{p=await json("/api/data/table?table=media&limit=36")}catch{}
+  try{p=await json("/api/data/table?table=media&limit=120")}catch{}
   const rows=p.rows||[];
   $("toolBody").innerHTML=`<div class="card card-pad"><h2>🖼️ Media<span class="srctag">${esc(p.source_label||"source: child table/internal · media → palimpsest father")}</span></h2>
     <p class="muted">Compress any image / screenshot into the single media store. The compressed copy and its metadata land in the <code>media</code> table — separate from meetings.</p>
@@ -1611,7 +1611,7 @@ async function renderNewspaper(){
           <h2>${esc(editionTitle)}</h2>
           <div class="sub">Private edition. Fixed sections rotate stories from the current newspaper/search source.</div>
         </div>
-        <div class="paper-meta"><span>${esc(humanDate(editionDate))}</span><span class="source-badge">${esc(st.newspaper?.source_label||"source: palimpsest father")}</span><span>${Number(st.newspaper?.items_shown||allCards.length).toLocaleString()} shown</span>${st.newspaper?.per_section_limit?`<span>section cap ${Number(st.newspaper.per_section_limit).toLocaleString()}</span>`:""}</div>
+        <div class="paper-meta"><span>${esc(humanDate(editionDate))}</span><span class="source-badge">${esc(st.newspaper?.source_label||"source: palimpsest father")}</span><span>${Number(st.newspaper?.items_shown||allCards.length).toLocaleString()} shown${Number(st.newspaper?.items_total_available||0)>0?` of ${Number(st.newspaper.items_total_available).toLocaleString()}`:""}</span>${st.newspaper?.per_section_limit?`<span>section cap ${Number(st.newspaper.per_section_limit).toLocaleString()}</span>`:""}</div>
       </header>
       <div class="paper-grid fixed">
         ${PAPER_FIXED_SECTIONS.map(def=>paperSlot(def,slots[def.key]||[])).join("")}

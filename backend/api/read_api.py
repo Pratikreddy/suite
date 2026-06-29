@@ -61,6 +61,16 @@ ACTIVITY_QUERY_LIMIT_MAX = 50000
 OPENROUTER_SECRET_PATH = ROOT / "runtime" / "secrets" / "openrouter.json"
 OPENROUTER_KEY_URL = "https://openrouter.ai/api/v1/key"
 OPENROUTER_CREDITS_URL = "https://openrouter.ai/api/v1/credits"
+LOCAL_LLM_OLLAMA_URL = os.environ.get("SUITE_LOCAL_LLM_OLLAMA_URL", "http://192.168.3.47:11434").rstrip("/")
+LOCAL_LLM_RECOMMENDED_MODELS = (
+    "qwen3-vl:30b",
+    "qwen3-vl:32b",
+    "qwen3:30b",
+    "deepseek-r1:32b",
+    "gemma3:27b",
+    "mistral-small3.2",
+    "openbmb/minicpm-o2.6",
+)
 DOWNLOADS_MEDIA_ROOTS = (
     Path("/Users/p/Downloads/Charts"),
     Path("/Users/p/Downloads/Maps"),
@@ -4087,6 +4097,82 @@ def openrouter_wallet_payload() -> dict[str, Any]:
     return out
 
 
+def local_llm_status_payload() -> dict[str, Any]:
+    started = time.perf_counter()
+    parsed = urlparse(LOCAL_LLM_OLLAMA_URL)
+    out: dict[str, Any] = {
+        "schema_version": "suite-local-llm-status-v1",
+        "provider": "ollama",
+        "endpoint": LOCAL_LLM_OLLAMA_URL,
+        "configured": bool(parsed.scheme and parsed.netloc),
+        "reachable": False,
+        "model_count": 0,
+        "models": [],
+        "recommended_models": list(LOCAL_LLM_RECOMMENDED_MODELS),
+        "recommended_missing": list(LOCAL_LLM_RECOMMENDED_MODELS),
+        "mode": "status_only_no_generation",
+        "errors": {},
+        "latency": {},
+    }
+    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        out["errors"]["endpoint"] = "invalid SUITE_LOCAL_LLM_OLLAMA_URL"
+        out["latency"]["total_ms"] = _elapsed_ms(started)
+        return out
+    conn_cls = http.client.HTTPSConnection if parsed.scheme == "https" else http.client.HTTPConnection
+    path = (parsed.path.rstrip("/") if parsed.path else "") + "/api/tags"
+    conn: http.client.HTTPConnection | http.client.HTTPSConnection | None = None
+    try:
+        request_started = time.perf_counter()
+        conn = conn_cls(parsed.netloc, timeout=3)
+        conn.request("GET", path, headers={"Accept": "application/json", "User-Agent": "suite-local-read-api"})
+        res = conn.getresponse()
+        raw = res.read(512_000)
+        out["latency"]["request_ms"] = _elapsed_ms(request_started)
+        if res.status >= 400:
+            out["errors"]["tags"] = f"HTTP {res.status}"
+            out["latency"]["total_ms"] = _elapsed_ms(started)
+            return out
+        payload = json.loads(raw.decode("utf-8"))
+        models_raw = payload.get("models") if isinstance(payload, dict) else []
+        models: list[dict[str, Any]] = []
+        for model in models_raw if isinstance(models_raw, list) else []:
+            if not isinstance(model, dict):
+                continue
+            details = model.get("details") if isinstance(model.get("details"), dict) else {}
+            name = str(model.get("name") or model.get("model") or "").strip()
+            if not name:
+                continue
+            models.append(
+                {
+                    "name": name,
+                    "family": details.get("family") or "",
+                    "parameter_size": details.get("parameter_size") or "",
+                    "quantization": details.get("quantization_level") or "",
+                    "size_bytes": model.get("size") or 0,
+                    "modified_at": model.get("modified_at") or "",
+                }
+            )
+        installed = {str(model.get("name") or "") for model in models}
+        out.update(
+            {
+                "reachable": True,
+                "model_count": len(models),
+                "models": models,
+                "recommended_missing": [name for name in LOCAL_LLM_RECOMMENDED_MODELS if name not in installed],
+            }
+        )
+    except Exception as exc:
+        out["errors"]["tags"] = str(exc)[:180]
+    finally:
+        if conn is not None:
+            try:
+                conn.close()
+            except Exception:
+                pass
+    out["latency"]["total_ms"] = _elapsed_ms(started)
+    return out
+
+
 def openrouter_config_post(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
     action = str(body.get("action") or "save").strip().lower()
     if action == "clear":
@@ -7534,7 +7620,7 @@ def newspaper_payload(params: dict[str, list[str]]) -> dict[str, Any]:
     started = time.perf_counter()
     detail = str((params.get("detail") or [""])[0]).lower() in {"1", "true", "yes", "full"}
     requested_limit = max(1, _int_param(params, "limit", 12))
-    limit = max(1, min(requested_limit, 200 if detail else 12))
+    limit = max(1, min(requested_limit, 200 if detail else 50))
     with db_connect() as conn:
         row = payload_row(conn, "suite_data_gate")
         x_sections = _categorized_x_newspaper_sections(conn, limit, compact=not detail, detail=detail)
@@ -7581,6 +7667,7 @@ def newspaper_payload(params: dict[str, list[str]]) -> dict[str, Any]:
             section["total_available"] = total_available
             section["has_more"] = bool(total_available > shown)
         items_shown = sum(len(section.get("cards") or []) for section in sections)
+        items_total_available = sum(int(section.get("total_available") or 0) for section in sections)
         return {
             **_node_meta(conn, row),
             "schema_version": "suite-private-newspaper-v1",
@@ -7594,6 +7681,8 @@ def newspaper_payload(params: dict[str, list[str]]) -> dict[str, Any]:
             "requested_limit": requested_limit,
             "per_section_limit": limit,
             "items_shown": items_shown,
+            "items_total_available": items_total_available,
+            "has_more": bool(items_total_available > items_shown),
             "section_counts": {str(section.get("key") or section.get("title") or ""): len(section.get("cards") or []) for section in sections},
             "section_totals": {str(section.get("key") or section.get("title") or ""): int(section.get("total_available") or 0) for section in sections},
             "read_contract": PRODUCT_READ_CONTRACT,
@@ -7602,6 +7691,7 @@ def newspaper_payload(params: dict[str, list[str]]) -> dict[str, Any]:
             "latency": {
                 "total_ms": _elapsed_ms(started),
                 "items_shown": items_shown,
+                "items_total_available": items_total_available,
                 "compact": not detail,
                 "source": "read_api.newspaper_payload",
             },
@@ -13153,6 +13243,8 @@ def build_response(path: str, params: dict[str, list[str]] | None = None) -> tup
         return 200, openrouter_config_payload()
     if path == "/api/openrouter/wallet":
         return 200, openrouter_wallet_payload()
+    if path == "/api/local-llm/status":
+        return 200, local_llm_status_payload()
     if path == "/api/status":
         return 200, status_payload(params)
     if path == "/api/infra/status":
@@ -14106,20 +14198,37 @@ def _ai_chat_breakdown(conn: sqlite3.Connection | None = None, *, detail: bool =
         priced_rows = 0
         missing_cost_rows = 0
         models: dict[str, dict[str, Any]] = {}
-        for row in conn.execute(
-            """
+        if suite_db.is_postgres():
+            model_usage_sql = """
             SELECT source_lane_id AS lane,
                    COALESCE(NULLIF(model,''), '(unknown)') AS model,
                    COUNT(*) AS rows,
                    COALESCE(SUM(total_tokens), 0) AS tokens,
-                   COALESCE(SUM(CASE WHEN COALESCE(cost_confidence,'') = 'openrouter_catalog_estimate' OR COALESCE(CAST(estimated_cost_usd AS TEXT),'') <> '' THEN estimated_cost_usd ELSE 0 END), 0) AS cost_usd,
+                   COALESCE(SUM(CASE
+                        WHEN (COALESCE(cost_confidence,'') = 'openrouter_catalog_estimate' OR COALESCE(CAST(estimated_cost_usd AS TEXT),'') <> '')
+                         AND CAST(estimated_cost_usd AS TEXT) ~ '^[0-9]+(\\.[0-9]+)?$'
+                        THEN CAST(estimated_cost_usd AS double precision)
+                        ELSE 0.0 END), 0.0) AS cost_usd,
                    SUM(CASE WHEN COALESCE(cost_confidence,'') = 'openrouter_catalog_estimate' OR COALESCE(CAST(estimated_cost_usd AS TEXT),'') <> '' THEN 1 ELSE 0 END) AS priced_rows,
                    SUM(CASE WHEN COALESCE(cost_confidence,'') = 'openrouter_catalog_estimate' OR COALESCE(CAST(estimated_cost_usd AS TEXT),'') <> '' THEN 0 ELSE 1 END) AS missing_cost_rows
             FROM aichats
             WHERE row_type = 'model_usage' AND COALESCE(total_tokens, 0) > 0
             GROUP BY source_lane_id, COALESCE(NULLIF(model,''), '(unknown)')
             """
-        ).fetchall():
+        else:
+            model_usage_sql = """
+            SELECT source_lane_id AS lane,
+                   COALESCE(NULLIF(model,''), '(unknown)') AS model,
+                   COUNT(*) AS rows,
+                   COALESCE(SUM(total_tokens), 0) AS tokens,
+                   COALESCE(SUM(CASE WHEN COALESCE(cost_confidence,'') = 'openrouter_catalog_estimate' OR COALESCE(CAST(estimated_cost_usd AS TEXT),'') <> '' THEN CAST(estimated_cost_usd AS REAL) ELSE 0 END), 0) AS cost_usd,
+                   SUM(CASE WHEN COALESCE(cost_confidence,'') = 'openrouter_catalog_estimate' OR COALESCE(CAST(estimated_cost_usd AS TEXT),'') <> '' THEN 1 ELSE 0 END) AS priced_rows,
+                   SUM(CASE WHEN COALESCE(cost_confidence,'') = 'openrouter_catalog_estimate' OR COALESCE(CAST(estimated_cost_usd AS TEXT),'') <> '' THEN 0 ELSE 1 END) AS missing_cost_rows
+            FROM aichats
+            WHERE row_type = 'model_usage' AND COALESCE(total_tokens, 0) > 0
+            GROUP BY source_lane_id, COALESCE(NULLIF(model,''), '(unknown)')
+            """
+        for row in conn.execute(model_usage_sql).fetchall():
             lane = str(row["lane"] or "")
             tok = int(row["tokens"] or 0)
             provider_tokens += tok
