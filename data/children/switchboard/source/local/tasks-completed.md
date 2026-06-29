@@ -1075,20 +1075,20 @@ This clean branch records only Suite v1 backend brics. Historical full-suite arc
 
 - Tags: suite-v1, annotation, openrouter, spend-ledger, wallet, palimpsest-ui, agent-ops
 - Summary: Fixed the annotation wallet/spend-control surface so provider wallet balance, local safety cap, and local spend history live in one OpenRouter wallet dropdown instead of a misleading separate section.
-- Changed Paths: backend/children/_shared/annotation.py, backend/api/read_api.py, frontend/suite.html, documentation/2026-06-29-suite-qol-observability-redis-kafka-plan.md, agent-ops/canonical-edits/suite-edit-log.jsonl, agent-ops/research.md, data/children/switchboard/source/local/tasks-completed.md, agent-ops/proof/2026-06-29-annotation-wallet-spend/annotation-wallet-dropdown.png
+- Changed Paths: backend/children/_shared/annotation.py, backend/api/read_api.py, frontend/suite.html, documentation/2026-06-29-suite-qol-observability-redis-kafka-plan.md, agent-ops/canonical-edits/suite-edit-log.jsonl, agent-ops/research.md, data/children/switchboard/source/local/tasks-completed.md, agent-ops/proof/2026-06-29-annotation-wallet-spend/annotation-wallet-dropdown-final.png
 - Agent: Codex manager
 - Read Back:
   - OpenRouter balance is fetched live from `/api/openrouter/wallet`; it is not stored or hardcoded in Suite.
   - Local annotation cap is a separate run-protection value stored in `runtime/annotation/config.json`.
   - Spend history is read from `runtime/annotation/spend-ledger.jsonl` through `/api/annotation/spend`.
   - Current live proof: provider balance `17.804575`, local annotation spend `0.998571`, cap `1.0`, remaining `0.001429`, ledger rows `721`.
-  - Proof screenshot was ingested to Media with media id `8c0578fa49a5c701`.
+  - Final proof screenshot was ingested to Media with media id `b22f9de4c2751af1`.
 - Scope Check:
   - No paid annotation run was started by this fix.
   - No API key or secret was logged.
   - No Redis, Kafka/Redpanda, ClickHouse, or cache/broker runtime was installed.
 - Brick Entries:
-  - suite-v1-annotation-wallet-spend-controls | annotation | programmatic | done | annotation-wallet-spend-20260629 | Wallet dropdown exposes provider-live balance, local cap editor, local spend history, lane spend, and recent run rows | wall_id=suite-v1-annotation | parent_wall_id=suite-v1-backend | evidence_path=agent-ops/proof/2026-06-29-annotation-wallet-spend/annotation-wallet-dropdown.png | closeout_state=green | wall_membership=annotation,openrouter,spend-ledger
+  - suite-v1-annotation-wallet-spend-controls | annotation | programmatic | done | annotation-wallet-spend-20260629 | Wallet dropdown exposes provider-live balance, local cap editor, local spend history, lane spend, and recent run rows | wall_id=suite-v1-annotation | parent_wall_id=suite-v1-backend | evidence_path=agent-ops/proof/2026-06-29-annotation-wallet-spend/annotation-wallet-dropdown-final.png | closeout_state=green | wall_membership=annotation,openrouter,spend-ledger
 - Follow-up Tasks:
   - suite-v1-annotation-cap-operator-choice | annotation | pending | Operator must choose and save the desired higher cap before bulk paid annotation continues past the current near-$1 guard.
   - suite-v1-start-reload-metabase-hardening | runtime | pending | Harden `start.sh reload` so Metabase slow-listen does not make the whole reload look failed after core API/UI are healthy.
