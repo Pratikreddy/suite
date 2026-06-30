@@ -304,6 +304,37 @@ then fixed the narrow bugs that were safe to patch immediately.
 | Full user-flow E2E tests for every child lane are not done. The audit listed missing flows for annotation, AI-chat pull, meeting extractor, X scraper, newspaper, tools, media/screenshots, wallet/spend, finance, and remaining lanes. |
 | The active Suite trust-gap goal remains open. This slice fixed wallet/spend labels, AI-chat mother metadata, source labels, read-contract coverage, and finance parity coverage only. |
 
+## Annotation Review Snippet Addendum
+
+This slice fixed the visible annotation review issue without starting a paid
+annotation run.
+
+| item | result |
+|---|---|
+| X card location | Live browser proof shows X lives in the Annotated column when `annotated=526`; it is not stuck in Metadata Checked in the current code. |
+| Review viewer | The X review panel shows `1-120 of 526`, has paging, table/cards mode, column picker, media, cost, latency, tokens/model, and Palimpsest father source label. |
+| Text overflow | Patched review cells with a hard snippet clamp; browser proof after cache-bust shows visible cells capped around 80-102px with overflow hidden and read-more expansion still available. |
+| Live refresh | Open review panel now refreshes when the active run status changes completed/failed counts. |
+| Paid annotation | not started |
+
+| proof | path |
+|---|---|
+| Annotation board before next slice | `agent-ops/proof/2026-06-30-suite-trust-gap/41-annotation-before-next-slice.png` |
+| Annotation review before snippet clamp | `agent-ops/proof/2026-06-30-suite-trust-gap/42-annotation-review-before-snippet-fix.png` |
+| Annotation review after snippet clamp | `agent-ops/proof/2026-06-30-suite-trust-gap/43-annotation-review-after-snippet-fix.png` |
+
+## Remaining P0/P1 From Audit Agent
+
+| priority | status | remaining task | evidence |
+|---:|---|---|---|
+| P0 | not done | Stop giant/stuck UI payloads: cap/slice `activities?limit=50000`, trim finance tool payload, defer expensive status/detail scans, and fix registry detail latency. | `activities?limit=50000` returned ~25.4 MB; finance tool returned ~9.2 MB; `/api/status?detail=1` took ~14.6s; registry detail took ~11.8s. |
+| P0 | not done | Convert remaining child-detail reads to father-first where possible; keep direct child table reads only as labeled admin/source-detail/internal. | Read-contract labels are present, but not every detail query has been converted. |
+| P0 | not done | Full Kafka/Redpanda consumer/executor. | Broker reachable and producer/outbox scaffolding exists; broker-consumed action execution is not proven. |
+| P1 | not done | Full Redis cache coverage for measured slow read surfaces. | Only newspaper read-through cache use is proven; Redis is not a blanket UI cache. |
+| P1 | not done | Full ClickHouse analytical mirror. | ClickHouse reachability/API telemetry exists; no complete Palimpsest/cost/action/UI mirror. |
+| P1 | done | Projection identity health for nonempty child lanes. | Audit found all nonempty child lanes at 0 missing IDs, 0 orphans, 0 registry/mother gaps. |
+| P2 | done | Product route source labels/defaults for sampled routes. | Sampled product routes returned `source: palimpsest father`; sampled child exceptions were labeled. |
+
 ## AI-chat Local Pull Status Normalization Addendum
 
 This slice fixed the complaint that an AI-chat local pull could poll correctly

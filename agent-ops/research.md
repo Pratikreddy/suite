@@ -29488,3 +29488,21 @@ The final proof screenshot after moving local cap/history into the OpenRouter wa
 This entry is intentionally not a full goal closeout. The active trust-gap goal
 remains open until every listed UI/data/infra/user-flow item is implemented and
 verified or explicitly deferred by Pratik in chat.
+
+## 2026-06-30T22:35:00+05:30 | Annotation Review Snippet And Remaining P0 Audit
+
+| area | status | evidence |
+|---|---|---|
+| X annotation card column | fixed/currently correct | Browser proof shows X in Annotated with `526 ann.`, `928 left`, not in Metadata Checked. |
+| Annotation review text overflow | fixed in this slice | Review cells now have a hard snippet clamp; browser proof after cache-bust shows visible fields capped around 80-102px with overflow hidden and read-more expansion. |
+| Annotation review controls | present | Review viewer shows source label, paging, page size, table/cards mode, reset columns, and column picker. |
+| Review live refresh | improved | Open review panel refreshes when active run completed/failed counts change. |
+| Paid annotation | not started | Only GETs/browser proof and static frontend edits. |
+| Remaining P0 payload problem | open | Audit agent measured `activities?limit=50000` at ~25.4 MB, finance tool at ~9.2 MB, status detail at ~14.6s, registry detail at ~11.8s. |
+| Redis/Kafka/ClickHouse | partial, not complete | Redis proven for newspaper cache only; Kafka/Redpanda has producer/outbox scaffolding but no broker-consumed executor; ClickHouse has reachability/API telemetry but no full analytical mirror. |
+
+Proof screenshots:
+
+- `agent-ops/proof/2026-06-30-suite-trust-gap/41-annotation-before-next-slice.png`
+- `agent-ops/proof/2026-06-30-suite-trust-gap/42-annotation-review-before-snippet-fix.png`
+- `agent-ops/proof/2026-06-30-suite-trust-gap/43-annotation-review-after-snippet-fix.png`

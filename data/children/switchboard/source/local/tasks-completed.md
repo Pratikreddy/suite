@@ -1627,3 +1627,27 @@ This clean branch records only Suite v1 backend brics. Historical full-suite arc
   - suite-v1-wallet-spend-local-vs-provider | annotation | programmatic | done | suite-trust-gap-wallet-source-contract-20260630 | OpenRouter provider wallet is separated from local annotation cap/spend history and rendered from live APIs | wall_id=suite-v1-annotation | parent_wall_id=suite-v1-ui | evidence_path=agent-ops/proof/2026-06-30-suite-trust-gap/40-wallet-spend-after-open.png | closeout_state=green | wall_membership=annotation,wallet,spend
   - suite-v1-aichats-mother-metadata-repair | palimpsest | programmatic | done | suite-trust-gap-wallet-source-contract-20260630 | Repaired AI-chat child mother metadata so Palimpsest projection verifier returns ok | wall_id=suite-v1-source-contract | parent_wall_id=suite-v1-backend | evidence_path=agent-ops/generated/2026-06-30-suite-trust-gap-ui-source-proof.md | closeout_state=green | wall_membership=aichats,palimpsest,identity
   - suite-v1-cache-kafka-clickhouse-not-done | infra | programmatic | active | suite-trust-gap-wallet-source-contract-20260630 | Audit explicitly records Redis/Kafka/ClickHouse as partial, not complete | wall_id=suite-v1-runtime-infra | parent_wall_id=suite-v1-backend | evidence_path=agent-ops/generated/2026-06-30-suite-trust-gap-ui-source-proof.md | closeout_state=amber | wall_membership=redis,kafka,clickhouse,truth-contract
+
+## 2026-06-30T22:35:00+05:30 | Annotation review snippet slice
+- Tags: suite-v1, annotation, ui-quality, proof, trust-gap
+- Summary: Fixed the current annotation review text overflow slice and recorded the remaining P0 payload/infra gaps from a read-only audit agent.
+- Changed Paths: frontend/suite.html, agent-ops/generated/2026-06-30-suite-trust-gap-ui-source-proof.md, agent-ops/research.md, data/children/switchboard/source/local/tasks-completed.md, data/children/media/runtime/media-index.jsonl
+- Agents: Ohm performed read-only Palimpsest/cache/Kafka/ClickHouse/slow-endpoint audit.
+- Read Back:
+  - No, the full trust-gap goal is not done.
+  - X annotation currently appears in Annotated, not Metadata Checked, when `annotated=526`.
+  - Annotation review now uses hard-clamped snippets with read-more, paging, table/cards mode, and column picker.
+  - Open annotation review refreshes when active run completed/failed counts change.
+  - Remaining P0 work is giant payloads and slow endpoints, not identity projection: `activities?limit=50000`, finance tool payload, status/detail, registry detail, activity-index, and AI-chat tool summary.
+  - Redis/Kafka/ClickHouse remain partial; do not claim blanket cache, broker-consumed executor, or full analytical mirror.
+- Verification:
+  - Frontend extracted script `node --check` passed.
+  - Browser proof after cache-bust showed visible annotation cells capped around 80-102px with overflow hidden.
+  - Audit agent found all nonempty child lanes with 0 missing IDs, 0 orphan rows, and 0 registry/mother gaps.
+- Scope Check:
+  - No paid annotation started.
+  - No Redis/Kafka/ClickHouse install.
+  - No service restart in this slice.
+- Brick Entries:
+  - suite-v1-annotation-review-snippets | annotation | programmatic | done | suite-trust-gap-annotation-review-20260630 | Annotation review rows now render as snippets with read-more instead of giant text columns | wall_id=suite-v1-annotation | parent_wall_id=suite-v1-ui | evidence_path=agent-ops/proof/2026-06-30-suite-trust-gap/43-annotation-review-after-snippet-fix.png | closeout_state=green | wall_membership=annotation,ui-quality,proof
+  - suite-v1-giant-payloads-remain | performance | audit | active | suite-trust-gap-annotation-review-20260630 | Audit records remaining giant payload and slow endpoint work before the goal can close | wall_id=suite-v1-performance | parent_wall_id=suite-v1-backend | evidence_path=agent-ops/generated/2026-06-30-suite-trust-gap-ui-source-proof.md | closeout_state=amber | wall_membership=performance,api,palimpsest
