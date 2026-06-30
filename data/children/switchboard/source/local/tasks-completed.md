@@ -1443,3 +1443,27 @@ This clean branch records only Suite v1 backend brics. Historical full-suite arc
   - suite-v1-newspaper-fixed-sections | newspaper | programmatic | done | suite-trust-gap-ui-source-proof-20260630 | Newspaper fixed boxes now map to backend section keys and show section-specific counts | wall_id=suite-v1-newspaper | parent_wall_id=suite-v1-ui | evidence_path=agent-ops/proof/2026-06-30-suite-trust-gap/24-newspaper-fixed-sections.png | closeout_state=green | wall_membership=newspaper,palimpsest,ui
   - suite-v1-aichat-recent-card-snippets | aichats | programmatic | done | suite-trust-gap-ui-source-proof-20260630 | AI-chat recent cards use shorter sample and clipped title/preview text while keeping child/source-detail label | wall_id=suite-v1-aichat | parent_wall_id=suite-v1-ui | evidence_path=agent-ops/proof/2026-06-30-suite-trust-gap/25-aichat-recent-card-snippets.png | closeout_state=green | wall_membership=aichats,ui-qol
   - suite-v1-annotation-review-link-repair | annotation | programmatic | done | suite-trust-gap-ui-source-proof-20260630 | Annotation run progress uses in-page viewer and no longer emits stale review links | wall_id=suite-v1-annotation | parent_wall_id=suite-v1-ui | evidence_path=agent-ops/proof/2026-06-30-suite-trust-gap/26-annotation-review-in-page-link.png | closeout_state=green | wall_membership=annotation,ui-qol
+
+## 2026-06-30T18:42:00+05:30 | Health freshness and registry compactness repair
+- Tags: suite-v1, read-api, registry, health, source-contract, proof
+- Summary: Repaired the read API trust gap where stale gate-file freshness could overshadow fresh Postgres product data, and made `/api/registry` default a real compact summary while keeping `detail=1` as the full source-detail contract.
+- Changed Paths: backend/api/read_api.py, frontend/suite.html, data/children/media/runtime/media-index.jsonl, agent-ops/generated/2026-06-30-suite-trust-gap-ui-source-proof.md, agent-ops/MISTAKES.md, agent-ops/canonical-edits/suite-edit-log.jsonl, data/children/switchboard/source/local/tasks-completed.md
+- Agent: Codex manager with validator Kuhn
+- Tool: runtime/venv Python, live read API probes, start.sh status, in-app browser proof, media sync, Agent Ops/Switchboard sync
+- Read Back:
+  - `/api/health` now reports product/database freshness as fresh while exposing stale gate-file status separately.
+  - `/api/registry` default is compact and omits `field_groups`, `data_points`, and source `current_path`.
+  - `/api/registry?detail=1` remains full for admin/source-detail views, and Suite table detail requests it explicitly.
+- Verification:
+  - Browser proof screenshot: agent-ops/proof/2026-06-30-suite-trust-gap/27-live-health-db-fresh-gate-stale.png
+  - Browser/API proof screenshot: agent-ops/proof/2026-06-30-suite-trust-gap/28-live-registry-compact.png
+  - Endpoint proof board: agent-ops/proof/2026-06-30-suite-trust-gap/29-endpoint-proof-board.png
+  - Validator Kuhn PASS: health split, registry compact default, detail full contract, GET counts unchanged, one tracked read-api PID, Suite detail UI requests `detail=1`.
+  - `py_compile`, extracted frontend `node --check`, and `git diff --check` passed.
+- Scope Check:
+  - No paid annotation started.
+  - Only read-api process restarted; palimpsest-ui and other services were not intentionally restarted in this slice.
+  - This does not finish all remaining Suite status/dashboard/card polish or Redis/Kafka/ClickHouse architecture work.
+- Brick Entries:
+  - suite-v1-health-db-fresh-gate-stale | read-api | programmatic | done | suite-trust-gap-ui-source-proof-20260630 | Health endpoint separates fresh DB/product status from stale gate-file warning | wall_id=suite-v1-runtime-health | parent_wall_id=suite-v1-backend | evidence_path=agent-ops/proof/2026-06-30-suite-trust-gap/27-live-health-db-fresh-gate-stale.png | closeout_state=green | wall_membership=health,read-api,source-contract
+  - suite-v1-registry-compact-default | registry | programmatic | done | suite-trust-gap-ui-source-proof-20260630 | Registry default is compact; full source-detail contract stays behind `detail=1` | wall_id=suite-v1-source-contract | parent_wall_id=suite-v1-backend | evidence_path=agent-ops/proof/2026-06-30-suite-trust-gap/29-endpoint-proof-board.png | closeout_state=green | wall_membership=registry,performance,ui-qol

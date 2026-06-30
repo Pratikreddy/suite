@@ -4701,8 +4701,14 @@ def aggregate_freshness(conn: sqlite3.Connection) -> dict[str, Any]:
             "path": _relative(db_path),
             "exists": db_path.exists(),
         }
+    gate_status = str(gate_payload["freshness"].get("status") or "missing")
+    db_status = str(database.get("status") or "missing")
     return {
-        "status": gate_payload["freshness"].get("status", "missing"),
+        "status": db_status,
+        "product_status": db_status,
+        "database_status": db_status,
+        "gate_status": gate_status,
+        "warning": "data_gate_stale_but_database_fresh" if db_status == "fresh" and gate_status != "fresh" else "",
         "data_gate": gate_payload["freshness"],
         "database": database,
     }
@@ -10030,14 +10036,100 @@ def _suite_registry_rows() -> list[dict[str, Any]]:
         return []
 
 
+def _compact_registry_tool(tool: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "tool_id": tool.get("tool_id") or "",
+        "label": tool.get("label") or tool.get("tool_id") or "",
+        "table": tool.get("table") or "",
+        "mechanism": tool.get("mechanism") or "",
+        "status": tool.get("status") or "",
+    }
+
+
+def _compact_registry_lane(lane: dict[str, Any]) -> dict[str, Any]:
+    tool_ids = lane.get("tool_ids") if isinstance(lane.get("tool_ids"), list) else []
+    tools = lane.get("tools") if isinstance(lane.get("tools"), list) else []
+    data_points = lane.get("data_points") if isinstance(lane.get("data_points"), list) else []
+    return {
+        "lane_id": lane.get("lane_id") or "",
+        "label": lane.get("label") or lane.get("lane_id") or "",
+        "direction": lane.get("direction") or "",
+        "mechanism": lane.get("mechanism") or lane.get("consumer") or "",
+        "provider": lane.get("provider") or "",
+        "status": lane.get("status") or "",
+        "data_point_count": len(data_points),
+        "tool_count": len(tools) or len(tool_ids),
+        "tool_ids": tool_ids,
+    }
+
+
+def _compact_registry_child(child: dict[str, Any]) -> dict[str, Any]:
+    source_lanes = child.get("source_lanes") if isinstance(child.get("source_lanes"), list) else []
+    consumption_lanes = child.get("consumption_lanes") if isinstance(child.get("consumption_lanes"), list) else []
+    row_types = child.get("row_types") if isinstance(child.get("row_types"), list) else []
+    tools = child.get("tools") if isinstance(child.get("tools"), list) else []
+    locks = child.get("locks") if isinstance(child.get("locks"), list) else []
+    return {
+        "table": child.get("table") or "",
+        "label": child.get("label") or child.get("table") or "",
+        "parent_table": child.get("parent_table") or "palimpsest",
+        "parent_kind": child.get("parent_kind") or "",
+        "child_id_column": child.get("child_id_column") or "",
+        "default_row_type": child.get("default_row_type") or "",
+        "row_types": row_types,
+        "row_type_count": len(row_types),
+        "row_count": int(child.get("row_count") or 0),
+        "size_bytes": int(child.get("size_bytes") or 0),
+        "joins_to": child.get("joins_to") or "palimpsest.palimpsest_id",
+        "join_column": child.get("join_column") or "palimpsest_id",
+        "mother_registry_counts": child.get("mother_registry_counts") or {},
+        "source_lane_count": int(child.get("source_lane_count") or len(source_lanes)),
+        "consumption_lane_count": int(child.get("consumption_lane_count") or len(consumption_lanes)),
+        "tool_count": int(child.get("tool_count") or len(tools)),
+        "lock_count": len(locks),
+        "source_lanes": [_compact_registry_lane(lane) for lane in source_lanes],
+        "consumption_lanes": [_compact_registry_lane(lane) for lane in consumption_lanes],
+        "tools": [_compact_registry_tool(tool) for tool in tools],
+    }
+
+
+def _compact_registry_payload(payload: dict[str, Any]) -> dict[str, Any]:
+    compact = dict(payload)
+    compact["children"] = [
+        _compact_registry_child(child)
+        for child in (payload.get("children") or [])
+        if isinstance(child, dict)
+    ]
+    compact["tools"] = [
+        _compact_registry_tool(tool)
+        for tool in (payload.get("tools") or [])
+        if isinstance(tool, dict)
+    ]
+    compact["compact_note"] = "Default registry response is a product/status summary. Use detail=1 for full data_points, field groups, and source-detail contracts."
+    return compact
+
+
 def registry_api_payload(params: dict[str, list[str]] | None = None) -> dict[str, Any]:
+    started = time.perf_counter()
     params = params or {}
     table = str((params.get("table") or [""])[0] or "").strip()
-    return suite_registry_payload(
+    detail = str((params.get("detail") or [""])[0]).lower() in {"1", "true", "yes", "full"}
+    payload = suite_registry_payload(
         table=table,
-        data_model=data_model_payload(),
+        data_model=data_model_payload(compact=not detail),
         db_registry_rows=_suite_registry_rows(),
     )
+    if not detail:
+        payload = _compact_registry_payload(payload)
+    payload["compact"] = not detail
+    payload["detail_endpoint"] = "/api/registry?detail=1" + (f"&table={quote(table)}" if table else "")
+    payload["latency"] = {
+        "total_ms": _elapsed_ms(started),
+        "compact": not detail,
+        "table": table,
+        "source": "read_api.registry_api_payload",
+    }
+    return payload
 
 
 def tools_registry_api_payload() -> dict[str, Any]:

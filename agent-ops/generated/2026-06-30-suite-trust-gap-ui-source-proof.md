@@ -214,3 +214,38 @@ broad source key. The fix changed the de-dupe key to include the section key.
 | Browser console errors | none during proof capture |
 | Frontend inline script `node --check` | pass |
 | `git diff --check -- frontend/suite.html` | pass |
+
+## Health / Registry Compactness Addendum
+
+This slice fixed the next backend trust gap: `/api/health` previously exposed the
+stale `suite-data-gate.json` status as the main freshness result even when the
+Postgres product database was fresh, and `/api/registry` default still returned
+nearly the full registry contract even after the speed optimization.
+
+| surface | previous problem | fix | proof |
+|---|---|---|---|
+| `/api/health` | top-level freshness could read stale because the gate file was stale while Postgres was fresh | product/database freshness now stays `fresh`; stale gate is exposed separately as `gate_status=stale` with warning `data_gate_stale_but_database_fresh` | `agent-ops/proof/2026-06-30-suite-trust-gap/27-live-health-db-fresh-gate-stale.png` |
+| `/api/registry` | default response was faster but still carried full source-detail fields such as `data_points`, `current_path`, and `field_groups` | default registry is now a compact product/status summary; full source-detail contract is opt-in via `detail=1` | `agent-ops/proof/2026-06-30-suite-trust-gap/28-live-registry-compact.png` |
+| `/api/registry?detail=1` | must remain full for Suite table-detail/admin views | Suite table detail now requests `detail=1&table=...`; full response still includes field groups, source data points, and source paths | `agent-ops/proof/2026-06-30-suite-trust-gap/29-endpoint-proof-board.png` |
+
+Validator Kuhn audited the live service after reload and reported PASS:
+
+| check | result |
+|---|---|
+| `/api/health` freshness split | `status=fresh`, `product_status=fresh`, `database_status=fresh`, `gate_status=stale`, warning present |
+| `/api/registry` compact default | HTTP 200, `compact=true`, `bytes=27553`, `time=0.451s`, recursive `field_groups=0`, `data_points=0`, `current_path=0` |
+| `/api/registry?detail=1` full contract | HTTP 200, `compact=false`, `bytes=52236`, first child has `field_groups_len=4`, first source lane has `data_points_len=7`, `current_path=~/.codex/sessions` |
+| GET mutation check | `palimpsest`, `aichats`, `meetings`, `x`, and `suite_data_registry` counts unchanged |
+| read-api process | one tracked PID `30859` on port `8790` |
+| Suite detail UI | `frontend/suite.html` requests `/api/registry?detail=1&table=...` for child/source-detail views |
+
+| verification | result |
+|---|---|
+| `runtime/venv/bin/python -m py_compile backend/api/read_api.py` | pass |
+| extracted frontend script `node --check` | pass |
+| `git diff --check -- backend/api/read_api.py frontend/suite.html` | pass |
+| live `/api/health` | HTTP 200, DB/product fresh, gate stale warning |
+| live `/api/registry` | compact summary, no full source-detail fields |
+| live `/api/registry?detail=1` | full source-detail contract |
+| GET read mutation | no count changes |
+| proof media indexed | 3 new rows in `data/children/media/runtime/media-index.jsonl` |

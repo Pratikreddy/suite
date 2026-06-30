@@ -312,9 +312,11 @@ function newByStream(days){
 }
 function streamMetrics(){
   if(!st.streams.length) return `<div class="grid4"><div class="metric"><b>loading</b><span>Streams</span></div><div class="metric"><b>loading</b><span>Events</span></div><div class="metric"><b>loading</b><span>Data refs</span></div><div class="metric"><b>live</b><span>Read API</span></div></div>`;
-  const stale = st.health?.freshness?.status || "checking";
+  const freshness = st.health?.freshness || {};
+  const stale = freshness.database_status || freshness.database?.status || freshness.status || "checking";
+  const gate = freshness.gate_status || freshness.data_gate?.status || "";
   const nw = newByStream(7);
-  return `<div class="grid4">${st.streams.map(s=>{const n=nw[s.key]||0; return `<div class="metric"><b>${Number(s.count||0).toLocaleString()}</b><span>${icon(s.key)} ${esc(s.plain_name)}${n?` · <b class="green">+${n} new (7d)</b>`:` · ${esc(s.mode||"")}`}</span></div>`}).join("")}<div class="metric"><b class="${stale==="fresh"?"green":"yellow"}">${esc(stale)}</b><span>Freshness gate</span></div></div>`;
+  return `<div class="grid4">${st.streams.map(s=>{const n=nw[s.key]||0; return `<div class="metric"><b>${Number(s.count||0).toLocaleString()}</b><span>${icon(s.key)} ${esc(s.plain_name)}${n?` · <b class="green">+${n} new (7d)</b>`:` · ${esc(s.mode||"")}`}</span></div>`}).join("")}<div class="metric"><b class="${stale==="fresh"?"green":"yellow"}">${esc(stale)}</b><span>DB freshness${gate&&gate!==stale?` · gate ${esc(gate)}`:""}</span></div></div>`;
 }
 
 function renderToday(){
@@ -1658,7 +1660,7 @@ async function renderSuiteTable(t){
       <div class="metric"><b>🌳 palimpsest</b><span>Consumed by (standard)</span></div>
     </div>
     <div id="suiteTableDetail"><div class="empty" style="min-height:80px">Loading data shape + rows…</div></div></div>`;
-  let dt, reg; try{ [dt,reg]=await Promise.all([json(`/api/data/table?table=${encodeURIComponent(name)}&limit=1`),json(`/api/registry?table=${encodeURIComponent(name)}`)]); }catch{ dt=null; reg={children:[]}; }
+  let dt, reg; try{ [dt,reg]=await Promise.all([json(`/api/data/table?table=${encodeURIComponent(name)}&limit=1`),json(`/api/registry?detail=1&table=${encodeURIComponent(name)}`)]); }catch{ dt=null; reg={children:[]}; }
   const el=$("suiteTableDetail"); if(!el) return;
   const child=((reg&&reg.children)||[])[0]||{};
   const cols=((dt&&dt.columns)||[]).map(c=>typeof c==="string"?c:(c&&c.name)||"").filter(Boolean);
