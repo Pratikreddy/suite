@@ -1335,3 +1335,29 @@ This clean branch records only Suite v1 backend brics. Historical full-suite arc
   - suite-v1-ui-source-label-proof-repair | ui | programmatic | done | suite-trust-gap-ui-source-proof-20260630 | Product/source-detail UI labels are explicit and backed by live API probes plus screenshots | wall_id=suite-v1-ui | parent_wall_id=suite-v1-palimpsest | evidence_path=agent-ops/generated/2026-06-30-suite-trust-gap-ui-source-proof.md | closeout_state=green | wall_membership=ui,palimpsest,proof
   - suite-v1-aichat-activity-recent-view-optimized | aichats | programmatic | done | suite-trust-gap-ui-source-proof-20260630 | AI-chat activity source labels are correct and the common recent `stream=ai_chat&limit=1` view now responds in about 2.0s cold / 0.67s warm; broader detail/history endpoints still require separate measurement before any snappy claim | wall_id=suite-v1-performance | parent_wall_id=suite-v1-aichats | evidence_path=agent-ops/generated/2026-06-30-suite-trust-gap-ui-source-proof.md | closeout_state=green | wall_membership=aichats,performance,redis
   - suite-v1-trust-gap-proof-screenshots-media | media | programmatic | done | suite-trust-gap-ui-source-proof-20260630 | 2026-06-30 trust-gap proof screenshots were indexed through `desktop_screenshots` and synced into media with clean structural proof | wall_id=suite-v1-media | parent_wall_id=suite-v1-agent-ops | evidence_path=data/children/media/runtime/media-index.jsonl | closeout_state=green | wall_membership=media,proof,screenshots
+
+## 2026-06-30T17:32:00+05:30 | Suite AI-chat activity stream latency correction
+
+- Tags: suite-v1, aichats, performance, palimpsest, read-api, postgres-index
+- Summary: Corrected the broader AI-chat activity stream speed gap. The first fix proved `stream=ai_chat&limit=1`; a later live audit showed `limit=20` was still slow because the daily usage query filtered `sync_status='assistant_usage_v2_synced'` without a matching index.
+- Changed Paths:
+  - `backend/api/read_api.py`
+  - `backend/mother/schema.py`
+  - `agent-ops/MISTAKES.md`
+  - `agent-ops/generated/2026-06-30-suite-trust-gap-ui-source-proof.md`
+  - `data/children/switchboard/source/local/tasks-completed.md`
+- Read Back:
+  - Activity grouping now avoids broad `content_text` / `conversation_text` transfer for list cards.
+  - Postgres has `ix_aichats_sync_status_event_at ON aichats(sync_status,event_at DESC)`.
+  - The daily usage summary keeps the v2 synced filter instead of dropping it for speed.
+- Verification:
+  - `_aichat_daily_usage_from_db(limit_days=20)` improved from about 7.2-8.3s to about 31-365ms.
+  - Live `/api/palimpsest/activities?stream=ai_chat&limit=20` improved to about 185ms first measured call and 96ms warm.
+  - Live `/api/palimpsest/activities?stream=ai_chat&limit=1` measured about 33ms.
+  - `python3` and runtime Python compile/tests passed for the touched read API path.
+- Scope Check:
+  - No paid annotation was started.
+  - This is not a full Redis cache claim.
+  - Broader AI-chat thread detail/history surfaces still need separate performance proof before any full snappy claim.
+- Brick Entries:
+  - suite-v1-aichat-activity-stream-limit20-latency | aichats | programmatic | done | suite-trust-gap-ui-source-proof-20260630 | Fixed `stream=ai_chat&limit=20` by adding the source-correct sync-status/event-time index and avoiding raw text transfer in list activity rows | wall_id=suite-v1-performance | parent_wall_id=suite-v1-aichats | evidence_path=agent-ops/generated/2026-06-30-suite-trust-gap-ui-source-proof.md | closeout_state=green | wall_membership=aichats,performance,palimpsest

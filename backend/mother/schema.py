@@ -509,6 +509,11 @@ CHILD_TYPED_INDEXES = [
         f"CREATE INDEX IF NOT EXISTS ix_{table_name}_content_hash ON {table_name}(content_hash)",
     )
     for table_name in CHILD_TABLE_NAMES
+] + [
+    (
+        "ix_aichats_sync_status_event_at",
+        "CREATE INDEX IF NOT EXISTS ix_aichats_sync_status_event_at ON aichats(sync_status,event_at DESC)",
+    )
 ]
 
 

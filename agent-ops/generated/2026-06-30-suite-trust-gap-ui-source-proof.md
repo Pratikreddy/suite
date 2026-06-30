@@ -104,3 +104,22 @@ now retained as a separate media row so all 19 proof paths are indexed.
 | AI chat activity endpoint speed | fixed for common recent view; improved from about 9-15s to about 2.0s first call and about 0.67s warm calls for `stream=ai_chat&limit=1` |
 | Annotation coverage | still partial: x `526/1454`; most lanes are not annotated |
 | Full Redis/Kafka/ClickHouse | not claimed; current scope is derived cache/queue foundation/reachability only |
+
+## AI Chat Activity Latency Addendum
+
+The first performance fix improved the `limit=1` recent view but did not fix
+the broader `limit=20` activity stream. A follow-up audit found the slow piece
+was not the activity rows; it was `_aichat_daily_usage_from_db`, which filtered
+`sync_status='assistant_usage_v2_synced'` without a matching status/time index.
+
+| check | before | after |
+|---|---:|---:|
+| `_aichat_activities_from_db(limit=20)` | about 60-180 ms | about 42-90 ms |
+| `_aichat_daily_usage_from_db(limit_days=20)` | about 7.2-8.3 s | about 31-365 ms |
+| live `/api/palimpsest/activities?stream=ai_chat&limit=20` | about 7.5-8.5 s | 185 ms first measured call, 96 ms warm |
+| live `/api/palimpsest/activities?stream=ai_chat&limit=1` | about 1.2-2.0 s after first patch | 33 ms |
+
+Fix: added schema-owned Postgres index
+`ix_aichats_sync_status_event_at ON aichats(sync_status,event_at DESC)` and
+kept the source-correct `assistant_usage_v2_synced` filter. No Redis truth path
+or unfiltered double-count shortcut was used.

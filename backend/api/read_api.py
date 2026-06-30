@@ -5586,6 +5586,138 @@ def _aichat_activities_from_db(conn: sqlite3.Connection, params: dict[str, list[
         _, end_utc = _utc_range_for_local_day(end)
         filters.append(f"{range_expr} < ?")
         values.append(end_utc)
+    if suite_db.is_postgres():
+        sample = min(50000, max(2000, limit * 300))
+        group_limit = max(limit * 4, limit)
+        thread_expr = """
+            CASE
+              WHEN row_type = 'chat'
+                   AND source_lane_id IN ('chatgpt_web','claude_web')
+                   AND COALESCE(NULLIF(source_record_id,''), '') <> ''
+                THEN source_record_id
+              ELSE COALESCE(
+                NULLIF(source_chat_id,''),
+                NULLIF(aichat_chat_id,''),
+                NULLIF(source_thread_id,''),
+                NULLIF(source_conversation_id,''),
+                NULLIF(source_session_id,''),
+                NULLIF(palimpsest_id,''),
+                NULLIF(source_record_id,'')
+              )
+            END
+        """
+        rows = conn.execute(
+            f"""
+            WITH recent_raw AS (
+              SELECT
+                {thread_expr} AS thread_key,
+                aichat_id, palimpsest_id, title, source_lane_id, source_provider,
+                source_record_id, source_path, event_at, happened_at, captured_at,
+                created_at, role, model, row_type, input_tokens, output_tokens,
+                tool_tokens, reasoning_tokens, cached_input_tokens,
+                cache_creation_input_tokens, cache_read_input_tokens, total_tokens
+              FROM aichats
+              WHERE {' AND '.join(filters)}
+              ORDER BY event_at DESC, source_row_number DESC, aichat_id
+              LIMIT ?
+            ),
+            recent AS (
+              SELECT * FROM recent_raw WHERE COALESCE(thread_key, '') <> ''
+            )
+            SELECT
+              thread_key,
+              MAX(event_at) AS latest_at,
+              MAX(happened_at) AS happened_at,
+              MAX(created_at) AS created_at,
+              MAX(captured_at) AS collected_at,
+              MAX(NULLIF(source_lane_id,'')) AS source_lane_id,
+              MAX(NULLIF(source_provider,'')) AS source_provider,
+              MAX(NULLIF(source_path,'')) AS source_path,
+              MAX(NULLIF(title,'')) AS title,
+              MAX(NULLIF(model,'')) AS model,
+              COUNT(*) AS rows_seen,
+              SUM(CASE WHEN row_type='message' THEN 1 ELSE 0 END) AS message_count,
+              SUM(CASE WHEN row_type='message' AND lower(COALESCE(role,''))='user' THEN 1 ELSE 0 END) AS input_messages,
+              SUM(CASE WHEN row_type='message' AND lower(COALESCE(role,''))='assistant' THEN 1 ELSE 0 END) AS output_messages,
+              SUM(CASE WHEN row_type='model_usage' THEN COALESCE(total_tokens,0) ELSE 0 END) AS token_count,
+              SUM(CASE WHEN row_type='model_usage' THEN COALESCE(input_tokens,0) ELSE 0 END) AS input_token_count,
+              SUM(CASE WHEN row_type='model_usage' THEN COALESCE(output_tokens,0) ELSE 0 END) AS output_token_count,
+              SUM(CASE WHEN row_type='model_usage' THEN COALESCE(tool_tokens,0) ELSE 0 END) AS tool_token_count,
+              SUM(CASE WHEN row_type='model_usage' THEN COALESCE(reasoning_tokens,0) ELSE 0 END) AS thinking_token_count,
+              SUM(CASE WHEN row_type='model_usage' THEN COALESCE(cached_input_tokens,0) + COALESCE(cache_creation_input_tokens,0) + COALESCE(cache_read_input_tokens,0) ELSE 0 END) AS other_token_count,
+              COUNT(DISTINCT NULLIF(model,'')) AS model_count
+            FROM recent
+            GROUP BY thread_key
+            ORDER BY latest_at DESC
+            LIMIT ?
+            """,
+            (*values, sample, group_limit),
+        ).fetchall()
+        activities = []
+        for row in rows:
+            latest_at = str(row["latest_at"] or row["happened_at"] or row["created_at"] or "")
+            local_group_date = _local_day(latest_at) or latest_at[:10]
+            if exact and local_group_date != exact.isoformat():
+                continue
+            if month_day and local_group_date[5:10] != month_day:
+                continue
+            if year and local_group_date[:4] != f"{year:04d}":
+                continue
+            if month and local_group_date[5:7] != f"{month:02d}":
+                continue
+            if start and local_group_date < start.isoformat():
+                continue
+            if end and local_group_date > end.isoformat():
+                continue
+            source_lane = str(row["source_lane_id"] or "")
+            title = _aichat_snippet(row["title"] or "", 120)
+            if _aichat_generic_title(title) or _aichat_context_noise(title):
+                title = f"{source_lane or row['source_provider'] or 'AI chat'} private conversation"
+            message_count = int(row["message_count"] or 0)
+            rows_seen = int(row["rows_seen"] or 0)
+            model_count = int(row["model_count"] or 0)
+            activity = {
+                "date": local_group_date,
+                "event_at": latest_at,
+                "stream": "ai_chat",
+                "title": title,
+                "detail": f"{rows_seen} aichats rows · {model_count} model{'' if model_count == 1 else 's'}",
+                "status": " · ".join(part for part in (f"{message_count} messages", source_lane) if part),
+                "source_ref": "ai_chat",
+                "source_type": str(row["source_provider"] or source_lane or "ai_chat"),
+                "source_path": str(row["source_path"] or ""),
+                "source_record_id": str(row["thread_key"] or ""),
+                "open_target": "",
+                "external_url": "",
+                "collected_at": str(row["collected_at"] or ""),
+                "tags": [],
+                "token_count": int(row["token_count"] or 0),
+                "input_token_count": int(row["input_token_count"] or 0),
+                "output_token_count": int(row["output_token_count"] or 0),
+                "tool_token_count": int(row["tool_token_count"] or 0),
+                "thinking_token_count": int(row["thinking_token_count"] or 0),
+                "other_token_count": int(row["other_token_count"] or 0),
+                "word_count": 0,
+                "model": str(row["model"] or ""),
+                "message_count": message_count,
+                "is_archived": False,
+                "token_source": "model_usage",
+                "source_lane_id": source_lane,
+                "record_kind": "thread",
+                "role": "",
+                "model_source": "",
+                "thread_key": str(row["thread_key"] or ""),
+                "agent_kind": "main",
+                "agent_nickname": "",
+                "parent_thread_id": "",
+                "input_messages": int(row["input_messages"] or 0),
+                "output_messages": int(row["output_messages"] or 0),
+            }
+            activity.update(token_sanity_fields(activity))
+            activities.append(activity)
+            if len(activities) >= limit:
+                break
+        return activities
     sample = min(50000, max(5000, limit * 200))
     values.append(sample)
     rows = conn.execute(
