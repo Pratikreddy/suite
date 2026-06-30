@@ -1206,3 +1206,46 @@ This clean branch records only Suite v1 backend brics. Historical full-suite arc
   - suite-v1-kafka-action-consumer-queue | runtime | pending | Add actual Redpanda consumer/executor for action finalization; producer events and advisory lock exist now, but execution is not broker-consumed yet.
   - suite-v1-clickhouse-full-observability-mirror | observability | pending | Add ClickHouse tables/jobs for costs, latency, UI events, annotation runs, workflow events, and Palimpsest aggregates beyond the API request table.
   - suite-v1-measured-cache-expansion | redis | pending | Add more Redis read-through caches only after measuring slow endpoints; do not cache blindly.
+
+## 2026-06-30T12:45:00+05:30 | Local system cleanup approved pack A/B plus Downloads models
+
+- Summary: Removed only approved rebuildable bloat: Docker build cache, selected `Desktop/work` Python venvs, and Downloads model/checkpoint folders. No Suite data, project source, Git history, Drive files, or full Downloads/Desktop folders were deleted.
+- Evidence:
+  - Docker cache: `docker builder prune -af` reclaimed `20.19GB`; `docker system df` now shows build cache `0B`.
+  - Disk: `/System/Volumes/Data` moved from about `15GiB free / 93% used` to `29GiB free / 86% used`.
+  - `Desktop/work`: now `2.3G`.
+  - `Downloads`: now `7.6G`.
+- Restore path:
+  - Docker cache rebuilds on next build.
+  - Work venvs recreate with `python -m venv .venv` and each repo's dependency install.
+  - Removed Downloads model folders must be re-downloaded or restored from backup if needed.
+
+## 2026-06-30T14:49:47+05:30 | Palimpsest compressed projection and action queue correction
+
+- Tags: suite-v1, palimpsest, mother-father-child, projection, aichats, x, switchboard, redis, kafka, action-queue, agent-ops
+- Summary: Corrected the Palimpsest mirror misunderstanding. Child tables may keep multiple technical/evidence rows, but Palimpsest must expose one compressed, human-readable product row per logical data item. Added a live verifier, repaired AI-chat mother metadata, repaired legacy Switchboard title-only projections, added X/AI compressed projection builders, and added a Kafka-compatible local action queue foundation.
+- Changed Paths: backend/sync/palimpsest_projection.py, backend/sync/action_queue.py, backend/sync/manager.py, backend/tests/test_palimpsest_projection.py, backend/tests/test_action_queue.py, backend/tests/test_runtime_optional.py, documentation/2026-06-30-palimpsest-compressed-projection-contract.md, documentation/2026-06-30-runtime-action-queue-cache-status.md, agent-ops/MISTAKES.md, agent-ops/generated/2026-06-30-palimpsest-mirror-redis-kafka-execution-ledger.md
+- Agent: Codex manager with worker agents Helmholtz and Hooke.
+- Read Back:
+  - Live projection verifier now returns status `ok`.
+  - X: `15621` child rows compress to `1454` Palimpsest product fathers, zero orphans, zero missing identity.
+  - AI chats: `365519` child rows compress to `6749` Palimpsest product fathers, zero orphans, zero missing identity after repairing `13948` mother metadata gaps.
+  - Switchboard: `141` child rows map to `141` fathers; `30` legacy title-only fathers repaired into minimal product projections.
+  - Action queue foundation exists as `suite-action-event-v1` with idempotency keys, per-lane/per-run lock scopes, local JSONL outbox, Kafka-compatible producer attempt, and safe local drain/status commands.
+  - Redis proof remains bounded to measured surfaces: newspaper fallback test proves Redis down/miss still returns SQL/API live payload.
+- Scope Check:
+  - No paid annotation started.
+  - No service reload.
+  - No data deleted.
+  - No raw private chat bodies logged.
+  - ClickHouse broader mirror remains held.
+- Brick Entries:
+  - suite-v1-palimpsest-compressed-projection-verifier | palimpsest | programmatic | done | palimpsest-projection-action-queue-20260630 | Verifier reports lane shape, child rows, father rows, orphan rows, missing identity, and product projection presence for every child table | wall_id=suite-v1-palimpsest-data | parent_wall_id=suite-v1-backend | evidence_path=backend/sync/palimpsest_projection.py | closeout_state=green | wall_membership=palimpsest,mother-father-child
+  - suite-v1-x-compressed-palimpsest-projection | x | programmatic | done | palimpsest-projection-action-queue-20260630 | X child evidence compresses into Palimpsest product fathers with post text, comments, media refs, external refs, metrics, and enrichment | wall_id=suite-v1-x | parent_wall_id=suite-v1-palimpsest-data | evidence_path=backend/sync/manager.py | closeout_state=green | wall_membership=x,palimpsest
+  - suite-v1-aichat-compressed-palimpsest-projection | aichats | programmatic | done | palimpsest-projection-action-queue-20260630 | AI-chat technical rows compress into metadata-only Palimpsest product fathers without raw private text leakage | wall_id=suite-v1-aichats | parent_wall_id=suite-v1-palimpsest-data | evidence_path=backend/sync/palimpsest_projection.py | closeout_state=green | wall_membership=aichats,palimpsest
+  - suite-v1-action-queue-foundation | kafka | programmatic | partial_done | palimpsest-projection-action-queue-20260630 | Local action queue has JSONL outbox, Kafka-compatible producer attempt, status/drain commands, idempotency, and per-lane locks; real action executors are not wired yet | wall_id=suite-v1-runtime | parent_wall_id=suite-v1-backend | evidence_path=backend/sync/action_queue.py | closeout_state=amber | wall_membership=kafka,actions,orchestration
+- Follow-up Tasks:
+  - suite-v1-annotation-action-queue-executor | annotation | pending | Wire annotation start/cancel/run execution through the action queue so unrelated lanes can queue safely while preserving per-lane idempotency and spend caps.
+  - suite-v1-hard-writer-identity-guard | mother-father-child | pending | Audit every writer so missing mother/registry/source/type/data identity is rejected before writing father or child rows.
+  - suite-v1-measured-redis-cache-expansion | redis | pending | Expand Redis only for measured slow Palimpsest read surfaces with SQL fallback and freshness metadata.
+  - suite-v1-kafka-broker-decision | runtime | pending | Decide whether local Redpanda remains acceptable as Kafka-compatible infrastructure or whether literal Apache Kafka is required.

@@ -29449,3 +29449,14 @@ The final proof screenshot after moving local cap/history into the OpenRouter wa
 | No full ClickHouse Palimpsest/cost/UI/annotation mirror yet; only API request telemetry table is live. |
 | No blanket Redis cache on every endpoint; add caches by measured pain only. |
 | Metabase remains down until the missing local jar is restored or replaced. |
+
+## 2026-06-30 - Palimpsest compressed projection and action queue correction
+
+- Correction: linked child rows are not the same thing as a clean Palimpsest product mirror. The accepted contract is: child tables may hold multiple technical/evidence rows, but Palimpsest must expose one compressed, human-readable product row per logical data item.
+- Live proof after repair: `runtime/venv/bin/python -m backend.sync.palimpsest_projection --json` returns status `ok`.
+- X proof: `15621` child rows -> `1454` Palimpsest fathers, `compressed_many_to_one`, `0` orphans, `0` missing identity, product projection true.
+- AI-chat proof: `365519` child rows -> `6749` Palimpsest fathers, `compressed_many_to_one`, `0` orphans. `13948` AI-chat rows missing mother metadata were repaired with `backfill-mother --table aichats`. Raw private chat text is not copied into the compressed projection.
+- Switchboard proof: `141` child rows -> `141` fathers. `30` legacy title-only fathers were repaired into minimal product projections.
+- Queue proof: `backend/sync/action_queue.py` adds `suite-action-event-v1` local JSONL outbox, Kafka-compatible producer attempt, drain/status commands, per-lane/per-run lock scopes, and idempotency. Tests: `16` action queue checks passed.
+- Redis proof: newspaper cache fallback test proves Redis unavailable/miss does not break the live SQL/API path.
+- Remaining edges: annotation API/UI is not yet executed through the queue; hard write refusal must be audited across all writers; Redis is not global; Redpanda is the local Kafka-compatible implementation; ClickHouse broader mirror remains held.

@@ -41,6 +41,8 @@ from backend.api import db as suite_db
 from backend.api import read_api as R
 from backend.children.shared import all_child_specs
 from backend.mother.schema import CHILD_TABLE_ID_COLUMNS, CHILD_TABLE_NAMES
+from backend.sync import action_queue
+from backend.sync.palimpsest_projection import build_aichat_projection_map, build_x_compressed_projection, json_text as projection_json_text
 
 
 CHILD_TABLES = (
@@ -1783,6 +1785,7 @@ def adapter_aichats() -> list[dict[str, Any]]:
     rows = payload.get("rows", []) if isinstance(payload, dict) else []
     if not rows:
         raise SyncBlocked("assistant usage v2 latest.json has no rows")
+    projections = build_aichat_projection_map([row for row in rows if isinstance(row, dict)])
     out = []
     for index, row in enumerate(rows):
         if not isinstance(row, dict):
@@ -1802,6 +1805,7 @@ def adapter_aichats() -> list[dict[str, Any]]:
         else:
             row_type = "chat"
         thread_key = str(row.get("thread_key") or row.get("source_record_id") or row.get("event_id") or f"row:{index}")
+        projection = projections.get(thread_key) or {}
         event_id = str(row.get("event_id") or f"{thread_key}:{index}")
         event_at = str(row.get("event_at_utc") or "") or f"{row.get('event_date_local')}T00:00:00+00:00"
         source_record_id = str(row.get("source_record_id") or event_id)
@@ -1823,14 +1827,15 @@ def adapter_aichats() -> list[dict[str, Any]]:
             "input_messages": int(row.get("input_messages") or 0),
             "output_messages": int(row.get("output_messages") or 0),
         }
+        projection_metadata = projection.get("metadata") if isinstance(projection.get("metadata"), Mapping) else metadata
         chat_id = child_id_for("aichat_thread", thread_key)
         out.append(
             base_record(
                 "aichats",
                 source_record_id=source_record_id,
                 parent_source_record_id=thread_key,
-                parent_title=f"{source or lane} thread {thread_key[-8:]}",
-                parent_summary="Assistant usage v2 thread metadata",
+                parent_title=str(projection.get("title") or f"{source or lane} thread {thread_key[-8:]}"),
+                parent_summary=str(projection.get("summary") or "Assistant usage v2 thread metadata"),
                 title=f"{source or lane} {record_kind or row_type}",
                 summary="assistant usage v2 metadata row",
                 source_system="ai_chat",
@@ -1843,6 +1848,8 @@ def adapter_aichats() -> list[dict[str, Any]]:
                 source_provider=provider or source,
                 source_event_id=event_id,
                 metadata=metadata,
+                parent_metadata=projection_metadata,
+                parent_content_hash=short_hash(projection_metadata),
                 content_hash=short_hash({"event_id": event_id, "row": row}),
                 child_extra={
                     "kind": f"{provider}:{record_kind}" if provider and record_kind else row_type,
@@ -2938,6 +2945,7 @@ def adapter_x() -> list[dict[str, Any]]:
         status_id = str(row["status_id"] or "")
         if not status_id:
             continue
+        out_start = len(out)
         post_id = int(row["id"] or 0)
         event_at = str(row["latest_post_timestamp"] or row["first_seen_at"] or "")
         post_text = str(row.get("text") or "")
@@ -3542,6 +3550,33 @@ def adapter_x() -> list[dict[str, Any]]:
             "has_image_signal": 1 if image_signal["present"] else 0,
             "has_video_signal": 1 if video_signal["present"] else 0,
         }
+        projection = build_x_compressed_projection(
+            status_id=status_id,
+            post_text=post_text,
+            author_handle=str(row.get("author_handle") or ""),
+            author_name=str(row.get("author_name") or ""),
+            post_url=str(row.get("post_url") or ""),
+            posted_at=event_at,
+            captured_at=str(row["first_seen_at"] or event_at),
+            comments=comments,
+            media_refs=media_refs,
+            urls=urls,
+            github_repos=github_repos,
+            domains=domains,
+            metrics=metric_metadata,
+            content_types=content_types,
+        )
+        projection_metadata = projection.get("metadata") if isinstance(projection.get("metadata"), Mapping) else metadata
+        projection_title = str(projection.get("title") or parent_title)
+        projection_summary = str(projection.get("summary") or parent_summary)
+        projection_hash = short_hash(projection_metadata)
+        projection_metadata_json = projection_json_text(projection_metadata)
+        for pending in out[out_start:]:
+            if pending.get("table") == "x" and pending.get("parent_source_record_id") == status_id:
+                pending["parent_title"] = projection_title
+                pending["parent_summary"] = projection_summary
+                pending["parent_metadata_json"] = projection_metadata_json
+                pending["parent_content_hash"] = projection_hash
         out.append(
             base_record(
                 "x",
@@ -3558,10 +3593,10 @@ def adapter_x() -> list[dict[str, Any]]:
                 source_provider="twit_db",
                 metadata=metric_metadata,
                 parent_source_record_id=status_id,
-                parent_title=parent_title,
-                parent_summary=parent_summary,
-                parent_metadata=metadata,
-                parent_content_hash=parent_hash,
+                parent_title=projection_title,
+                parent_summary=projection_summary,
+                parent_metadata=projection_metadata,
+                parent_content_hash=projection_hash,
                 content_hash=short_hash(metric_metadata),
             )
         )
@@ -3573,13 +3608,19 @@ def adapter_switchboard() -> list[dict[str, Any]]:
     out = []
     for index, row in enumerate(rows):
         source_id = str(row.get("source_id") or f"tasks-completed:{index + 1}")
+        body = R._clean_text(row.get("body"))
+        summary = R._clean_text(row.get("summary")) or body[:1000]
         metadata = {k: v for k, v in row.items() if k != "body"}
+        if body:
+            metadata["body_snippet"] = body[:4000]
+        metadata["product_projection_exists"] = True
+        metadata["projection_contract"] = "switchboard_task_to_palimpsest_father"
         out.append(
             base_record(
                 "switchboard",
                 source_record_id=source_id,
                 title=str(row.get("title") or "Switchboard task ledger section"),
-                summary=str(row.get("summary") or ""),
+                summary=summary,
                 source_system="switchboard_task_ledger",
                 source_table="tasks-completed.md",
                 source_path=str(R.SWITCHBOARD_TASKS_COMPLETED_MD),
@@ -4186,6 +4227,19 @@ def main(argv: list[str] | None = None) -> int:
     costs = sub.add_parser("aichat-cost-refresh")
     costs.add_argument("--no-fetch", action="store_true", help="Use the cached OpenRouter price snapshot instead of refreshing it")
     costs.add_argument("--json", action="store_true")
+    queue_status = sub.add_parser("action-queue-status")
+    queue_status.add_argument("--json", action="store_true")
+    queue_drain = sub.add_parser("action-queue-drain")
+    queue_drain.add_argument("--limit", type=int, default=10)
+    queue_drain.add_argument("--json", action="store_true")
+    queue_produce = sub.add_parser("action-queue-produce")
+    queue_produce.add_argument("--action-type", required=True)
+    queue_produce.add_argument("--lane", required=True)
+    queue_produce.add_argument("--idempotency-key", default="")
+    queue_produce.add_argument("--lock-scope", default="")
+    queue_produce.add_argument("--payload-json", default="{}")
+    queue_produce.add_argument("--no-kafka", action="store_true")
+    queue_produce.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
 
     command = args.command or "status"
@@ -4226,6 +4280,26 @@ def main(argv: list[str] | None = None) -> int:
         result = aichat_pull_sync(args.web_export_dir, args.index_root)
     elif command == "aichat-cost-refresh":
         result = refresh_aichat_costs(fetch=not args.no_fetch)
+    elif command == "action-queue-status":
+        result = action_queue.queue_status()
+    elif command == "action-queue-drain":
+        result = action_queue.drain_local(limit=args.limit)
+    elif command == "action-queue-produce":
+        try:
+            payload = json.loads(args.payload_json or "{}")
+        except json.JSONDecodeError as exc:
+            payload = {"_invalid_payload_json": str(exc)}
+        if not isinstance(payload, dict) or "_invalid_payload_json" in payload:
+            result = {"status": "error", "error_summary": "--payload-json must be a JSON object", "detail": payload}
+        else:
+            result = action_queue.produce_event(
+                action_type=args.action_type,
+                lane=args.lane,
+                payload=payload,
+                idempotency_key=args.idempotency_key,
+                lock_scope=args.lock_scope,
+                emit_kafka=not args.no_kafka,
+            )
     else:
         result = {"status": "error", "error_summary": f"unknown command {command}"}
     print(json.dumps(result, indent=2, sort_keys=True))

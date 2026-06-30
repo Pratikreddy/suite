@@ -211,10 +211,50 @@ def test_clickhouse_disabled_without_probe() -> None:
         check("clickhouse can report disabled without probing", status["status"] == "disabled", str(status))
 
 
+def test_newspaper_cache_unavailable_falls_back_to_live_payload() -> None:
+    from backend.api import read_api
+
+    old_get = runtime_optional.redis_get_json
+    old_set = runtime_optional.redis_set_json
+    old_live = read_api._newspaper_payload_live
+    calls = {"live": 0, "set": 0}
+
+    def fake_get(key: str):
+        return None, {"component": "redis", "status": "unavailable", "cache_status": "unavailable", "key": key}
+
+    def fake_set(key: str, payload: dict, *, ttl_seconds: int):
+        calls["set"] += 1
+        return {"component": "redis", "status": "unavailable", "cache_status": "not_stored", "key": key, "ttl_seconds": ttl_seconds}
+
+    def fake_live(params: dict[str, list[str]]):
+        calls["live"] += 1
+        return {
+            "schema_version": "suite-private-newspaper-v1",
+            "source": "palimpsest father",
+            "items": [{"title": "from SQL"}],
+            "latency": {"source": "live-test"},
+        }
+
+    try:
+        runtime_optional.redis_get_json = fake_get  # type: ignore[assignment]
+        runtime_optional.redis_set_json = fake_set  # type: ignore[assignment]
+        read_api._newspaper_payload_live = fake_live  # type: ignore[assignment]
+        payload = read_api.newspaper_payload({"limit": ["1"]})
+    finally:
+        runtime_optional.redis_get_json = old_get  # type: ignore[assignment]
+        runtime_optional.redis_set_json = old_set  # type: ignore[assignment]
+        read_api._newspaper_payload_live = old_live  # type: ignore[assignment]
+
+    check("redis unavailable falls back to live newspaper payload", calls["live"] == 1 and payload["items"][0]["title"] == "from SQL", str(payload))
+    check("redis unavailable cache status is exposed", payload["cache"]["get"]["cache_status"] == "unavailable", str(payload.get("cache")))
+    check("redis unavailable does not prevent response", payload["latency"]["cache_hit"] is False and calls["set"] == 1, str(payload))
+
+
 if __name__ == "__main__":
     test_cache_key_redacts_secret_params()
     test_redis_json_round_trip()
     test_clickhouse_status_and_insert()
     test_clickhouse_disabled_without_probe()
+    test_newspaper_cache_unavailable_falls_back_to_live_payload()
     print(f"\n{PASS} passed, {FAIL} failed")
     sys.exit(1 if FAIL else 0)

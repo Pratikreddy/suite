@@ -31602,3 +31602,21 @@ Matrix/Element ingest work was moved under Suite runtime ownership and registere
 ### Evidence
 
 See the linked report for the full hardcoded-path audit, Matrix ingest work summary, verification commands, remaining stale generated state fields, and next cleanup steps.
+
+## 2026-06-30T12:45:00+05:30 | System cleanup: rebuildable cache/env/model bloat
+
+Status: completed
+
+Deleted approved rebuildable or stale bloat only:
+- Docker build cache: `docker builder prune -af`, reclaimed `20.19GB`; active images/containers/volumes kept.
+- Work Python envs: removed `.venv`/`venv` from `compareanswers`, `zappextraction`, `aiteacher`, `adaptivelearning/backend`, and `slp/aichat/api_backend`.
+- Downloads model folders: removed `qwenlora`, `qwen 2512`, and `pratiklora`.
+
+Reason: disk was `93%` full with `15GiB` free; these were rebuildable envs/caches or unused local model checkpoints, not source code or Suite source data.
+
+Recovery:
+- Docker cache rebuilds automatically on next Docker build.
+- Python envs: recreate inside each project with the project README/requirements, normally `python -m venv .venv && .venv/bin/pip install -r requirements.txt`.
+- Model checkpoints: re-download or restore from external backup if needed.
+
+Verification: `/System/Volumes/Data` improved to `177Gi used / 29Gi free`, `86%` used. `Desktop/work` is now `2.3G`; `Downloads` is now `7.6G`; Docker container storage is now `7.6G`; Docker build cache is `0B`.
