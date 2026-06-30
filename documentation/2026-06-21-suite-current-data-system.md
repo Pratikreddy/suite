@@ -5,6 +5,20 @@ typed-child-table, universal sync, and Annotation canonical-row work. Older
 dated files under `documentation/` and `agent-ops/reports/` are historical
 evidence unless they are explicitly linked from this file as current.
 
+## 2026-06-30 Docs Truth Cleanup
+
+This section corrects stale count and status claims from the June 30 live audit.
+It is docs-only: no sync, service reload, backend/frontend code edit, or paid
+annotation run is implied.
+
+| Area | Current truth |
+|---|---|
+| Child coverage | Current audited child tables have `0` orphan rows; several lanes are compressed many-child-to-one-father, not exact mirrors. |
+| Redis | Reachable, derived-cache only, and must keep SQL/Postgres/Palimpsest fallback. |
+| Kafka/action queue | Durable outbox/intake/status and annotation run intake exist; no full broker-consumer executor is complete. |
+| ClickHouse | Reachable for API/request telemetry only; no full Palimpsest/cost/UI/annotation mirror is complete. |
+| Annotation | All configured lanes except `notes` have packet-preview readiness; readiness is not completion. |
+
 ## 2026-06-28 Annotation And Data-System Update
 
 | Area | Current truth |
@@ -20,13 +34,15 @@ evidence unless they are explicitly linked from this file as current.
 
 ## Product Read Contract
 
-Normal product UI must read and proclaim Palimpsest father rows as the outward
-data surface: `source: palimpsest father`.
+Normal product UI should read Palimpsest father rows as the outward data
+surface and label that surface as `source: palimpsest father` where the source
+matters.
 
 Child tables are internal ingest/source-detail/admin surfaces only. If a UI or
-API reads a child table directly, it must label that read as
-`source: child table/internal` and keep the reason visible. Current intentional
-exceptions are:
+API reads a child table directly, it must label that read as `source: child
+table/internal` and keep the reason visible. This is a contract, not a blanket
+claim that every current card/table has already been visually verified. Current
+intentional exceptions are:
 
 | Surface | Classification | Reason |
 |---|---|---|
@@ -44,9 +60,10 @@ Many child facts can become one canonical Palimpsest father row for product and
 annotation consumption. Duplication between the canonical father row and child
 detail rows is acceptable. Outward consumption should prefer the father row.
 
-The current read API exposes this as `/api/read-contract` and also embeds the
-contract in `/api/status`, `/api/data/table`, `/api/search/newspaper`, and
-`/api/annotation/rows`.
+The current read API exposes this as `/api/read-contract` and embeds related
+contract metadata in `/api/status`, `/api/data/table`, `/api/search/newspaper`,
+and `/api/annotation/rows`. Route-level metadata does not prove every UI card
+renders the label correctly; affected surfaces still need direct verification.
 
 ## Snappy UI / Slow Surface Contract
 
@@ -60,14 +77,14 @@ page can be slow, but it must expose enough facts to debug why.
 | Big-list handling | Use snippets, lazy loading/load more/windowing, and truthful shown-of-total counts |
 | Child/admin cost | Expensive child-table/admin reads are labeled and do not block Palimpsest father product views |
 | Overview latency | Suite Overview must include slow endpoints/actions plus recent latency/failure summaries from real logs, action ledgers, DB/catalog facts, or explicit unavailable labels |
-| Redis boundary | Redis is optional derived cache/status acceleration only after measurement; it is not a universal slowness fix |
-| ClickHouse boundary | ClickHouse is an optional analytical mirror for append-heavy events/logs/costs/latency/dashboard scans; it is not durable row truth |
-| Kafka/Redpanda boundary | Kafka-compatible broker / local Redpanda candidate is for ordered action orchestration, not UI rendering speed by itself |
+| Redis boundary | Redis is reachable but derived cache/status acceleration only after measurement; it is not durable truth or a universal slowness fix |
+| ClickHouse boundary | ClickHouse is reachable for API/request telemetry only; broader append-heavy mirrors remain future work and are not durable row truth |
+| Kafka/Redpanda boundary | Kafka-compatible broker / local Redpanda action work is durable outbox/intake/status today; full broker-consumer execution remains future work |
 
 ## Cache Contract
 
-The runtime may add Redis as a derived read-model cache, but only behind the
-Postgres/Palimpsest truth layer.
+Redis is reachable in the current runtime, but only as a derived read-model
+cache behind the Postgres/Palimpsest truth layer.
 
 ```text
 canonical path: source/action -> Postgres/Palimpsest -> API -> UI
@@ -90,9 +107,9 @@ This means:
 
 ## Analytical Mirror Contract
 
-ClickHouse can become a first-hit analytical layer for heavy read questions, but
-only as a mirror populated from Palimpsest/Postgres events, logs, or approved
-sync/outbox rows.
+ClickHouse is reachable for API/request telemetry only. It can become a
+first-hit analytical layer for heavier read questions only as a mirror populated
+from Palimpsest/Postgres events, logs, or approved sync/outbox rows.
 
 ```text
 fast analytics:
@@ -102,7 +119,7 @@ fallback analytics:
   ClickHouse stale/down/missing -> Postgres/Palimpsest -> UI
 ```
 
-Good ClickHouse surfaces are cost analytics, model latency, API route
+Good future ClickHouse surfaces are cost analytics, model latency, API route
 percentiles, UI interaction telemetry, annotation run history, newspaper/source
 rollups, and agent/tool behavior timelines.
 
@@ -122,7 +139,7 @@ Every ClickHouse-backed response must expose freshness and fallback metadata:
 | Suite overview | shows total rows, latest timestamp, and last-24h counts when a timestamp column exists; if exact last-pull state is unavailable, it does not fake a pull delta |
 | Sidebar recency | last visited page/tool is stored in localStorage and surfaced near the top of the nav |
 | Newspaper | existing newspaper data source now renders into fixed visual sections and rotates stories in stable slots |
-| Source labels | product projections say `source: palimpsest father`; child/admin detail reads say `source: child table/internal` |
+| Source labels | Contract: product projections should say `source: palimpsest father`; child/admin detail reads should say `source: child table/internal`. This row is not blanket visual proof for every current UI surface. |
 
 ## Data Lane Contract
 
@@ -148,38 +165,60 @@ Every ClickHouse-backed response must expose freshness and fallback metadata:
 | Engine switch | `runtime/suite-db.json` |
 | SQLite role | rollback/local fallback only |
 | Source/control gate | `suite-data-gate.json` |
+| Redis | reachable derived cache only |
+| Kafka/action queue | durable outbox/intake/status; no full broker-consumer executor |
+| ClickHouse | reachable for API/request telemetry only |
 
 ## Product Tables
 
-| Layer | Table(s) | Rows | Role |
-|---|---|---:|---|
-| Mother/control map | `suite_data_registry` | 235 | table, row type, source lane, consumption lane, ID, index, privacy, cardinality rules |
-| Father timeline spine | `palimpsest` | 21,221 | shared parent timeline/index/search spine |
-| AI Chat child | `aichats` | 351,780 | detailed one-to-many typed source mirror |
-| X child | `x` | 15,237 | post plus bounded evidence/provenance rows |
-| Finance child | `finances` | 11,502 | transaction rows and user/manual tag context |
-| Other child tables | `meetings`, `switchboard`, `agentops`, `maps`, `charts`, `articles`, `youtube`, `notes`, `media`, `communications` | 760 total | typed-ready domain children |
+Current audit truth is lane-local child coverage. Parent totals such as total
+`palimpsest` row count and `suite_data_registry` row count were not re-audited
+in this docs-only cleanup, so this file does not restate old totals as current.
+
+| Layer | Table(s) | Current rows/coverage | Role |
+|---|---|---|---|
+| Mother/control map | `suite_data_registry` | not re-counted in this cleanup | table, row type, source lane, consumption lane, ID, index, privacy, cardinality rules |
+| Father timeline spine | `palimpsest` | child-linked father coverage listed per lane below | shared parent timeline/index/search spine |
+| AI Chat child | `aichats` | 365,519 child rows / 6,749 fathers | detailed many-to-one typed source mirror |
+| X child | `x` | 15,621 child rows / 1,454 fathers | post plus bounded evidence/provenance rows |
+| Finance child | `finances` | 11,502 child rows / 11,502 fathers | transaction rows and user/manual tag context |
+| Other child tables | `meetings`, `switchboard`, `agentops`, `maps`, `charts`, `articles`, `youtube`, `notes`, `media`, `communications` | 869 child rows / 781 fathers | typed-ready domain children with mixed exact and many-to-one coverage |
 
 Live product shape:
 
-| Metric | Value |
-|---|---:|
-| Public product tables | 15 |
-| Registry rows | 235 |
+| Metric | Current truth |
+|---|---|
 | Child tables | 13 |
-| Child tables with primary IDs | 13 |
-| Child tables with `palimpsest_id` parent link | 13 |
-| Child tables with `row_type` | 13 |
-| Child tables with `source_lane_id` | 13 |
-| Child orphan rows | 0 |
-| Duplicate child primary-key groups | 0 |
+| Child orphan rows | 0 in the current audit |
+| Exact 1:1 child lanes | `meetings`, `switchboard`, `maps`, `charts`, `communications`, `articles`, `youtube`, `finances` |
+| Compressed many-to-one lanes | `x`, `agentops`, `aichats`, `media` |
+| Empty lane | `notes` has 0 child rows and 0 live fathers |
+| Annotation readiness | all configured lanes except `notes` are packet-preview ready; most lanes are not annotated |
+
+Current child coverage:
+
+| table | child_rows | distinct_palimpsest_fathers | shape |
+|---|---:|---:|---|
+| x | 15,621 | 1,454 | compressed many-to-one |
+| meetings | 14 | 14 | exact 1:1 |
+| switchboard | 144 | 144 | exact 1:1 |
+| agentops | 191 | 121 | compressed many-to-one |
+| maps | 169 | 169 | exact 1:1 |
+| charts | 147 | 147 | exact 1:1 |
+| aichats | 365,519 | 6,749 | compressed many-to-one |
+| communications | 22 | 22 | exact 1:1 |
+| articles | 44 | 44 | exact 1:1 |
+| youtube | 8 | 8 | exact 1:1 |
+| notes | 0 | 0 | empty/no live row |
+| media | 130 | 112 | compressed many-to-one |
+| finances | 11,502 | 11,502 | exact 1:1 |
 
 ## Spine Diagram
 
 ```mermaid
 flowchart TD
-    registry["suite_data_registry<br/>mother/control map<br/>235 rows"]
-    pal["palimpsest<br/>father timeline spine<br/>21,221 rows"]
+    registry["suite_data_registry<br/>mother/control map<br/>row count not re-audited here"]
+    pal["palimpsest<br/>father timeline spine<br/>child-linked fathers by lane below"]
 
     sources["Source lanes<br/>Codex local, Claude local, ChatGPT web, Claude web,<br/>X scraper, meeting bric, task ledger, Matrix, public data"]
     consumers["Consumption lanes<br/>Status, Switchboard, data browser, newspaper,<br/>Palimpsest UI, observability, dashboards"]
@@ -188,19 +227,19 @@ flowchart TD
     registry -->|"registers source lanes"| sources
     registry -->|"registers consumption lanes"| consumers
 
-    pal -->|"palimpsest_id"| aichats["aichats<br/>351,780 rows<br/>chat/message/token/tool/model"]
-    pal -->|"palimpsest_id"| x["x<br/>15,237 rows<br/>post/evidence"]
-    pal -->|"palimpsest_id"| meetings["meetings<br/>14 rows<br/>meeting"]
-    pal -->|"palimpsest_id"| switchboard["switchboard<br/>121 rows<br/>task"]
-    pal -->|"palimpsest_id"| agentops["agentops<br/>172 rows<br/>note"]
-    pal -->|"palimpsest_id"| maps["maps<br/>169 rows<br/>map"]
-    pal -->|"palimpsest_id"| charts["charts<br/>147 rows<br/>chart"]
-    pal -->|"palimpsest_id"| articles["articles<br/>44 rows<br/>article"]
-    pal -->|"palimpsest_id"| youtube["youtube<br/>8 rows<br/>video"]
-    pal -->|"palimpsest_id"| notes["notes<br/>0 rows<br/>typed-ready"]
-    pal -->|"palimpsest_id"| media["media<br/>59 rows<br/>media"]
-    pal -->|"palimpsest_id"| communications["communications<br/>22 rows<br/>message"]
-    pal -->|"palimpsest_id"| finances["finances<br/>11,502 rows<br/>transaction"]
+    pal -->|"palimpsest_id"| aichats["aichats<br/>365,519 child / 6,749 fathers<br/>chat/message/token/tool/model"]
+    pal -->|"palimpsest_id"| x["x<br/>15,621 child / 1,454 fathers<br/>post/evidence"]
+    pal -->|"palimpsest_id"| meetings["meetings<br/>14 child / 14 fathers<br/>meeting"]
+    pal -->|"palimpsest_id"| switchboard["switchboard<br/>144 child / 144 fathers<br/>task"]
+    pal -->|"palimpsest_id"| agentops["agentops<br/>191 child / 121 fathers<br/>note"]
+    pal -->|"palimpsest_id"| maps["maps<br/>169 child / 169 fathers<br/>map"]
+    pal -->|"palimpsest_id"| charts["charts<br/>147 child / 147 fathers<br/>chart"]
+    pal -->|"palimpsest_id"| articles["articles<br/>44 child / 44 fathers<br/>article"]
+    pal -->|"palimpsest_id"| youtube["youtube<br/>8 child / 8 fathers<br/>video"]
+    pal -->|"palimpsest_id"| notes["notes<br/>0 child / 0 fathers<br/>empty"]
+    pal -->|"palimpsest_id"| media["media<br/>130 child / 112 fathers<br/>media"]
+    pal -->|"palimpsest_id"| communications["communications<br/>22 child / 22 fathers<br/>message"]
+    pal -->|"palimpsest_id"| finances["finances<br/>11,502 child / 11,502 fathers<br/>transaction"]
 
     sources -->|"source_lane_id + source_record_id"| aichats
     sources -->|"source_lane_id + source_record_id"| x

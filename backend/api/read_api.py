@@ -87,6 +87,59 @@ PRODUCT_READ_CONTRACT = {
     "identity_rule": "suite_data_registry controls row types, source lanes, consumption lanes, IDs, privacy, and cardinality; child and father rows use registry-derived identity.",
     "canonicalization_rule": "Many child facts can collapse into one canonical Palimpsest father row for product and annotation consumption.",
 }
+PRODUCT_FATHER_FALLBACK = "Use /api/palimpsest/activities for normal product/card reads backed by Palimpsest father projections."
+
+
+def child_source_metadata(
+    surface_kind: str,
+    exception_reason: str,
+    *,
+    product_fallback: str = PRODUCT_FATHER_FALLBACK,
+) -> dict[str, Any]:
+    source_contract = {
+        **PRODUCT_READ_CONTRACT,
+        "classification": "child/source-detail exception",
+        "source_label": CHILD_SOURCE_LABEL,
+        "surface_kind": surface_kind,
+        "exception_reason": exception_reason,
+    }
+    if product_fallback:
+        source_contract["product_fallback"] = product_fallback
+    metadata: dict[str, Any] = {
+        "source_label": CHILD_SOURCE_LABEL,
+        "surface_kind": surface_kind,
+        "source_contract": source_contract,
+        "exception_reason": exception_reason,
+    }
+    if product_fallback:
+        metadata["product_fallback"] = product_fallback
+    return metadata
+
+
+def with_child_source_metadata(
+    payload: dict[str, Any],
+    surface_kind: str,
+    exception_reason: str,
+    *,
+    product_fallback: str = PRODUCT_FATHER_FALLBACK,
+) -> dict[str, Any]:
+    for key, value in child_source_metadata(surface_kind, exception_reason, product_fallback=product_fallback).items():
+        payload.setdefault(key, value)
+    return payload
+
+
+AI_USAGE_SOURCE_EXCEPTION = (
+    "Reads the aichats child table for assistant usage, token, and source detail; normal product UI should prefer Palimpsest father projections."
+)
+AICHAT_SOURCE_EXCEPTION = (
+    "Reads aichats child rows for message, thread, token, and source-id detail that is intentionally outside the normal Palimpsest father projection."
+)
+TOOL_SOURCE_EXCEPTION = (
+    "Tool pages expose lane-specific child/internal counts, source detail, and operator controls; normal product surfaces should prefer Palimpsest father rows."
+)
+MEETING_SOURCE_EXCEPTION = (
+    "Meeting detail resolves manifest, transcript, screenshot, and media artifacts behind a Palimpsest father meeting row; artifact views are child/source-detail."
+)
 TIMESTAMP_COLUMNS = ("updated_at", "captured_at", "happened_at", "event_at", "created_at", "imported_at")
 ANNOTATION_ROWS_MAX_LIMIT = 5000
 ANNOTATION_ROWS_COMPACT_MAX_LIMIT = 200
@@ -6417,7 +6470,11 @@ def tool_payload(tool: str, params: dict[str, list[str]] | None = None) -> dict[
         payload = _tool_payload_postgres(tool, requested_tool, detail=detail)
         payload.setdefault("latency", {"source": "read_api.tool_payload"})
         payload["latency"]["total_ms"] = _elapsed_ms(started)
-        return payload
+        return with_child_source_metadata(
+            payload,
+            "tool/source-detail child exception",
+            TOOL_SOURCE_EXCEPTION,
+        )
     with db_connect() as conn:
         refs = source_refs_from_db(conn)
         activities = meeting_activities_from_db(conn)
@@ -6468,12 +6525,20 @@ def tool_payload(tool: str, params: dict[str, list[str]] | None = None) -> dict[
             "finance": lambda: _finance_tool_payload(conn),
         }
         if tool not in tools:
-            return {"error": "unknown tool", "tool": requested_tool}
+            return with_child_source_metadata(
+                {"error": "unknown tool", "tool": requested_tool},
+                "tool/source-detail child exception",
+                TOOL_SOURCE_EXCEPTION,
+            )
         row = payload_row(conn, "source_refs")
         selected = tools[tool]
         selected_payload = selected() if callable(selected) else selected
-        return {**_node_meta(conn, row), "tool": requested_tool, **selected_payload, "freshness": row["freshness"],
-                "latency": {"total_ms": _elapsed_ms(started), "tool": requested_tool, "detail": detail, "source": "read_api.tool_payload"}}
+        return with_child_source_metadata(
+            {**_node_meta(conn, row), "tool": requested_tool, **selected_payload, "freshness": row["freshness"],
+             "latency": {"total_ms": _elapsed_ms(started), "tool": requested_tool, "detail": detail, "source": "read_api.tool_payload"}},
+            "tool/source-detail child exception",
+            TOOL_SOURCE_EXCEPTION,
+        )
 
 
 def _tool_payload_postgres(tool: str, requested_tool: str | None = None, *, detail: bool = False) -> dict[str, Any]:
@@ -6540,7 +6605,11 @@ def meeting_detail_payload(meeting_id: str) -> tuple[int, dict[str, Any]]:
     started = time.perf_counter()
     safe_id = re.sub(r"[^A-Za-z0-9_.-]+", "-", meeting_id).strip("-")
     if not safe_id:
-        return 400, {"error": "meeting id is required"}
+        return 400, with_child_source_metadata(
+            {"error": "meeting id is required"},
+            "meeting child artifact detail",
+            MEETING_SOURCE_EXCEPTION,
+        )
     spine_row: dict[str, Any] = {}
     try:
         with db_connect() as conn:
@@ -6565,7 +6634,11 @@ def meeting_detail_payload(meeting_id: str) -> tuple[int, dict[str, Any]]:
         if spine_manifest.exists():
             manifest_path = spine_manifest
     if not manifest_path.exists() and not spine_row:
-        return 404, {"error": "meeting not found", "meeting_id": safe_id}
+        return 404, with_child_source_metadata(
+            {"error": "meeting not found", "meeting_id": safe_id},
+            "meeting child artifact detail",
+            MEETING_SOURCE_EXCEPTION,
+        )
     manifest = load_json(manifest_path, {})
     db_metadata = _json_payload(spine_row.get("metadata_json"), {}) if spine_row else {}
     artifacts = manifest.get("artifacts", {}) if isinstance(manifest, dict) else {}
@@ -6603,7 +6676,8 @@ def meeting_detail_payload(meeting_id: str) -> tuple[int, dict[str, Any]]:
     if spine_row:
         artifact_summary["transcript_chars"] = int(spine_row.get("full_text_chars") or len(str(spine_row.get("full_text") or transcript or "")))
     screenshots = meeting_screenshots_payload(safe_id, artifacts)
-    return 200, {
+    return 200, with_child_source_metadata(
+        {
         "schema_version": "suite-palimpsest-meeting-detail-v1",
         "meeting_id": safe_id,
         "manifest": str(manifest_path),
@@ -6633,7 +6707,10 @@ def meeting_detail_payload(meeting_id: str) -> tuple[int, dict[str, Any]]:
             "breakdown_chars": len(breakdown),
             "source": "read_api.meeting_detail_payload",
         },
-    }
+        },
+        "meeting child artifact detail",
+        MEETING_SOURCE_EXCEPTION,
+    )
 
 
 def meeting_output_targets(artifacts: dict[str, Any]) -> list[dict[str, Any]]:
@@ -9037,7 +9114,8 @@ def _ai_period_usage_payload_from_db(conn: sqlite3.Connection, params: dict[str,
             "records": int(row["records"] or 0),
         })
     db_daily = _aichat_daily_usage_from_db(conn, limit_days=120) if detail else []
-    return {
+    return with_child_source_metadata(
+        {
         "schema_version": "suite-palimpsest-ai-period-usage-v2",
         "period": _period_label(params),
         "timezone": "Asia/Kolkata",
@@ -9047,7 +9125,7 @@ def _ai_period_usage_payload_from_db(conn: sqlite3.Connection, params: dict[str,
         "models": sorted(models, key=lambda item: (item["source"], item["model"])),
         "quality": {
             "schema_version": "suite-palimpsest-assistant-usage-quality-v2",
-            "row_count": len(rows),
+            "row_count": totals["records"],
             "ok": True,
             "source_counts": source_counts,
             "record_kind_counts": dict(record_kind_counts),
@@ -9062,7 +9140,10 @@ def _ai_period_usage_payload_from_db(conn: sqlite3.Connection, params: dict[str,
         "detail_deferred": not detail,
         "detail_endpoint": "/api/palimpsest/ai-usage?detail=1",
         "latency": {"total_ms": _elapsed_ms(started), "detail": detail, "source": "read_api._ai_period_usage_payload_from_db"},
-    }
+        },
+        "assistant usage child/source-detail summary",
+        AI_USAGE_SOURCE_EXCEPTION,
+    )
 
 
 def ai_period_usage_payload(params: dict[str, list[str]]) -> dict[str, Any]:
@@ -9073,7 +9154,8 @@ def ai_period_usage_payload(params: dict[str, list[str]]) -> dict[str, Any]:
         with suite_db.connect_postgres() as conn:
             if not detail:
                 stats = _ai_chat_compact_stats(conn)
-                return {
+                return with_child_source_metadata(
+                    {
                     "schema_version": "suite-palimpsest-ai-period-usage-summary-v1",
                     "period": _period_label(params),
                     "timezone": "Asia/Kolkata",
@@ -9102,12 +9184,16 @@ def ai_period_usage_payload(params: dict[str, list[str]]) -> dict[str, Any]:
                     "compact": True,
                     "summary": stats,
                     "latency": {"total_ms": _elapsed_ms(started), "detail": False, "source": "read_api.ai_period_usage_payload"},
-                }
+                    },
+                    "assistant usage child/source-detail summary",
+                    AI_USAGE_SOURCE_EXCEPTION,
+                )
             if _aichat_has_v2_rows(conn):
                 return _ai_period_usage_payload_from_db(conn, params)
             stats = _ai_chat_db_stats(conn)
             if not detail:
-                return {
+                return with_child_source_metadata(
+                    {
                     "schema_version": "suite-palimpsest-ai-period-usage-summary-v1",
                     "period": _period_label(params),
                     "timezone": "Asia/Kolkata",
@@ -9134,9 +9220,13 @@ def ai_period_usage_payload(params: dict[str, list[str]]) -> dict[str, Any]:
                     "detail_deferred": True,
                     "detail_endpoint": "/api/palimpsest/ai-usage?detail=1",
                     "latency": {"total_ms": _elapsed_ms(started), "detail": False, "source": "read_api.ai_period_usage_payload"},
-                }
+                    },
+                    "assistant usage child/source-detail summary",
+                    AI_USAGE_SOURCE_EXCEPTION,
+                )
     if not detail:
-        return {
+        return with_child_source_metadata(
+            {
             "schema_version": "suite-palimpsest-ai-period-usage-summary-v1",
             "period": _period_label(params),
             "timezone": "Asia/Kolkata",
@@ -9152,13 +9242,20 @@ def ai_period_usage_payload(params: dict[str, list[str]]) -> dict[str, Any]:
             "detail_deferred": True,
             "detail_endpoint": "/api/palimpsest/ai-usage?detail=1",
             "latency": {"total_ms": _elapsed_ms(started), "detail": False, "source": "read_api.ai_period_usage_payload"},
-        }
+            },
+            "assistant usage child/source-detail summary",
+            AI_USAGE_SOURCE_EXCEPTION,
+        )
     from suite.walls.assistant_usage.api import assistant_usage_for_period
     payload = assistant_usage_for_period(params=params, index_root=ASSISTANT_USAGE_INDEX_ROOT)
     payload["fallback_used"] = True
     payload["fallback_reason"] = "DB-backed assistant_usage_v2 rows not available"
     payload["latency"] = {"total_ms": _elapsed_ms(started), "detail": True, "source": "read_api.ai_period_usage_payload"}
-    return payload
+    return with_child_source_metadata(
+        payload,
+        "assistant usage child/source-detail summary",
+        AI_USAGE_SOURCE_EXCEPTION,
+    )
 
 
 def _assistant_records_for_params(params: dict[str, list[str]]) -> list[dict[str, Any]]:
@@ -10116,7 +10213,8 @@ def aichat_recent_threads_payload(params: dict[str, list[str]]) -> dict[str, Any
         item.pop("_user_title_seen", None)
         filtered_threads.append(item)
     threads = sorted(filtered_threads, key=lambda item: str(item.get("latest_at") or ""), reverse=True)[:limit]
-    return {
+    return with_child_source_metadata(
+        {
         "schema_version": "suite-aichat-recent-threads-v1",
         "generated_at": datetime.now(UTC).isoformat(),
         "limit": limit,
@@ -10124,7 +10222,10 @@ def aichat_recent_threads_payload(params: dict[str, list[str]]) -> dict[str, Any
         "filters": {"date": date_filter, "year": year_filter, "month_day": month_day_filter},
         "threads": threads,
         "latency": {"total_ms": _elapsed_ms(started), "sample_rows": sample, "thread_count": len(threads), "source_preview": source_preview, "source": "read_api.aichat_recent_threads_payload"},
-    }
+        },
+        "assistant chat child thread index",
+        AICHAT_SOURCE_EXCEPTION,
+    )
 
 
 def aichat_thread_payload(thread_id: str, params: dict[str, list[str]] | None = None) -> tuple[int, dict[str, Any]]:
@@ -10132,7 +10233,11 @@ def aichat_thread_payload(thread_id: str, params: dict[str, list[str]] | None = 
     params = params or {}
     thread_id = unquote(str(thread_id or "")).strip()
     if not thread_id:
-        return 400, {"error": "thread id is required"}
+        return 400, with_child_source_metadata(
+            {"error": "thread id is required"},
+            "assistant chat child thread detail",
+            AICHAT_SOURCE_EXCEPTION,
+        )
     limit = min(5000, max(1, _int_param(params, "limit", 2000)))
     base_select = """
         SELECT aichat_id, palimpsest_id, title, summary, source_record_id, event_at, happened_at,
@@ -10260,7 +10365,8 @@ def aichat_thread_payload(thread_id: str, params: dict[str, list[str]] | None = 
     source_provider = next((str(row.get("source_provider") or "") for row in rows if row.get("source_provider")), "")
     model = next((str(row.get("model") or "") for row in rows if row.get("model")), "")
     models = sorted({str(row.get("model") or "") for row in rows if row.get("model")})
-    return 200, {
+    return 200, with_child_source_metadata(
+        {
         "schema_version": "suite-aichat-thread-v1",
         "generated_at": datetime.now(UTC).isoformat(),
         "thread_id": thread_id,
@@ -10276,7 +10382,10 @@ def aichat_thread_payload(thread_id: str, params: dict[str, list[str]] | None = 
         "readable_message_count": sum(1 for item in messages if item["content_text"]),
         "messages": messages,
         "latency": {"total_ms": _elapsed_ms(started), "query_mode": query_mode, "row_count": len(rows), "source": "read_api.aichat_thread_payload"},
-    }
+        },
+        "assistant chat child thread detail",
+        AICHAT_SOURCE_EXCEPTION,
+    )
 
 
 def observability_payload(params: dict[str, list[str]] | None = None) -> dict[str, Any]:

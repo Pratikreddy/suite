@@ -1269,3 +1269,31 @@ This clean branch records only Suite v1 backend brics. Historical full-suite arc
 - Brick Entries:
   - suite-v1-annotation-durable-run-intake | annotation | programmatic | done | annotation-action-queue-intake-20260630 | Annotation run starts are durably recorded in the action queue before local worker execution and protected by per-lane action locks | wall_id=suite-v1-annotation | parent_wall_id=suite-v1-runtime | evidence_path=backend/api/read_api.py | closeout_state=green | wall_membership=annotation,kafka,action-queue
   - suite-v1-broker-consumed-annotation-executor | annotation | pending | annotation-action-queue-intake-20260630 | Move from local worker execution to an explicit Kafka/Redpanda consumer executor after operator approval and failure-mode design | wall_id=suite-v1-runtime | parent_wall_id=suite-v1-annotation | evidence_path=backend/sync/action_queue.py | closeout_state=amber | wall_membership=kafka,consumer,annotation
+
+## 2026-06-30T15:36:48+05:30 | Suite docs and ledger truth cleanup
+
+- Tags: suite-v1, docs, agent-ops, switchboard, palimpsest, redis, kafka, clickhouse, annotation
+- Summary: Worker B patched docs and ledgers to remove stale child-count, mirror, cache, queue, ClickHouse, annotation, and proof-overstatement claims from the June 30 live audit.
+- Changed Paths:
+  - `agent-ops/generated/2026-06-30-palimpsest-mirror-redis-kafka-execution-ledger.md`
+  - `documentation/2026-06-21-suite-current-data-system.md`
+  - `documentation/2026-06-30-runtime-action-queue-cache-status.md`
+  - `data/children/switchboard/source/local/tasks-completed.md`
+- Agent: Worker B
+- Read Back:
+  - Child coverage now states the current audited counts after closeout sync: x `15621/1454` many-to-one; meetings `14/14`; switchboard `144/144`; agentops `191/121` many-to-one; maps `169/169`; charts `147/147`; aichats `365519/6749` many-to-one; communications `22/22`; articles `44/44`; youtube `8/8`; notes `0/0` empty; media `130/112` many-to-one; finances `11502/11502`.
+  - Runtime docs now say Redis is reachable but derived-cache only; Kafka/action queue has durable outbox/intake/status but no full broker-consumer executor; ClickHouse is reachable for API/request telemetry only, not a full mirror.
+  - Annotation docs now separate packet-preview readiness from annotated completion: x `1454/526`, charts `147/1`, maps `169/0`, aichats `6749/0`, meetings `14/0`, communications `22/0`, finances `11502/0`, media `112/0`, articles `44/0`, youtube `8/0`, switchboard `144/0`, agentops `121/0`, notes `no_pending_rows`.
+  - False/overstated-claim scan counts were recorded: Palimpsest mirror/all-data done-ish `175`, source truth `44`, Redis done/live `21`, Kafka/Redpanda done/live/queue `9`, ClickHouse done/live `0`, annotation ready/done `371`, all-12-covered/synced `22`, screenshot/media proof `1139`, explicit not-claimed caveat `1`.
+- Scope Check:
+  - Docs/ledger files only.
+  - No backend or frontend code changed.
+  - No paid annotation run started.
+  - No service reload or infrastructure install.
+  - Manager sync completed after integration: `agentops` inserted 1 row (`190 -> 191`) and `switchboard` inserted 1 row (`143 -> 144`), both with 0 duplicate id groups, 0 missing required rows, and 0 orphans.
+- Remaining Blockers:
+  - Affected Agent Ops/Switchboard sync has been run and verified clean.
+  - Worker A/runtime changes may alter source truth; docs should be rechecked against the final integrated audit before broader closeout.
+  - Full Kafka/Redpanda broker-consumer executor remains future work.
+  - Full ClickHouse Palimpsest/cost/UI/annotation mirror remains future work.
+  - Annotation coverage remains mostly unannotated; packet-preview readiness should not be marked done without paid-run approval and spend-cap confirmation.
