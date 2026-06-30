@@ -85,6 +85,7 @@ PRODUCT_SOURCE_LABEL = "source: palimpsest father"
 CHILD_SOURCE_LABEL = "source: child table/internal"
 LOCAL_ANNOTATION_LEDGER_SOURCE_LABEL = "source: local annotation ledger"
 _AICHAT_HAS_V2_CACHE: tuple[float, bool] | None = None
+_AICHAT_DAILY_SCOPE_CACHE: tuple[float, str, tuple[Any, ...]] | None = None
 PRODUCT_READ_CONTRACT = {
     "product_surface": PRODUCT_SOURCE_LABEL,
     "child_surface": CHILD_SOURCE_LABEL,
@@ -5549,8 +5550,44 @@ def _aichat_v2_clause(conn: sqlite3.Connection) -> tuple[str, tuple[Any, ...]]:
     return "", ()
 
 
+def _aichat_daily_scope_clause(conn: sqlite3.Connection, day_expr: str = "substr(event_at, 1, 10)") -> tuple[str, tuple[Any, ...]]:
+    """Prefer v2 daily rows, but include newer canonical sync rows after v2 stops.
+
+    The historical v2 filter prevented double counting when legacy/raw and v2
+    rows coexist. Newer local pulls write normal `synced` rows, so a hard v2-only
+    filter makes daily metadata stale while the actual activity rows are fresh.
+    """
+    global _AICHAT_DAILY_SCOPE_CACHE
+    now = time.monotonic()
+    if _AICHAT_DAILY_SCOPE_CACHE and now - _AICHAT_DAILY_SCOPE_CACHE[0] < 60:
+        clause, values = _AICHAT_DAILY_SCOPE_CACHE[1], _AICHAT_DAILY_SCOPE_CACHE[2]
+        return clause.replace("{day_expr}", day_expr), values
+    if not _aichat_has_v2_rows(conn):
+        _AICHAT_DAILY_SCOPE_CACHE = (now, "", ())
+        return "", ()
+    try:
+        row = conn.execute(
+            """
+            SELECT MAX(substr(COALESCE(NULLIF(event_at,''), NULLIF(happened_at,'')), 1, 10)) AS day
+            FROM aichats
+            WHERE sync_status = 'assistant_usage_v2_synced'
+              AND COALESCE(NULLIF(event_at,''), NULLIF(happened_at,'')) <> ''
+            """
+        ).fetchone()
+        max_v2_day = str(row["day"] or "") if row else ""
+    except suite_db.db_errors():
+        max_v2_day = ""
+    if not max_v2_day:
+        clause, values = " AND sync_status = ? ", ("assistant_usage_v2_synced",)
+    else:
+        clause = " AND (sync_status = ? OR ({day_expr}) > ?) "
+        values = ("assistant_usage_v2_synced", max_v2_day)
+    _AICHAT_DAILY_SCOPE_CACHE = (now, clause, values)
+    return clause.replace("{day_expr}", day_expr), values
+
+
 def _aichat_daily_usage_from_db(conn: sqlite3.Connection, limit_days: int = 120) -> list[dict[str, Any]]:
-    v2_clause, v2_values = _aichat_v2_clause(conn)
+    daily_clause, daily_values = _aichat_daily_scope_clause(conn)
     if suite_db.is_postgres() and limit_days < 1000:
         sample_rows = max(1000, min(50000, limit_days * 1000))
         result_rows = max(8, limit_days * 8)
@@ -5563,7 +5600,7 @@ def _aichat_daily_usage_from_db(conn: sqlite3.Connection, limit_days: int = 120)
               FROM aichats
               WHERE event_at <> ''
                 AND row_type IN ('chat','message','token_receipt','tool_call','model_usage')
-                {v2_clause}
+                {daily_clause}
               ORDER BY event_at DESC
               LIMIT ?
             )
@@ -5586,13 +5623,15 @@ def _aichat_daily_usage_from_db(conn: sqlite3.Connection, limit_days: int = 120)
             ORDER BY day DESC, source_lane_id
             LIMIT ?
             """,
-            (*v2_values, sample_rows, result_rows),
+            (*daily_values, sample_rows, result_rows),
         ).fetchall()
         return [dict(row) for row in rows]
+    day_expr = "substr(COALESCE(NULLIF(event_at,''), NULLIF(happened_at,'')), 1, 10)"
+    daily_clause, daily_values = _aichat_daily_scope_clause(conn, day_expr=day_expr)
     rows = conn.execute(
         f"""
         SELECT
-          substr(COALESCE(NULLIF(event_at,''), NULLIF(happened_at,'')), 1, 10) AS day,
+          {day_expr} AS day,
           source_lane_id,
           SUM(CASE WHEN row_type='message' THEN 1 ELSE 0 END) AS message_rows,
           SUM(CASE WHEN row_type='chat' THEN 1 ELSE 0 END) AS chat_rows,
@@ -5608,12 +5647,12 @@ def _aichat_daily_usage_from_db(conn: sqlite3.Connection, limit_days: int = 120)
         FROM aichats
         WHERE COALESCE(NULLIF(event_at,''), NULLIF(happened_at,'')) <> ''
           AND row_type IN ('chat','message','token_receipt','tool_call','model_usage')
-          {v2_clause}
+          {daily_clause}
         GROUP BY 1,2
         ORDER BY day DESC, source_lane_id
         LIMIT ?
         """,
-        (*v2_values, limit_days * 8),
+        (*daily_values, limit_days * 8),
     ).fetchall()
     return [dict(row) for row in rows]
 

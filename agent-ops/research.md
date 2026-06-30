@@ -29543,3 +29543,40 @@ Proof screenshots:
 | Live meeting selected highlight | `agent-ops/proof/2026-06-30-suite-trust-gap/50-live-meeting-selected-highlight.png` |
 | Live AI-chat card clamps | `agent-ops/proof/2026-06-30-suite-trust-gap/51-live-aichat-card-clamps.png` |
 | Live finance compact payload | `agent-ops/proof/2026-06-30-suite-trust-gap/52-live-finance-compact-payload.png` |
+
+## 2026-06-30T23:55:00+05:30 | AI-chat Child Latest-Day Metadata Repair
+
+| area | status | evidence |
+|---|---|---|
+| AI-chat child `db_latest_day` mismatch | fixed | Live `/api/palimpsest/activities?stream=ai_chat&source=child&limit=2` now reports `db_latest_day=2026-06-30`, `fallback_used=false`, `source: child table/internal`. |
+| AI-chat tool metadata | verified | Live `/api/palimpsest/tool/aichat` reports `breakdown.db_latest_day=2026-06-30`, `fallback_used=false`. |
+| Root cause | fixed in code | `_aichat_daily_usage_from_db()` previously hard-filtered daily usage to `assistant_usage_v2_synced` when any v2 rows existed; newer successful pulls write `sync_status='synced'`, so daily metadata stopped at `2026-06-23`. |
+| Fix shape | adaptive | Daily helper keeps v2 duplicate protection for historical overlapping days, but includes newer canonical sync rows after the max v2 day. |
+| Live reload | performed | `./start.sh reload` restarted the managed Suite group after confirming no active annotation runs. New read-api PID `11257`; UI PID `11260`; matrix collector PID `11263`; portchecker PID `11269`. |
+| Metabase | still open | Reload still reports Metabase skipped/down because `/Users/p/Desktop/suite/runtime/metabase/metabase/metabase.jar` is missing. |
+
+| still not done / do not claim |
+|---|
+| Full Suite-wide Redis cache. |
+| Kafka/Redpanda broker-consumed executor with retry/dead-letter/lag status. |
+| Full ClickHouse analytical mirror. |
+| Complete per-lane user-flow E2E across every child table. |
+
+## 2026-07-01T00:05:00+05:30 | Newton UI/Product Audit Findings
+
+| status | finding |
+|---|---|
+| ok | Annotation review shows `120 shown of 526 annotated`, snippets/read-more, and `source: palimpsest father`. |
+| ok | Wallet balance is not hardcoded in source; UI fetches `/api/openrouter/wallet`; spend history is `source: local annotation ledger`. |
+| ok | Newspaper is not hardcoded to 36; live UI showed `181 returned of 2,568 available` with dynamic sections. |
+| ok | X, Finance, Media, and Meeting tool surfaces are visibly labeled `source: child table/internal` where they are source-detail views. |
+| bug | Tools submenu still uses browser-local `suite.toolHits` / `localLast` as a sort key. This is not server-only activity ordering. |
+| bug | Today page lacks visible `source: palimpsest father` label. |
+| bug | Suite overview can show compact deferred counts as `0 total rows deferred`, which reads like false data. |
+| bug | Meeting card has horizontal overflow in the sampled UI. |
+| bug | Finance selected transaction card has horizontal overflow in the sampled UI. |
+| partial | AI-chat recent cards are clamped, but the main AI-chat panel is still a tall dense block. |
+| unproven | Annotation dynamic packet panel cannot be proven without observing an active run or adding a no-cost run-status fixture. |
+| missing | `/api/annotation/runs?limit=5` returns `404`; no simple read-only recent-run API exists yet. |
+
+These are open goal items, not completed work.

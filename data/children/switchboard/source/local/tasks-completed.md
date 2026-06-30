@@ -1674,3 +1674,23 @@ This clean branch records only Suite v1 backend brics. Historical full-suite arc
   - suite-v1-payload-cap-live-ui-slice | performance | programmatic | done | suite-trust-gap-payload-live-ui-20260630 | Compact default payloads and live UI surfaces were verified after reload | wall_id=suite-v1-performance | parent_wall_id=suite-v1-backend | evidence_path=agent-ops/generated/2026-06-30-suite-trust-gap-ui-source-proof.md | closeout_state=green | wall_membership=performance,api,ui-proof
   - suite-v1-proof-screenshots-44-52-media | media | programmatic | done | suite-trust-gap-payload-live-ui-20260630 | Proof screenshots 44-52 were indexed in the media lane as desktop screenshots | wall_id=suite-v1-agent-ops | parent_wall_id=suite-v1-proof | evidence_path=data/children/media/runtime/media-index.jsonl | closeout_state=green | wall_membership=media,proof,screenshots
   - suite-v1-infra-full-stack-still-open | infra | audit | active | suite-trust-gap-payload-live-ui-20260630 | Redis/Kafka/ClickHouse remain partial and must not be described as complete | wall_id=suite-v1-runtime-infra | parent_wall_id=suite-v1-backend | evidence_path=agent-ops/MISTAKES.md | closeout_state=amber | wall_membership=redis,kafka,clickhouse,truth-contract
+
+## 2026-06-30T23:55:00+05:30 | AI-chat child latest-day metadata repair
+- Tags: suite-v1, aichats, read-api, metadata, source-contract, proof
+- Summary: Fixed the stale `db_latest_day` metadata on the child-detail AI-chat activity endpoint after a verifier found current rows but stale daily metadata.
+- Changed Paths: backend/api/read_api.py, agent-ops/research.md, agent-ops/MISTAKES.md, agent-ops/generated/2026-06-30-suite-trust-gap-ui-source-proof.md, data/children/switchboard/source/local/tasks-completed.md, agent-ops/canonical-edits/suite-edit-log.jsonl
+- Read Back:
+  - Root cause was a hard v2-only daily usage filter.
+  - Current successful pulls write newer rows as `sync_status='synced'`.
+  - Daily usage now keeps v2 duplicate protection but includes newer canonical synced rows after the v2 max day.
+- Verification:
+  - Direct helper proof before reload: `_aichat_daily_usage_from_db()` returned `latest_day=2026-06-30`.
+  - Live `/api/palimpsest/activities?stream=ai_chat&source=child&limit=2` now reports `db_latest_day=2026-06-30`, `fallback_used=false`.
+  - Live `/api/palimpsest/tool/aichat` now reports `breakdown.db_latest_day=2026-06-30`, `fallback_used=false`.
+- Scope Check:
+  - No paid annotation started.
+  - No Redis/Kafka/ClickHouse install.
+  - `./start.sh reload` restarted the managed Suite service group after active annotation was checked.
+  - Full Redis/Kafka/ClickHouse/all-lane E2E remains open.
+- Brick Entries:
+  - suite-v1-aichat-child-latest-day-repair | aichats | programmatic | done | suite-trust-gap-aichat-latest-day-20260630 | Child-detail AI-chat daily metadata now matches current rows through 2026-06-30 | wall_id=suite-v1-aichats | parent_wall_id=suite-v1-read-api | evidence_path=agent-ops/generated/2026-06-30-suite-trust-gap-ui-source-proof.md | closeout_state=green | wall_membership=aichats,read-api,metadata

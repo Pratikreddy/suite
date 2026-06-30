@@ -427,3 +427,16 @@ existed but the card still appeared to live in Metadata Checked.
 | Complete per-lane user-flow E2E matrix for every child table. |
 | Full Suite-wide UI card cleanup. |
 | AI-chat child-detail `db_latest_day` mismatch: verifier saw sampled child rows on `2026-06-30`, but one child-detail metadata field still reported `2026-06-23`. |
+
+## AI-chat Child Latest-Day Repair Addendum
+
+| item | result |
+|---|---|
+| Previous verifier finding | child-detail sampled rows reached `2026-06-30`, but `db_latest_day` reported `2026-06-23`. |
+| Root cause | daily helper used v2-only scope once any `assistant_usage_v2_synced` rows existed; newer pull rows use `sync_status='synced'`. |
+| Code fix | daily helper now includes v2 rows plus newer canonical synced rows after max v2 day. |
+| Pre-reload direct proof | `_aichat_daily_usage_from_db()` returned `latest_day=2026-06-30`. |
+| Live reload | `./start.sh reload`; read-api PID `11257`, UI PID `11260`. |
+| Live child activity proof | `/api/palimpsest/activities?stream=ai_chat&source=child&limit=2` -> `db_latest_day=2026-06-30`, `fallback_used=false`, `source: child table/internal`. |
+| Live AI-chat tool proof | `/api/palimpsest/tool/aichat` -> `breakdown.db_latest_day=2026-06-30`, `fallback_used=false`. |
+| Metabase | still skipped/down due missing local jar. |

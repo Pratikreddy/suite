@@ -746,3 +746,11 @@ Agent note: "AGENT OPS / mistakes.md" in *Suite Agent Notes*.
 - Correction: Report this slice as a verified partial repair only. The correct final wording is "done for the verified payload/UI slice; not done for full Redis/Kafka/ClickHouse/all-lane E2E."
 - Guardrail: Every future "done?" answer must include a table of `done`, `not done`, and `proof`. If Redis, Kafka/Redpanda, ClickHouse, all-lane Palimpsest projection, or user-flow E2E are not fully verified, they must remain unstruck/open.
 - Guardrail: Proof screenshots must be checked by path coverage in the media index. Do not rely on image hash alone because byte-identical screenshots can still be distinct proof artifacts.
+
+## AI-chat Daily Metadata Stale While Rows Were Fresh - 2026-06-30
+
+- Mistake: The child-detail AI-chat activity endpoint could return fresh sampled rows from `2026-06-30` while its `db_latest_day` metadata still reported `2026-06-23`. That made the endpoint look stale even after the local pull recovered.
+- Root cause: `_aichat_daily_usage_from_db()` used a hard v2-only filter whenever any `assistant_usage_v2_synced` rows existed. Current successful pulls write newer rows as `sync_status='synced'`, so the daily metadata ignored newer rows.
+- Correction: Daily usage now uses an adaptive scope: v2 rows are preferred for historical overlapping days, and newer canonical synced rows are included after the max v2 day.
+- Live proof: `/api/palimpsest/activities?stream=ai_chat&source=child&limit=2` now reports `db_latest_day=2026-06-30`, and `/api/palimpsest/tool/aichat` reports `breakdown.db_latest_day=2026-06-30`.
+- Guardrail: When an endpoint returns both row samples and aggregate metadata, verify they agree on latest day before saying the surface is fresh.
