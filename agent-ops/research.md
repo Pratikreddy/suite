@@ -29460,3 +29460,14 @@ The final proof screenshot after moving local cap/history into the OpenRouter wa
 - Queue proof: `backend/sync/action_queue.py` adds `suite-action-event-v1` local JSONL outbox, Kafka-compatible producer attempt, drain/status commands, per-lane/per-run lock scopes, and idempotency. Tests: `16` action queue checks passed.
 - Redis proof: newspaper cache fallback test proves Redis unavailable/miss does not break the live SQL/API path.
 - Remaining edges: annotation API/UI is not yet executed through the queue; hard write refusal must be audited across all writers; Redis is not global; Redpanda is the local Kafka-compatible implementation; ClickHouse broader mirror remains held.
+
+## 2026-06-30 - Annotation run intake queue addendum
+
+| Item | Result |
+|---|---|
+| Durable action event before paid work | `annotation_run_post()` now writes a `suite-action-event-v1` `annotation.run` event before spawning a lane worker. |
+| Per-lane annotation lock | `_annotation_run_worker()` wraps paid annotation in `action_queue.action_lock("lane:<type>:action:annotation.run")`. |
+| Duplicate/idempotency behavior | Same run id returns `already_queued`; same active lane returns `already_running` before enqueueing another event. |
+| Queue lifecycle | Local worker marks the event `consumed`; lock/worker failures mark it `dead_letter` and still append annotation run error logs. |
+| Tests | `backend/tests/test_annotation_queue_integration.py` proves queue intent is written with the worker thread stubbed, so no paid model call is made during the test. |
+| Not claimed | This is not a full Kafka/Redpanda consumer executor. It is durable run intake plus local lane locking. Broker-consumed execution remains a separate follow-up. |

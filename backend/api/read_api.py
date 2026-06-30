@@ -94,6 +94,7 @@ ANNOTATION_ROWS_COMPACT_MAX_LIMIT = 200
 from backend.mother.registry import registry_payload as suite_registry_payload
 from backend.mother.registry import tools_payload as suite_tools_payload
 from backend.children._shared import annotation as ann
+from backend.sync import action_queue
 
 
 def _local_day(value: Any) -> str:
@@ -13065,6 +13066,51 @@ def annotation_profile_post(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
                  "profile": {"prompt": prof.get("prompt"), "model": prof.get("model")}}
 
 
+def _annotation_action_lock_scope(type_key: str) -> str:
+    safe_type = re.sub(r"[^A-Za-z0-9_.:-]+", "_", str(type_key or "unknown"))[:80]
+    return f"lane:{safe_type}:action:annotation.run"
+
+
+def _annotation_action_payload(
+    *,
+    type_key: str,
+    mode: str,
+    run_id: str,
+    limit: int,
+    row_ids: list[str],
+    save_as_version: bool,
+) -> dict[str, Any]:
+    return {
+        "run_id": run_id,
+        "type": type_key,
+        "lane": type_key,
+        "mode": mode,
+        "limit": int(limit),
+        "target_mode": "row_ids" if row_ids else "pending",
+        "row_ids": row_ids[:50],
+        "row_count": len(row_ids),
+        "save_as_version": bool(save_as_version),
+        "paid_calls_planned": True,
+        "source": "read_api.annotation_run_post",
+        "notes": "Action intent only; annotation rows are written by the existing lane worker after the queue event is durable.",
+    }
+
+
+def _compact_queue_delivery(queue_result: dict[str, Any]) -> dict[str, Any]:
+    delivery = queue_result.get("delivery") if isinstance(queue_result.get("delivery"), dict) else {}
+    kafka = delivery.get("kafka") if isinstance(delivery, dict) and isinstance(delivery.get("kafka"), dict) else {}
+    local_jsonl = delivery.get("local_jsonl") if isinstance(delivery, dict) and isinstance(delivery.get("local_jsonl"), dict) else {}
+    return {
+        "status": queue_result.get("status"),
+        "action_id": queue_result.get("action_id"),
+        "duplicate_event_id": queue_result.get("duplicate_event_id"),
+        "kafka_status": kafka.get("status"),
+        "kafka_reason": kafka.get("reason"),
+        "local_jsonl_status": local_jsonl.get("status"),
+        "local_jsonl_path": local_jsonl.get("path"),
+    }
+
+
 def annotation_run_post(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
     type_key = str(body.get("type") or "")
     if type_key not in ann.LANES:
@@ -13115,9 +13161,36 @@ def annotation_run_post(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
                 return 200, {"status": "already_running", "mode": mode, "type": type_key,
                              "limit": limit, "run_id": rid,
                              "reason": "a run for this lane is already active"}
+        action_payload = _annotation_action_payload(
+            type_key=type_key,
+            mode=mode,
+            run_id=run_id,
+            limit=limit,
+            row_ids=row_ids,
+            save_as_version=save_as_version,
+        )
+        lock_scope = _annotation_action_lock_scope(type_key)
+        try:
+            queue_result = action_queue.produce_event(
+                action_type="annotation.run",
+                lane=type_key,
+                payload=action_payload,
+                idempotency_key=f"annotation.run:{type_key}:{run_id}",
+                lock_scope=lock_scope,
+            )
+        except Exception as exc:  # noqa: BLE001 - do not start paid work if durable action logging fails.
+            return 503, {"status": "blocked", "type": type_key, "run_id": run_id,
+                         "reason": "action queue write failed; annotation was not started",
+                         "error": str(exc)[:1000]}
+        if queue_result.get("status") == "duplicate":
+            return 200, {"status": "already_queued", "mode": mode, "type": type_key,
+                         "limit": limit, "run_id": run_id,
+                         "queue": _compact_queue_delivery(queue_result),
+                         "reason": "duplicate annotation run idempotency key; no paid work started"}
+        action_id = str(queue_result.get("action_id") or "")
         thread = threading.Thread(
             target=_annotation_run_worker,
-            args=(type_key, limit, mode, run_id, row_ids, save_as_version),
+            args=(type_key, limit, mode, run_id, row_ids, save_as_version, action_id),
             daemon=True,
             name=lane_thread_name,
         )
@@ -13127,7 +13200,8 @@ def annotation_run_post(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
                  "limit": limit, "run_id": run_id,
                  "target_mode": "row_ids" if row_ids else "pending",
                  "row_ids": row_ids[:50],
-                 "save_as_version": save_as_version}
+                 "save_as_version": save_as_version,
+                 "queue": _compact_queue_delivery(queue_result)}
 
 
 def annotation_cancel_post(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
@@ -13307,19 +13381,55 @@ def _annotation_run_worker(
     run_id: str,
     row_ids: list[str] | None = None,
     save_as_version: bool = False,
+    action_id: str = "",
 ) -> None:
+    lock_scope = _annotation_action_lock_scope(type_key)
     try:
-        with db_connect() as conn:
-            ann.annotate(
-                conn,
-                type_key,
-                limit=limit,
-                mode=mode,
-                run_id=run_id,
-                target_ids=row_ids or None,
-                save_as_version=save_as_version,
-            )
+        with action_queue.action_lock(lock_scope, blocking=False) as lock:
+            if not lock.get("acquired"):
+                if action_id:
+                    action_queue.mark_event_status(
+                        action_id,
+                        "dead_letter",
+                        error="annotation lane lock busy; run did not start",
+                        consumer={"component": "read_api._annotation_run_worker", "run_id": run_id, "lock": lock},
+                    )
+                ann._append_run_log({  # type: ignore[attr-defined]
+                    "ts": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%S"),
+                    "event": "run_error",
+                    "run_id": run_id,
+                    "type": type_key,
+                    "mode": mode,
+                    "error": "annotation lane lock busy; run did not start",
+                })
+                return
+            if action_id:
+                action_queue.mark_event_status(
+                    action_id,
+                    "consumed",
+                    consumer={"component": "read_api._annotation_run_worker", "run_id": run_id, "lock": lock},
+                )
+            with db_connect() as conn:
+                ann.annotate(
+                    conn,
+                    type_key,
+                    limit=limit,
+                    mode=mode,
+                    run_id=run_id,
+                    target_ids=row_ids or None,
+                    save_as_version=save_as_version,
+                )
     except Exception as exc:  # noqa: BLE001 - surface background failures in run-status.
+        if action_id:
+            try:
+                action_queue.mark_event_status(
+                    action_id,
+                    "dead_letter",
+                    error=str(exc)[:1000],
+                    consumer={"component": "read_api._annotation_run_worker", "run_id": run_id},
+                )
+            except Exception:
+                pass
         try:
             ann._append_run_log({  # type: ignore[attr-defined]
                 "ts": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%S"),

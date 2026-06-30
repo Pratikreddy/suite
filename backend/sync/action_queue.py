@@ -490,6 +490,52 @@ def queue_status(path: Path | None = None) -> dict[str, Any]:
     }
 
 
+def mark_event_status(
+    action_id: str,
+    status: str,
+    *,
+    path: Path | None = None,
+    consumer: Mapping[str, Any] | None = None,
+    result: Mapping[str, Any] | None = None,
+    error: str = "",
+) -> dict[str, Any]:
+    """Append a status update for an existing action event.
+
+    The queue is append-only JSONL, so lifecycle changes are recorded as a new
+    line with the same action_id. latest_events() then treats the last row as
+    current state while preserving the history.
+    """
+    target = path or queue_path()
+    event_id = str(action_id or "").strip()
+    new_status = str(status or "").strip()
+    if not event_id:
+        raise ActionQueueError("action_id is required")
+    if new_status not in VALID_STATUSES:
+        raise ActionQueueError(f"invalid status: {new_status}")
+    current = latest_events(target).get(event_id)
+    if not current:
+        return {"status": "not_found", "action_id": event_id}
+    updated: dict[str, Any] = {
+        **current,
+        "status": new_status,
+        "updated_at": utc_now(),
+    }
+    if consumer is not None:
+        updated["consumer"] = dict(consumer)
+    if result is not None:
+        updated["result"] = dict(result)
+    if error:
+        updated["dead_letter_reason" if new_status == "dead_letter" else "error"] = str(error)[:1000]
+    delivery = updated.get("delivery")
+    if isinstance(delivery, dict):
+        delivery["local_jsonl_status_update"] = {"status": "write_pending"}
+        updated["delivery"] = delivery
+    write = _append_jsonl(updated, target)
+    if isinstance(updated.get("delivery"), dict):
+        updated["delivery"]["local_jsonl_status_update"] = write
+    return {"status": "updated", "action_id": event_id, "event_status": new_status, "write": write}
+
+
 def drain_local(*, limit: int = 10, path: Path | None = None) -> dict[str, Any]:
     target = path or queue_path()
     drained: list[dict[str, Any]] = []

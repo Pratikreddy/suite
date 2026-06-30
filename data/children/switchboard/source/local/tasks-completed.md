@@ -1249,3 +1249,23 @@ This clean branch records only Suite v1 backend brics. Historical full-suite arc
   - suite-v1-hard-writer-identity-guard | mother-father-child | pending | Audit every writer so missing mother/registry/source/type/data identity is rejected before writing father or child rows.
   - suite-v1-measured-redis-cache-expansion | redis | pending | Expand Redis only for measured slow Palimpsest read surfaces with SQL fallback and freshness metadata.
   - suite-v1-kafka-broker-decision | runtime | pending | Decide whether local Redpanda remains acceptable as Kafka-compatible infrastructure or whether literal Apache Kafka is required.
+
+## 2026-06-30T15:32:00+05:30 | Annotation durable run intake queue addendum
+
+- Tags: suite-v1, annotation, action-queue, kafka, orchestration, runtime
+- Summary: Wired annotation run starts into the Suite action queue foundation so paid annotation does not begin until durable `annotation.run` intent is written. The existing local worker remains the executor, now protected by a per-lane action lock.
+- Changed Paths: backend/api/read_api.py, backend/sync/action_queue.py, backend/tests/test_action_queue.py, backend/tests/test_annotation_queue_integration.py, agent-ops/generated/2026-06-30-palimpsest-mirror-redis-kafka-execution-ledger.md, agent-ops/research.md, data/children/switchboard/source/local/tasks-completed.md
+- Agent: Codex manager
+- Read Back:
+  - `/api/annotation/run` now produces `suite-action-event-v1` action type `annotation.run` with idempotency key `annotation.run:<lane>:<run_id>`.
+  - Annotation worker uses lock scope `lane:<lane>:action:annotation.run` so same-lane double-runs are blocked across processes.
+  - Queue lifecycle is append-only: action becomes `consumed` when the local worker picks it up and `dead_letter` on lane-lock/worker failure.
+  - Tests prove queue integration with the worker thread stubbed; no paid annotation or OpenRouter call was run by the test.
+- Scope Check:
+  - No paid annotation run started.
+  - No service reload.
+  - No UI changes.
+  - Full broker-consumed execution remains a follow-up; this addendum is durable intake plus local lane locking.
+- Brick Entries:
+  - suite-v1-annotation-durable-run-intake | annotation | programmatic | done | annotation-action-queue-intake-20260630 | Annotation run starts are durably recorded in the action queue before local worker execution and protected by per-lane action locks | wall_id=suite-v1-annotation | parent_wall_id=suite-v1-runtime | evidence_path=backend/api/read_api.py | closeout_state=green | wall_membership=annotation,kafka,action-queue
+  - suite-v1-broker-consumed-annotation-executor | annotation | pending | annotation-action-queue-intake-20260630 | Move from local worker execution to an explicit Kafka/Redpanda consumer executor after operator approval and failure-mode design | wall_id=suite-v1-runtime | parent_wall_id=suite-v1-annotation | evidence_path=backend/sync/action_queue.py | closeout_state=amber | wall_membership=kafka,consumer,annotation

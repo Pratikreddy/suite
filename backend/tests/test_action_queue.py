@@ -133,10 +133,32 @@ def test_lock_conflict_leaves_action_queued() -> None:
         check("locked action remains queued", status["counts"]["queued"] == 1, str(status))
 
 
+def test_mark_event_status_appends_lifecycle_update() -> None:
+    with temp_queue(), patched_kafka():
+        queued = action_queue.produce_event(
+            action_type="annotation.run",
+            lane="x",
+            payload={"run_id": "r2", "limit": 1},
+            idempotency_key="ann:x:r2",
+        )
+        marked = action_queue.mark_event_status(
+            str(queued["action_id"]),
+            "consumed",
+            consumer={"component": "unit-test"},
+            result={"ok": True},
+        )
+        status = action_queue.queue_status()
+        latest = action_queue.latest_events().get(str(queued["action_id"]), {})
+        check("mark_event_status updates existing action", marked["status"] == "updated", str(marked))
+        check("latest event is consumed", latest.get("status") == "consumed", str(latest))
+        check("queue status sees consumed not queued", status["counts"]["consumed"] == 1 and status["counts"]["queued"] == 0, str(status))
+
+
 if __name__ == "__main__":
     test_event_schema_defaults()
     test_produce_idempotency_and_status()
     test_drain_consumes_without_executor()
     test_lock_conflict_leaves_action_queued()
+    test_mark_event_status_appends_lifecycle_update()
     print(f"\n{PASS} passed, {FAIL} failed")
     sys.exit(1 if FAIL else 0)

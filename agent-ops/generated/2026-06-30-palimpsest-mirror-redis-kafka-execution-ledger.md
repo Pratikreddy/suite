@@ -29,9 +29,10 @@ explicitly re-approved.
 | P0 | ~~Repair legacy Switchboard title-only father projections~~ | done | 30 legacy rows backfilled; verifier: `switchboard` ok, 141 child rows, 141 fathers |
 | P0 | Enforce mother/registry identity before father/child writes | partial | Existing verifier catches failures; hard write refusal still needs explicit guard in every writer |
 | P0 | ~~Build Kafka-compatible local consumer/drain queue foundation~~ | done | `action_queue.py`, status/drain/produce CLI, tests 16/16; local JSONL outbox plus Kafka-compatible producer attempt |
-| P0 | Allow concurrent annotation/action lanes safely | partial | Queue has per-lane/per-run lock scopes; annotation API is not yet wired to execute through the queue |
+| P0 | ~~Wire annotation run starts into durable action queue~~ | done | `/api/annotation/run` writes `annotation.run` action intent before worker start; tests prove no paid model call in queue smoke |
+| P0 | Allow broker-consumed annotation/action execution | partial | Annotation run intake is queue-backed and lane-locked; full Kafka/Redpanda consumer execution remains future work |
 | P1 | ~~Make Redis cache available for measured read surfaces~~ | partial_done | Newspaper cache has SQL fallback test; not blanket-enabled across all endpoints |
-| P1 | Update Agent Ops and Switchboard with this correction pass | open | Canonical log + Switchboard task ledger + explicit sync if projection needed |
+| P1 | ~~Update Agent Ops and Switchboard with this correction pass~~ | done | Canonical log + Switchboard task ledger + explicit sync completed |
 | P1 | Capture before/after screenshots for UI-facing fixes | open | Proof images in `agent-ops/proof/` and media lane when requested |
 | HOLD | ClickHouse broader mirror | hold | User said ClickHouse later; do not expand now |
 | HOLD | Redpanda branding as final answer | hold | If Kafka is required literally, do not hide Redpanda-compatible implementation |
@@ -87,8 +88,19 @@ printed.
 |---|---|---|
 | Backend compile | `runtime/venv/bin/python -m py_compile backend/sync/palimpsest_projection.py backend/sync/action_queue.py backend/sync/manager.py backend/tests/test_palimpsest_projection.py backend/tests/test_action_queue.py backend/tests/test_runtime_optional.py` | passed |
 | Projection tests | `runtime/venv/bin/python backend/tests/test_palimpsest_projection.py` | 12 passed, 0 failed |
-| Action queue tests | `runtime/venv/bin/python backend/tests/test_action_queue.py` | 16 passed, 0 failed |
+| Action queue tests | `runtime/venv/bin/python backend/tests/test_action_queue.py` | 19 passed, 0 failed |
+| Annotation queue integration | `runtime/venv/bin/python backend/tests/test_annotation_queue_integration.py` | 8 passed, 0 failed |
 | Redis fallback tests | `runtime/venv/bin/python backend/tests/test_runtime_optional.py` | 12 passed, 0 failed |
 | Live projection verifier | `runtime/venv/bin/python -m backend.sync.palimpsest_projection --json` | status `ok` |
 | Action queue status | `runtime/venv/bin/python backend/sync/manager.py action-queue-status --json` | status `ok`, queue empty |
 
+## Annotation Queue Intake Addendum
+
+| item | status | evidence |
+|---|---|---|
+| Durable run intent | done | `annotation_run_post()` calls `action_queue.produce_event(action_type="annotation.run")` before spawning the worker |
+| Per-lane lock | done | Worker wraps paid annotation in `action_queue.action_lock("lane:<type>:action:annotation.run")` |
+| Duplicate same run protection | done | Duplicate idempotency key returns `already_queued`; same active lane returns `already_running` before enqueue |
+| Queue lifecycle | done | Worker marks action `consumed` on local pickup and `dead_letter` on lane-lock/worker failure |
+| Paid test safety | done | `test_annotation_queue_integration.py` stubs the worker thread; no model call or annotation write occurs |
+| Full broker consumer | not claimed | Queue/run intake is durable; a separate Kafka/Redpanda consumer executor is still future work |
