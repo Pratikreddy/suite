@@ -1297,3 +1297,41 @@ This clean branch records only Suite v1 backend brics. Historical full-suite arc
   - Full Kafka/Redpanda broker-consumer executor remains future work.
   - Full ClickHouse Palimpsest/cost/UI/annotation mirror remains future work.
   - Annotation coverage remains mostly unannotated; packet-preview readiness should not be marked done without paid-run approval and spend-cap confirmation.
+
+## 2026-06-30T16:22:39+05:30 | Suite UI source-label and proof repair
+
+- Tags: suite-v1, ui, palimpsest, annotation, newspaper, aichats, meetings, source-contract, proof
+- Summary: Repaired the current Suite trust-gap UI/API source labels and captured live browser proof after reload. Product surfaces now expose Palimpsest father labels where appropriate, and child/source-detail surfaces are visibly labeled as child/internal exceptions.
+- Changed Paths:
+  - `backend/api/read_api.py`
+  - `backend/tests/test_read_source_labels.py`
+  - `frontend/suite.html`
+  - `agent-ops/MISTAKES.md`
+  - `agent-ops/generated/2026-06-30-suite-trust-gap-ui-source-proof.md`
+  - `agent-ops/proof/2026-06-30-suite-trust-gap/`
+- Agent: Codex manager with validation agent Popper.
+- Read Back:
+  - Meeting tool no longer falsely claims Palimpsest father; it shows `source: child table/internal` and `tool/source-detail child exception`.
+  - `/api/palimpsest/activities?limit=1` returns `source: palimpsest father`.
+  - `/api/palimpsest/activities?stream=ai_chat&limit=1` returns `source: child table/internal`, `fallback_used=false`, and was optimized from roughly 9-15s to about 2.0s cold / 0.67s warm for the common recent view.
+  - `/api/annotation/overview` returns `source: palimpsest father` and shows partial coverage, not completion.
+  - Newspaper shows `returned of available` counts with `source: palimpsest father`.
+  - Wallet UI separates provider-live OpenRouter balance from local annotation spend cap/history.
+  - Annotation review shows page-size controls, cards/table toggle, column picker, source badge, snippets, and read-more.
+- Verification:
+  - Python compile passed under `python3`, `/usr/bin/python3`, and `runtime/venv/bin/python`.
+  - `python3 backend/tests/test_read_source_labels.py` and runtime Python both reported `43 passed`.
+  - `pytest -q backend/tests/test_read_source_labels.py` reported `5 passed`.
+  - Frontend inline script `node --check` passed.
+  - `git diff --check` passed.
+  - GET mutation proof showed no changes to `palimpsest`, `aichats`, `meetings`, `x`, or `suite_data_registry`.
+  - Proof screenshots were indexed into the existing media lane `desktop_screenshots` / row type `desktop_screenshot`; media sync inserted 18 rows and finished with 0 duplicate IDs, 0 missing required rows, and 0 orphans.
+- Scope Check:
+  - No paid annotation run was started by this proof pass.
+  - Services were reloaded to make the patched UI/API live.
+  - No full Redis/Kafka/ClickHouse completion is claimed.
+  - Annotation is still incomplete; x is `526/1454`, and most lanes remain unannotated.
+- Brick Entries:
+  - suite-v1-ui-source-label-proof-repair | ui | programmatic | done | suite-trust-gap-ui-source-proof-20260630 | Product/source-detail UI labels are explicit and backed by live API probes plus screenshots | wall_id=suite-v1-ui | parent_wall_id=suite-v1-palimpsest | evidence_path=agent-ops/generated/2026-06-30-suite-trust-gap-ui-source-proof.md | closeout_state=green | wall_membership=ui,palimpsest,proof
+  - suite-v1-aichat-activity-recent-view-optimized | aichats | programmatic | done | suite-trust-gap-ui-source-proof-20260630 | AI-chat activity source labels are correct and the common recent `stream=ai_chat&limit=1` view now responds in about 2.0s cold / 0.67s warm; broader detail/history endpoints still require separate measurement before any snappy claim | wall_id=suite-v1-performance | parent_wall_id=suite-v1-aichats | evidence_path=agent-ops/generated/2026-06-30-suite-trust-gap-ui-source-proof.md | closeout_state=green | wall_membership=aichats,performance,redis
+  - suite-v1-trust-gap-proof-screenshots-media | media | programmatic | done | suite-trust-gap-ui-source-proof-20260630 | 2026-06-30 trust-gap proof screenshots were indexed through `desktop_screenshots` and synced into media with clean structural proof | wall_id=suite-v1-media | parent_wall_id=suite-v1-agent-ops | evidence_path=data/children/media/runtime/media-index.jsonl | closeout_state=green | wall_membership=media,proof,screenshots

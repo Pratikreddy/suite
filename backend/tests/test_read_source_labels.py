@@ -39,6 +39,15 @@ def require_child_contract(label: str, payload: dict[str, Any]) -> None:
     check(f"{label} has exception_reason", bool(payload.get("exception_reason")), json.dumps(payload, sort_keys=True)[:240])
 
 
+def require_product_contract(label: str, payload: dict[str, Any]) -> None:
+    contract = payload.get("source_contract") if isinstance(payload.get("source_contract"), dict) else {}
+    check(f"{label} has product source_label", payload.get("source_label") == m.PRODUCT_SOURCE_LABEL, str(payload.get("source_label")))
+    check(f"{label} has product surface_kind", bool(payload.get("surface_kind")), json.dumps(payload, sort_keys=True)[:240])
+    check(f"{label} has product source_contract", bool(contract), json.dumps(payload, sort_keys=True)[:240])
+    check(f"{label} product contract names father", contract.get("father_table") == "palimpsest", str(contract))
+    check(f"{label} product contract names mother", contract.get("mother_table") == "suite_data_registry", str(contract))
+
+
 def patch_attr(patches: list[tuple[Any, str, Any]], obj: Any, name: str, value: Any) -> None:
     patches.append((obj, name, getattr(obj, name)))
     setattr(obj, name, value)
@@ -239,10 +248,34 @@ def test_meeting_source_contract() -> None:
     check("meeting detail keeps meeting_id", payload.get("meeting_id") == "meeting-1", json.dumps(payload, sort_keys=True)[:240])
 
 
+def test_annotation_overview_product_contract() -> None:
+    patches: list[tuple[Any, str, Any]] = []
+    conn = sqlite3.connect(":memory:")
+    conn.row_factory = sqlite3.Row
+    try:
+        patch_attr(patches, m, "db_connect", lambda: conn)
+        patch_attr(
+            patches,
+            m.ann,
+            "overview",
+            lambda _conn: {
+                "schema_version": "suite-annotation-overview-test",
+                "types": [],
+            },
+        )
+        payload = m.annotation_overview_payload()
+    finally:
+        restore(patches)
+        conn.close()
+    require_product_contract("annotation overview", payload)
+    check("annotation overview keeps schema", payload.get("schema_version") == "suite-annotation-overview-test", json.dumps(payload, sort_keys=True)[:240])
+
+
 if __name__ == "__main__":
     test_ai_usage_source_contract()
     test_aichat_thread_source_contracts()
     test_tool_source_contract()
     test_meeting_source_contract()
+    test_annotation_overview_product_contract()
     print(f"\n{PASS} passed, {FAIL} failed")
     sys.exit(1 if FAIL else 0)

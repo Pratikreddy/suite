@@ -169,15 +169,10 @@ function rememberTool(tool){
 }
 function renderRecentNav(){
   const el=$("recentNav"); if(!el) return;
-  let page="", tool="";
-  try{page=localStorage.getItem("suite.lastPage")||"";tool=localStorage.getItem("suite.lastTool")||"";}catch{}
-  const bits=[];
-  if(page&&PAGE_LABELS[page]&&page!==st.page){const p=PAGE_LABELS[page]; bits.push(`<button data-recent-page="${esc(page)}">${p[0]} <span class="nav-label">${esc(p[1])}</span></button>`);}
-  if(tool&&TOOL_LABELS[tool]&&!(st.page==="tools"&&st.tool===tool)){const t=TOOL_LABELS[tool]; bits.push(`<button data-recent-tool="${esc(tool)}">${t[0]} <span class="nav-label">${esc(t[1])}</span></button>`);}
-  el.classList.toggle("show",bits.length>0);
-  el.innerHTML=bits.length?`<div class="recent-label">Recent</div>${bits.join("")}`:"";
-  el.querySelectorAll("[data-recent-page]").forEach(b=>b.onclick=()=>{st.page=b.dataset.recentPage;st.drill=null;rememberPage(st.page);render();});
-  el.querySelectorAll("[data-recent-tool]").forEach(b=>b.onclick=()=>{activateTool(b.dataset.recentTool);render();});
+  // Recency belongs inside the Tools submenu, where it can be ordered with
+  // lane activity. Do not show a separate global "Recent" shortcut.
+  el.classList.remove("show");
+  el.innerHTML="";
 }
 const TIMELINE_STREAMS={
   meeting:{icon:"🎬",label:"Meetings",tool:"meeting",show:true,count:rows=>rows.length,summary:meetingStreamSummary},
@@ -781,7 +776,10 @@ async function renderAiThreadShell(){
   if(!isActiveTool("aichat") || !$("aiThreadShell")) return;
   const threads=p.threads||[];
   const scope=drilled?`<div class="pill yellow" style="margin:0 0 10px">Viewing AI chats for ${esc(st.drill.year)}${st.drill.md ? ` · ${esc(st.drill.md)}` : ""}</div>`:"";
-  shell.innerHTML=`<div class="card"><div class="card-head"><strong>${drilled?"Scoped threads":"Recently updated threads"}</strong><span>${threads.length} shown</span></div><div class="card-pad list scroll">${scope}${threads.map(t=>`<button class="row thread-card ${st.selectedAiThread===t.thread_id?"active":""}" data-ath="${esc(t.thread_id)}"><div class="row-title">${esc(t.title||t.thread_id)}</div><div class="thread-id">${esc(t.thread_id)}</div><div class="row-meta"><span>${esc(humanDate(t.latest_at))}</span><span>${Number(t.messages||0).toLocaleString()} msg</span><span>${t.has_text?(Number(t.text_rows||0)?`${Number(t.text_rows||0).toLocaleString()} text`:"local text"):"metadata"}</span><span>${esc(aiLaneLabel(t.source_lane_id,t.source_provider))}</span>${Number(t.model_count||0)>1?`<span>${Number(t.model_count||0)} models</span>`:t.model?`<span>${esc(t.model)}</span>`:""}${Number(t.tokens||0)?`<span>${kmTok(t.tokens)} tok</span>`:""}</div>${t.preview?`<div class="muted">${esc(t.preview)}</div>`:""}</button>`).join("")||`<div class="empty">No matching threads.</div>`}</div></div><div id="aiThreadReader" class="card card-pad"><div class="empty">Select a thread.</div></div>`;
+  const total=Number(p.total_available||p.total||p.thread_count||0);
+  const countLabel=total>0 ? `${threads.length.toLocaleString()} returned of ${total.toLocaleString()}` : `${threads.length.toLocaleString()} returned by API window`;
+  const source=p.source_label||"source: child table/internal · aichats → palimpsest father";
+  shell.innerHTML=`<div class="card"><div class="card-head"><strong>${drilled?"Scoped threads":"Recently updated threads"}</strong><span class="prov">${esc(countLabel)}</span></div><div class="card-pad list scroll"><div class="source-badge child" style="justify-self:start;margin-bottom:2px">${esc(source)}</div>${scope}${threads.map(t=>`<button class="row thread-card ${st.selectedAiThread===t.thread_id?"active":""}" data-ath="${esc(t.thread_id)}"><div class="row-title">${esc(t.title||t.thread_id)}</div><div class="thread-id">${esc(t.thread_id)}</div><div class="row-meta"><span>${esc(humanDate(t.latest_at))}</span><span>${Number(t.messages||0).toLocaleString()} msg</span><span>${t.has_text?(Number(t.text_rows||0)?`${Number(t.text_rows||0).toLocaleString()} text`:"local text"):"metadata"}</span><span>${esc(aiLaneLabel(t.source_lane_id,t.source_provider))}</span>${Number(t.model_count||0)>1?`<span>${Number(t.model_count||0)} models</span>`:t.model?`<span>${esc(t.model)}</span>`:""}${Number(t.tokens||0)?`<span>${kmTok(t.tokens)} tok</span>`:""}</div>${t.preview?`<div class="muted">${esc(t.preview)}</div>`:""}</button>`).join("")||`<div class="empty">No matching threads.</div>`}</div></div><div id="aiThreadReader" class="card card-pad"><div class="empty">Select a thread.</div></div>`;
   document.querySelectorAll("[data-ath]").forEach(b=>b.onclick=()=>selectAiThread(b.dataset.ath));
   if(st.selectedAiThread && threads.some(t=>t.thread_id===st.selectedAiThread)) selectAiThread(st.selectedAiThread);
 }
@@ -1364,7 +1362,9 @@ async function renderToolMeeting(){
   const meetings=all.filter(a=>!isRaw(a.title)).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
   const orphanRaw=all.filter(a=>isRaw(a.title) && !meetings.some(m=>dk(m.title)===dk(a.title))).length;
   const badge=m=>{const s=rawByKey[dk(m.title)]; if(!s)return ""; const col=s==="raw deleted"?"#22c55e":"#eab308"; return `<span style="display:inline-block;border:1px solid ${col}66;color:${col};border-radius:999px;padding:1px 7px;font-size:11px;vertical-align:middle">${s}</span>`;};
-  $("toolBody").innerHTML=`<div class="layout meeting${st.mlistCollapsed?" mlist-collapsed":""}"><div class="card"><div class="card-head"><strong>🎬 Meeting Extractor</strong><span>${meetings.length} meetings · source: palimpsest father</span><button id="mlistToggle" class="mlist-toggle" title="${st.mlistCollapsed?"Expand list":"Collapse list"}">☰</button></div><div class="card-pad"><p class="muted">Screen-recorded meetings, turned into audio, transcript and screenshots.</p>${drillNotice("meeting")}<div class="grid2"><div class="metric"><b>${meetings.length}</b><span>Extracted meetings</span></div><div class="metric"><b>Desktop</b><span>Scan newest screen recording</span></div></div><div style="margin-top:12px" class="seg"><button id="scanDesktop" class="primary">Scan Desktop</button><input id="meetingPath" placeholder="/Users/p/Desktop/recording.mov" style="min-width:280px;flex:1"><button id="startMeeting">Start from path</button></div><div class="list scroll" style="margin-top:12px">${meetings.map(m=>`<button class="row ${String(m.source_record_id||"")===String(st.selectedMeeting||"")?"active":""}" data-mid="${esc(m.source_record_id)}"><div class="row-title mrow-title"><b style="color:var(--blue)">${esc(ddmmyy(m.date))}</b> · ${esc(mtime(m.title)||"recording")} ${badge(m)}</div><div class="row-meta">${esc(m.detail)}</div></button>`).join("")}</div>${orphanRaw?`<div class="muted" style="margin-top:8px;font-size:12px">+ ${orphanRaw} raw-ledger entr${orphanRaw===1?"y":"ies"} with no matching meeting</div>`:""}</div></div><div id="meetingDetail">${meetingEmpty()}</div></div>${actionHistory("meeting")}`;
+  const meetingSource=mp.source_label||"source: child table/internal";
+  const meetingSourceNote=mp.surface_kind?` · ${mp.surface_kind}`:" · meetings → palimpsest father";
+  $("toolBody").innerHTML=`<div class="layout meeting${st.mlistCollapsed?" mlist-collapsed":""}"><div class="card"><div class="card-head"><strong>🎬 Meeting Extractor</strong><span>${meetings.length} meetings · <span class="source-badge child">${esc(meetingSource)}</span>${esc(meetingSourceNote)}</span><button id="mlistToggle" class="mlist-toggle" title="${st.mlistCollapsed?"Expand list":"Collapse list"}">☰</button></div><div class="card-pad"><p class="muted">Screen-recorded meetings, turned into audio, transcript and screenshots. This tool is a source-detail/admin viewer; product cards should use Palimpsest father rows.</p>${drillNotice("meeting")}<div class="grid2"><div class="metric"><b>${meetings.length}</b><span>Extracted meetings</span></div><div class="metric"><b>Desktop</b><span>Scan newest screen recording</span></div></div><div style="margin-top:12px" class="seg"><button id="scanDesktop" class="primary">Scan Desktop</button><input id="meetingPath" placeholder="/Users/p/Desktop/recording.mov" style="min-width:280px;flex:1"><button id="startMeeting">Start from path</button></div><div class="list scroll" style="margin-top:12px">${meetings.map(m=>`<button class="row ${String(m.source_record_id||"")===String(st.selectedMeeting||"")?"active":""}" data-mid="${esc(m.source_record_id)}"><div class="row-title mrow-title"><b style="color:var(--blue)">${esc(ddmmyy(m.date))}</b> · ${esc(mtime(m.title)||"recording")} ${badge(m)}</div><div class="row-meta">${esc(m.detail)}</div></button>`).join("")}</div>${orphanRaw?`<div class="muted" style="margin-top:8px;font-size:12px">+ ${orphanRaw} raw-ledger entr${orphanRaw===1?"y":"ies"} with no matching meeting</div>`:""}</div></div><div id="meetingDetail">${meetingEmpty()}</div></div>${actionHistory("meeting")}`;
   document.querySelectorAll("[data-mid]").forEach(b=>b.onclick=()=>selectMeeting(b.dataset.mid));
   $("mlistToggle").onclick=()=>{st.mlistCollapsed=!st.mlistCollapsed;const L=document.querySelector(".layout.meeting");if(L)L.classList.toggle("mlist-collapsed",st.mlistCollapsed);$("mlistToggle").title=st.mlistCollapsed?"Expand list":"Collapse list"};
   $("scanDesktop").onclick=()=>post("/api/palimpsest/actions/meeting/scan-desktop",{}).then(loadActions).then(renderToolMeeting);
@@ -1694,7 +1694,7 @@ async function renderNewspaper(){
           <h2>${esc(editionTitle)}</h2>
           <div class="sub">Private edition. Fixed sections rotate real cards from the current newspaper/search payload; empty sections mean no matching rows.</div>
         </div>
-        <div class="paper-meta"><span>${esc(humanDate(editionDate))}</span><span class="source-badge">${esc(sourceLabel)}</span><span>${Number(st.newspaper?.items_shown||allCards.length).toLocaleString()} shown${Number(st.newspaper?.items_total_available||0)>0?` of ${Number(st.newspaper.items_total_available).toLocaleString()}`:""}</span>${st.newspaper?.per_section_limit?`<span>API section cap ${Number(st.newspaper.per_section_limit).toLocaleString()}</span>`:""}</div>
+        <div class="paper-meta"><span>${esc(humanDate(editionDate))}</span><span class="source-badge">${esc(sourceLabel)}</span><span>${newspaperCountLabel(st.newspaper,allCards.length)}</span>${st.newspaper?.per_section_limit?`<span>API section cap ${Number(st.newspaper.per_section_limit).toLocaleString()}</span>`:""}</div>
       </header>
       ${allCards.length?``:`<div class="paper-section"><div class="paper-card"><p>No newspaper cards returned by the API. Nothing is being fabricated here.</p></div></div>`}
       <div class="paper-grid fixed">
@@ -1739,11 +1739,17 @@ function paperSlot(def,cards){
   const totals=cards.map(c=>Number(c._section_total||0)).filter(Boolean);
   const total=totals.length?Math.max(...totals):count;
   const more=cards.some(c=>c._section_has_more) || total>count;
-  const countLabel=more?`${count.toLocaleString()} shown of ${total.toLocaleString()}`:count.toLocaleString();
+  const countLabel=more?`${count.toLocaleString()} returned of ${total.toLocaleString()}`:`${count.toLocaleString()} returned`;
   return `<section class="paper-section paper-slot ${def.lead?"lead-slot":""}">
     <h3><span>${esc(def.title)} · ${countLabel}</span><button class="paper-next" data-paper-next="${esc(def.key)}" ${count<2?"disabled":""}>Next</button></h3>
     ${card?newspaperCard({title:card._section||def.title,key:def.key},card,Boolean(def.lead)):`<div class="paper-card"><p>No items yet.</p></div>`}
   </section>`;
+}
+function newspaperCountLabel(payload, fallbackCount){
+  const shown=Number(payload?.items_shown||fallbackCount||0);
+  const total=Number(payload?.items_total_available||0);
+  if(total>0) return `${shown.toLocaleString()} returned of ${total.toLocaleString()} available`;
+  return `${shown.toLocaleString()} returned by current API window`;
 }
 function paperAdvance(key,cards){
   if(!cards.length) return;

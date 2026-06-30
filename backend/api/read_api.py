@@ -78,6 +78,7 @@ DOWNLOADS_MEDIA_ROOTS = (
 )
 PRODUCT_SOURCE_LABEL = "source: palimpsest father"
 CHILD_SOURCE_LABEL = "source: child table/internal"
+_AICHAT_HAS_V2_CACHE: tuple[float, bool] | None = None
 PRODUCT_READ_CONTRACT = {
     "product_surface": PRODUCT_SOURCE_LABEL,
     "child_surface": CHILD_SOURCE_LABEL,
@@ -88,6 +89,37 @@ PRODUCT_READ_CONTRACT = {
     "canonicalization_rule": "Many child facts can collapse into one canonical Palimpsest father row for product and annotation consumption.",
 }
 PRODUCT_FATHER_FALLBACK = "Use /api/palimpsest/activities for normal product/card reads backed by Palimpsest father projections."
+
+
+def product_source_metadata(surface_kind: str, *, source_detail: str = "") -> dict[str, Any]:
+    source_contract = {
+        **PRODUCT_READ_CONTRACT,
+        "classification": "product father projection",
+        "source_label": PRODUCT_SOURCE_LABEL,
+        "surface_kind": surface_kind,
+    }
+    if source_detail:
+        source_contract["source_detail"] = source_detail
+    metadata: dict[str, Any] = {
+        "source_label": PRODUCT_SOURCE_LABEL,
+        "surface_kind": surface_kind,
+        "source_contract": source_contract,
+        "read_contract": PRODUCT_READ_CONTRACT,
+    }
+    if source_detail:
+        metadata["source_detail"] = source_detail
+    return metadata
+
+
+def with_product_source_metadata(
+    payload: dict[str, Any],
+    surface_kind: str,
+    *,
+    source_detail: str = "",
+) -> dict[str, Any]:
+    for key, value in product_source_metadata(surface_kind, source_detail=source_detail).items():
+        payload.setdefault(key, value)
+    return payload
 
 
 def child_source_metadata(
@@ -5419,11 +5451,17 @@ def _typed_child_daily_counts(conn: sqlite3.Connection, table: str, limit_days: 
 
 
 def _aichat_has_v2_rows(conn: sqlite3.Connection) -> bool:
+    global _AICHAT_HAS_V2_CACHE
+    now = time.monotonic()
+    if _AICHAT_HAS_V2_CACHE and now - _AICHAT_HAS_V2_CACHE[0] < 60:
+        return _AICHAT_HAS_V2_CACHE[1]
     try:
         row = conn.execute(
-            "SELECT COUNT(*) AS n FROM aichats WHERE sync_status = 'assistant_usage_v2_synced'"
+            "SELECT 1 AS n FROM aichats WHERE sync_status = 'assistant_usage_v2_synced' LIMIT 1"
         ).fetchone()
-        return bool(row and int(row["n"] or 0))
+        result = bool(row and int(row["n"] or 0))
+        _AICHAT_HAS_V2_CACHE = (now, result)
+        return result
     except suite_db.db_errors():
         return False
 
@@ -5436,6 +5474,44 @@ def _aichat_v2_clause(conn: sqlite3.Connection) -> tuple[str, tuple[Any, ...]]:
 
 def _aichat_daily_usage_from_db(conn: sqlite3.Connection, limit_days: int = 120) -> list[dict[str, Any]]:
     v2_clause, v2_values = _aichat_v2_clause(conn)
+    if suite_db.is_postgres() and limit_days < 1000:
+        sample_rows = max(1000, min(50000, limit_days * 1000))
+        result_rows = max(8, limit_days * 8)
+        rows = conn.execute(
+            f"""
+            WITH recent AS (
+              SELECT source_lane_id, row_type, event_at, total_tokens, input_tokens,
+                     output_tokens, tool_tokens, reasoning_tokens, cached_input_tokens,
+                     cache_creation_input_tokens, cache_read_input_tokens
+              FROM aichats
+              WHERE event_at <> ''
+                AND row_type IN ('chat','message','token_receipt','tool_call','model_usage')
+                {v2_clause}
+              ORDER BY event_at DESC
+              LIMIT ?
+            )
+            SELECT
+              substr(event_at, 1, 10) AS day,
+              source_lane_id,
+              SUM(CASE WHEN row_type='message' THEN 1 ELSE 0 END) AS message_rows,
+              SUM(CASE WHEN row_type='chat' THEN 1 ELSE 0 END) AS chat_rows,
+              SUM(CASE WHEN row_type='tool_call' THEN 1 ELSE 0 END) AS tool_rows,
+              SUM(CASE WHEN row_type='token_receipt' THEN 1 ELSE 0 END) AS token_receipts,
+              SUM(CASE WHEN row_type='token_receipt' THEN COALESCE(total_tokens,0) ELSE 0 END) AS total_tokens,
+              SUM(CASE WHEN row_type='token_receipt' THEN COALESCE(input_tokens,0) ELSE 0 END) AS input_tokens,
+              SUM(CASE WHEN row_type='token_receipt' THEN COALESCE(output_tokens,0) ELSE 0 END) AS output_tokens,
+              SUM(CASE WHEN row_type='token_receipt' THEN COALESCE(tool_tokens,0) ELSE 0 END) AS tool_tokens,
+              SUM(CASE WHEN row_type='token_receipt' THEN COALESCE(reasoning_tokens,0) ELSE 0 END) AS thinking_tokens,
+              SUM(CASE WHEN row_type='token_receipt' THEN COALESCE(cached_input_tokens,0) + COALESCE(cache_creation_input_tokens,0) + COALESCE(cache_read_input_tokens,0) ELSE 0 END) AS other_tokens,
+              MAX(event_at) AS latest_at
+            FROM recent
+            GROUP BY 1,2
+            ORDER BY day DESC, source_lane_id
+            LIMIT ?
+            """,
+            (*v2_values, sample_rows, result_rows),
+        ).fetchall()
+        return [dict(row) for row in rows]
     rows = conn.execute(
         f"""
         SELECT
@@ -5470,7 +5546,7 @@ def _aichat_activities_from_db(conn: sqlite3.Connection, params: dict[str, list[
     range_expr = "event_at"
     filters = [
         "row_type IN ('chat','message','tool_call','token_receipt','model_usage')",
-        f"{event_expr} <> ''",
+        "event_at <> ''",
     ]
     values: list[Any] = []
     exact = _date_param(params, "date")
@@ -5706,14 +5782,14 @@ def activities_payload(params: dict[str, list[str]]) -> dict[str, Any]:
         if limit:
             activities = activities[-limit:]
         row = payload_row(conn, "meetings")
-        return {
+        return with_product_source_metadata({
             **_node_meta(conn, row),
             "activities": activities,
             "source_counts": Counter(item["stream"] for item in activities),
             "stream_summary": stream_summary(activities),
             "token_summary": token_summary(activities),
             "freshness": row["freshness"],
-        }
+        }, "palimpsest father activities", source_detail="SQLite fallback activities read from Palimpsest father projection.")
 
 
 def _activities_payload_postgres(params: dict[str, list[str]]) -> dict[str, Any]:
@@ -5728,10 +5804,10 @@ def _activities_payload_postgres(params: dict[str, list[str]]) -> dict[str, Any]
     if stream == "ai_chat":
         with suite_db.connect_postgres() as conn:
             activities = _aichat_activities_from_db(conn, params, limit)
-            db_daily = _aichat_daily_usage_from_db(conn)
+            db_daily = _aichat_daily_usage_from_db(conn, limit_days=max(7, min(120, limit)))
         freshness = freshness_for_path(GATE_PATH)
         fallback_used = not bool(activities)
-        return {
+        return with_child_source_metadata({
             **postgres_node_meta(),
             "activities": activities,
             "source_counts": Counter(item["stream"] for item in activities),
@@ -5742,7 +5818,7 @@ def _activities_payload_postgres(params: dict[str, list[str]]) -> dict[str, Any]
             "db_latest_day": max((str(row.get("day") or "") for row in db_daily), default=""),
             "fallback_used": fallback_used,
             "fallback_reason": "no DB-backed aichat message rows matched params" if fallback_used else "",
-        }
+        }, "assistant chat child activity detail", AICHAT_SOURCE_EXCEPTION)
     stream_kinds = {
         stream: str(config["kind"]) for stream, config in PALIMPSEST_ACTIVITY_STREAMS.items()
     }
@@ -5823,14 +5899,14 @@ def _activities_payload_postgres(params: dict[str, list[str]]) -> dict[str, Any]
     if end:
         activities = [item for item in activities if str(item.get("date") or "") <= end.isoformat()]
     freshness = freshness_for_path(GATE_PATH)
-    return {
+    return with_product_source_metadata({
         **postgres_node_meta(),
         "activities": activities,
         "source_counts": Counter(item["stream"] for item in activities),
         "stream_summary": stream_summary(activities),
         "token_summary": token_summary(activities),
         "freshness": freshness,
-    }
+    }, "palimpsest father activities", source_detail="Normal activity cards are projected from Palimpsest father rows.")
 
 
 def _activity_row_date(item: dict[str, Any]) -> date | None:
@@ -12470,7 +12546,11 @@ def annotation_overview_payload() -> dict[str, Any]:
         "overview_query_ms": _elapsed_ms(overview_started),
         "source": "read_api.annotation_overview_payload",
     }
-    return payload
+    return with_product_source_metadata(
+        payload,
+        "annotation father overview",
+        source_detail="Annotation overview counts and packets are selected from Palimpsest father rows; per-lane detail may resolve bounded media/evidence refs.",
+    )
 
 
 def annotation_preview_payload(params: dict[str, list[str]]) -> tuple[int, dict[str, Any]]:
@@ -12974,10 +13054,12 @@ def annotation_review_page_html(params: dict[str, list[str]]) -> str:
             f"<tr><td>{media}</td><td>{html.escape(str(row.get('title') or row.get('palimpsest_id') or ''))}</td>{_annotation_telemetry_cells(row)}{''.join(cells)}</tr>"
         )
     title = f"Annotation review - {type_key}"
+    empty_table_row = '<tr><td colspan="20">No rows yet.</td></tr>'
+    table_body = "".join(body_rows) or empty_table_row
     body = f"""
 <section class='card'><div class='head'><div><h1>{html.escape(title)}</h1><div class='muted'>{html.escape(run_id)}</div></div><b>{len(rows)} rows shown</b></div>
 <div class='pad'>{_annotation_html_nav(run_id,type_key) if run_id else ''}<p class='muted'>run completed {int(lat.get('run_completed_rows') or 0)} · failed {int(lat.get('run_failed_rows') or 0)} · query {html.escape(str(lat.get('query_ms') or ''))} ms</p></div></section>
-<section class='card'><div class='pad' style='overflow:auto'><table><thead><tr><th>media</th><th>entity</th><th>cost</th><th>latency</th><th>tokens/model</th>{headers}</tr></thead><tbody>{''.join(body_rows) or '<tr><td colspan=\"20\">No rows yet.</td></tr>'}</tbody></table></div></section>"""
+<section class='card'><div class='pad' style='overflow:auto'><table><thead><tr><th>media</th><th>entity</th><th>cost</th><th>latency</th><th>tokens/model</th>{headers}</tr></thead><tbody>{table_body}</tbody></table></div></section>"""
     return _annotation_html_shell("Annotation review", body, refresh_seconds=0 if complete else 3)
 
 
@@ -13072,7 +13154,9 @@ def annotation_failures_page_html(params: dict[str, list[str]]) -> str:
         f"<tr><td>{html.escape(str(e.get('ts') or ''))}</td><td>{html.escape(str(e.get('row_id') or ''))}</td><td class='bad'>{html.escape(str(e.get('error') or ''))}</td><td>{html.escape(str(e.get('latency_ms') or ''))}</td></tr>"
         for e in failures
     )
-    body = f"<section class='card'><div class='head'><h1>Annotation failures - {html.escape(type_key)}</h1><b class='bad'>{len(failures)}</b></div><div class='pad'>{_annotation_html_nav(run_id,type_key)}<table><thead><tr><th>time</th><th>row</th><th>error</th><th>latency ms</th></tr></thead><tbody>{rows or '<tr><td colspan=\"4\">No failures.</td></tr>'}</tbody></table></div></section>"
+    empty_failure_row = '<tr><td colspan="4">No failures.</td></tr>'
+    failure_rows = rows or empty_failure_row
+    body = f"<section class='card'><div class='head'><h1>Annotation failures - {html.escape(type_key)}</h1><b class='bad'>{len(failures)}</b></div><div class='pad'>{_annotation_html_nav(run_id,type_key)}<table><thead><tr><th>time</th><th>row</th><th>error</th><th>latency ms</th></tr></thead><tbody>{failure_rows}</tbody></table></div></section>"
     return _annotation_html_shell("Annotation failures", body, refresh_seconds=0 if status.get("complete") else 3)
 
 

@@ -682,3 +682,13 @@ Agent note: "AGENT OPS / mistakes.md" in *Suite Agent Notes*.
 - Correct contract: child tables may hold multiple technical/evidence rows per logical item, but Palimpsest must expose the compressed product row that outside readers consume. For X, that means one Palimpsest row per tweet/thread with human-readable post, comments, media refs, links, metrics, and enrichment. For AI chats, one Palimpsest row per conversation/session product item, with structured summary/metadata and no raw private leakage.
 - Guardrail: Never say "Palimpsest-backed," "mirrored," or "product-ready" unless the report states whether the lane is exact 1:1 or compressed many-child-to-one-father, and includes orphan count plus product projection proof.
 - Guardrail: Redis, Kafka, and ClickHouse work must not be used to hide a broken source-of-truth contract. Cache and queue layers are allowed only after the Palimpsest identity/projection contract is explicit and testable.
+
+## Suite UI Source Label And Proof Closure Mistake - 2026-06-30
+
+- Mistake: The meeting tool UI claimed `source: palimpsest father` while the live API correctly returned `source: child table/internal` for a source-detail/admin view. This was a false product-source claim.
+- Correction: Product UI/API surfaces must return and render `source_label`, `surface_kind`, and a source contract. Child-table reads are allowed only when visibly labeled as source-detail/admin/internal exceptions.
+- Mistake: Earlier closeout pressure focused on code/test status before current browser proof existed. The user had explicitly asked for screenshot proof, and stale screenshots cannot prove the dirty UI state.
+- Correction: UI work now requires current screenshots under `agent-ops/proof/`, inspected by the manager, and referenced from a generated proof report before any commit/closeout claim.
+- Mistake: Python syntax was validated only under the live/runtime Python path at first. A validator caught Python 3.11 f-string incompatibilities in the annotation HTML helpers.
+- Correction: Source-label/test changes must compile under the live runtime and the installed validator/test Python where feasible. The 2026-06-30 fix now passes `python3`, `/usr/bin/python3`, runtime Python, and `pytest`.
+- Follow-up correction in the same pass: `/api/palimpsest/activities?stream=ai_chat&limit=1` was optimized by using indexed recent `event_at` reads and avoiding repeated broad v2 status scans. Live proof improved from roughly 9-15 seconds to about 2.0 seconds cold and about 0.67 seconds warm. Do not call broader AI-chat detail/history endpoints snappy until those are separately measured.

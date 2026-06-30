@@ -1,0 +1,103 @@
+# 2026-06-30 Suite Trust-Gap UI / Source Proof
+
+## Scope
+
+This proof records the current Suite trust-gap repair after the live reload on
+2026-06-30. It covers only the source-label/API/UI changes in this pass.
+
+Changed code in scope:
+
+- `backend/api/read_api.py`
+- `backend/tests/test_read_source_labels.py`
+- `frontend/suite.html`
+
+Out of scope / not claimed:
+
+- Full broker-consumed Kafka/Redpanda executor
+- Full ClickHouse analytical mirror
+- Global Redis cache coverage
+- Complete annotation across all lanes
+- Cleanup of unrelated untracked `agent-ops/proof/pratikr/` or runtime bric state
+
+## Live API Proof After Reload
+
+| surface | result | latency |
+|---|---|---:|
+| `/api/palimpsest/activities?limit=1` | `source: palimpsest father`; surface `palimpsest father activities` | 127.3 ms |
+| `/api/palimpsest/activities?stream=ai_chat&limit=1` | `source: child table/internal`; surface `assistant chat child activity detail`; `fallback_used=false`; final post-sync probe 1681.3 ms after indexed recent-row patch | 670.8-1987.7 ms observed |
+| `/api/annotation/overview` | `source: palimpsest father`; x `526/1454` annotated | 248.4 ms |
+| `/api/palimpsest/tool/meeting` | `source: child table/internal`; surface `tool/source-detail child exception` | 27.2 ms |
+| `/api/search/newspaper?limit=200` | `source: palimpsest father`; final post-sync probe `181 returned` of `2551 available` | 992.7 ms |
+| `/api/openrouter/wallet` | live OpenRouter credits: balance `$17.804575`, usage `$2.195425039` | 2264.3 ms |
+| `/api/annotation/spend?limit=3` | local ledger total `$0.998571`, cap `$3.00`, 3 rows returned | 8.1 ms |
+
+GET mutation proof:
+
+| table | before | after | changed |
+|---|---:|---:|---|
+| palimpsest | 21373 | 21373 | no |
+| aichats | 365519 | 365519 | no |
+| meetings | 14 | 14 | no |
+| x | 15621 | 15621 | no |
+| suite_data_registry | 237 | 237 | no |
+
+## Browser Proof
+
+| proof | path | result |
+|---|---|---|
+| Home after reload | `agent-ops/proof/2026-06-30-suite-trust-gap/09-home-after-reload.png` | UI loaded after reload |
+| Annotation after reload | `agent-ops/proof/2026-06-30-suite-trust-gap/10-annotation-after-reload.png` | source line shows Palimpsest father and partial coverage |
+| Wallet/spend | `agent-ops/proof/2026-06-30-suite-trust-gap/11-annotation-wallet-spend-after.png` | provider wallet and local cap/spend ledger are separate |
+| Annotation review | `agent-ops/proof/2026-06-30-suite-trust-gap/17-annotation-review-viewer-after.png` | 120 shown of 526, page size controls, cards/table toggle, source badge, snippets/read-more |
+| Newspaper | `agent-ops/proof/2026-06-30-suite-trust-gap/13-newspaper-after-reload.png` | fixed sections show returned-of-available counts and Palimpsest father badge |
+| Tools overview | `agent-ops/proof/2026-06-30-suite-trust-gap/14-tools-after-reload.png` | tools menu sorted by recent use/local activity |
+| AI chat loaded | `agent-ops/proof/2026-06-30-suite-trust-gap/18-tools-aichat-loaded-after.png` | child/internal source label and live pull stats shown |
+| AI chat recent focused | `agent-ops/proof/2026-06-30-suite-trust-gap/19-tools-aichat-recent-focused-after.png` | recent cards use snippets and child/internal label |
+| Meetings list | `agent-ops/proof/2026-06-30-suite-trust-gap/15-tools-meetings-after-reload.png` | meeting tool source is child/internal, not father |
+| Meeting selected | `agent-ops/proof/2026-06-30-suite-trust-gap/16-tools-meeting-selected-after-reload.png` | selected meeting is highlighted and detail panel is loaded |
+
+## Test Proof
+
+| check | result |
+|---|---|
+| `python3 -m py_compile backend/api/read_api.py backend/tests/test_read_source_labels.py` | pass |
+| `/usr/bin/python3 -m py_compile backend/api/read_api.py backend/tests/test_read_source_labels.py` | pass |
+| `runtime/venv/bin/python -m py_compile backend/api/read_api.py backend/tests/test_read_source_labels.py` | pass |
+| `python3 backend/tests/test_read_source_labels.py` | 43 passed |
+| `runtime/venv/bin/python backend/tests/test_read_source_labels.py` | 43 passed |
+| `pytest -q backend/tests/test_read_source_labels.py` | 5 passed |
+| frontend inline script `node --check` | pass |
+| `git diff --check` | pass |
+
+## Agent Ops / Switchboard Projection Proof
+
+| table | before | after | inserted | updated | duplicate ids | missing required | orphans |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| agentops | 191 | 194 | 3 | 0 | 0 | 0 | 0 |
+| switchboard | 144 | 145 | 1 | 2 | 0 | 0 | 0 |
+
+## Media Projection Proof
+
+Proof screenshots were indexed through the existing media source lane
+`desktop_screenshots` and row type `desktop_screenshot`; no new lane/type was
+invented.
+
+| table | before | after | inserted | updated | duplicate ids | missing required | orphans |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| media | 130 | 148 | 18 | 1 | 0 | 0 | 0 |
+
+Source index cleanup: one duplicate proofshot ID was removed from
+`data/children/media/runtime/media-index.jsonl` before the final media sync.
+
+## Mistakes / Gaps Captured
+
+| item | status |
+|---|---|
+| Meeting tool falsely labeled as Palimpsest father | fixed in UI; endpoint remains correctly child/internal |
+| Product activity/annotation overview lacked explicit source contract | fixed in API/tests |
+| Wallet balance/cap confusion | UI now separates provider-live wallet from local annotation spend cap/ledger |
+| Annotation review giant text columns | mitigated with card mode, snippets, read-more, column picker, page-size controls |
+| Newspaper fake-looking small count | mitigated by returned-of-available wording |
+| AI chat activity endpoint speed | fixed for common recent view; improved from about 9-15s to about 2.0s first call and about 0.67s warm calls for `stream=ai_chat&limit=1` |
+| Annotation coverage | still partial: x `526/1454`; most lanes are not annotated |
+| Full Redis/Kafka/ClickHouse | not claimed; current scope is derived cache/queue foundation/reachability only |
