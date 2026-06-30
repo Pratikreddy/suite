@@ -189,3 +189,28 @@ restart services.
 | 9 | Tools sidebar recency | partial | Make recency server-backed/event-backed, not browser-local only |
 | 10 | false/hardcoded data | partial | Split DB freshness from stale gate-file status; optimize/cache registry endpoint |
 | 11 | product-read contract | partial | Hard-gate normal product pages to father reads; keep child-table reads visibly labeled as exceptions |
+
+## Newspaper / AI-Chat / Annotation Link Addendum
+
+This slice fixed three validator-prioritized UI issues without starting paid
+annotation, restarting services, or changing source ingestion:
+
+| surface | issue | fix | proof |
+|---|---|---|---|
+| Newspaper | UI grouped real API sections into coarse buckets and hid Finance/Sports behind de-dupe | Fixed sections now match backend keys: Global News, Sports, Finance, Meetings, Stats / Maps, Agent Ops; de-dupe is section-scoped | `agent-ops/proof/2026-06-30-suite-trust-gap/24-newspaper-fixed-sections.png` |
+| AI chats | recent-thread cards could show long raw prompt text and used a larger sample than needed | Recent thread list uses smaller sample window and short title/preview display helpers; full detail still opens on selected thread | `agent-ops/proof/2026-06-30-suite-trust-gap/25-aichat-recent-card-snippets.png` |
+| Annotation | running card linked to stale `/api/annotation/review` URL | Running card now uses in-page annotated viewer button with `data-annrun`; no stale review links remain in the frontend | `agent-ops/proof/2026-06-30-suite-trust-gap/26-annotation-review-in-page-link.png` |
+
+Validator James caught the first Newspaper patch as partial: the headings were
+correct but Finance/Sports rendered zero despite API rows because de-dupe used a
+broad source key. The fix changed the de-dupe key to include the section key.
+
+| check | result |
+|---|---|
+| Newspaper visible sections | Global News 1/383; Sports 1/4; Finance 1/13; Meetings 2/14; Stats / Maps 3/2014; Agent Ops 1/128 |
+| Newspaper visible template garbage | false |
+| AI-chat recent route | `limit=24&sample=2500`, 7 cards, no overflowing cards |
+| Annotation stale review links | frontend `rg` found no `annotation/review`; browser DOM external review links `[]` |
+| Browser console errors | none during proof capture |
+| Frontend inline script `node --check` | pass |
+| `git diff --check -- frontend/suite.html` | pass |

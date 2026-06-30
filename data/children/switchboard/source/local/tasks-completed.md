@@ -1417,3 +1417,29 @@ This clean branch records only Suite v1 backend brics. Historical full-suite arc
   - This does not claim every tool-source label is audited.
 - Brick Entries:
   - suite-v1-x-tool-source-label | x | programmatic | done | suite-trust-gap-ui-source-proof-20260630 | X Scraper operator surface now labels itself as child/internal while preserving canonical Palimpsest father count wording | wall_id=suite-v1-source-contract | parent_wall_id=suite-v1-ui | evidence_path=agent-ops/proof/2026-06-30-suite-trust-gap/23-tools-x-source-label-fixed.png | closeout_state=green | wall_membership=x,source-contract,ui
+
+## 2026-06-30T18:15:00+05:30 | Newspaper, AI-chat, and annotation review UI repair
+- Tags: suite-v1, newspaper, aichats, annotation, ui-qol, proof
+- Summary: Fixed the next trust-gap UI slice after source labels: Newspaper now uses the backend section keys, AI-chat recent cards show snippets instead of raw long prompt text, and annotation run cards no longer emit stale review links.
+- Changed Paths: frontend/suite.html, data/children/media/runtime/media-index.jsonl, agent-ops/generated/2026-06-30-suite-trust-gap-ui-source-proof.md, agent-ops/MISTAKES.md, agent-ops/canonical-edits/suite-edit-log.jsonl, data/children/switchboard/source/local/tasks-completed.md
+- Agent: Codex manager with validator James
+- Tool: System Chrome proof browser, runtime/venv Python, frontend script syntax check, media sync, Agent Ops/Switchboard sync
+- Read Back: Newspaper fixed sections are Global News, Sports, Finance, Meetings, Stats / Maps, and Agent Ops. AI-chat recent card list uses a smaller sample and clipped title/preview text. Annotation run progress uses the in-page viewer button with `data-annrun` instead of stale `/annotation/review`.
+- Verification:
+  - Browser proof screenshot: agent-ops/proof/2026-06-30-suite-trust-gap/24-newspaper-fixed-sections.png
+  - Browser proof screenshot: agent-ops/proof/2026-06-30-suite-trust-gap/25-aichat-recent-card-snippets.png
+  - Browser proof screenshot: agent-ops/proof/2026-06-30-suite-trust-gap/26-annotation-review-in-page-link.png
+  - Newspaper DOM: Global News 1/383, Sports 1/4, Finance 1/13, Meetings 2/14, Stats / Maps 3/2014, Agent Ops 1/128, no visible template text.
+  - AI-chat DOM: 7 recent cards, no overflowing cards, no raw `PLEASE IMPLEMENT THIS PLAN` title.
+  - Annotation DOM: no stale `annotation/review` links.
+  - Frontend inline script `node --check` passed; `git diff --check -- frontend/suite.html` passed.
+- Validator Catch:
+  - James initially marked Newspaper partial because Finance and Sports rendered zero despite API rows. Cause: UI de-dupe key was too broad across sections. Fixed by including section key in the de-dupe key before commit.
+- Scope Check:
+  - No paid annotation started.
+  - No service restart/reload.
+  - Does not complete all UI polish, server-backed tool recency, health/registry optimization, or Redis/Kafka/ClickHouse work.
+- Brick Entries:
+  - suite-v1-newspaper-fixed-sections | newspaper | programmatic | done | suite-trust-gap-ui-source-proof-20260630 | Newspaper fixed boxes now map to backend section keys and show section-specific counts | wall_id=suite-v1-newspaper | parent_wall_id=suite-v1-ui | evidence_path=agent-ops/proof/2026-06-30-suite-trust-gap/24-newspaper-fixed-sections.png | closeout_state=green | wall_membership=newspaper,palimpsest,ui
+  - suite-v1-aichat-recent-card-snippets | aichats | programmatic | done | suite-trust-gap-ui-source-proof-20260630 | AI-chat recent cards use shorter sample and clipped title/preview text while keeping child/source-detail label | wall_id=suite-v1-aichat | parent_wall_id=suite-v1-ui | evidence_path=agent-ops/proof/2026-06-30-suite-trust-gap/25-aichat-recent-card-snippets.png | closeout_state=green | wall_membership=aichats,ui-qol
+  - suite-v1-annotation-review-link-repair | annotation | programmatic | done | suite-trust-gap-ui-source-proof-20260630 | Annotation run progress uses in-page viewer and no longer emits stale review links | wall_id=suite-v1-annotation | parent_wall_id=suite-v1-ui | evidence_path=agent-ops/proof/2026-06-30-suite-trust-gap/26-annotation-review-in-page-link.png | closeout_state=green | wall_membership=annotation,ui-qol
