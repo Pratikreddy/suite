@@ -1325,7 +1325,7 @@ This clean branch records only Suite v1 backend brics. Historical full-suite arc
   - Frontend inline script `node --check` passed.
   - `git diff --check` passed.
   - GET mutation proof showed no changes to `palimpsest`, `aichats`, `meetings`, `x`, or `suite_data_registry`.
-  - Proof screenshots were indexed into the existing media lane `desktop_screenshots` / row type `desktop_screenshot`; media sync inserted 18 rows and finished with 0 duplicate IDs, 0 missing required rows, and 0 orphans.
+  - Proof screenshots were indexed into the existing media lane `desktop_screenshots` / row type `desktop_screenshot`; validator found one byte-identical path-level proof missing, then the media index was corrected to cover all 19 proof paths with 0 duplicate IDs, 0 missing required rows, and 0 orphans.
 - Scope Check:
   - No paid annotation run was started by this proof pass.
   - Services were reloaded to make the patched UI/API live.

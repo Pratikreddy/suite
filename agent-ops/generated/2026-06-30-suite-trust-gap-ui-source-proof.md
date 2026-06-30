@@ -84,10 +84,13 @@ invented.
 
 | table | before | after | inserted | updated | duplicate ids | missing required | orphans |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| media | 130 | 148 | 18 | 1 | 0 | 0 | 0 |
+| media | 130 | 149 | 19 | 1 | 0 | 0 | 0 |
 
 Source index cleanup: one duplicate proofshot ID was removed from
-`data/children/media/runtime/media-index.jsonl` before the final media sync.
+`data/children/media/runtime/media-index.jsonl` before the first media sync.
+A validator pass then found the missing path-level proof for
+`07-tools-meetings-list.png`; that screenshot is byte-identical to `06` but is
+now retained as a separate media row so all 19 proof paths are indexed.
 
 ## Mistakes / Gaps Captured
 
