@@ -953,9 +953,11 @@ async function renderToolX(){
   if(st.page!=="tools" || st.tool!=="x" || !$("toolBody")) return;
   const drilled=!!(st.drill && st.drill.stream==="x");
   const total=Number(b.total||0), lpNew=Number(b.last_pull_new||0);
-  $("toolBody").innerHTML=`<div class="card card-pad"><h2>𝕏 X Scraper<span class="srctag">source: palimpsest father · kind=tweet</span></h2><p class="muted">One local X/Twit collector: fresh posts, comments, Palimpsest export, and dated events.</p>
+  const sourceLabel=p.source_label||"source: child table/internal";
+  const surfaceKind=p.surface_kind||"tool/source-detail child exception";
+  $("toolBody").innerHTML=`<div class="card card-pad"><h2>𝕏 X Scraper<span class="srctag">${esc(sourceLabel)} · ${esc(surfaceKind)}</span></h2><p class="muted">One local X/Twit collector: fresh posts, comments, Palimpsest export, and dated events. This tool is an operator/source-detail surface; product readers should use Palimpsest father projections.</p>
     <div class="grid4" style="grid-template-columns:repeat(3,minmax(0,1fr))">
-      <div class="metric"><b>${total.toLocaleString()}</b><span>Total posts · palimpsest</span></div>
+      <div class="metric"><b>${total.toLocaleString()}</b><span>canonical posts · palimpsest fathers</span></div>
       <div class="metric"><b>${lpNew?`+${lpNew.toLocaleString()} <span class="delta">new</span>`:"0 new"}</b><span>Last pull${b.last_pull_date?" · "+esc(humanDate(b.last_pull_date)):""}</span></div>
       <div class="metric"><b>${b.latest_date?esc(humanDate(b.latest_date)):"-"}</b><span>Latest post captured</span></div>
     </div>

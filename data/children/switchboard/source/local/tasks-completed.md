@@ -1390,3 +1390,30 @@ This clean branch records only Suite v1 backend brics. Historical full-suite arc
   - No claim that all Suite cards are polished.
 - Brick Entries:
   - suite-v1-annotation-annotated-card-overflow | annotation | programmatic | done | suite-trust-gap-ui-source-proof-20260630 | Annotated-column X/Charts cards now wrap status text and keep compact metric values readable | wall_id=suite-v1-annotation-ui | parent_wall_id=suite-v1-ui | evidence_path=agent-ops/proof/2026-06-30-suite-trust-gap/22-annotation-columns-card-polish-fixed.png | closeout_state=green | wall_membership=annotation,ui-qol,proof
+
+## 2026-06-30T17:50:00+05:30 | X tool source-label correction
+
+- Tags: suite-v1, x, ui, source-contract, palimpsest, proof
+- Summary: Fixed the X Scraper tool header so it no longer falsely labels the operator/source-detail tool as a normal Palimpsest father product surface.
+- Changed Paths:
+  - `frontend/suite.html`
+  - `data/children/media/runtime/media-index.jsonl`
+  - `agent-ops/generated/2026-06-30-suite-trust-gap-ui-source-proof.md`
+  - `agent-ops/MISTAKES.md`
+  - `agent-ops/canonical-edits/suite-edit-log.jsonl`
+  - `data/children/switchboard/source/local/tasks-completed.md`
+- Read Back:
+  - Live API `/api/palimpsest/tool/x` says `source: child table/internal` and `tool/source-detail child exception`.
+  - UI header now renders the backend source label and surface kind.
+  - The main count remains truthful as `1,454 canonical posts · palimpsest fathers`.
+- Verification:
+  - Browser DOM showed `hasChildLabel=true`, `hasSurfaceKind=true`, and `hasFatherMetric=true`.
+  - Screenshot proof: `agent-ops/proof/2026-06-30-suite-trust-gap/23-tools-x-source-label-fixed.png`.
+  - Frontend inline script `node --check` passed.
+  - `git diff --check -- frontend/suite.html` passed.
+- Scope Check:
+  - No X ingestion changed.
+  - No paid annotation was started.
+  - This does not claim every tool-source label is audited.
+- Brick Entries:
+  - suite-v1-x-tool-source-label | x | programmatic | done | suite-trust-gap-ui-source-proof-20260630 | X Scraper operator surface now labels itself as child/internal while preserving canonical Palimpsest father count wording | wall_id=suite-v1-source-contract | parent_wall_id=suite-v1-ui | evidence_path=agent-ops/proof/2026-06-30-suite-trust-gap/23-tools-x-source-label-fixed.png | closeout_state=green | wall_membership=x,source-contract,ui

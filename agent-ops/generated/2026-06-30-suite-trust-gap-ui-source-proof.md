@@ -151,3 +151,41 @@ DOM proof after reload:
 Media proof addendum: the three screenshots above were appended to
 `data/children/media/runtime/media-index.jsonl` through existing lane
 `desktop_screenshots` and row type `desktop_screenshot`.
+
+## X Tool Source-Label Addendum
+
+The X Scraper tool header still had a stale hardcoded label,
+`source: palimpsest father · kind=tweet`, even though the live endpoint returns
+`source: child table/internal` for this operator/source-detail tool. The count
+inside the tool is still a canonical Palimpsest father count, so the fix keeps
+that metric but labels the tool surface correctly.
+
+| check | result |
+|---|---|
+| API source label | `/api/palimpsest/tool/x` -> `source: child table/internal` |
+| API surface kind | `tool/source-detail child exception` |
+| UI source label | `source: child table/internal · tool/source-detail child exception` |
+| UI count wording | `canonical posts · palimpsest fathers` |
+| Browser proof | `agent-ops/proof/2026-06-30-suite-trust-gap/23-tools-x-source-label-fixed.png` |
+| frontend inline script `node --check` | pass |
+| `git diff --check -- frontend/suite.html` | pass |
+
+## Validator Audit After X Source-Label Fix
+
+Read-only validator agent Pascal audited the live UI after this slice. It made
+no edits, did not stage or commit, did not run paid annotation, and did not
+restart services.
+
+| priority | surface | result | next fix |
+|---:|---|---|---|
+| 1 | AI-chat tool speed/readability | fail | Build a lightweight Palimpsest father summary/read model for recent chats; keep child detail behind source-detail; clamp raw text |
+| 2 | Newspaper fixed sections | partial | Render fixed sections for actual API sections: sports, finance, global news, meetings, stats/maps, agent ops |
+| 3 | stale annotation review URL | fail | Remove/repoint stale run-card links or implement `/api/annotation/review` |
+| 4 | AI-chat source contract | pass with caveat | Keep as admin/source-detail only; normal product chat cards should come from father projection |
+| 5 | Annotation review/viewer | pass | Next polish: persist chosen columns and lane-specific defaults |
+| 6 | Annotation annotated column | pass | No immediate fix after card polish |
+| 7 | Wallet/cap/spend | pass | Optional QoL: make spend panel easier to scan |
+| 8 | Meeting selected highlight | pass | No current repro; capture exact meeting id/browser state if it recurs |
+| 9 | Tools sidebar recency | partial | Make recency server-backed/event-backed, not browser-local only |
+| 10 | false/hardcoded data | partial | Split DB freshness from stale gate-file status; optimize/cache registry endpoint |
+| 11 | product-read contract | partial | Hard-gate normal product pages to father reads; keep child-table reads visibly labeled as exceptions |
