@@ -584,6 +584,7 @@ def backfill_existing_aichats(conn: Any) -> int:
         WHERE COALESCE(palimpsest_id,'')=''
            OR COALESCE(source_lane_id,'')=''
            OR COALESCE(source_record_id,'')=''
+           OR COALESCE(source_event_id,'')=''
            OR COALESCE(aichat_chat_id,'')=''
         """
     ).fetchone()
@@ -597,6 +598,7 @@ def backfill_existing_aichats(conn: Any) -> int:
             WHERE COALESCE(palimpsest_id,'')=''
                OR COALESCE(source_lane_id,'')=''
                OR COALESCE(source_record_id,'')=''
+               OR COALESCE(source_event_id,'')=''
                OR COALESCE(aichat_chat_id,'')=''
             """
         )
@@ -622,6 +624,13 @@ def backfill_existing_aichats(conn: Any) -> int:
             "source_chat_id": str(meta.get("thread_key") or data.get("source_record_id") or data["aichat_id"]),
             "source_artifact_path": str(data.get("source_path") or ""),
             "source_record_id": str(data.get("source_record_id") or ""),
+            "source_event_id": str(
+                data.get("source_event_id")
+                or data.get("source_message_id")
+                or data.get("source_record_id")
+                or meta.get("thread_key")
+                or data["aichat_id"]
+            ),
             "event_at": str(data.get("happened_at") or ""),
             "model": str(meta.get("model") or ""),
             "total_tokens": int(meta.get("token_count") or 0),
@@ -640,6 +649,7 @@ def backfill_existing_aichats(conn: Any) -> int:
             source_provider=:source_provider,
             aichat_chat_id=CASE WHEN COALESCE(aichat_chat_id,'')='' THEN :aichat_chat_id ELSE aichat_chat_id END,
             source_chat_id=CASE WHEN COALESCE(source_chat_id,'')='' THEN :source_chat_id ELSE source_chat_id END,
+            source_event_id=CASE WHEN COALESCE(source_event_id,'')='' THEN :source_event_id ELSE source_event_id END,
             source_artifact_path=CASE WHEN COALESCE(source_artifact_path,'')='' THEN :source_artifact_path ELSE source_artifact_path END,
             event_at=CASE WHEN COALESCE(event_at,'')='' THEN :event_at ELSE event_at END,
             model=CASE WHEN COALESCE(model,'')='' THEN :model ELSE model END,

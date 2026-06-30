@@ -247,6 +247,7 @@ def test_newspaper_cache_unavailable_falls_back_to_live_payload() -> None:
 
     check("redis unavailable falls back to live newspaper payload", calls["live"] == 1 and payload["items"][0]["title"] == "from SQL", str(payload))
     check("redis unavailable cache status is exposed", payload["cache"]["get"]["cache_status"] == "unavailable", str(payload.get("cache")))
+    check("redis unavailable is top-level cache status", payload["cache"]["status"] == "unavailable", str(payload.get("cache")))
     check("redis unavailable does not prevent response", payload["latency"]["cache_hit"] is False and calls["set"] == 1, str(payload))
 
 

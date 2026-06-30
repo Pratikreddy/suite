@@ -720,3 +720,9 @@ Agent note: "AGENT OPS / mistakes.md" in *Suite Agent Notes*.
 - Correction: Annotation board bucketing now picks exactly one visible column per lane: Relationships only when ready; otherwise Annotated for active or partially annotated lanes; otherwise Metadata Checked for configured pending lanes.
 - Mistake: AI-chat local pull polling could reach complete backend work but still report failed because normal `_action_status()` did not parse terminal pull stdout unless the request used `detail=1`.
 - Correction: Finished AI-chat pull actions now parse terminal stats during normal polling. If index + child sync succeeded, result is normalized to `ok`; if a real child/index check failed, the failed result keeps a concrete failure detail.
+- Mistake: AI-chat product activity was treated as if child-table rows were the default product read path. That violated the rule that normal product UI/API reads Palimpsest father projections and child reads are explicit source-detail exceptions.
+- Correction: `GET /api/palimpsest/activities?stream=ai_chat` is now father-backed by default. Child detail requires an explicit opt-in such as `source=child`, and the response is labeled `source: child table/internal`.
+- Mistake: Redis fallback status could say `miss` even when Redis was actually unavailable or returned an invalid payload. That made cache health look cleaner than it was.
+- Correction: Newspaper cache payloads now expose the actual top-level cache status (`unavailable`, `invalid`, `miss`, etc.) while still falling back to live SQL/Palimpsest data.
+- Mistake: Treating Kafka/Redpanda reachability as if action orchestration were done would be an overclaim. Current proof shows producer/topic/idempotency/lock-scope behavior, but no broker consumer group/executor.
+- Correction: Kafka/Redpanda remains a partially proven event log layer until a real consumer/executor, retry, dead-letter, and lag/status contract is implemented and verified.

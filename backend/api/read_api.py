@@ -5939,7 +5939,10 @@ def _activities_payload_postgres(params: dict[str, list[str]]) -> dict[str, Any]
     month = _int_param(params, "month", 0) if "month" in params else 0
     limit = max(1, min(_int_param(params, "limit", 500) if "limit" in params else 1000, ACTIVITY_QUERY_LIMIT_MAX))
     stream = (params.get("stream") or [""])[0]
-    if stream == "ai_chat":
+    child_detail = str(
+        (params.get("source") or params.get("detail") or params.get("child_detail") or [""])[0]
+    ).lower() in {"child", "internal", "source-detail", "source_detail", "1", "true", "yes"}
+    if stream == "ai_chat" and child_detail:
         with suite_db.connect_postgres() as conn:
             activities = _aichat_activities_from_db(conn, params, limit)
             db_daily = _aichat_daily_usage_from_db(conn, limit_days=max(7, min(120, limit)))
@@ -7723,7 +7726,7 @@ def search_payload(params: dict[str, list[str]]) -> dict[str, Any]:
     with db_connect() as conn:
         rows = _search_rows(conn, query, root=root, lane_key=lane_key, stream=stream, kind=kind, start=start, end=end, limit=limit)
         row = payload_row(conn, "suite_data_gate")
-        return {
+        return with_product_source_metadata({
             **_node_meta(conn, row),
             "schema_version": "suite-search-v1",
             "query": query,
@@ -7738,7 +7741,7 @@ def search_payload(params: dict[str, list[str]]) -> dict[str, Any]:
             "count": len(rows),
             "results": [_search_result_from_row(row, query) for row in rows],
             "freshness": aggregate_freshness(conn),
-        }
+        }, "palimpsest father search", source_detail="Search results are selected from Palimpsest father rows.")
 
 
 def items_payload(params: dict[str, list[str]]) -> dict[str, Any]:
@@ -7768,14 +7771,14 @@ def items_payload(params: dict[str, list[str]]) -> dict[str, Any]:
     values.append(limit)
     with db_connect() as conn:
         rows = [_item_api_row(conn, dict(row)) for row in conn.execute(sql, values)]
-        return {
+        return with_product_source_metadata({
             **_node_meta(conn, payload_row(conn, "suite_data_gate")),
             "schema_version": "suite-items-v1",
             "filters": {"item_type": item_type, "privacy": privacy, "source_name": source_name},
             "count": len(rows),
             "items": rows,
             "freshness": aggregate_freshness(conn),
-        }
+        }, "palimpsest father items", source_detail="Item list is selected from Palimpsest father rows.")
 
 
 def item_search_payload(params: dict[str, list[str]]) -> dict[str, Any]:
@@ -7784,7 +7787,7 @@ def item_search_payload(params: dict[str, list[str]]) -> dict[str, Any]:
     limit = max(1, min(_int_param(params, "limit", 25), 100))
     with db_connect() as conn:
         rows = _item_search_rows(conn, query, item_type=item_type, limit=limit)
-        return {
+        return with_product_source_metadata({
             **_node_meta(conn, payload_row(conn, "suite_data_gate")),
             "schema_version": "suite-item-search-v1",
             "query": query,
@@ -7792,7 +7795,7 @@ def item_search_payload(params: dict[str, list[str]]) -> dict[str, Any]:
             "count": len(rows),
             "results": [_item_api_row(conn, row, query=query) for row in rows],
             "freshness": aggregate_freshness(conn),
-        }
+        }, "palimpsest father item search", source_detail="Item search is selected from Palimpsest father rows.")
 
 
 def _item_search_rows(conn: sqlite3.Connection, query: str, *, item_type: str, limit: int) -> list[dict[str, Any]]:
@@ -7972,7 +7975,7 @@ def newspaper_payload(params: dict[str, list[str]]) -> dict[str, Any]:
     payload["latency"] = latency
     payload["cache"] = {
         "component": "redis",
-        "status": "miss",
+        "status": str(get_status.get("cache_status") or "miss"),
         "key": cache_key,
         "ttl_seconds": ttl_seconds,
         "get": get_status,

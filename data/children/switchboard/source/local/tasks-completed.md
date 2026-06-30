@@ -1551,3 +1551,34 @@ This clean branch records only Suite v1 backend brics. Historical full-suite arc
   - No raw private chat bodies read or stored in proof.
 - Brick Entries:
   - suite-v1-aichat-pull-status-normalization | aichats | programmatic | done | suite-trust-gap-ui-source-proof-20260630 | Completed AI-chat pull actions now normalize to ok when terminal child/index stats prove success | wall_id=suite-v1-aichats-actions | parent_wall_id=suite-v1-backend | evidence_path=agent-ops/proof/2026-06-30-suite-trust-gap/33-aichat-pull-status-normalized.png | closeout_state=green | wall_membership=aichats,actions,polling
+
+## 2026-06-30T21:45:00+05:30 | Palimpsest-first data flow and infra proof
+- Tags: suite-v1, palimpsest, source-contract, redis, kafka, clickhouse, proof
+- Summary: Ran the all-lane backend/API proof round and fixed the highest-risk contract gaps found: AI-chat product activity now defaults to Palimpsest father rows, AI-chat legacy identity backfill fills `source_event_id`, and Redis fallback status no longer lies as a generic miss.
+- Changed Paths: backend/api/read_api.py, backend/children/aichats/sync.py, backend/tests/test_runtime_optional.py, agent-ops/generated/2026-06-30-suite-palimp-first-infra-proof.md, agent-ops/MISTAKES.md, data/children/media/runtime/media-index.jsonl, data/children/switchboard/source/local/tasks-completed.md, agent-ops/canonical-edits/suite-edit-log.jsonl
+- Agents: Sartre owned all-lane Palimpsest data-flow pass; Hubble owned Redis/Kafka/cache/orchestration proof.
+- Read Back:
+  - Current runtime has 13 typed child tables, not just the older 12, because `finances` is present and populated.
+  - All 13 typed child tables have zero missing required identity fields, zero orphan rows, and zero blank `source_event_id` after the AI-chat repair.
+  - Product APIs tested on temp port 8799 label normal reads as `source: palimpsest father`.
+  - Explicit AI-chat child detail uses `source=child` and is labeled child/internal.
+  - Redis is a derived cache; Kafka/Redpanda has reachable broker/topics but no real consumer executor yet; ClickHouse is reachable but mirror jobs are not proven.
+- Verification:
+  - Report: agent-ops/generated/2026-06-30-suite-palimp-first-infra-proof.md
+  - Proof screenshot: agent-ops/proof/2026-06-30-suite-trust-gap/34-aichat-activities-father-default.png
+  - Proof screenshot: agent-ops/proof/2026-06-30-suite-trust-gap/35-infra-redis-kafka-status.png
+  - `runtime/venv/bin/python backend/tests/test_runtime_optional.py` passed 13/13.
+  - `runtime/venv/bin/python backend/tests/test_action_queue.py` passed 19/19.
+- Scope Check:
+  - No paid annotation started.
+  - No heavy ingest or local pull rerun.
+  - No infrastructure install/start/stop.
+  - Live 8790 was not reloaded in this proof round; source-label route proof used temp 8799.
+- Not Done:
+  - Full Suite-wide Redis cache for every UI payload.
+  - Kafka/Redpanda consumer/executor with retries/dead-letter/lag status.
+  - ClickHouse analytical mirror jobs and dashboard reads.
+  - Full browser E2E for every UI page/card.
+- Brick Entries:
+  - suite-v1-palimp-first-all-lane-proof | palimpsest | programmatic | done | suite-trust-gap-ui-source-proof-20260630 | All typed child tables project to Palimpsest fathers with required identity fields present | wall_id=suite-v1-source-contract | parent_wall_id=suite-v1-backend | evidence_path=agent-ops/generated/2026-06-30-suite-palimp-first-infra-proof.md | closeout_state=green | wall_membership=palimpsest,source-contract,backend
+  - suite-v1-infra-cache-broker-proof | infra | programmatic | partial | suite-trust-gap-ui-source-proof-20260630 | Redis fallback status is truthful; Kafka/Redpanda broker exists but no consumer executor is proven | wall_id=suite-v1-runtime-infra | parent_wall_id=suite-v1-backend | evidence_path=agent-ops/proof/2026-06-30-suite-trust-gap/35-infra-redis-kafka-status.png | closeout_state=amber | wall_membership=redis,kafka,clickhouse,observability
