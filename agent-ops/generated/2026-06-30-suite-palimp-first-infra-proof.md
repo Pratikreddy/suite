@@ -108,7 +108,7 @@ Proof screenshot:
 
 | item | status |
 |---|---|
-| Live `8790` serving the new source-label route behavior | not yet; verified on temp `8799`, needs reload after commit |
+| Live `8790` serving the new source-label route behavior | done after commit `4896cc1`; read-api reloaded from PID `30859` to `72950`; live proof screenshot `agent-ops/proof/2026-06-30-suite-trust-gap/36-live-8790-aichat-father-source.png` |
 | Full Suite-wide Redis cache for every UI payload | not done |
 | Kafka/Redpanda consumer/executor for every heavy action | not done |
 | ClickHouse analytical mirror jobs and dashboard reads | not done |
@@ -127,3 +127,17 @@ Proof screenshot:
 | `backend` | 8.7M |
 | `frontend` | 216K |
 | git pack size | 4.35 GiB |
+
+## Live 8790 Reload Addendum
+
+After commit `4896cc1`, the read API was reloaded without restarting the UI or infra stack.
+
+| check | result |
+|---|---|
+| old read-api PID | `30859` |
+| new read-api PID | `72950` |
+| `start.sh status` tracks read-api | yes |
+| live `/api/palimpsest/activities?stream=ai_chat&limit=2` | `source_label=source: palimpsest father`, `surface_kind=palimpsest father activities`, 2 rows |
+| live `/api/palimpsest/activities?stream=ai_chat&source=child&limit=2` | `source_label=source: child table/internal`, `surface_kind=assistant chat child activity detail`, 2 rows |
+| live `/api/infra/status` | Redis reachable, Kafka/Redpanda reachable, ClickHouse reachable, truth contract says Postgres/Palimpsest is durable truth |
+| live identity/orphan audit | no bad tables |

@@ -1582,3 +1582,22 @@ This clean branch records only Suite v1 backend brics. Historical full-suite arc
 - Brick Entries:
   - suite-v1-palimp-first-all-lane-proof | palimpsest | programmatic | done | suite-trust-gap-ui-source-proof-20260630 | All typed child tables project to Palimpsest fathers with required identity fields present | wall_id=suite-v1-source-contract | parent_wall_id=suite-v1-backend | evidence_path=agent-ops/generated/2026-06-30-suite-palimp-first-infra-proof.md | closeout_state=green | wall_membership=palimpsest,source-contract,backend
   - suite-v1-infra-cache-broker-proof | infra | programmatic | partial | suite-trust-gap-ui-source-proof-20260630 | Redis fallback status is truthful; Kafka/Redpanda broker exists but no consumer executor is proven | wall_id=suite-v1-runtime-infra | parent_wall_id=suite-v1-backend | evidence_path=agent-ops/proof/2026-06-30-suite-trust-gap/35-infra-redis-kafka-status.png | closeout_state=amber | wall_membership=redis,kafka,clickhouse,observability
+
+## 2026-06-30T21:55:00+05:30 | Live read-api source-contract reload
+- Tags: suite-v1, read-api, palimpsest, source-contract, proof
+- Summary: Reloaded only the live read-api after the Palimpsest-first source-contract commit so port 8790 serves the new source labels.
+- Read Back:
+  - Old read-api PID: 30859.
+  - New read-api PID: 72950.
+  - `start.sh status` tracks the new read-api process.
+  - Live 8790 default AI-chat activities now report `source: palimpsest father`.
+  - Live 8790 explicit `source=child` AI-chat activities report `source: child table/internal`.
+- Verification:
+  - Proof screenshot: agent-ops/proof/2026-06-30-suite-trust-gap/36-live-8790-aichat-father-source.png
+  - Live identity/orphan audit after reload: no bad tables.
+- Scope Check:
+  - UI server was not restarted.
+  - Infra stack was not restarted.
+  - Kafka consumer/executor remains open work.
+- Brick Entries:
+  - suite-v1-read-api-source-contract-live | read-api | programmatic | done | suite-trust-gap-ui-source-proof-20260630 | Live 8790 now serves the Palimpsest-first source-contract route behavior | wall_id=suite-v1-source-contract | parent_wall_id=suite-v1-backend | evidence_path=agent-ops/proof/2026-06-30-suite-trust-gap/36-live-8790-aichat-father-source.png | closeout_state=green | wall_membership=read-api,palimpsest,source-contract
