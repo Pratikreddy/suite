@@ -1361,3 +1361,32 @@ This clean branch records only Suite v1 backend brics. Historical full-suite arc
   - Broader AI-chat thread detail/history surfaces still need separate performance proof before any full snappy claim.
 - Brick Entries:
   - suite-v1-aichat-activity-stream-limit20-latency | aichats | programmatic | done | suite-trust-gap-ui-source-proof-20260630 | Fixed `stream=ai_chat&limit=20` by adding the source-correct sync-status/event-time index and avoiding raw text transfer in list activity rows | wall_id=suite-v1-performance | parent_wall_id=suite-v1-aichats | evidence_path=agent-ops/generated/2026-06-30-suite-trust-gap-ui-source-proof.md | closeout_state=green | wall_membership=aichats,performance,palimpsest
+
+## 2026-06-30T17:32:21+05:30 | Annotation annotated-column card overflow correction
+
+- Tags: suite-v1, annotation, ui-qol, proof, media, agent-ops
+- Summary: Fixed the Annotation board card-fit issue in the Annotated column. The live API already had X `526` annotated and Charts `1` annotated, and the UI already routed both into the Annotated column; the visible defect was compact-card text fit.
+- Changed Paths:
+  - `frontend/suite.html`
+  - `data/children/media/runtime/media-index.jsonl`
+  - `agent-ops/generated/2026-06-30-suite-trust-gap-ui-source-proof.md`
+  - `agent-ops/MISTAKES.md`
+  - `agent-ops/canonical-edits/suite-edit-log.jsonl`
+  - `data/children/switchboard/source/local/tasks-completed.md`
+- Agent: Codex manager with validation agent Euclid.
+- Read Back:
+  - Annotated column renders 2 live cards: X posts and Charts.
+  - Status pill wraps inside the source card; no horizontal overflow.
+  - Annotated metric values no longer split digits across lines (`526`, `928`, `36.2%`, `1`, `146`, `0.7%` are readable).
+  - Proof screenshots `20`, `21`, and `22` were added to the existing media lane `desktop_screenshots` / row type `desktop_screenshot`.
+- Verification:
+  - Frontend inline script `node --check` passed.
+  - `git diff --check -- frontend/suite.html` passed.
+  - Live DOM check returned `cardCount=2`, `bodyIncludesView526=true`, `horizontalOverflow=false` for status pills and metric values.
+  - Validator Euclid reported PASS for annotated-column routing, scoped CSS diff, and no staged files.
+- Scope Check:
+  - No paid annotation was started.
+  - No claim that annotation is complete.
+  - No claim that all Suite cards are polished.
+- Brick Entries:
+  - suite-v1-annotation-annotated-card-overflow | annotation | programmatic | done | suite-trust-gap-ui-source-proof-20260630 | Annotated-column X/Charts cards now wrap status text and keep compact metric values readable | wall_id=suite-v1-annotation-ui | parent_wall_id=suite-v1-ui | evidence_path=agent-ops/proof/2026-06-30-suite-trust-gap/22-annotation-columns-card-polish-fixed.png | closeout_state=green | wall_membership=annotation,ui-qol,proof

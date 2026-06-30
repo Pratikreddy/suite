@@ -123,3 +123,31 @@ Fix: added schema-owned Postgres index
 `ix_aichats_sync_status_event_at ON aichats(sync_status,event_at DESC)` and
 kept the source-correct `assistant_usage_v2_synced` filter. No Redis truth path
 or unfiltered double-count shortcut was used.
+
+## Annotation Annotated-Column Card Addendum
+
+The live overview already reported annotated rows (`x 526`, `charts 1`) and the
+Annotation board already routed those types into the Annotated column. The user
+experience was still broken because a long status pill and compact metric cells
+made the annotated cards look clipped/low-quality.
+
+| proof | path | result |
+|---|---|---|
+| Annotated column current | `agent-ops/proof/2026-06-30-suite-trust-gap/20-annotation-columns-current.png` | live board shows Annotated column populated from API counts |
+| Pill first fix | `agent-ops/proof/2026-06-30-suite-trust-gap/21-annotation-columns-pill-fixed.png` | status pill wraps instead of spilling horizontally |
+| Card polish final | `agent-ops/proof/2026-06-30-suite-trust-gap/22-annotation-columns-card-polish-fixed.png` | X and Charts annotated cards show wrapped status plus readable `526`, `928`, `36.2%`, `1`, `146`, `0.7%` metric values |
+
+DOM proof after reload:
+
+| check | result |
+|---|---|
+| Annotated cards rendered | 2 cards (`x`, `charts`) |
+| `View 526 annotated` visible | yes |
+| status pill horizontal overflow | false |
+| metric value horizontal overflow | false |
+| frontend inline script `node --check` | pass |
+| `git diff --check -- frontend/suite.html` | pass |
+
+Media proof addendum: the three screenshots above were appended to
+`data/children/media/runtime/media-index.jsonl` through existing lane
+`desktop_screenshots` and row type `desktop_screenshot`.
