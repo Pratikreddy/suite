@@ -1651,3 +1651,26 @@ This clean branch records only Suite v1 backend brics. Historical full-suite arc
 - Brick Entries:
   - suite-v1-annotation-review-snippets | annotation | programmatic | done | suite-trust-gap-annotation-review-20260630 | Annotation review rows now render as snippets with read-more instead of giant text columns | wall_id=suite-v1-annotation | parent_wall_id=suite-v1-ui | evidence_path=agent-ops/proof/2026-06-30-suite-trust-gap/43-annotation-review-after-snippet-fix.png | closeout_state=green | wall_membership=annotation,ui-quality,proof
   - suite-v1-giant-payloads-remain | performance | audit | active | suite-trust-gap-annotation-review-20260630 | Audit records remaining giant payload and slow endpoint work before the goal can close | wall_id=suite-v1-performance | parent_wall_id=suite-v1-backend | evidence_path=agent-ops/generated/2026-06-30-suite-trust-gap-ui-source-proof.md | closeout_state=amber | wall_membership=performance,api,palimpsest
+
+## 2026-06-30T23:25:00+05:30 | Payload cap and live UI reload slice
+- Tags: suite-v1, palimpsest, annotation, newspaper, wallet, meetings, aichats, finance, performance, proof
+- Summary: Finished the verified payload/UI slice after worker patches: compact default payloads, live UI reload, proof screenshots 44-52, and media index coverage. This is not a full trust-gap goal closeout.
+- Changed Paths: backend/api/read_api.py, backend/tests/test_read_source_labels.py, frontend/suite.html, agent-ops/research.md, agent-ops/MISTAKES.md, agent-ops/generated/2026-06-30-suite-trust-gap-ui-source-proof.md, data/children/media/runtime/media-index.jsonl, data/children/switchboard/source/local/tasks-completed.md, agent-ops/canonical-edits/suite-edit-log.jsonl
+- Agents: Euler fixed backend payload caps; Zeno fixed meeting/newspaper/AI-chat card UI slices; Bacon audited AI-chat local pull failure root cause; Franklin started as final read-only verifier.
+- Read Back:
+  - No, the full goal is not done.
+  - Done in this slice: default status/registry/finance/activity payloads are smaller; annotation review, wallet, newspaper, meeting selection, AI-chat cards, and finance were verified live after reload.
+  - Not done: full Redis cache, Kafka/Redpanda broker-consumed executor, full ClickHouse mirror, complete per-lane user-flow E2E, and full Suite card cleanup.
+- Verification:
+  - Live endpoint timings recorded in agent-ops/generated/2026-06-30-suite-trust-gap-ui-source-proof.md.
+  - GET mutation proof: palimpsest, suite_data_registry, aichats, x, and meetings counts unchanged after repeated GETs.
+  - Browser proof screenshots: agent-ops/proof/2026-06-30-suite-trust-gap/47-live-annotation-review-after-reload.png through 52-live-finance-compact-payload.png.
+  - Media proof rows: proof screenshots 44-52 indexed as source_lane_id=desktop_screenshots, row_type=desktop_screenshot.
+- Scope Check:
+  - No paid annotation started in this slice.
+  - No Redis/Kafka/ClickHouse install performed.
+  - `./start.sh reload` restarted the managed Suite service group after active annotation was checked.
+- Brick Entries:
+  - suite-v1-payload-cap-live-ui-slice | performance | programmatic | done | suite-trust-gap-payload-live-ui-20260630 | Compact default payloads and live UI surfaces were verified after reload | wall_id=suite-v1-performance | parent_wall_id=suite-v1-backend | evidence_path=agent-ops/generated/2026-06-30-suite-trust-gap-ui-source-proof.md | closeout_state=green | wall_membership=performance,api,ui-proof
+  - suite-v1-proof-screenshots-44-52-media | media | programmatic | done | suite-trust-gap-payload-live-ui-20260630 | Proof screenshots 44-52 were indexed in the media lane as desktop screenshots | wall_id=suite-v1-agent-ops | parent_wall_id=suite-v1-proof | evidence_path=data/children/media/runtime/media-index.jsonl | closeout_state=green | wall_membership=media,proof,screenshots
+  - suite-v1-infra-full-stack-still-open | infra | audit | active | suite-trust-gap-payload-live-ui-20260630 | Redis/Kafka/ClickHouse remain partial and must not be described as complete | wall_id=suite-v1-runtime-infra | parent_wall_id=suite-v1-backend | evidence_path=agent-ops/MISTAKES.md | closeout_state=amber | wall_membership=redis,kafka,clickhouse,truth-contract

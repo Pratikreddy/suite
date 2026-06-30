@@ -58,7 +58,12 @@ from backend.mother.schema import (
 
 LIVE_DATA_ROOT = Path(os.environ.get("SUITE_LIVE_DATA_ROOT", "/Users/p/Desktop/suite"))
 LOCAL_TZ = ZoneInfo("Asia/Kolkata")
-ACTIVITY_QUERY_LIMIT_MAX = 50000
+ACTIVITY_QUERY_LIMIT_DEFAULT = 500
+ACTIVITY_QUERY_LIMIT_MAX = 2000
+ACTIVITY_QUERY_DETAIL_LIMIT_MAX = 50000
+FINANCE_PREVIEW_LIMIT_DEFAULT = 200
+FINANCE_PREVIEW_LIMIT_MAX = 1000
+FINANCE_PREVIEW_DETAIL_LIMIT_MAX = 20000
 OPENROUTER_SECRET_PATH = ROOT / "runtime" / "secrets" / "openrouter.json"
 OPENROUTER_KEY_URL = "https://openrouter.ai/api/v1/key"
 OPENROUTER_CREDITS_URL = "https://openrouter.ai/api/v1/credits"
@@ -246,6 +251,48 @@ def _previous_month_day(month_day: str) -> str:
         return (date(2024, month, day) - timedelta(days=1)).strftime("%m-%d")
     except (TypeError, ValueError):
         return ""
+
+
+def _truthy_param(params: dict[str, list[str]], *keys: str) -> bool:
+    for key in keys:
+        value = str((params.get(key) or [""])[0]).strip().lower()
+        if value in {"1", "true", "yes", "full", "detail"}:
+            return True
+    return False
+
+
+def _bounded_limit(
+    params: dict[str, list[str]],
+    *,
+    default: int,
+    max_limit: int,
+    detail_max_limit: int | None = None,
+    detail: bool = False,
+) -> dict[str, Any]:
+    requested = _int_param(params, "limit", default) if "limit" in params else default
+    requested = max(1, requested)
+    ceiling = detail_max_limit if detail and detail_max_limit else max_limit
+    effective = max(1, min(requested, int(ceiling)))
+    return {
+        "requested_limit": requested,
+        "limit": effective,
+        "max_limit": int(ceiling),
+        "normal_max_limit": int(max_limit),
+        "detail_max_limit": int(detail_max_limit or max_limit),
+        "cap_applied": effective < requested,
+        "detail": bool(detail),
+    }
+
+
+def _limit_alias_params(params: dict[str, list[str]], *aliases: str) -> dict[str, list[str]]:
+    if "limit" in params:
+        return params
+    for alias in aliases:
+        if alias in params:
+            copied = dict(params)
+            copied["limit"] = params[alias]
+            return copied
+    return params
 
 
 def _existing_or_live(path: Path) -> Path:
@@ -5917,6 +5964,15 @@ def _period_label(params: dict[str, list[str]]) -> str:
 def activities_payload(params: dict[str, list[str]]) -> dict[str, Any]:
     if suite_db.is_postgres():
         return _activities_payload_postgres(params)
+    detail = _truthy_param(params, "detail", "full")
+    limit_info = _bounded_limit(
+        params,
+        default=ACTIVITY_QUERY_LIMIT_DEFAULT,
+        max_limit=ACTIVITY_QUERY_LIMIT_MAX,
+        detail_max_limit=ACTIVITY_QUERY_DETAIL_LIMIT_MAX,
+        detail=detail,
+    )
+    limit = int(limit_info["limit"])
     with db_connect() as conn:
         activities = all_palimpsest_activities(conn)
         start = _date_param(params, "from")
@@ -5925,7 +5981,6 @@ def activities_payload(params: dict[str, list[str]]) -> dict[str, Any]:
         month_day = (params.get("month_day") or [""])[0]
         year = _int_param(params, "year", 0) if "year" in params else 0
         month = _int_param(params, "month", 0) if "month" in params else 0
-        limit = _int_param(params, "limit", 0) if "limit" in params else 0
         stream = (params.get("stream") or [""])[0]
         if stream:
             activities = [item for item in activities if item.get("stream") == stream]
@@ -5941,8 +5996,8 @@ def activities_payload(params: dict[str, list[str]]) -> dict[str, Any]:
             activities = [item for item in activities if (day := _activity_row_date(item)) and day >= start]
         if end:
             activities = [item for item in activities if (day := _activity_row_date(item)) and day <= end]
-        if limit:
-            activities = activities[-limit:]
+        has_more = len(activities) > limit
+        activities = activities[-limit:]
         row = payload_row(conn, "meetings")
         return with_product_source_metadata({
             **_node_meta(conn, row),
@@ -5951,6 +6006,14 @@ def activities_payload(params: dict[str, list[str]]) -> dict[str, Any]:
             "stream_summary": stream_summary(activities),
             "token_summary": token_summary(activities),
             "freshness": row["freshness"],
+            "requested_limit": limit_info["requested_limit"],
+            "limit": limit,
+            "max_limit": limit_info["max_limit"],
+            "normal_max_limit": limit_info["normal_max_limit"],
+            "detail_max_limit": limit_info["detail_max_limit"],
+            "cap_applied": limit_info["cap_applied"],
+            "has_more": has_more,
+            "detail": detail,
         }, "palimpsest father activities", source_detail="SQLite fallback activities read from Palimpsest father projection.")
 
 
@@ -5961,17 +6024,28 @@ def _activities_payload_postgres(params: dict[str, list[str]]) -> dict[str, Any]
     month_day = (params.get("month_day") or [""])[0]
     year = _int_param(params, "year", 0) if "year" in params else 0
     month = _int_param(params, "month", 0) if "month" in params else 0
-    limit = max(1, min(_int_param(params, "limit", 500) if "limit" in params else 1000, ACTIVITY_QUERY_LIMIT_MAX))
+    detail = _truthy_param(params, "detail", "full")
+    limit_info = _bounded_limit(
+        params,
+        default=ACTIVITY_QUERY_LIMIT_DEFAULT,
+        max_limit=ACTIVITY_QUERY_LIMIT_MAX,
+        detail_max_limit=ACTIVITY_QUERY_DETAIL_LIMIT_MAX,
+        detail=detail,
+    )
+    limit = int(limit_info["limit"])
+    query_limit = limit + 1
     stream = (params.get("stream") or [""])[0]
     child_detail = str(
         (params.get("source") or params.get("detail") or params.get("child_detail") or [""])[0]
     ).lower() in {"child", "internal", "source-detail", "source_detail", "1", "true", "yes"}
     if stream == "ai_chat" and child_detail:
         with suite_db.connect_postgres() as conn:
-            activities = _aichat_activities_from_db(conn, params, limit)
+            fetched_activities = _aichat_activities_from_db(conn, params, query_limit)
+            activities = fetched_activities[:limit]
             db_daily = _aichat_daily_usage_from_db(conn, limit_days=max(7, min(120, limit)))
         freshness = freshness_for_path(GATE_PATH)
         fallback_used = not bool(activities)
+        has_more = len(fetched_activities) > limit
         return with_child_source_metadata({
             **postgres_node_meta(),
             "activities": activities,
@@ -5983,6 +6057,14 @@ def _activities_payload_postgres(params: dict[str, list[str]]) -> dict[str, Any]
             "db_latest_day": max((str(row.get("day") or "") for row in db_daily), default=""),
             "fallback_used": fallback_used,
             "fallback_reason": "no DB-backed aichat message rows matched params" if fallback_used else "",
+            "requested_limit": limit_info["requested_limit"],
+            "limit": limit,
+            "max_limit": limit_info["max_limit"],
+            "normal_max_limit": limit_info["normal_max_limit"],
+            "detail_max_limit": limit_info["detail_max_limit"],
+            "cap_applied": limit_info["cap_applied"],
+            "has_more": has_more,
+            "detail": detail,
         }, "assistant chat child activity detail", AICHAT_SOURCE_EXCEPTION)
     stream_kinds = {
         stream: str(config["kind"]) for stream, config in PALIMPSEST_ACTIVITY_STREAMS.items()
@@ -6024,7 +6106,7 @@ def _activities_payload_postgres(params: dict[str, list[str]]) -> dict[str, Any]
         _, end_utc = _utc_range_for_local_day(end)
         filters.append("happened_at < ?")
         values.append(end_utc)
-    values.append(limit)
+    values.append(query_limit)
     with suite_db.connect_postgres() as conn:
         rows = conn.execute(
             f"""
@@ -6050,7 +6132,8 @@ def _activities_payload_postgres(params: dict[str, list[str]]) -> dict[str, Any]
             """,
             values,
         ).fetchall()
-    activities = [_fast_activity_from_row(row) for row in rows]
+    has_more = len(rows) > limit
+    activities = [_fast_activity_from_row(row) for row in rows[:limit]]
     if exact:
         activities = [item for item in activities if str(item.get("date") or "") == exact.isoformat()]
     if month_day:
@@ -6071,6 +6154,14 @@ def _activities_payload_postgres(params: dict[str, list[str]]) -> dict[str, Any]
         "stream_summary": stream_summary(activities),
         "token_summary": token_summary(activities),
         "freshness": freshness,
+        "requested_limit": limit_info["requested_limit"],
+        "limit": limit,
+        "max_limit": limit_info["max_limit"],
+        "normal_max_limit": limit_info["normal_max_limit"],
+        "detail_max_limit": limit_info["detail_max_limit"],
+        "cap_applied": limit_info["cap_applied"],
+        "has_more": has_more,
+        "detail": detail,
     }, "palimpsest father activities", source_detail="Normal activity cards are projected from Palimpsest father rows.")
 
 
@@ -6459,7 +6550,8 @@ def _whisperx_tool_payload() -> dict[str, Any]:
     }
 
 
-def _finance_source_payload() -> dict[str, Any]:
+def _finance_source_payload(preview_limit: int = FINANCE_PREVIEW_LIMIT_DEFAULT) -> dict[str, Any]:
+    preview_limit = max(1, min(int(preview_limit), FINANCE_PREVIEW_DETAIL_LIMIT_MAX))
     payload: dict[str, Any] = {
         "provider_root": str(FINANCE_PROVIDER_ROOT),
         "provider_db": str(FINANCE_PROVIDER_DB),
@@ -6482,6 +6574,9 @@ def _finance_source_payload() -> dict[str, Any]:
         "months": [],
         "statements_preview": [],
         "preview_transactions": [],
+        "preview_limit": preview_limit,
+        "preview_count": 0,
+        "preview_transactions_omitted": 0,
         "error": "",
     }
     if not FINANCE_PROVIDER_DB.exists():
@@ -6585,8 +6680,9 @@ def _finance_source_payload() -> dict[str, Any]:
                 FROM transactions t
                 LEFT JOIN statements s ON s.statement_id = t.statement_id
                 ORDER BY COALESCE(t.txn_date, t.value_date, '') DESC, t.txn_id DESC
-                LIMIT 20000
-                """
+                LIMIT ?
+                """,
+                (preview_limit,),
             ).fetchall()
             preview = []
             for row in preview_rows:
@@ -6616,6 +6712,8 @@ def _finance_source_payload() -> dict[str, Any]:
                     }
                 )
             payload["preview_transactions"] = preview
+            payload["preview_count"] = len(preview)
+            payload["preview_transactions_omitted"] = max(0, int(counts.get("transactions") or 0) - len(preview))
     except sqlite3.Error as exc:
         payload["error"] = str(exc)[:240]
     return payload
@@ -6674,8 +6772,17 @@ def _finance_enrich_preview(conn: Any | None, source: dict[str, Any]) -> None:
                 item.setdefault("tags", [])
 
 
-def _finance_tool_payload(conn: Any | None = None) -> dict[str, Any]:
-    source = _finance_source_payload()
+def _finance_tool_payload(conn: Any | None = None, *, preview_limit_info: dict[str, Any] | None = None) -> dict[str, Any]:
+    preview_limit_info = preview_limit_info or {
+        "requested_limit": FINANCE_PREVIEW_LIMIT_DEFAULT,
+        "limit": FINANCE_PREVIEW_LIMIT_DEFAULT,
+        "max_limit": FINANCE_PREVIEW_LIMIT_MAX,
+        "normal_max_limit": FINANCE_PREVIEW_LIMIT_MAX,
+        "detail_max_limit": FINANCE_PREVIEW_DETAIL_LIMIT_MAX,
+        "cap_applied": False,
+        "detail": False,
+    }
+    source = _finance_source_payload(int(preview_limit_info.get("limit") or FINANCE_PREVIEW_LIMIT_DEFAULT))
     _finance_enrich_preview(conn, source)
     counts = source.get("counts", {})
     suite_rows = _finance_suite_row_count(conn)
@@ -6693,6 +6800,14 @@ def _finance_tool_payload(conn: Any | None = None) -> dict[str, Any]:
         "breakdown": {
             **source,
             "suite_rows": suite_rows,
+            "summary_mode": not bool(preview_limit_info.get("detail")),
+            "preview": {
+                **preview_limit_info,
+                "returned": int(source.get("preview_count") or 0),
+                "total_available": int(counts.get("transactions") or 0),
+                "has_more": int(source.get("preview_transactions_omitted") or 0) > 0,
+                "detail_endpoint": f"/api/palimpsest/tool/finance?detail=1&limit={FINANCE_PREVIEW_DETAIL_LIMIT_MAX}",
+            },
             "readiness": {
                 "provider_db": "ok" if source.get("provider_db_exists") else "missing",
                 "active_extractor": "liteparse_v2",
@@ -6708,13 +6823,23 @@ def _finance_tool_payload(conn: Any | None = None) -> dict[str, Any]:
 def tool_payload(tool: str, params: dict[str, list[str]] | None = None) -> dict[str, Any]:
     started = time.perf_counter()
     params = params or {}
-    detail = str((params.get("detail") or [""])[0]).lower() in {"1", "true", "yes", "full"}
+    detail = _truthy_param(params, "detail")
     requested_tool = tool
     tool = {"meetings": "meeting"}.get(tool, tool)
+    finance_params = _limit_alias_params(params, "preview_limit")
+    finance_limit_info = _bounded_limit(
+        finance_params,
+        default=FINANCE_PREVIEW_LIMIT_DEFAULT,
+        max_limit=FINANCE_PREVIEW_LIMIT_MAX,
+        detail_max_limit=FINANCE_PREVIEW_DETAIL_LIMIT_MAX,
+        detail=detail,
+    )
     if suite_db.is_postgres():
-        payload = _tool_payload_postgres(tool, requested_tool, detail=detail)
+        payload = _tool_payload_postgres(tool, requested_tool, detail=detail, params=finance_params)
         payload.setdefault("latency", {"source": "read_api.tool_payload"})
         payload["latency"]["total_ms"] = _elapsed_ms(started)
+        if tool == "finance":
+            payload["latency"]["preview"] = finance_limit_info
         return with_child_source_metadata(
             payload,
             "tool/source-detail child exception",
@@ -6767,7 +6892,7 @@ def tool_payload(tool: str, params: dict[str, list[str]] | None = None) -> dict[
                 "metrics": _notes_metrics(conn),
                 "actions": _held_actions(["notes_ocr"]),
             },
-            "finance": lambda: _finance_tool_payload(conn),
+            "finance": lambda: _finance_tool_payload(conn, preview_limit_info=finance_limit_info),
         }
         if tool not in tools:
             return with_child_source_metadata(
@@ -6786,11 +6911,25 @@ def tool_payload(tool: str, params: dict[str, list[str]] | None = None) -> dict[
         )
 
 
-def _tool_payload_postgres(tool: str, requested_tool: str | None = None, *, detail: bool = False) -> dict[str, Any]:
+def _tool_payload_postgres(
+    tool: str,
+    requested_tool: str | None = None,
+    *,
+    detail: bool = False,
+    params: dict[str, list[str]] | None = None,
+) -> dict[str, Any]:
     started = time.perf_counter()
+    params = _limit_alias_params(params or {}, "preview_limit")
     requested_tool = requested_tool or tool
     source_payload = load_json(SOURCE_REFS_PATH, {"refs": []})
     refs = source_payload.get("refs", []) or []
+    finance_limit_info = _bounded_limit(
+        params,
+        default=FINANCE_PREVIEW_LIMIT_DEFAULT,
+        max_limit=FINANCE_PREVIEW_LIMIT_MAX,
+        detail_max_limit=FINANCE_PREVIEW_DETAIL_LIMIT_MAX,
+        detail=detail,
+    )
     with suite_db.connect_postgres() as conn:
         tools = {
             "meeting": lambda: {
@@ -6836,7 +6975,7 @@ def _tool_payload_postgres(tool: str, requested_tool: str | None = None, *, deta
                 "metrics": _notes_metrics(conn),
                 "actions": _held_actions(["notes_ocr"]),
             },
-            "finance": lambda: _finance_tool_payload(conn),
+            "finance": lambda: _finance_tool_payload(conn, preview_limit_info=finance_limit_info),
         }
         if tool not in tools:
             return {"error": "unknown tool", "tool": requested_tool}
@@ -9705,7 +9844,7 @@ def ref_num(refs: list[dict[str, Any]], category: str) -> int:
 def status_payload(params: dict[str, list[str]] | None = None) -> dict[str, Any]:
     started = time.perf_counter()
     params = params or {}
-    detail = str((params.get("detail") or [""])[0]).lower() in {"1", "true", "yes", "full"}
+    detail = _truthy_param(params, "detail")
     timings: dict[str, float] = {}
     t0 = time.perf_counter()
     health = health_payload()
@@ -9739,16 +9878,26 @@ def status_payload(params: dict[str, list[str]] | None = None) -> dict[str, Any]
         data_lines["available"] = True
         timings["data_lines_ms"] = _elapsed_ms(t0)
     t0 = time.perf_counter()
-    data_model = data_model_payload(compact=not detail)
+    data_model = data_model_payload(compact=not detail, include_counts=detail)
     timings["data_model_ms"] = _elapsed_ms(t0)
     t0 = time.perf_counter()
     services = service_uptime_rows()
     timings["services_ms"] = _elapsed_ms(t0)
     t0 = time.perf_counter()
-    actions = action_status_payload()
+    if detail:
+        actions = action_status_payload({"detail": ["1"], "limit": ["50"]})
+    else:
+        actions = {
+            "summary": {
+                "status": "deferred",
+                "detail_endpoint": "/api/status?detail=1",
+                "note": "action file scan is deferred from compact status",
+            }
+        }
     timings["actions_ms"] = _elapsed_ms(t0)
     t0 = time.perf_counter()
-    request_latency = _request_latency_summary(500)
+    request_latency_limit = 500 if detail else 50
+    request_latency = _request_latency_summary(request_latency_limit)
     timings["request_latency_ms"] = _elapsed_ms(t0)
     lane_rows = []
     for root in lane_status.get("roots", []):
@@ -9795,6 +9944,9 @@ def status_payload(params: dict[str, list[str]] | None = None) -> dict[str, Any]
             **timings,
             "total_ms": _elapsed_ms(started),
             "detail": detail,
+            "mode": "detail" if detail else "compact",
+            "deferred_sections": [] if detail else ["code_lines", "data_lines", "actions_deep_scan"],
+            "detail_endpoint": "/api/status?detail=1",
             "source": "read_api.status_payload",
         },
     }
@@ -9869,9 +10021,61 @@ def child_read_contract_audit() -> dict[str, Any]:
     }
 
 
-def data_model_payload(*, compact: bool = False) -> dict[str, Any]:
+def data_model_payload(*, compact: bool = False, include_counts: bool = True) -> dict[str, Any]:
     started = time.perf_counter()
     approved_tables = ["palimpsest", *CHILD_TABLE_NAMES]
+    if compact and not include_counts:
+        tables = []
+        for table_name in approved_tables:
+            tables.append(
+                {
+                    "name": table_name,
+                    "role": "parent timeline table" if table_name == "palimpsest" else "child data table",
+                    "source_label": PRODUCT_SOURCE_LABEL if table_name == "palimpsest" else CHILD_SOURCE_LABEL,
+                    "surface_kind": "product father projection" if table_name == "palimpsest" else "internal/admin child detail",
+                    "child_read_exception": "" if table_name == "palimpsest" else "Child rows are internal ingest/source detail; product UI should prefer the palimpsest father row.",
+                    "row_count": None,
+                    "row_count_basis": "deferred in compact status; use /api/status?detail=1 for live counts",
+                    "size_bytes": 0,
+                    "joins_to": "" if table_name == "palimpsest" else "palimpsest.palimpsest_id",
+                    "join_column": "" if table_name == "palimpsest" else "palimpsest_id",
+                    "child_id_column": CHILD_TABLE_ID_COLUMNS.get(table_name, ""),
+                    "column_count": None,
+                    "columns": [],
+                    "relations": [],
+                    "freshness": {
+                        "latest_at": "",
+                        "last_24h_rows": None,
+                        "delta_basis": "deferred in compact status; use /api/status?detail=1 for exact freshness scans",
+                    },
+                }
+            )
+        return {
+            "schema_version": "suite-data-model-v1",
+            "compact": True,
+            "counts_deferred": True,
+            "approved_tables": approved_tables,
+            "parent_table": "palimpsest",
+            "join_rule": "Every non-parent table has palimpsest_id as a foreign key to palimpsest.palimpsest_id.",
+            "read_contract": PRODUCT_READ_CONTRACT,
+            "read_contract_audit": child_read_contract_audit(),
+            "type_source_contract": {
+                "status": "active guardrail",
+                "spine_rule": "product UI reads/proclaims palimpsest father rows; child rows are internal/source-detail/admin unless explicitly labeled",
+                "type_field": "kind",
+                "source_identity_fields": ["source_system", "source_record_id", "source_path"],
+                "metadata_lanes": ["metadata_json", "annotation_json", "label", "tags_json"],
+                "rule": "Compact status defers live counts, columns, sizes, and freshness; detail endpoints compute them explicitly.",
+            },
+            "tables": tables,
+            "latency": {
+                "total_ms": _elapsed_ms(started),
+                "table_count": len(tables),
+                "compact": True,
+                "counts_deferred": True,
+                "source": "read_api.data_model_payload",
+            },
+        }
     pg = suite_db.is_postgres()
     conn = db_connect() if pg else sqlite3.connect(database_path(), timeout=30, factory=ClosingConnection)
     if not pg:
@@ -10073,10 +10277,17 @@ def data_model_payload(*, compact: bool = False) -> dict[str, Any]:
     }
 
 
-def _suite_registry_rows() -> list[dict[str, Any]]:
+def _suite_registry_rows(table: str = "") -> list[dict[str, Any]]:
     try:
         with db_connect() as conn:
-            return [dict(row) for row in conn.execute("SELECT * FROM suite_data_registry").fetchall()]
+            if table:
+                rows = conn.execute(
+                    "SELECT * FROM suite_data_registry WHERE child_table = ? OR COALESCE(child_table, '') = ''",
+                    (table,),
+                ).fetchall()
+            else:
+                rows = conn.execute("SELECT * FROM suite_data_registry").fetchall()
+            return [dict(row) for row in rows]
     except Exception:
         return []
 
@@ -10158,20 +10369,44 @@ def registry_api_payload(params: dict[str, list[str]] | None = None) -> dict[str
     started = time.perf_counter()
     params = params or {}
     table = str((params.get("table") or [""])[0] or "").strip()
-    detail = str((params.get("detail") or [""])[0]).lower() in {"1", "true", "yes", "full"}
+    detail = _truthy_param(params, "detail")
+    table_scoped_detail = bool(detail and table)
+    data_model = data_model_payload(compact=(not detail) or table_scoped_detail)
     payload = suite_registry_payload(
         table=table,
-        data_model=data_model_payload(compact=not detail),
-        db_registry_rows=_suite_registry_rows(),
+        data_model=data_model,
+        db_registry_rows=_suite_registry_rows(table),
     )
     if not detail:
         payload = _compact_registry_payload(payload)
     payload["compact"] = not detail
+    payload["detail_deferred"] = table_scoped_detail
+    if table_scoped_detail:
+        payload["deferred_detail"] = {
+            "reason": "table-scoped registry detail avoids the all-table data-model freshness/size scan",
+            "deferred": ["full_data_model_columns", "full_data_model_size_bytes", "full_data_model_freshness"],
+            "detail_endpoint": f"/api/registry?detail=1&table={quote(table)}&full_data_model=1",
+        }
+    if table_scoped_detail and _truthy_param(params, "full_data_model"):
+        t0 = time.perf_counter()
+        full_model = data_model_payload(compact=False)
+        payload["data_model_detail"] = {
+            "tables": [
+                item
+                for item in (full_model.get("tables") or [])
+                if isinstance(item, dict) and item.get("name") == table
+            ],
+            "latency": full_model.get("latency", {}),
+        }
+        payload["detail_deferred"] = False
+        payload["deferred_detail"]["fulfilled_ms"] = _elapsed_ms(t0)
     payload["detail_endpoint"] = "/api/registry?detail=1" + (f"&table={quote(table)}" if table else "")
     payload["latency"] = {
         "total_ms": _elapsed_ms(started),
         "compact": not detail,
         "table": table,
+        "table_scoped": bool(table),
+        "detail_deferred": payload.get("detail_deferred", False),
         "source": "read_api.registry_api_payload",
     }
     return payload

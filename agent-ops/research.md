@@ -29506,3 +29506,40 @@ Proof screenshots:
 - `agent-ops/proof/2026-06-30-suite-trust-gap/41-annotation-before-next-slice.png`
 - `agent-ops/proof/2026-06-30-suite-trust-gap/42-annotation-review-before-snippet-fix.png`
 - `agent-ops/proof/2026-06-30-suite-trust-gap/43-annotation-review-after-snippet-fix.png`
+
+## 2026-06-30T23:25:00+05:30 | Payload Cap, Live UI Reload, And Proof Media Slice
+
+| area | status | evidence |
+|---|---|---|
+| Default giant payloads | improved | Live `/api/status` is compact by default; `/api/registry?table=aichats` is compact by default; finance defaults to compact preview; activities normal path is capped unless `detail=1` is explicit. |
+| Explicit bulk/debug payloads | preserved | `detail=1&limit=20000` finance and `detail=1&limit=50000` activities still return bulk data by explicit opt-in. |
+| Annotation review | live after reload | Browser proof shows `x - 120 shown of 526 annotated - more available`, 120 cards, read-more controls, no giant text columns by default. |
+| Wallet/spend | live after reload | Provider wallet is from `/api/openrouter/wallet`; local cap is editable; spend ledger shows rows and remains separate from provider balance. |
+| Newspaper | live after reload | Browser proof shows `181 returned of 2,567 available`, with dynamic section counts for global news, sports, finance, meetings, stats/maps, and agent ops. |
+| Meetings | live after reload | Selected meeting row highlights immediately and the surface is labeled `child table/internal`. |
+| AI-chat cards | live after reload | Recent thread cards are clamped and source-labeled as child/internal detail. |
+| Finance | live after reload | Compact finance surface renders bounded rows and avoids the old default 9MB payload. |
+| Proof media lane | updated | Proof screenshots `44` through `52` were indexed in `data/children/media/runtime/media-index.jsonl` as `desktop_screenshot` rows. |
+| User GET mutation proof | clean | Repeated GETs did not change `palimpsest`, `suite_data_registry`, `aichats`, `x`, or `meetings` row counts. |
+
+| not done / do not claim | current truth |
+|---|---|
+| Full Suite-wide Redis cache | Not done. Redis is reachable and selected cache paths exist, but it is not the global UI cache. SQL/Palimpsest remains truth and fallback. |
+| Full Kafka/Redpanda action executor | Not done. Event/outbox/producer/lock pieces exist, but a broker-consumed executor with retry/dead-letter/lag status is not proven complete. |
+| Full ClickHouse analytical mirror | Not done. API telemetry/reachability exists, but there is no full Palimpsest/cost/action/UI mirror. |
+| Every data type full user-flow E2E | Not done. We have targeted endpoint/browser proofs, not a complete per-lane E2E matrix for every child table and UI workflow. |
+| All UI polish/card issues across Suite | Not done. This slice fixed several visible surfaces, but broader card cleanup remains active. |
+| Metabase/status side app | Not fixed here. Current reload reported Metabase skipped/down because the local jar is missing. |
+| AI-chat child `db_latest_day` mismatch | Open. Verifier saw sampled child rows on `2026-06-30` while a child-detail metadata field still reported `db_latest_day=2026-06-23`; needs a focused follow-up before claiming all AI-chat summaries are clean. |
+
+| proof | path |
+|---|---|
+| UI worker annotation review snippets | `agent-ops/proof/2026-06-30-suite-trust-gap/44-ui-worker-annotation-review-snippets.png` |
+| UI worker meeting selected screenshots | `agent-ops/proof/2026-06-30-suite-trust-gap/45-ui-worker-meeting-selected-screenshots.png` |
+| UI worker AI-chat card clamps | `agent-ops/proof/2026-06-30-suite-trust-gap/46-ui-worker-aichat-card-clamps.png` |
+| Live annotation review after reload | `agent-ops/proof/2026-06-30-suite-trust-gap/47-live-annotation-review-after-reload.png` |
+| Live wallet spend after reload | `agent-ops/proof/2026-06-30-suite-trust-gap/48-live-wallet-spend-after-reload.png` |
+| Live newspaper dynamic counts | `agent-ops/proof/2026-06-30-suite-trust-gap/49-live-newspaper-dynamic-counts.png` |
+| Live meeting selected highlight | `agent-ops/proof/2026-06-30-suite-trust-gap/50-live-meeting-selected-highlight.png` |
+| Live AI-chat card clamps | `agent-ops/proof/2026-06-30-suite-trust-gap/51-live-aichat-card-clamps.png` |
+| Live finance compact payload | `agent-ops/proof/2026-06-30-suite-trust-gap/52-live-finance-compact-payload.png` |

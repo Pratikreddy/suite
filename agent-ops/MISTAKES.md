@@ -738,3 +738,11 @@ Agent note: "AGENT OPS / mistakes.md" in *Suite Agent Notes*.
 - Mistake: `aichats` father links were clean, but `36345` child rows still missed mother-registry metadata. That made "all identity is clean" false.
 - Correction: `backfill-mother --table aichats` repaired those rows, and `palimpsest_projection.py --json` now reports `status=ok` with `aichats.missing_mother_registry_metadata=0`.
 - Guardrail: Do not close the trust-gap goal or say "all data through cache/Kafka/ClickHouse is done" until the consumer/executor, cache coverage, analytical mirror, and user-flow tests are actually implemented and verified.
+
+## Suite Payload Slice Completion Overclaim Risk - 2026-06-30
+
+- Mistake risk: Fixing several painful UI/backend surfaces in one slice can be mistaken for finishing the full Suite trust-gap goal. That would be false.
+- Evidence: The 2026-06-30 payload slice made default `/api/status`, registry, finance, and activities reads smaller/faster and fixed live UI surfaces for annotation review, wallet, newspaper, meetings, AI-chat cards, and finance. It did not complete every data type, every UI page, every Redis cache path, every Kafka action path, or every ClickHouse mirror path.
+- Correction: Report this slice as a verified partial repair only. The correct final wording is "done for the verified payload/UI slice; not done for full Redis/Kafka/ClickHouse/all-lane E2E."
+- Guardrail: Every future "done?" answer must include a table of `done`, `not done`, and `proof`. If Redis, Kafka/Redpanda, ClickHouse, all-lane Palimpsest projection, or user-flow E2E are not fully verified, they must remain unstruck/open.
+- Guardrail: Proof screenshots must be checked by path coverage in the media index. Do not rely on image hash alone because byte-identical screenshots can still be distinct proof artifacts.

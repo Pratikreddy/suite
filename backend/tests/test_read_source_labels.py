@@ -203,7 +203,7 @@ def test_tool_source_contract() -> None:
             patches,
             m,
             "_tool_payload_postgres",
-            lambda tool, requested_tool=None, *, detail=False: {
+            lambda tool, requested_tool=None, *, detail=False, params=None: {
                 "tool": requested_tool or tool,
                 "plain_what": "test tool payload",
                 "latency": {"source": "fake"},
@@ -214,6 +214,92 @@ def test_tool_source_contract() -> None:
         restore(patches)
     require_child_contract("tool payload", payload)
     check("tool payload keeps tool key", payload.get("tool") == "aichat", json.dumps(payload, sort_keys=True)[:240])
+
+
+class FakeRows:
+    def __init__(self, rows: list[dict[str, Any]]) -> None:
+        self.rows = rows
+
+    def fetchall(self) -> list[dict[str, Any]]:
+        return self.rows
+
+
+class FakePostgresConn:
+    def __init__(self, rows: list[dict[str, Any]]) -> None:
+        self.rows = rows
+
+    def __enter__(self) -> "FakePostgresConn":
+        return self
+
+    def __exit__(self, *_args: Any) -> None:
+        return None
+
+    def execute(self, _sql: str, _values: Any = None) -> FakeRows:
+        return FakeRows(self.rows)
+
+
+def make_activity_row(idx: int) -> dict[str, Any]:
+    return {
+        "item_id": f"p{idx}",
+        "item_type": "meeting",
+        "item_title": f"Meeting {idx}",
+        "item_summary": "summary",
+        "item_status": "active",
+        "source_name": "meeting",
+        "source_path": "",
+        "source_id": f"s{idx}",
+        "happened_at": f"2026-06-30T0{idx}:00:00+00:00",
+        "captured_at": "",
+        "body_preview": "",
+        "word_count": 0,
+        "tags_json": "[]",
+        "links_json": "[]",
+    }
+
+
+def test_activity_limit_metadata() -> None:
+    patches: list[tuple[Any, str, Any]] = []
+    rows = [make_activity_row(1), make_activity_row(2), make_activity_row(3)]
+    try:
+        patch_attr(patches, m.suite_db, "is_postgres", lambda: True)
+        patch_attr(patches, m.suite_db, "connect_postgres", lambda: FakePostgresConn(rows))
+        payload = m.activities_payload({"limit": ["2"]})
+    finally:
+        restore(patches)
+    require_product_contract("activities", payload)
+    check("activities applies requested limit", len(payload.get("activities") or []) == 2, json.dumps(payload, sort_keys=True)[:240])
+    check("activities reports has_more", payload.get("has_more") is True, json.dumps(payload, sort_keys=True)[:240])
+    check("activities reports cap metadata", payload.get("requested_limit") == 2 and payload.get("max_limit") == m.ACTIVITY_QUERY_LIMIT_MAX, json.dumps(payload, sort_keys=True)[:240])
+
+
+def test_finance_preview_limit_metadata() -> None:
+    patches: list[tuple[Any, str, Any]] = []
+    try:
+        patch_attr(
+            patches,
+            m,
+            "_finance_source_payload",
+            lambda preview_limit=m.FINANCE_PREVIEW_LIMIT_DEFAULT: {
+                "counts": {"transactions": 3, "liteparse_transactions": 3, "timed_transactions": 1},
+                "provider_db_exists": True,
+                "preview_transactions": [{"source_record_id": "finance:1"}],
+                "preview_count": 1,
+                "preview_transactions_omitted": 2,
+            },
+        )
+        payload = m._finance_tool_payload(preview_limit_info=m._bounded_limit(
+            {"limit": ["50000"]},
+            default=m.FINANCE_PREVIEW_LIMIT_DEFAULT,
+            max_limit=m.FINANCE_PREVIEW_LIMIT_MAX,
+            detail_max_limit=m.FINANCE_PREVIEW_DETAIL_LIMIT_MAX,
+            detail=False,
+        ))
+    finally:
+        restore(patches)
+    preview = payload.get("breakdown", {}).get("preview", {})
+    check("finance preview caps default request", preview.get("limit") == m.FINANCE_PREVIEW_LIMIT_MAX, json.dumps(preview, sort_keys=True))
+    check("finance preview reports cap", preview.get("cap_applied") is True, json.dumps(preview, sort_keys=True))
+    check("finance preview reports has_more", preview.get("has_more") is True, json.dumps(preview, sort_keys=True))
 
 
 def test_meeting_source_contract() -> None:
@@ -275,6 +361,8 @@ if __name__ == "__main__":
     test_ai_usage_source_contract()
     test_aichat_thread_source_contracts()
     test_tool_source_contract()
+    test_activity_limit_metadata()
+    test_finance_preview_limit_metadata()
     test_meeting_source_contract()
     test_annotation_overview_product_contract()
     print(f"\n{PASS} passed, {FAIL} failed")

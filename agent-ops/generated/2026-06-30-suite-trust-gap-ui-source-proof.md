@@ -376,3 +376,54 @@ existed but the card still appeared to live in Metadata Checked.
 | `git diff --check -- frontend/suite.html` | pass |
 | Paid annotation | not started |
 | Service restart | not performed |
+
+## Payload Cap And Live Reload Addendum
+
+| item | result |
+|---|---|
+| Slice status | Verified partial repair. Not a full trust-gap closeout. |
+| Worker agents | Euler fixed backend payload caps; Zeno fixed UI meeting/newspaper/card issues; Bacon audited AI-chat failure root cause; Franklin was started as a final read-only verifier. |
+| Live reload | Performed after confirming no active annotation runs; `./start.sh reload` restarted the managed Suite group. |
+| New live PIDs | read-api `66768`, palimpsest-ui `66771`, matrix collector `66774`, portchecker `66780`. |
+| Metabase | Still skipped/down because local jar is missing. |
+| No paid annotation | Confirmed before reload; no paid run started by this slice. |
+
+| endpoint | live result |
+|---|---|
+| `/api/status` | `0.643s`, `43.8KB`, compact default |
+| `/api/status?detail=1` | `14.139s`, explicit slow detail mode preserved |
+| `/api/registry?table=aichats` | `2.306s`, `5.7KB`, compact table scope |
+| `/api/registry?detail=1&table=aichats` | `1.554s`, `14.2KB`, scoped detail |
+| `/api/palimpsest/tool/finance?ui=compact&preview_limit=160` | `0.109s`, `154870` bytes |
+| `/api/palimpsest/tool/finance?detail=1&limit=20000` | `0.463s`, `9.24MB`, explicit bulk |
+| `/api/palimpsest/activities?limit=1200` | `0.445s`, `2.8MB` |
+| `/api/palimpsest/activities?limit=50000` | `0.295s`, `3.87MB`, capped normal path |
+| `/api/palimpsest/activities?detail=1&limit=50000` | `1.169s`, `25.4MB`, explicit bulk |
+| `/api/search/newspaper?limit=200` | `1.095s`, `272KB` |
+| `/api/annotation/overview` | `0.157s`, `25.6KB` |
+
+| GET mutation proof | before | after | changed |
+|---|---:|---:|---|
+| `palimpsest` | 21483 | 21483 | no |
+| `suite_data_registry` | 237 | 237 | no |
+| `aichats` | 401861 | 401861 | no |
+| `x` | 15621 | 15621 | no |
+| `meetings` | 14 | 14 | no |
+
+| live browser proof | path |
+|---|---|
+| Annotation review after reload | `agent-ops/proof/2026-06-30-suite-trust-gap/47-live-annotation-review-after-reload.png` |
+| Wallet spend after reload | `agent-ops/proof/2026-06-30-suite-trust-gap/48-live-wallet-spend-after-reload.png` |
+| Newspaper dynamic counts | `agent-ops/proof/2026-06-30-suite-trust-gap/49-live-newspaper-dynamic-counts.png` |
+| Meeting selected highlight | `agent-ops/proof/2026-06-30-suite-trust-gap/50-live-meeting-selected-highlight.png` |
+| AI-chat card clamps | `agent-ops/proof/2026-06-30-suite-trust-gap/51-live-aichat-card-clamps.png` |
+| Finance compact payload | `agent-ops/proof/2026-06-30-suite-trust-gap/52-live-finance-compact-payload.png` |
+
+| not done / still open |
+|---|
+| Full Redis cache for every Suite read surface. |
+| Kafka/Redpanda broker-consumed executor with retry, dead-letter, lag, and status. |
+| Full ClickHouse analytical mirror for Palimpsest/cost/action/UI data. |
+| Complete per-lane user-flow E2E matrix for every child table. |
+| Full Suite-wide UI card cleanup. |
+| AI-chat child-detail `db_latest_day` mismatch: verifier saw sampled child rows on `2026-06-30`, but one child-detail metadata field still reported `2026-06-23`. |
