@@ -63,7 +63,7 @@ def test_translator() -> None:
 # 2. Live Postgres product contract                                           #
 # --------------------------------------------------------------------------- #
 PRODUCT_TABLES = ["palimpsest", "aichats", "communications", "x", "maps", "charts",
-                  "switchboard", "agentops", "articles", "meetings",
+                  "switchboard", "agentops", "articles", "finances", "meetings",
                   "youtube", "media", "notes"]
 INTERNAL_CHILD_TABLES = ["timeline", "readiness"]
 

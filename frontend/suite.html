@@ -74,7 +74,7 @@
     table{width:100%;border-collapse:collapse;font-size:12px}th,td{border-bottom:1px solid var(--line);padding:8px;text-align:left;vertical-align:top}th{color:var(--muted);font-weight:700}
     .calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px}.day{min-height:74px;border:1px solid var(--line);border-radius:7px;background:#0d130f;padding:8px;text-align:left}.day.has{border-color:rgba(34,197,94,.55);background:rgba(34,197,94,.08)}.day:not(.has):not(.active){background:transparent;border-color:transparent;box-shadow:none}.day.out{visibility:hidden}
     .hours{display:grid;gap:8px;margin-top:12px}.hour-row{display:grid;grid-template-columns:72px minmax(0,1fr);gap:10px;align-items:start}.hour-label{color:#76a0ff;font-weight:800}.hour-items{display:grid;grid-template-columns:repeat(3,minmax(180px,1fr));gap:8px}
-    .kanban{display:grid;grid-template-columns:repeat(4,minmax(220px,1fr));gap:10px;align-items:start}.lane{background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:260px;min-width:0;overflow:hidden}.lane h3{font-size:13px;text-transform:uppercase;color:var(--muted);margin:0;padding:11px 11px 4px}.lane-sub{color:var(--muted);font-size:12px;padding:0 11px 10px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.lane-body{padding:10px;display:grid;gap:8px;min-height:180px}.lane-body.drop-ready{outline:1px dashed rgba(74,222,128,.45);outline-offset:-6px}.lane-body.drop-hot{background:rgba(34,197,94,.08);outline-color:rgba(74,222,128,.85)}.source-card{border:1px solid var(--line);background:#0d130f;border-radius:7px;padding:9px;display:grid;gap:5px;min-width:0;overflow:hidden}.source-card>*{min-width:0}.source-card[draggable=true]{cursor:grab}.source-card.dragging{opacity:.55}.source-card.running{border-color:rgba(74,222,128,.72);box-shadow:inset 3px 0 0 rgba(74,222,128,.75)}.source-card b{overflow-wrap:anywhere}.source-card .tag{font-size:11px;color:var(--yellow)}.source-card .prov{white-space:normal;overflow-wrap:anywhere}.source-card .pill{justify-self:start;max-width:100%;height:auto;min-height:22px;line-height:1.25;white-space:normal;overflow-wrap:anywhere;text-align:left}.source-card textarea{max-width:100%;box-sizing:border-box}.ann-mini-metrics{display:grid;grid-template-columns:repeat(3,minmax(52px,1fr));gap:6px;margin-top:8px}.ann-mini-metrics .metric{padding:7px 4px}.ann-mini-metrics .metric b{font-size:15px;line-height:1.05;white-space:nowrap;overflow-wrap:normal;word-break:normal}.ann-mini-metrics .metric span{font-size:10px}.ann-progress{border:1px solid var(--line);border-radius:6px;background:#0a100c;padding:8px;display:grid;gap:5px;font-size:12px;color:var(--muted)}.ann-progress.done{border-color:rgba(74,222,128,.45);color:#86efac}.ann-progress.warn{border-color:rgba(234,179,8,.55);color:#f8e7a1}.ann-progress.error{border-color:rgba(239,68,68,.55);color:#fca5a5}.ann-progress .track{height:8px}.ann-run-status{border:1px solid var(--line);border-radius:7px;background:#0d130f;padding:8px 10px;font-size:12px;color:var(--muted);display:none}.ann-run-status.show{display:block}.ann-viewer-card{height:min(72vh,820px);display:grid;grid-template-rows:auto auto 1fr}.ann-viewer-card .card-head{position:sticky;top:0;z-index:2}.ann-viewer-controls{padding:9px 12px;border-bottom:1px solid var(--line);background:#0f1512;display:grid;gap:8px}.ann-col-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:5px}.ann-col-grid label{font-size:11px;color:var(--muted);display:flex;align-items:center;gap:5px}.ann-col-grid input{width:14px;height:14px}.ann-viewer-scroll{overflow:auto;min-height:0;padding:0}.ann-table{table-layout:fixed;min-width:1060px}.ann-table th{position:sticky;top:0;background:#101812;z-index:1}.ann-table td{vertical-align:top;max-width:360px;overflow-wrap:anywhere}.ann-table td:nth-child(1){width:150px}.ann-table td:nth-child(2){width:150px}.ann-cell-text{white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}.ann-cell.expanded .ann-cell-text{display:block;max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:5px;padding:6px;background:#0a100c}.ann-cell button{height:24px;margin-top:5px;font-size:11px;padding:0 7px}.ann-card-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px;padding:10px}.ann-review-card{border:1px solid var(--line);border-radius:7px;background:#0d130f;padding:10px;display:grid;gap:8px;min-width:0;align-content:start}.ann-review-card .ann-media{max-height:96px;overflow:hidden}.ann-review-field{display:grid;gap:3px;min-width:0}.ann-review-field b{font-size:11px;color:var(--muted);text-transform:uppercase}.source-badge{display:inline-flex;align-items:center;border:1px solid rgba(56,189,248,.38);background:rgba(56,189,248,.08);color:#cdeefe;border-radius:999px;padding:3px 8px;font:11px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace}.source-badge.child{border-color:rgba(234,179,8,.45);background:rgba(234,179,8,.08);color:#f8e7a1}.ann-spend-card{overflow:visible;position:relative;z-index:5}.ann-spend-head{display:flex;justify-content:space-between;align-items:center;gap:10px;min-width:0}.ann-spend-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:end;min-width:0}.or-wallet{position:relative;z-index:20}.or-wallet[open]{z-index:90}.or-wallet summary{list-style:none;cursor:pointer;border:1px solid var(--line);border-radius:6px;background:#0d130f;padding:7px 9px;font-size:12px;color:var(--ink);white-space:nowrap}.or-wallet summary::-webkit-details-marker{display:none}.or-wallet[open] .or-wallet-menu{display:grid}.or-wallet-menu{position:absolute;right:0;top:34px;z-index:100;width:min(420px,82vw);display:none;gap:8px;border:1px solid var(--line);border-radius:8px;background:#101812;padding:10px;box-shadow:0 14px 40px rgba(0,0,0,.35)}.or-wallet-menu input{height:32px}.or-wallet-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.or-wallet-grid .metric{padding:7px}.or-wallet-grid .metric b{font-size:14px}
+	    .kanban{display:grid;grid-template-columns:repeat(4,minmax(220px,1fr));gap:10px;align-items:start}.lane{background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:260px;min-width:0;overflow:hidden}.lane h3{font-size:13px;text-transform:uppercase;color:var(--muted);margin:0;padding:11px 11px 4px}.lane-sub{color:var(--muted);font-size:12px;padding:0 11px 10px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.lane-body{padding:10px;display:grid;gap:8px;min-height:180px}.lane-body.drop-ready{outline:1px dashed rgba(74,222,128,.45);outline-offset:-6px}.lane-body.drop-hot{background:rgba(34,197,94,.08);outline-color:rgba(74,222,128,.85)}.source-card{border:1px solid var(--line);background:#0d130f;border-radius:7px;padding:9px;display:grid;gap:5px;min-width:0;overflow:hidden}.source-card>*{min-width:0}.source-card[draggable=true]{cursor:grab}.source-card.dragging{opacity:.55}.source-card.running{border-color:rgba(74,222,128,.72);box-shadow:inset 3px 0 0 rgba(74,222,128,.75)}.source-card b{overflow-wrap:anywhere}.source-card .tag{font-size:11px;color:var(--yellow)}.source-card .prov{white-space:normal;overflow-wrap:anywhere}.source-card .pill{justify-self:start;max-width:100%;height:auto;min-height:22px;line-height:1.25;white-space:normal;overflow-wrap:anywhere;text-align:left}.source-card textarea{max-width:100%;box-sizing:border-box}.ann-mini-metrics{display:grid;grid-template-columns:repeat(3,minmax(52px,1fr));gap:6px;margin-top:8px}.ann-mini-metrics .metric{padding:7px 4px}.ann-mini-metrics .metric b{font-size:15px;line-height:1.05;white-space:nowrap;overflow-wrap:normal;word-break:normal}.ann-mini-metrics .metric span{font-size:10px}.ann-progress{border:1px solid var(--line);border-radius:6px;background:#0a100c;padding:8px;display:grid;gap:5px;font-size:12px;color:var(--muted)}.ann-progress.done{border-color:rgba(74,222,128,.45);color:#86efac}.ann-progress.warn{border-color:rgba(234,179,8,.55);color:#f8e7a1}.ann-progress.error{border-color:rgba(239,68,68,.55);color:#fca5a5}.ann-progress .track{height:8px}.ann-run-status{border:1px solid var(--line);border-radius:7px;background:#0d130f;padding:8px 10px;font-size:12px;color:var(--muted);display:none}.ann-run-status.show{display:block}.ann-viewer-card{height:min(72vh,820px);display:grid;grid-template-rows:auto auto 1fr}.ann-viewer-card .card-head{position:sticky;top:0;z-index:2}.ann-viewer-controls{padding:9px 12px;border-bottom:1px solid var(--line);background:#0f1512;display:grid;gap:8px}.ann-col-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:5px}.ann-col-grid label{font-size:11px;color:var(--muted);display:flex;align-items:center;gap:5px}.ann-col-grid input{width:14px;height:14px}.ann-viewer-scroll{overflow:auto;min-height:0;padding:0}.ann-table{table-layout:fixed;min-width:1060px}.ann-table th{position:sticky;top:0;background:#101812;z-index:1}.ann-table td{vertical-align:top;max-width:360px;overflow-wrap:anywhere}.ann-table td:nth-child(1){width:150px}.ann-table td:nth-child(2){width:150px}.ann-cell-text{white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}.ann-cell.expanded .ann-cell-text{display:block;max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:5px;padding:6px;background:#0a100c}.ann-cell button{height:24px;margin-top:5px;font-size:11px;padding:0 7px}.ann-card-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px;padding:10px}.ann-review-card{border:1px solid var(--line);border-radius:7px;background:#0d130f;padding:10px;display:grid;gap:8px;min-width:0;align-content:start}.ann-review-card .ann-media{max-height:96px;overflow:hidden}.ann-review-field{display:grid;gap:3px;min-width:0}.ann-review-field b{font-size:11px;color:var(--muted);text-transform:uppercase}.source-badge{display:inline-flex;align-items:center;border:1px solid rgba(56,189,248,.38);background:rgba(56,189,248,.08);color:#cdeefe;border-radius:999px;padding:3px 8px;font:11px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace}.source-badge.child{border-color:rgba(234,179,8,.45);background:rgba(234,179,8,.08);color:#f8e7a1}.ann-spend-card{overflow:visible;position:relative;z-index:5}.ann-spend-head{display:flex;justify-content:space-between;align-items:center;gap:10px;min-width:0}.ann-spend-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:end;min-width:0}.or-wallet{position:relative;z-index:20}.or-wallet[open]{z-index:90}.or-wallet summary{list-style:none;cursor:pointer;border:1px solid var(--line);border-radius:6px;background:#0d130f;padding:7px 9px;font-size:12px;color:var(--ink);white-space:nowrap}.or-wallet summary::-webkit-details-marker{display:none}.or-wallet[open] .or-wallet-menu{display:grid}.or-wallet-menu{position:absolute;right:0;top:34px;z-index:100;width:min(440px,82vw);display:none;gap:8px;border:1px solid var(--line);border-radius:8px;background:#101812;padding:10px;box-shadow:0 14px 40px rgba(0,0,0,.35);max-height:min(70vh,620px);overflow:auto}.or-wallet-menu input{height:32px}.or-wallet-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.or-wallet-grid .metric{padding:7px}.or-wallet-grid .metric b{font-size:14px}.or-wallet-section{border:1px solid var(--line);border-radius:7px;background:#0d130f;padding:9px;display:grid;gap:7px;min-width:0}.or-wallet-title{display:flex;justify-content:space-between;gap:8px;align-items:flex-start;min-width:0}.or-wallet-title b{font-size:12px;overflow-wrap:anywhere}.or-wallet-title .prov{text-align:right}.ann-spend-table{max-height:170px;border:1px solid var(--line);border-radius:6px;overflow:auto}.ann-spend-table table{min-width:560px;table-layout:fixed}.ann-spend-table th,.ann-spend-table td{padding:6px}.ann-spend-table th:nth-child(1),.ann-spend-table td:nth-child(1){width:128px}.ann-spend-table th:nth-child(2),.ann-spend-table td:nth-child(2){width:70px}.ann-spend-table th:nth-child(3),.ann-spend-table td:nth-child(3){width:78px}.ann-spend-table th:nth-child(4),.ann-spend-table td:nth-child(4){width:78px}
     .ann-side{position:fixed;right:14px;top:92px;bottom:14px;width:min(470px,calc(100vw - 28px));z-index:70;border:1px solid var(--line);background:linear-gradient(180deg,#101812,#0b120d);border-radius:10px;box-shadow:0 18px 55px rgba(0,0,0,.5);display:grid;grid-template-rows:auto 1fr;overflow:hidden}.ann-side[hidden]{display:none}
     .ann-side-head{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:11px 13px;border-bottom:1px solid var(--line);background:#0e1611}.ann-side-title{display:flex;gap:8px;align-items:center;font-size:13px;min-width:0}.ann-side-title b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ann-side-tag{font-size:10px;text-transform:uppercase;letter-spacing:.05em;border:1px solid var(--line);border-radius:999px;padding:2px 8px;color:var(--muted);white-space:nowrap}.ann-side-tag.live{color:#86efac;border-color:rgba(74,222,128,.5);background:rgba(34,197,94,.12)}.ann-side-tag.blocked{color:#fca5a5;border-color:rgba(239,68,68,.5);background:rgba(239,68,68,.1)}
     .ann-side-body{padding:12px;overflow-y:auto;overflow-x:hidden;display:grid;gap:11px;align-content:start;min-height:0}
@@ -640,32 +640,69 @@ function aiChatShell(){
     <div class="seg" style="margin-top:16px"><button id="localPull" class="primary">Local pull</button><button disabled>.47 pull 🔒</button></div>
   </div><div id="aiThreadShell" class="layout ai-chat-layout" style="margin-top:12px"><div class="empty">Loading recent threads…</div></div>${actionHistory("aichat")}`;
 }
+function firstFiniteNumber(...values){
+  for(const value of values){
+    if(value===null||value===undefined||value==="") continue;
+    const number=Number(value);
+    if(Number.isFinite(number)) return number;
+  }
+  return null;
+}
+function moneyFixed(value,digits=4){
+  const number=firstFiniteNumber(value);
+  return number===null?"unavailable":`$${number.toFixed(digits)}`;
+}
+function integerText(value){
+  const number=firstFiniteNumber(value);
+  return number===null?"unavailable":Math.round(number).toLocaleString();
+}
 function openRouterWalletDropdown(wallet){
   wallet=wallet||{};
   const credits=wallet.credits||{}, key=wallet.key||{}, errors=wallet.errors||{};
-  const hasLiveBalance=credits.balance!==null&&credits.balance!==undefined;
-  const balance=hasLiveBalance?usd(credits.balance):"—";
-  const usage=credits.total_usage===null||credits.total_usage===undefined?"—":usd(credits.total_usage);
-  const totalCredits=credits.total_credits===null||credits.total_credits===undefined?"—":usd(credits.total_credits);
-  const keyRemain=key.limit_remaining===null||key.limit_remaining===undefined?"—":usd(key.limit_remaining);
-  const status=wallet.configured?(hasLiveBalance?`OpenRouter · live ${balance}`:`OpenRouter · ${esc(wallet.masked||"configured")}`):"OpenRouter · add key";
+  const balance=firstFiniteNumber(credits.balance);
+  const usage=firstFiniteNumber(credits.total_usage);
+  const totalCredits=firstFiniteNumber(credits.total_credits);
+  const keyLimit=firstFiniteNumber(key.limit);
+  const keyRemain=firstFiniteNumber(key.limit_remaining);
+  const providerErrors=[
+    ["wallet",errors.wallet],
+    ["key",errors.key],
+    ["credits",errors.credits],
+    ["endpoint",wallet.error],
+  ].filter(([,value])=>value);
+  const configured=wallet.configured===true;
+  const unconfigured=wallet.configured===false&&!providerErrors.length;
+  const status=configured&&balance!==null?`OpenRouter live · ${moneyFixed(balance,4)}`:configured?"OpenRouter · configured/offline":unconfigured?"OpenRouter · add key":"OpenRouter · unavailable";
+  const providerState=balance!==null?"live provider response":configured?"configured, provider unavailable":unconfigured?"not configured":"endpoint unavailable";
+  const keyBits=[];
+  if(key.label||wallet.masked) keyBits.push(`key ${esc(key.label||wallet.masked)}`);
+  if(keyLimit!==null) keyBits.push(`limit ${moneyFixed(keyLimit,2)}`);
+  if(keyRemain!==null) keyBits.push(`remaining ${moneyFixed(keyRemain,4)}`);
+  if(usage!==null) keyBits.push(`usage ${moneyFixed(usage,4)}`);
   return `<details class="or-wallet">
-    <summary>${status}</summary>
+    <summary>${esc(status)}</summary>
     <div class="or-wallet-menu">
-      <div class="or-wallet-grid">
-        <div class="metric"><b>${balance}</b><span>OpenRouter balance</span></div>
-        <div class="metric"><b>${usage}</b><span>Provider usage</span></div>
-        <div class="metric"><b>${totalCredits}</b><span>Total credits</span></div>
+      <div class="or-wallet-section">
+        <div class="or-wallet-title"><b>OpenRouter provider wallet</b><span class="prov">${esc(providerState)}</span></div>
+        <div class="or-wallet-grid">
+          <div class="metric"><b>${moneyFixed(balance,4)}</b><span>provider balance</span></div>
+          <div class="metric"><b>${moneyFixed(usage,4)}</b><span>provider usage</span></div>
+          <div class="metric"><b>${moneyFixed(totalCredits,2)}</b><span>provider credits</span></div>
+        </div>
+        <div class="prov">source: /api/openrouter/wallet -> OpenRouter live APIs. Not the local annotation cap.</div>
+        <div class="prov">${keyBits.length?keyBits.join(" · "):"OpenRouter key state unavailable"}${wallet.latency?` · wallet ${fmtMs(wallet.latency.total_ms||wallet.client_latency_ms)}`:""}</div>
+        ${providerErrors.length?`<div class="prov">provider/API issue: ${providerErrors.map(([k,v])=>`${esc(k)} ${esc(String(v))}`).join(" · ")}</div>`:""}
       </div>
-      ${keyRemain!=="—"?`<div class="prov">key remaining ${keyRemain} · provider live response from OpenRouter${wallet.latency?` · wallet ${fmtMs(wallet.latency.total_ms)}`:""}</div>`:`<div class="prov">provider live response from OpenRouter${wallet.latency?` · wallet ${fmtMs(wallet.latency.total_ms)}`:""}</div>`}
-      ${(errors.key||errors.credits)?`<div class="prov">${errors.key?`key: ${esc(errors.key)} · `:""}${errors.credits?`credits: ${esc(errors.credits)}`:""}</div>`:""}
       ${annotationSpendPanel(st.annotationSpend, st.annotation)}
-      <div style="display:flex;gap:6px;flex-wrap:wrap">
-        <input data-openrouter-key type="password" placeholder="OpenRouter API key" autocomplete="off" style="min-width:190px;flex:1">
-        <button data-openrouter-save>Save</button>
-        <button data-openrouter-clear>Clear</button>
+      <div class="or-wallet-section">
+        <div class="or-wallet-title"><b>OpenRouter key</b><span class="prov">local config only</span></div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <input data-openrouter-key type="password" placeholder="OpenRouter API key" autocomplete="off" style="min-width:190px;flex:1">
+          <button data-openrouter-save>Save</button>
+          <button data-openrouter-clear>Clear</button>
+        </div>
+        <div class="prov">Key is stored locally. Balance and credits are fetched live from OpenRouter; Suite does not store or hardcode the provider balance.</div>
       </div>
-      <div class="prov">Key is stored locally. Balance/credits are fetched live from OpenRouter; Suite does not store or hardcode the balance.</div>
     </div>
   </details>`;
 }
@@ -686,30 +723,31 @@ function bindOpenRouterConfig(root, refreshFn){
 function annotationSpendPanel(spend,a){
   spend=spend||{};
   const cfg=spend.spend_config||a?.spend_config||{};
-  const cap=Number(spend.cap_usd||cfg.cap_usd||a?.cap_usd||1);
-  const total=Number(spend.total_usd||a?.spend_total_usd||0);
-  const remaining=Math.max(0,cap-total);
-  const byType=Object.entries(spend.by_type||{}).sort((x,y)=>Number(y[1])-Number(x[1])).slice(0,8);
-  const rows=(spend.rows||[]).slice(0,8);
-  return `<div class="ann-run-status show" style="display:grid;gap:8px;margin-top:8px">
-      <div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>Local cap + spend history</b><span class="prov">local ledger, not wallet balance</span></div>
-      <div class="grid4">
-        <div class="metric"><b>$${total.toFixed(4)}</b><span>local annotation spend</span></div>
-        <div class="metric"><b>$${cap.toFixed(2)}</b><span>local cap</span></div>
-        <div class="metric"><b>$${remaining.toFixed(4)}</b><span>remaining before cap</span></div>
-        <div class="metric"><b>${Number(spend.ledger_rows_total||0).toLocaleString()}</b><span>ledger rows</span></div>
+  const cap=firstFiniteNumber(spend.cap_usd,cfg.cap_usd,a?.cap_usd);
+  const total=firstFiniteNumber(spend.total_usd,a?.spend_total_usd);
+  const remaining=cap!==null&&total!==null?Math.max(0,cap-total):null;
+  const ledgerRows=firstFiniteNumber(spend.ledger_rows_total,spend.row_count);
+  const byType=Object.entries(spend.by_type||{}).sort((x,y)=>Number(y[1])-Number(x[1])).slice(0,6);
+  const rows=(spend.rows||[]).slice(0,10);
+  return `<div class="or-wallet-section">
+      <div class="or-wallet-title"><b>Local annotation safety cap + spend</b><span class="prov">local ledger, not wallet balance</span></div>
+      <div class="or-wallet-grid">
+        <div class="metric"><b>${moneyFixed(total,4)}</b><span>local annotation spend</span></div>
+        <div class="metric"><b>${moneyFixed(cap,2)}</b><span>local run cap</span></div>
+        <div class="metric"><b>${moneyFixed(remaining,4)}</b><span>remaining before cap</span></div>
       </div>
-      <div class="prov">OpenRouter wallet is provider-live from /api/openrouter/wallet. This cap is only local run protection stored in runtime/annotation/config.json.</div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-        <label class="prov" for="annCapInput">Set local cap $</label>
-        <input id="annCapInput" data-ann-cap-input type="number" min="0.01" step="0.01" value="${cap.toFixed(2)}" style="width:110px;height:32px">
+        <label class="prov" for="annCapInput">Set local annotation cap $</label>
+        <input id="annCapInput" data-ann-cap-input type="number" min="0.01" step="0.01" value="${cap===null?"":cap.toFixed(2)}" placeholder="3.00" style="width:112px;height:32px">
         <button data-ann-cap-save>Save cap</button>
         <span class="prov">${esc(cfg.source||"default")} ${cfg.updated_at?`· updated ${esc(humanDate(cfg.updated_at))}`:""}</span>
       </div>
-      ${byType.length?`<div class="prov">by lane: ${byType.map(([k,v])=>`${esc(k)} $${Number(v).toFixed(4)}`).join(" · ")}</div>`:""}
-      <div class="ann-viewer-scroll" style="max-height:160px;border:1px solid var(--line);border-radius:6px">
-        <table class="ann-table" style="min-width:560px"><thead><tr><th>time</th><th>lane</th><th>cost</th><th>tokens</th><th>model</th><th>run</th></tr></thead><tbody>
-          ${rows.map(r=>`<tr><td>${esc(humanDate(r.ts||""))}</td><td>${esc(r.type||"")}</td><td>$${Number(r.usd||0).toFixed(6)}</td><td>${Number(r.total_tokens||0).toLocaleString()}</td><td><div class="ann-cell-text" style="-webkit-line-clamp:2">${esc(r.model||"")}</div></td><td><div class="ann-cell-text" style="-webkit-line-clamp:2">${esc(r.run_id||"")}</div></td></tr>`).join("")||`<tr><td colspan="6">No spend rows yet.</td></tr>`}
+      <div class="prov">source: /api/annotation/spend and /api/annotation/overview. Stored local cap protects annotation runs only; it is not OpenRouter balance or credits.</div>
+      ${spend.error?`<div class="prov">spend history unavailable: ${esc(String(spend.error))}</div>`:""}
+      <div class="prov">ledger rows ${integerText(ledgerRows)}${byType.length?` · by lane: ${byType.map(([k,v])=>`${esc(k)} ${moneyFixed(v,4)}`).join(" · ")}`:""}</div>
+      <div class="ann-spend-table">
+        <table><thead><tr><th>time</th><th>lane</th><th>cost</th><th>tokens</th><th>model</th><th>run</th></tr></thead><tbody>
+          ${rows.map(r=>`<tr><td>${esc(humanDate(r.ts||""))}</td><td>${esc(r.lane||r.type||"")}</td><td>${moneyFixed(r.usd,6)}</td><td>${integerText(r.total_tokens)}</td><td><div class="ann-cell-text" style="-webkit-line-clamp:2">${esc(r.model||"")}</div></td><td><div class="ann-cell-text" style="-webkit-line-clamp:2">${esc(r.run_id||"")}</div></td></tr>`).join("")||`<tr><td colspan="6">No local annotation ledger rows found.</td></tr>`}
         </tbody></table>
       </div>
   </div>`;
@@ -1929,8 +1967,8 @@ async function loadAnnotation(){
   const spendStart=performance.now();
   const [annotation, openrouterWallet, annotationSpend] = await Promise.all([
     json("/api/annotation/overview").then(p=>(p.client_latency_ms=performance.now()-overviewStart,p)),
-    json("/api/openrouter/wallet").then(p=>(p.client_latency_ms=performance.now()-walletStart,p)).catch(()=>({configured:false,errors:{wallet:"unavailable"},latency:{total_ms:0},client_latency_ms:performance.now()-walletStart})),
-    json("/api/annotation/spend?limit=40").then(p=>(p.client_latency_ms=performance.now()-spendStart,p)).catch(()=>({rows:[],by_type:{},by_model:{},error:"spend history unavailable",client_latency_ms:performance.now()-spendStart})),
+    json("/api/openrouter/wallet").then(p=>(p.client_latency_ms=performance.now()-walletStart,p)).catch(e=>({configured:null,errors:{wallet:e.message||"unavailable"},latency:{total_ms:0},client_latency_ms:performance.now()-walletStart})),
+    json("/api/annotation/spend?limit=40").then(p=>(p.client_latency_ms=performance.now()-spendStart,p)).catch(e=>({rows:[],by_type:{},by_model:{},error:e.message||"spend history unavailable",client_latency_ms:performance.now()-spendStart})),
   ]);
   annotation.page_client_latency_ms=performance.now()-pageStart;
   st.annotation = annotation;
@@ -1971,14 +2009,18 @@ function renderAnnotation(){
   setTitle("Annotation","Inserted → metadata checked → annotated → relationships later.");
   const a=st.annotation;
   if(!a){ setContent(annotationSkeleton()); ensureAnnotationLoad(); return; }
-  const cap=a.cap_usd||1, spent=a.spend_total_usd||0, over=spent>=cap;
+  const cap=firstFiniteNumber(a.cap_usd,a.spend_config?.cap_usd);
+  const spent=firstFiniteNumber(a.spend_total_usd,st.annotationSpend?.total_usd);
+  const capForMath=cap!==null&&cap>0?cap:1;
+  const spentForMath=spent!==null?spent:0;
+  const over=cap!==null&&spent!==null&&spent>=cap;
   const limits=(a.contract&&a.contract.limits)||{};
   const lat=a.latency||{}, wlat=(st.openrouterWallet&&st.openrouterWallet.latency)||{};
-  const spendBar=`<div class="track" style="height:14px"><div class="fill" style="width:${Math.min(100,100*spent/cap)}%;background:${over?'rgba(239,68,68,.55)':'rgba(34,197,94,.3)'}"></div></div>`;
+  const spendBar=`<div class="track" style="height:14px"><div class="fill" style="width:${Math.min(100,100*spentForMath/capForMath)}%;background:${over?'rgba(239,68,68,.55)':'rgba(34,197,94,.3)'}"></div></div>`;
   setContent(`
     <div class="card card-pad ann-spend-card" style="margin-bottom:12px;display:grid;gap:8px">
-      <div class="ann-spend-head"><strong>Annotation spend cap</strong>
-        <div class="ann-spend-actions">${openRouterWalletDropdown(st.openrouterWallet)}<span class="prov">local annotation spend/cap: $${spent.toFixed(4)} / $${cap.toFixed(2)}${over?' · CAP REACHED':''}</span></div></div>
+	      <div class="ann-spend-head"><strong>Annotation spend</strong>
+	        <div class="ann-spend-actions">${openRouterWalletDropdown(st.openrouterWallet)}<span class="prov">local spent/cap: ${moneyFixed(spent,4)} / ${moneyFixed(cap,2)}${over?' · CAP REACHED':''}</span></div></div>
       ${spendBar}
       <div class="prov">Envelope (fixed every lane): ${a.envelope_keys.join(" · ")}</div>
       <div class="prov">source: palimpsest father · Contract: lane-owned fields · dense tags capped at ${Number(limits.tags_max||32)} · relationships only after annotation completion</div>
@@ -2121,7 +2163,7 @@ function annStageCard(t,stage){
     </div>`;
 }
 function bindAnnotation(){
-  bindOpenRouterConfig(document, ()=>{ st.annotation=null; loadAnnotation().then(render); });
+  bindOpenRouterConfig(document, ()=>{ st.annotation=null; st.openrouterWallet=null; st.annotationSpend=null; loadAnnotation().then(render); });
   const capSave=document.querySelector("[data-ann-cap-save]");
   const capInput=document.querySelector("[data-ann-cap-input]");
   if(capSave&&capInput) capSave.onclick=async()=>{
@@ -2132,6 +2174,8 @@ function bindAnnotation(){
       await post("/api/annotation/spend-config",{cap_usd:cap,actor:"suite-ui"});
       capSave.textContent="Saved ✓";
       st.annotation=null;
+      st.openrouterWallet=null;
+      st.annotationSpend=null;
       await loadAnnotation();
       render();
     }catch(e){

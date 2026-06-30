@@ -78,6 +78,7 @@ DOWNLOADS_MEDIA_ROOTS = (
 )
 PRODUCT_SOURCE_LABEL = "source: palimpsest father"
 CHILD_SOURCE_LABEL = "source: child table/internal"
+LOCAL_ANNOTATION_LEDGER_SOURCE_LABEL = "source: local annotation ledger"
 _AICHAT_HAS_V2_CACHE: tuple[float, bool] | None = None
 PRODUCT_READ_CONTRACT = {
     "product_surface": PRODUCT_SOURCE_LABEL,
@@ -157,6 +158,29 @@ def with_child_source_metadata(
 ) -> dict[str, Any]:
     for key, value in child_source_metadata(surface_kind, exception_reason, product_fallback=product_fallback).items():
         payload.setdefault(key, value)
+    return payload
+
+
+def with_local_source_metadata(
+    payload: dict[str, Any],
+    surface_kind: str,
+    source_label: str,
+    source_detail: str,
+) -> dict[str, Any]:
+    payload.setdefault("source_label", source_label)
+    payload.setdefault("surface_kind", surface_kind)
+    payload.setdefault("source_detail", source_detail)
+    payload.setdefault(
+        "source_contract",
+        {
+            **PRODUCT_READ_CONTRACT,
+            "classification": "local ledger/source detail",
+            "source_label": source_label,
+            "surface_kind": surface_kind,
+            "source_detail": source_detail,
+            "product_fallback": PRODUCT_FATHER_FALLBACK,
+        },
+    )
     return payload
 
 
@@ -6151,7 +6175,11 @@ def activity_index_payload(params: dict[str, list[str]] | None = None) -> dict[s
             payload["fallback_reason"] = ""
             payload["ai_chat_compact"] = compact_ai if not detail else {}
         payload["latency"] = {"total_ms": _elapsed_ms(started), "detail": detail, "source": "read_api.activity_index_payload"}
-        return payload
+        return with_product_source_metadata(
+            payload,
+            "palimpsest father activity index",
+            source_detail="Activity index summary is selected from Palimpsest father rows; AI chat compact counts are father-linked projection metadata.",
+        )
 
 
 def calendar_payload(params: dict[str, list[str]]) -> dict[str, Any]:
@@ -9818,10 +9846,24 @@ def child_read_contract_audit() -> dict[str, Any]:
             },
         ],
         "product_father_reads": [
+            "/api/items",
+            "/api/search",
+            "/api/search/items",
+            "/api/palimpsest/activity-index",
             "/api/palimpsest/activities",
             "/api/search/newspaper",
+            "/api/annotation/overview",
             "/api/annotation/rows",
             "/api/annotation/packet-preview",
+            "/api/annotation/telemetry",
+        ],
+        "local_source_reads": [
+            {
+                "surface": "/api/annotation/spend-history",
+                "classification": "local ledger/source detail",
+                "label": LOCAL_ANNOTATION_LEDGER_SOURCE_LABEL,
+                "justification": "Spend history reads the local annotation spend ledger, not Palimpsest truth or the provider wallet.",
+            },
         ],
         "known_gap": "This audit labels current direct child reads; it does not convert every detail query to a father-first join in this pass.",
     }
@@ -13659,7 +13701,12 @@ def annotation_spend_history_payload(params: dict[str, list[str]]) -> tuple[int,
     payload["spend_config"] = ann.spend_config()
     payload["wallet_endpoint"] = "/api/openrouter/wallet"
     payload["note"] = "Spend ledger is local annotation run spend. Wallet balance comes live from OpenRouter."
-    return 200, payload
+    return 200, with_local_source_metadata(
+        payload,
+        "annotation spend ledger",
+        LOCAL_ANNOTATION_LEDGER_SOURCE_LABEL,
+        "Local runtime annotation spend ledger; not Palimpsest truth and not the OpenRouter wallet balance.",
+    )
 
 
 def annotation_diagnostics_payload() -> dict[str, Any]:
@@ -13780,7 +13827,7 @@ def annotation_telemetry_payload(params: dict[str, list[str]]) -> tuple[int, dic
         "by_model": dict(by_model.most_common()),
         "by_run": dict(by_run.most_common()),
     }
-    return 200, {
+    payload = {
         "schema_version": "suite-annotation-telemetry-v1",
         "type": type_key,
         "limit": limit,
@@ -13792,6 +13839,11 @@ def annotation_telemetry_payload(params: dict[str, list[str]]) -> tuple[int, dic
             "source": "read_api.annotation_telemetry_payload",
         },
     }
+    return 200, with_product_source_metadata(
+        payload,
+        "annotation telemetry father rows",
+        source_detail="Annotation telemetry is selected from Palimpsest father row metadata and event packets.",
+    )
 
 
 def _annotation_run_worker(

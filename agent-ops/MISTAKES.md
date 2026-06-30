@@ -726,3 +726,15 @@ Agent note: "AGENT OPS / mistakes.md" in *Suite Agent Notes*.
 - Correction: Newspaper cache payloads now expose the actual top-level cache status (`unavailable`, `invalid`, `miss`, etc.) while still falling back to live SQL/Palimpsest data.
 - Mistake: Treating Kafka/Redpanda reachability as if action orchestration were done would be an overclaim. Current proof shows producer/topic/idempotency/lock-scope behavior, but no broker consumer group/executor.
 - Correction: Kafka/Redpanda remains a partially proven event log layer until a real consumer/executor, retry, dead-letter, and lag/status contract is implemented and verified.
+
+## Suite All-Done / Infra Overclaim Guardrail - 2026-06-30
+
+- Mistake: The question "is everything done?" was previously answered too optimistically in nearby work. The verified state does not justify that. Palimpsest projection is now much cleaner, but Redis, Kafka/Redpanda, ClickHouse, and full per-lane user-flow tests are still partial.
+- Evidence: Poincare's report-only audit found Redis proven only on targeted cache paths, Kafka/Redpanda reachable with producer/event scaffolding but no real broker consumer/executor, ClickHouse reachable with API telemetry but no full analytical mirror, and missing user-flow tests across annotation, AI-chat pull, meeting extractor, X scraper, newspaper, tools, media/screenshots, wallet/spend, finance, and remaining lanes.
+- Mistake: The OpenRouter wallet display could be read as a hardcoded/local balance because provider wallet data and local annotation cap/spend data were presented in one compact strip with weak separation.
+- Correction: Wallet UI must explicitly separate provider-live `/api/openrouter/wallet` data from local annotation spend/cap ledger data. Provider balance, local cap, and local spend history are three different concepts.
+- Mistake: `/api/read-contract` under-reported normal Palimpsest father read endpoints, which made the source contract look narrower than the live API.
+- Correction: Product father reads must list `/api/items`, `/api/search`, `/api/search/items`, `/api/palimpsest/activity-index`, `/api/palimpsest/activities`, `/api/search/newspaper`, and annotation father surfaces.
+- Mistake: `aichats` father links were clean, but `36345` child rows still missed mother-registry metadata. That made "all identity is clean" false.
+- Correction: `backfill-mother --table aichats` repaired those rows, and `palimpsest_projection.py --json` now reports `status=ok` with `aichats.missing_mother_registry_metadata=0`.
+- Guardrail: Do not close the trust-gap goal or say "all data through cache/Kafka/ClickHouse is done" until the consumer/executor, cache coverage, analytical mirror, and user-flow tests are actually implemented and verified.

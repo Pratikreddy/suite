@@ -1601,3 +1601,29 @@ This clean branch records only Suite v1 backend brics. Historical full-suite arc
   - Kafka consumer/executor remains open work.
 - Brick Entries:
   - suite-v1-read-api-source-contract-live | read-api | programmatic | done | suite-trust-gap-ui-source-proof-20260630 | Live 8790 now serves the Palimpsest-first source-contract route behavior | wall_id=suite-v1-source-contract | parent_wall_id=suite-v1-backend | evidence_path=agent-ops/proof/2026-06-30-suite-trust-gap/36-live-8790-aichat-father-source.png | closeout_state=green | wall_membership=read-api,palimpsest,source-contract
+
+## 2026-06-30T22:14:00+05:30 | Wallet/spend/source-contract repair slice
+- Tags: suite-v1, annotation, wallet, spend, palimpsest, source-contract, proof, trust-gap
+- Summary: Fixed the immediate wallet/spend/cap UX confusion and backend source-contract gaps found by the all-lane audit. This is not a full trust-gap goal closeout.
+- Changed Paths: frontend/suite.html, backend/api/read_api.py, backend/tests/test_engine_parity.py, agent-ops/generated/2026-06-30-suite-trust-gap-ui-source-proof.md, agent-ops/MISTAKES.md, agent-ops/research.md, data/children/switchboard/source/local/tasks-completed.md, data/children/media/runtime/media-index.jsonl, agent-ops/canonical-edits/suite-edit-log.jsonl
+- Agents: Cicero owned wallet/spend UI; Poincare owned report-only data/cache/Kafka/ClickHouse audit; Meitner owned backend source-contract fixes.
+- Read Back:
+  - No, not everything is done.
+  - Wallet/provider data and local annotation cap/spend are now separated in the UI.
+  - `aichats` mother metadata gap was repaired for `36345` rows.
+  - Live read-contract/source-label endpoints now expose the stronger Palimpsest/source contract.
+  - Redis/Kafka/ClickHouse remain partial; do not claim full Suite-wide cache, broker-consumed execution, or full analytical mirror.
+- Verification:
+  - `runtime/venv/bin/python backend/sync/palimpsest_projection.py --json` -> `status=ok`, `aichats.missing_mother_registry_metadata=0`.
+  - `runtime/venv/bin/python backend/tests/test_engine_parity.py` -> `38 passed, 0 failed`.
+  - Frontend extracted script `node --check` passed.
+  - Live `/api/read-contract`, `/api/palimpsest/activity-index`, `/api/annotation/spend-history`, and `/api/annotation/telemetry` returned the expected source labels after reload.
+  - Proof screenshots: 37-wallet-spend-before-annotation, 38-wallet-spend-before-open, 39-wallet-spend-after-closed, 40-wallet-spend-after-open.
+- Scope Check:
+  - No paid annotation started.
+  - `./start.sh reload` restarted the Suite service group; read-api PID is now `34639`, UI PID `34642`.
+  - No Redis/Kafka/ClickHouse install was performed.
+- Brick Entries:
+  - suite-v1-wallet-spend-local-vs-provider | annotation | programmatic | done | suite-trust-gap-wallet-source-contract-20260630 | OpenRouter provider wallet is separated from local annotation cap/spend history and rendered from live APIs | wall_id=suite-v1-annotation | parent_wall_id=suite-v1-ui | evidence_path=agent-ops/proof/2026-06-30-suite-trust-gap/40-wallet-spend-after-open.png | closeout_state=green | wall_membership=annotation,wallet,spend
+  - suite-v1-aichats-mother-metadata-repair | palimpsest | programmatic | done | suite-trust-gap-wallet-source-contract-20260630 | Repaired AI-chat child mother metadata so Palimpsest projection verifier returns ok | wall_id=suite-v1-source-contract | parent_wall_id=suite-v1-backend | evidence_path=agent-ops/generated/2026-06-30-suite-trust-gap-ui-source-proof.md | closeout_state=green | wall_membership=aichats,palimpsest,identity
+  - suite-v1-cache-kafka-clickhouse-not-done | infra | programmatic | active | suite-trust-gap-wallet-source-contract-20260630 | Audit explicitly records Redis/Kafka/ClickHouse as partial, not complete | wall_id=suite-v1-runtime-infra | parent_wall_id=suite-v1-backend | evidence_path=agent-ops/generated/2026-06-30-suite-trust-gap-ui-source-proof.md | closeout_state=amber | wall_membership=redis,kafka,clickhouse,truth-contract

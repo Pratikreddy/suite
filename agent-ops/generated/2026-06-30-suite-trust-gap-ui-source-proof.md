@@ -271,6 +271,39 @@ activity or many stream rows.
 | Paid annotation | not started |
 | Service restart | not performed |
 
+## Wallet / Spend / Source-Contract Addendum
+
+This slice answered the direct "is everything done?" question with a hard no,
+then fixed the narrow bugs that were safe to patch immediately.
+
+| item | result |
+|---|---|
+| Worker agents used | Cicero patched wallet/spend/cap UI; Poincare audited all-lane data/cache/Kafka/ClickHouse/user-flow proof; Meitner patched backend source-contract gaps |
+| Wallet hardcode concern | No hardcoded balance found in the live API path. The UI now labels OpenRouter values as provider-live from `/api/openrouter/wallet`, and separates them from the local annotation cap/spend ledger. |
+| Spend/cap controls | Cap control is inside the wallet/spend dropdown; local spend, cap, remaining, ledger rows, by-lane spend, and recent ledger rows render from `/api/annotation/spend`. |
+| AI-chat mother metadata | `36345` `aichats` rows missing mother-registry metadata were repaired with the narrow `backfill-mother --table aichats` path. |
+| Projection verifier | `runtime/venv/bin/python backend/sync/palimpsest_projection.py --json` now returns `status=ok`; `aichats.missing_mother_registry_metadata=0`; 13 tables checked. |
+| Read contract | Live `/api/read-contract` now lists `/api/items`, `/api/search`, `/api/search/items`, `/api/palimpsest/activity-index`, `/api/palimpsest/activities`, `/api/search/newspaper`, and annotation father surfaces as product father reads. |
+| Source labels | Live `/api/palimpsest/activity-index` and `/api/annotation/telemetry` report `source: palimpsest father`; live `/api/annotation/spend-history` reports `source: local annotation ledger`. |
+| Parity test | `runtime/venv/bin/python backend/tests/test_engine_parity.py` reports `38 passed, 0 failed`, now including `finances`. |
+| Live reload | `./start.sh reload` was used after backend verification; it restarted the Suite service group, not only read-api. New read-api PID `34639`; UI PID `34642`. |
+| Browser proof | Before/after wallet screenshots saved. A post-reload browser screenshot retry timed out twice, so endpoint JSON proof is used for the backend-label reload proof. |
+
+| proof | path |
+|---|---|
+| Wallet before, annotation page | `agent-ops/proof/2026-06-30-suite-trust-gap/37-wallet-spend-before-annotation.png` |
+| Wallet before, dropdown open | `agent-ops/proof/2026-06-30-suite-trust-gap/38-wallet-spend-before-open.png` |
+| Wallet after, compact header | `agent-ops/proof/2026-06-30-suite-trust-gap/39-wallet-spend-after-closed.png` |
+| Wallet after, provider/local sections separated | `agent-ops/proof/2026-06-30-suite-trust-gap/40-wallet-spend-after-open.png` |
+
+| not done / do not claim |
+|---|
+| Full Suite-wide Redis cache for every data surface is not done. Current proven cache is targeted, with newspaper read-through behavior already proven earlier. |
+| Full Kafka/Redpanda consumer/executor is not done. Broker reachability and local event/producer paths exist; action execution is not yet broker-consumed end to end. |
+| Full ClickHouse analytical mirror is not done. Current proof is API telemetry/reachability, not a complete Palimpsest/cost/action/UI mirror. |
+| Full user-flow E2E tests for every child lane are not done. The audit listed missing flows for annotation, AI-chat pull, meeting extractor, X scraper, newspaper, tools, media/screenshots, wallet/spend, finance, and remaining lanes. |
+| The active Suite trust-gap goal remains open. This slice fixed wallet/spend labels, AI-chat mother metadata, source labels, read-contract coverage, and finance parity coverage only. |
+
 ## AI-chat Local Pull Status Normalization Addendum
 
 This slice fixed the complaint that an AI-chat local pull could poll correctly

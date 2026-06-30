@@ -29471,3 +29471,20 @@ The final proof screenshot after moving local cap/history into the OpenRouter wa
 | Queue lifecycle | Local worker marks the event `consumed`; lock/worker failures mark it `dead_letter` and still append annotation run error logs. |
 | Tests | `backend/tests/test_annotation_queue_integration.py` proves queue intent is written with the worker thread stubbed, so no paid model call is made during the test. |
 | Not claimed | This is not a full Kafka/Redpanda consumer executor. It is durable run intake plus local lane locking. Broker-consumed execution remains a separate follow-up. |
+
+## 2026-06-30T22:14:00+05:30 | Wallet, spend ledger, and source-contract audit slice
+
+| area | status | evidence |
+|---|---|---|
+| Wallet/spend UI | fixed | Provider wallet and local annotation cap/spend now render as separate sections; recent spend rows come from `/api/annotation/spend`; screenshots 37-40. |
+| AI-chat mother metadata | fixed | `backfill-mother --table aichats` repaired `36345` rows; projection verifier now reports `status=ok`. |
+| Read-contract coverage | fixed | Live `/api/read-contract` includes `/api/items`, `/api/search`, `/api/search/items`, `/api/palimpsest/activity-index`, `/api/palimpsest/activities`, `/api/search/newspaper`, and annotation father surfaces. |
+| Source labels | fixed | Live activity index and annotation telemetry label `source: palimpsest father`; spend history labels `source: local annotation ledger`. |
+| Finances parity | fixed | `backend/tests/test_engine_parity.py` now includes `finances`; direct script reports `38 passed, 0 failed`. |
+| Redis | partial | Do not claim full Suite cache. Use measured, rebuildable read-through cache only. |
+| Kafka/Redpanda | partial | Do not claim full action orchestration. Consumer/executor, retry, dead-letter, and lag/status are still open. |
+| ClickHouse | partial | Do not claim full mirror. Current state is telemetry/reachability, not full Palimpsest/cost/action/UI analytics mirror. |
+
+This entry is intentionally not a full goal closeout. The active trust-gap goal
+remains open until every listed UI/data/infra/user-flow item is implemented and
+verified or explicitly deferred by Pratik in chat.
