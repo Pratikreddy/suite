@@ -271,6 +271,27 @@ activity or many stream rows.
 | Paid annotation | not started |
 | Service restart | not performed |
 
+## AI-chat Local Pull Status Normalization Addendum
+
+This slice fixed the complaint that an AI-chat local pull could poll correctly
+through most of the run, reach a complete backend state, and still show as
+failed at the end.
+
+| surface | previous problem | fix | proof |
+|---|---|---|---|
+| AI-chat local pull status | normal polling did not parse the terminal `aichat-pull-sync` stdout stats unless `detail=1`; a finished action with no parsed stats could be persisted as `failed` with `terminated before assistant pull completed` | `_action_status()` now parses terminal AI-chat pull stats during normal polling too; successful index + child sync marks the action `ok`, while true child/index failures still get a concrete failed detail | `agent-ops/proof/2026-06-30-suite-trust-gap/33-aichat-pull-status-normalized.png` |
+
+| verification | result |
+|---|---|
+| Worker agent | Sagan implemented and verified the narrow backend patch |
+| Failing action id | `aichat-local-pull-f84df1723b` |
+| Live action endpoint after patch | `status=finished`, `result=ok`, `progress_stage=complete`, `progress_percent=100`, `pull_ok=true`, `row_count=88382` |
+| `runtime/venv/bin/python -m py_compile backend/api/read_api.py backend/sync/manager.py` | pass |
+| Browser/API proof screenshot | `agent-ops/proof/2026-06-30-suite-trust-gap/33-aichat-pull-status-normalized.png` |
+| Local pull rerun | not performed |
+| Service restart | not performed |
+| Raw private chat bodies | not read or stored in proof |
+
 ## Annotation Column Progression Addendum
 
 This slice fixed the board semantics behind the complaint that annotated rows

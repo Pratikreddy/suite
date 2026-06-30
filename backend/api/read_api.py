@@ -15089,6 +15089,18 @@ def _parse_ai_chat_pull_output(text: str) -> dict[str, Any]:
     }
 
 
+def _ai_chat_pull_failure_detail(stats: dict[str, Any]) -> str:
+    child_sync = stats.get("child_sync") if isinstance(stats.get("child_sync"), dict) else {}
+    child_status = str(child_sync.get("status") or stats.get("sync_status") or "")
+    if child_status and child_status not in {"ok", "completed", "success"}:
+        return f"child sync failed: {child_status}"
+    if int(stats.get("sync_db_rows_after") or 0) < int(stats.get("sync_db_rows_before") or 0):
+        return "child sync row count regressed"
+    if not stats.get("written") and int(stats.get("row_count") or 0) <= 0:
+        return "assistant usage index did not write rows"
+    return "assistant pull completed with failed checks"
+
+
 def _duration_seconds(start: Any, end: Any) -> int | None:
     start_dt = _parse_datetime(start)
     end_dt = _parse_datetime(end)
@@ -15240,7 +15252,7 @@ def _action_status(path: Path, *, detail: bool = False) -> dict[str, Any]:
                     payload["progress"] = progress
             except (OSError, json.JSONDecodeError):
                 pass
-        stats = _parse_ai_chat_pull_output(payload.get("_stdout_full_for_enrichment") or payload.get("stdout_tail") or "") if detail else {}
+        stats = _parse_ai_chat_pull_output(payload.get("_stdout_full_for_enrichment") or payload.get("stdout_tail") or "")
         payload.pop("_stdout_full_for_enrichment", None)
         if not stats and isinstance(payload.get("pull_stats"), dict):
             stats = payload["pull_stats"]
@@ -15248,7 +15260,10 @@ def _action_status(path: Path, *, detail: bool = False) -> dict[str, Any]:
             payload["pull_stats"] = stats
             if stats.get("ok"):
                 payload["result"] = "ok"
-                payload.pop("result_detail", None)
+                payload["result_detail"] = ""
+            elif payload.get("status") == "finished":
+                payload["result"] = "failed"
+                payload["result_detail"] = _ai_chat_pull_failure_detail(stats)
         elif payload.get("status") == "finished" and payload.get("result") in (None, "", "ok"):
             payload["result"] = "failed"
             payload["result_detail"] = "terminated before assistant pull completed"

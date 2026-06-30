@@ -1530,3 +1530,24 @@ This clean branch records only Suite v1 backend brics. Historical full-suite arc
   - No service restart/reload.
 - Brick Entries:
   - suite-v1-annotation-relationship-duplicate-guard | annotation | programmatic | done | suite-trust-gap-ui-source-proof-20260630 | Validator-caught relationship duplicate is closed; Annotation board now uses one visible column per lane | wall_id=suite-v1-annotation | parent_wall_id=suite-v1-ui | evidence_path=agent-ops/proof/2026-06-30-suite-trust-gap/32-annotation-columns-exclusive-after.png | closeout_state=green | wall_membership=annotation,validator,ui-qol
+
+## 2026-06-30T21:15:00+05:30 | AI-chat local pull status normalization
+- Tags: suite-v1, aichats, actions, polling, trust-gap, proof
+- Summary: Fixed the AI-chat local pull status path that could show a late failed result even after index and child sync completed successfully.
+- Changed Paths: backend/api/read_api.py, data/children/media/runtime/media-index.jsonl, agent-ops/generated/2026-06-30-suite-trust-gap-ui-source-proof.md, agent-ops/MISTAKES.md, data/children/switchboard/source/local/tasks-completed.md, agent-ops/canonical-edits/suite-edit-log.jsonl
+- Agent: Worker Sagan, monitored by Codex manager
+- Read Back:
+  - The failing action was `aichat-local-pull-f84df1723b`.
+  - Polling worked, but normal status reads skipped terminal stdout stats unless `detail=1`.
+  - The completed action had successful child/index/cost stats but was persisted as failed with `terminated before assistant pull completed`.
+  - Status normalization now marks successful terminal stats as `ok` and preserves concrete failure details for true child/index failures.
+- Verification:
+  - Live endpoint proof: status `finished`, result `ok`, progress `complete`, pull stats `ok`.
+  - Browser/API proof screenshot: agent-ops/proof/2026-06-30-suite-trust-gap/33-aichat-pull-status-normalized.png
+  - `runtime/venv/bin/python -m py_compile backend/api/read_api.py backend/sync/manager.py` passed.
+- Scope Check:
+  - No AI-chat local pull rerun.
+  - No service restart/reload.
+  - No raw private chat bodies read or stored in proof.
+- Brick Entries:
+  - suite-v1-aichat-pull-status-normalization | aichats | programmatic | done | suite-trust-gap-ui-source-proof-20260630 | Completed AI-chat pull actions now normalize to ok when terminal child/index stats prove success | wall_id=suite-v1-aichats-actions | parent_wall_id=suite-v1-backend | evidence_path=agent-ops/proof/2026-06-30-suite-trust-gap/33-aichat-pull-status-normalized.png | closeout_state=green | wall_membership=aichats,actions,polling
