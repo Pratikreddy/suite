@@ -270,3 +270,24 @@ activity or many stream rows.
 | `git diff --check -- frontend/suite.html` | pass |
 | Paid annotation | not started |
 | Service restart | not performed |
+
+## Annotation Column Progression Addendum
+
+This slice fixed the board semantics behind the complaint that annotated rows
+existed but the card still appeared to live in Metadata Checked.
+
+| surface | previous problem | fix | proof |
+|---|---|---|---|
+| Annotation board | partially annotated lanes were duplicated into Metadata Checked and Annotated because `pending > 0` and `annotated > 0` both pushed cards | lane bucketing is now one visible board column per lane: Relationships only when ready; otherwise annotated/running lanes live in Annotated; otherwise configured pending lanes live in Metadata Checked | before `agent-ops/proof/2026-06-30-suite-trust-gap/31-annotation-columns-before-pending-duplicate.png`; after `agent-ops/proof/2026-06-30-suite-trust-gap/32-annotation-columns-exclusive-after.png` |
+| Review actions | Metadata Checked cards could show `View N annotated`, making it unclear where review lived | review buttons now live only in the Annotated column; partially annotated lanes show `Continue N pending` there | `agent-ops/proof/2026-06-30-suite-trust-gap/32-annotation-columns-exclusive-after.png` |
+
+| verification | result |
+|---|---|
+| Live X overview | `total=1454`, `annotated=526`, `unannotated=928`, `coverage=36.2` |
+| Browser before | Metadata contained X/Charts with review buttons; Annotated also contained X/Charts |
+| Browser after | Metadata has 11 pending-only lanes and no `data-annview`; Annotated has X and Charts with `View` + `Continue` controls; Relationships has no duplicate X/Charts cards |
+| Validator catch | first pass fixed Metadata/Annotated but still allowed a second copy in Relationships; final patch made board bucketing strictly exclusive |
+| Frontend inline script `node --check` | pass |
+| `git diff --check -- frontend/suite.html` | pass |
+| Paid annotation | not started |
+| Service restart | not performed |

@@ -2009,9 +2009,9 @@ function annotationKanban(types){
       buckets.inserted.push(t);
       return;
     }
-    if(pending>0 && !running) buckets.metadata.push(t);
-    if(annotated>0 || running) buckets.annotated.push(t);
     if(t.relationship_ready) buckets.relationships.push(t);
+    else if(annotated>0 || running) buckets.annotated.push(t);
+    else buckets.metadata.push(t);
   });
   const stages=[
     ["inserted","Inserted","raw data is in Suite"],
@@ -2079,7 +2079,13 @@ function annStageCard(t,stage){
 	      ${title}
 	      ${runNote}
 	      ${annProgressHtml(t)}
+      <div class="ann-mini-metrics">
+	        <div class="metric"><b>${Number(t.unannotated||0).toLocaleString()}</b><span>pending</span></div>
+	        <div class="metric"><b>${Number(t.annotated||0).toLocaleString()}</b><span>done</span></div>
+	        <div class="metric"><b>${Number(t.fields?.length||0)}</b><span>fields</span></div>
+      </div>
       <div class="prov" style="margin-top:8px">${esc(t.model)} · ${mm} · ${Number(t.fields?.length||0)} fields</div>
+      ${Number(t.annotated||0)?`<div class="pill green" style="justify-self:start;margin-top:3px">review lives in Annotated column</div>`:""}
       <details><summary style="cursor:pointer;font-size:12px">Prompt / input / output (review / edit)</summary>
         <div style="display:grid;gap:6px;margin-top:6px">
           <textarea data-prompt="${esc(t.type)}" style="width:100%;min-height:96px;font-size:12px;background:#0d130f;color:var(--ink);border:1px solid var(--line);border-radius:5px;padding:6px">${esc(t.prompt)}</textarea>
@@ -2092,7 +2098,6 @@ function annStageCard(t,stage){
           <pre data-previewout="${esc(t.type)}" style="display:none;white-space:pre-wrap;font-size:11px;background:#0d130f;border:1px solid var(--line);border-radius:5px;padding:8px;max-height:240px;overflow:auto"></pre>
         </div>
       </details>
-	      ${t.annotated?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:2px"><button data-annview="${esc(t.type)}" data-anncount="${Number(t.annotated||0)}">View ${Number(t.annotated||0).toLocaleString()} annotated</button></div>`:''}
 	    </div>`;
   if(stage==="annotated") return `<div ${annCardAttrs(t,stage)}>
 	      ${title}
@@ -2105,7 +2110,7 @@ function annStageCard(t,stage){
       </div>
       <div class="track" title="${t.coverage}% annotated" style="margin-top:8px"><div class="fill" style="width:${t.coverage}%"></div></div>
       <div class="prov" style="margin-top:8px">spent $${(t.spend_usd||0).toFixed(4)} · ${t.coverage>=100?"all annotated":"not complete"}</div>
-	      ${t.annotated?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:2px"><button data-annview="${esc(t.type)}" data-anncount="${Number(t.annotated||0)}">View ${Number(t.annotated||0).toLocaleString()} annotated</button></div>`:''}
+	      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:2px">${t.annotated?`<button data-annview="${esc(t.type)}" data-anncount="${Number(t.annotated||0)}">View ${Number(t.annotated||0).toLocaleString()} annotated</button>`:''}${Number(t.unannotated||0)&&t.status==="ready"?`<button data-anncontinue="${esc(t.type)}" data-annpending="${Number(t.unannotated||0)}">Continue ${Number(t.unannotated||0).toLocaleString()} pending</button>`:""}</div>
 	    </div>`;
   return `<div ${annCardAttrs(t,stage)}>
       ${title}
@@ -2149,6 +2154,7 @@ function bindAnnotation(){
   });
   document.querySelectorAll("[data-packet]").forEach(b=>b.onclick=()=>showPacketPreview(b.dataset.packet));
   document.querySelectorAll("[data-annview]").forEach(b=>b.onclick=()=>annOpenViewer(b.dataset.annview,b.dataset.annrun||""));
+  document.querySelectorAll("[data-anncontinue]").forEach(b=>b.onclick=()=>runAnnotationDrop(b.dataset.anncontinue));
   bindAnnotationDragDrop();
 }
 function annOpenViewer(ty,runId="",limit=st.annLimit||120){

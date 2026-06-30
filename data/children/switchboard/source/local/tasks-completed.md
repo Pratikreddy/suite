@@ -1488,3 +1488,45 @@ This clean branch records only Suite v1 backend brics. Historical full-suite arc
   - This does not finish every Suite UI/card/status issue; it closes the verified Tools submenu ordering gap.
 - Brick Entries:
   - suite-v1-tools-server-action-ordering | tools | programmatic | done | suite-trust-gap-ui-source-proof-20260630 | Tools submenu order now prefers server actions and stream rows before local clicks | wall_id=suite-v1-tools-ui | parent_wall_id=suite-v1-ui | evidence_path=agent-ops/proof/2026-06-30-suite-trust-gap/30-tools-server-action-ordering.png | closeout_state=green | wall_membership=tools,ui-qol,source-contract
+
+## 2026-06-30T19:25:00+05:30 | Annotation column progression repair
+- Tags: suite-v1, annotation, ui-qol, source-contract, proof
+- Summary: Repaired Annotation board column semantics so partially annotated lanes no longer duplicate into Metadata Checked and Annotated.
+- Changed Paths: frontend/suite.html, data/children/media/runtime/media-index.jsonl, agent-ops/generated/2026-06-30-suite-trust-gap-ui-source-proof.md, agent-ops/MISTAKES.md, data/children/switchboard/source/local/tasks-completed.md
+- Agent: Codex manager with validator Ramanujan
+- Tool: live annotation API, in-app browser DOM proof, frontend syntax check, media proof index
+- Read Back:
+  - `/api/annotation/overview` honestly reports X `annotated=526`, `unannotated=928`, and `coverage=36.2`.
+  - The frontend bug was duplicated lane bucketing, not missing backend data.
+  - Partially annotated lanes now live in Annotated and show both `View N annotated` and `Continue N pending`.
+- Verification:
+  - Before screenshot: agent-ops/proof/2026-06-30-suite-trust-gap/31-annotation-columns-before-pending-duplicate.png
+  - After screenshot: agent-ops/proof/2026-06-30-suite-trust-gap/32-annotation-columns-exclusive-after.png
+  - Browser DOM after patch: Metadata has no `data-annview`; Annotated has X and Charts cards.
+  - Frontend inline script `node --check` passed.
+  - `git diff --check -- frontend/suite.html` passed.
+- Scope Check:
+  - No paid annotation started.
+  - No service restart/reload.
+  - This does not finish every Annotation/run-status issue; active run state in overview remains a separate backend follow-up.
+- Brick Entries:
+  - suite-v1-annotation-exclusive-columns | annotation | programmatic | done | suite-trust-gap-ui-source-proof-20260630 | Partially annotated lanes now live only in Annotated, with review and continue controls there | wall_id=suite-v1-annotation | parent_wall_id=suite-v1-ui | evidence_path=agent-ops/proof/2026-06-30-suite-trust-gap/32-annotation-columns-exclusive-after.png | closeout_state=green | wall_membership=annotation,ui-qol,source-contract
+
+## 2026-06-30T19:35:00+05:30 | Annotation relationship duplicate guard
+- Tags: suite-v1, annotation, ui-qol, validator-catch, proof
+- Summary: Tightened the Annotation board after validator review so a lane cannot also duplicate into Relationships; each lane now chooses exactly one visible board column.
+- Changed Paths: frontend/suite.html, data/children/media/runtime/media-index.jsonl, agent-ops/generated/2026-06-30-suite-trust-gap-ui-source-proof.md, agent-ops/MISTAKES.md, data/children/switchboard/source/local/tasks-completed.md, agent-ops/canonical-edits/suite-edit-log.jsonl
+- Agent: Codex manager with read-only validator Carver
+- Read Back:
+  - First patch fixed Metadata vs Annotated duplication but still allowed a second card in Relationships if `relationship_ready` was true.
+  - Final bucket order is Relationships only when ready; otherwise Annotated for active/partially annotated lanes; otherwise Metadata Checked.
+  - The after screenshot was refreshed after this stricter fix.
+- Verification:
+  - After screenshot: agent-ops/proof/2026-06-30-suite-trust-gap/32-annotation-columns-exclusive-after.png
+  - Frontend inline script `node --check` passed after the stricter fix.
+  - JSONL proof/media rows parse cleanly.
+- Scope Check:
+  - No paid annotation started.
+  - No service restart/reload.
+- Brick Entries:
+  - suite-v1-annotation-relationship-duplicate-guard | annotation | programmatic | done | suite-trust-gap-ui-source-proof-20260630 | Validator-caught relationship duplicate is closed; Annotation board now uses one visible column per lane | wall_id=suite-v1-annotation | parent_wall_id=suite-v1-ui | evidence_path=agent-ops/proof/2026-06-30-suite-trust-gap/32-annotation-columns-exclusive-after.png | closeout_state=green | wall_membership=annotation,validator,ui-qol
