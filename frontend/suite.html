@@ -558,7 +558,31 @@ const TOOL_PAGE={
   agentops:["agentops","🛠️","Agent Ops Sync"],
   bots:["bots","🤖","Bots"]
 };
+const TOOL_ACTION_PATTERNS={
+  aichat:[/^aichat/,/ai[-_ ]?chat/],
+  meeting:[/^meeting/],
+  x:[/^x[-_]/,/twitter/,/xscrap/],
+  communications:[/^communication/,/^matrix/],
+  finance:[/^finance/],
+  notes:[/^notes/],
+  media:[/^media/],
+  switchboard:[/^switchboard/],
+  agentops:[/^agentops/,/^agent[-_ ]?ops/],
+  bots:[/^bots?/]
+};
 async function toolsRegistry(){if(st.toolsRegistry)return st.toolsRegistry;try{st.toolsRegistry=await json("/api/tools")}catch{st.toolsRegistry={children:[],tools:[]}}return st.toolsRegistry}
+function toolActionInfo(page){
+  const patterns=TOOL_ACTION_PATTERNS[page]||[];
+  let best=null;
+  (st.actions||[]).forEach(a=>{
+    const text=String(a.action_type||a.action_id||a.display_name||"").toLowerCase();
+    if(!patterns.some(p=>p.test(text))) return;
+    const stamp=Date.parse(a.updated_at||a.live_updated_at||a.created_at||"");
+    if(!Number.isFinite(stamp)) return;
+    if(!best || stamp>best.time) best={time:stamp,status:String(a.result||a.status||""),type:String(a.action_type||a.action_id||""),label:String(a.display_name||a.action_type||a.action_id||"")};
+  });
+  return best;
+}
 function orderedToolItems(reg){
   const byTable=Object.fromEntries(((reg&&reg.children)||[]).map(c=>[c.table,c]));
   const hits=toolHits();
@@ -566,19 +590,20 @@ function orderedToolItems(reg){
   const streamByPage={meeting:"meeting",x:"x",communications:"communications",finance:"finance",media:"media",aichat:"ai_chat"};
   return Object.entries(TOOL_PAGE).map(([table,def],idx)=>{
     const page=def[0], hit=hits[page]||{};
-    const localLast=Number(hit.last||0), activity=Number(activityCounts[streamByPage[page]]||0);
-    return {table,page,icon:def[1],label:def[2],status:(byTable[table]||{}).status||"active",lanes:(byTable[table]||{}).source_lane_count||0,idx,localLast,activity,score:localLast/1000+activity};
-  }).sort((a,b)=>(b.score-a.score)||a.idx-b.idx);
+    const localLast=Number(hit.last||0), activity=Number(activityCounts[streamByPage[page]]||0), action=toolActionInfo(page);
+    return {table,page,icon:def[1],label:def[2],status:(byTable[table]||{}).status||"active",lanes:(byTable[table]||{}).source_lane_count||0,idx,localLast,activity,action};
+  }).sort((a,b)=>((b.action?.time||0)-(a.action?.time||0))||(b.activity-a.activity)||(b.localLast-a.localLast)||a.idx-b.idx);
 }
 function toolReason(t){
-  if(t.localLast) return "recent";
-  if(t.activity) return `${Number(t.activity).toLocaleString()}`;
+  if(t.action?.time) return `${t.action.status||"action"} · ${humanDate(new Date(t.action.time).toISOString())}`;
+  if(t.activity) return `${Number(t.activity).toLocaleString()} rows`;
+  if(t.localLast) return "local";
   if(t.lanes) return `${Number(t.lanes).toLocaleString()} lane${Number(t.lanes)===1?"":"s"}`;
   return t.status||"";
 }
 function renderToolsShell(reg){
   const items=orderedToolItems(reg||{});
-  setContent(`<div class="split${st.toolsCollapsed?" tools-collapsed":""}"><div class="card card-pad list"><button id="toolsToggle" class="tools-toggle" title="${st.toolsCollapsed?"Expand tools":"Collapse tools"}">☰</button><div class="prov">sorted by recent use, then local activity</div>${items.map(t=>`<button data-tool="${t.page}" class="tool-btn ${st.tool===t.page?"active":""}" title="${esc(t.label)} · ${esc(t.status)} · ${Number(t.lanes||0)} lane(s)${t.localLast?` · last used ${esc(humanDate(new Date(t.localLast).toISOString()))}`:""}">${t.icon} <span class="tool-label">${esc(t.label)}</span><span class="tool-reason">${esc(toolReason(t))}</span></button>`).join("")}</div><div id="toolBody"><div class="card card-pad"><div class="empty" style="min-height:140px">Loading ${esc((TOOL_LABELS[st.tool]||["",st.tool])[1])}...</div></div></div></div>`);
+  setContent(`<div class="split${st.toolsCollapsed?" tools-collapsed":""}"><div class="card card-pad list"><button id="toolsToggle" class="tools-toggle" title="${st.toolsCollapsed?"Expand tools":"Collapse tools"}">☰</button><div class="prov">sorted by server actions, stream rows, then local clicks</div>${items.map(t=>`<button data-tool="${t.page}" class="tool-btn ${st.tool===t.page?"active":""}" title="${esc(t.label)} · ${esc(t.status)} · ${Number(t.lanes||0)} lane(s)${t.action?.time?` · ${esc(t.action.label)} ${esc(humanDate(new Date(t.action.time).toISOString()))}`:t.localLast?` · local click ${esc(humanDate(new Date(t.localLast).toISOString()))}`:""}">${t.icon} <span class="tool-label">${esc(t.label)}</span><span class="tool-reason">${esc(toolReason(t))}</span></button>`).join("")}</div><div id="toolBody"><div class="card card-pad"><div class="empty" style="min-height:140px">Loading ${esc((TOOL_LABELS[st.tool]||["",st.tool])[1])}...</div></div></div></div>`);
   $("toolsToggle").onclick=()=>{st.toolsCollapsed=!st.toolsCollapsed;const s=document.querySelector(".split");s.classList.toggle("tools-collapsed",st.toolsCollapsed);$("toolsToggle").title=st.toolsCollapsed?"Expand tools":"Collapse tools"};
   document.querySelectorAll("[data-tool]").forEach(b=>b.onclick=()=>{st.tool=normalizeTool(b.dataset.tool);st.drill=null;rememberTool(st.tool);renderToolsShell(st.toolsRegistry);renderSelectedTool();});
 }

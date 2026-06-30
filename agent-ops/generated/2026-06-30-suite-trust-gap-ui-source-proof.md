@@ -249,3 +249,24 @@ Validator Kuhn audited the live service after reload and reported PASS:
 | live `/api/registry?detail=1` | full source-detail contract |
 | GET read mutation | no count changes |
 | proof media indexed | 3 new rows in `data/children/media/runtime/media-index.jsonl` |
+
+## Tools Submenu Ordering Addendum
+
+This slice fixed the next UI trust issue in the Tools submenu: the menu was not
+static, but it used browser-local click timestamps as the primary score. A local
+click could make a tool look "recent" and outrank lanes with real server
+activity or many stream rows.
+
+| surface | previous problem | fix | proof |
+|---|---|---|---|
+| Tools submenu | browser-local `suite.toolHits` timestamp dominated ordering and made `recent` misleading | Tool order now uses server action timestamps first, stream row counts second, and local clicks only as a tie-breaker | `agent-ops/proof/2026-06-30-suite-trust-gap/30-tools-server-action-ordering.png` |
+| Tool click behavior | needed proof that selecting Media/Meeting/X/Aichat changes the active tool without wrong-detail bleed | Validator and browser proof confirmed clicks switch active state/body correctly; Media click no longer jumps above server-action lanes | `agent-ops/proof/2026-06-30-suite-trust-gap/30-tools-server-action-ordering.png` |
+
+| verification | result |
+|---|---|
+| Read-only validator Copernicus | PASS on click switching; P2 finding on localStorage-dominated ordering |
+| Browser proof after patch | Meeting, AI chats, X, Finance sorted by server actions; Media selected but still below server-action lanes |
+| Frontend inline script `node --check` | pass |
+| `git diff --check -- frontend/suite.html` | pass |
+| Paid annotation | not started |
+| Service restart | not performed |

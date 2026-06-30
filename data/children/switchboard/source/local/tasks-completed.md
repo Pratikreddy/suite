@@ -1467,3 +1467,24 @@ This clean branch records only Suite v1 backend brics. Historical full-suite arc
 - Brick Entries:
   - suite-v1-health-db-fresh-gate-stale | read-api | programmatic | done | suite-trust-gap-ui-source-proof-20260630 | Health endpoint separates fresh DB/product status from stale gate-file warning | wall_id=suite-v1-runtime-health | parent_wall_id=suite-v1-backend | evidence_path=agent-ops/proof/2026-06-30-suite-trust-gap/27-live-health-db-fresh-gate-stale.png | closeout_state=green | wall_membership=health,read-api,source-contract
   - suite-v1-registry-compact-default | registry | programmatic | done | suite-trust-gap-ui-source-proof-20260630 | Registry default is compact; full source-detail contract stays behind `detail=1` | wall_id=suite-v1-source-contract | parent_wall_id=suite-v1-backend | evidence_path=agent-ops/proof/2026-06-30-suite-trust-gap/29-endpoint-proof-board.png | closeout_state=green | wall_membership=registry,performance,ui-qol
+
+## 2026-06-30T19:05:00+05:30 | Tools submenu server-action ordering repair
+- Tags: suite-v1, tools, ui-qol, source-contract, proof
+- Summary: Repaired the Tools submenu ordering so browser-local clicks no longer dominate server-observed actions and stream row counts.
+- Changed Paths: frontend/suite.html, data/children/media/runtime/media-index.jsonl, agent-ops/generated/2026-06-30-suite-trust-gap-ui-source-proof.md, agent-ops/MISTAKES.md, data/children/switchboard/source/local/tasks-completed.md
+- Agent: Codex manager with validator Copernicus
+- Tool: in-app browser proof, frontend syntax check, media proof index, Agent Ops/Switchboard sync
+- Read Back:
+  - Clicks for Media/Meeting/X/AI chats already switched the active tool correctly.
+  - The real bug was ordering: local browser click recency could outrank real server action activity.
+  - Tools now sort by server action timestamps, then stream row counts, then local clicks.
+- Verification:
+  - Browser proof screenshot: agent-ops/proof/2026-06-30-suite-trust-gap/30-tools-server-action-ordering.png
+  - Frontend inline script `node --check` passed.
+  - `git diff --check -- frontend/suite.html` passed.
+- Scope Check:
+  - No paid annotation started.
+  - No service restart/reload.
+  - This does not finish every Suite UI/card/status issue; it closes the verified Tools submenu ordering gap.
+- Brick Entries:
+  - suite-v1-tools-server-action-ordering | tools | programmatic | done | suite-trust-gap-ui-source-proof-20260630 | Tools submenu order now prefers server actions and stream rows before local clicks | wall_id=suite-v1-tools-ui | parent_wall_id=suite-v1-ui | evidence_path=agent-ops/proof/2026-06-30-suite-trust-gap/30-tools-server-action-ordering.png | closeout_state=green | wall_membership=tools,ui-qol,source-contract
