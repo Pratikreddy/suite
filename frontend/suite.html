@@ -1733,7 +1733,7 @@ function suiteLedgerStrip(ledger){
   const latency=summary.latency_ms||{};
   const p95=latency.p95?fmtMs(latency.p95):"n/a";
   const cpu=Number(summary.cpu_snapshot_events||0).toLocaleString();
-  const sources=Object.entries(summary.by_source||{}).slice(0,4).map(([k,v])=>`${k.replace(/_/g," ")} ${Number(v||0).toLocaleString()}`).join(" · ");
+  const sources=Object.entries(summary.by_source||{}).slice(0,6).map(([k,v])=>`${k.replace(/_/g," ")} ${Number(v||0).toLocaleString()}`).join(" · ");
   return `<div class="card card-pad" style="margin-top:10px">
     <div class="card-head" style="padding:0 0 10px;margin:0"><strong>Global cost / latency / CPU ledger</strong><span class="prov">source: mixed telemetry ledgers · ${esc(status)}</span></div>
     <div class="grid4" style="grid-template-columns:repeat(4,minmax(0,1fr))">

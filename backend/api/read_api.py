@@ -347,6 +347,8 @@ SOURCE_REFS_PATH = ROOT / "documentation" / "2026-06-01-suite-v1-local-source-re
 SWITCHBOARD_TASKS_COMPLETED_MD = DATA_ROOT / "children" / "switchboard" / "source" / "local" / "tasks-completed.md"
 ACTIONS_DIR = DATA_ROOT / "children" / "meetings" / "actions"
 ACTIONS_DIR = _existing_or_live(ACTIONS_DIR)
+ACTION_RESOURCE_SAMPLE_SCHEMA_VERSION = "suite-action-resource-sample-v1"
+ACTION_RESOURCE_SAMPLE_MIN_SECONDS = 5
 MEDIA_ROOT = DATA_ROOT / "children" / "media" / "runtime"
 MEDIA_ROOT = _existing_or_live(MEDIA_ROOT)
 MEDIA_INDEX = MEDIA_ROOT / "media-index.jsonl"
@@ -11285,12 +11287,14 @@ def global_telemetry_ledger_payload(params: dict[str, list[str]] | None = None) 
         aichat_events = _global_aichat_model_usage_events(conn, limit)
     request_events = _global_request_latency_events(limit)
     action_events = _global_action_history_events(limit)
+    action_resource_events = _global_action_resource_sample_events(limit)
     process_events = _global_runtime_process_events()
     source_groups = [
         ("annotation_palimpsest_events", annotation_events, "cost, tokens, model, run/workflow, latency for annotation only"),
         ("aichat_model_usage_rows", aichat_events, "AI-chat model/token/cost-estimate rows where source captured them"),
         ("read_api_request_log", request_events, "endpoint latency from read-api log lines"),
         ("action_json_history", action_events, "action status, duration, command, and current CPU/RSS if process still exists"),
+        ("action_resource_samples", action_resource_events, "per-action CPU/RSS samples recorded on start/status polling/end for future actions"),
         ("runtime_process_snapshot", process_events, "current service CPU/RSS snapshot"),
     ]
     for source, rows, capability in source_groups:
@@ -11314,12 +11318,13 @@ def global_telemetry_ledger_payload(params: dict[str, list[str]] | None = None) 
             "AI-chat model usage/cost estimates from typed rows joined back to Palimpsest labels",
             "read API endpoint latency from append-only request log",
             "action status/duration from action JSON files",
+            "future action CPU/RSS samples from action resource JSONL files",
             "current process CPU/RSS snapshots from pid files",
         ],
         "missing_for_full_gate": {
             "cost": "No single durable event schema yet captures cost by feature, page, workflow, model, and actor/user for every Suite AI request.",
             "latency": "Endpoint latency exists and annotation model latency exists, but workflow/model/user latency is not global across all actions.",
-            "cpu": "Current process snapshots exist, but per-action CPU/RSS samples over the full action lifetime are not recorded.",
+            "cpu": "Future action CPU/RSS samples are recorded on start/status polling/end; historical actions and unpolled intervals do not have full process extent.",
         },
         "sql_truth": "Postgres/Palimpsest remains truth; this endpoint reads existing SQL rows, local ledgers, and logs.",
         "clickhouse_truth": "ClickHouse is not treated as truth here; it remains an optional telemetry mirror.",
@@ -11489,6 +11494,8 @@ def _global_action_history_events(limit: int) -> list[dict[str, Any]]:
         duration_ms = int((updated - created).total_seconds() * 1000) if created and updated else 0
         pid = int(payload.get("pid") or 0)
         resource = _pid_resource_snapshot(pid) if pid and _pid_alive(pid) else {}
+        resource_samples = _read_action_resource_samples(str(payload.get("action_id") or path.stem), limit=200)
+        resource_summary = _action_resource_summary(resource_samples)
         progress_path = Path(str(payload.get("progress_path") or ""))
         progress = {}
         if progress_path.exists():
@@ -11510,15 +11517,16 @@ def _global_action_history_events(limit: int) -> list[dict[str, Any]]:
             action_id=str(payload.get("action_id") or path.stem),
             status=str(payload.get("result") or payload.get("status") or ""),
             latency_ms=duration_ms,
-            cpu_percent=resource.get("cpu_percent"),
-            rss_bytes=resource.get("rss_bytes"),
+            cpu_percent=(resource_summary.get("cpu_percent") or {}).get("max") if resource_samples else resource.get("cpu_percent"),
+            rss_bytes=(resource_summary.get("rss_bytes") or {}).get("max") if resource_samples else resource.get("rss_bytes"),
             metadata={
                 "action_type": action_type,
                 "pid": pid or None,
                 "cwd": payload.get("cwd"),
                 "progress_stage": progress.get("stage") or progress.get("step") or "",
                 "progress_percent": progress.get("percent"),
-                "resource_scope": "current process snapshot only" if resource else "not available historically",
+                "resource_summary": resource_summary,
+                "resource_scope": "sampled action process" if resource_samples else ("current process snapshot only" if resource else "not available historically"),
             },
         ))
     return out
@@ -11554,6 +11562,152 @@ def _pid_resource_snapshot(pid: int) -> dict[str, Any]:
         }
     except (OSError, subprocess.SubprocessError, ValueError):
         return {}
+
+
+def _action_resource_sample_path(action_id: str) -> Path:
+    safe = re.sub(r"[^A-Za-z0-9_.:-]+", "_", str(action_id or "unknown"))[:160]
+    return ACTIONS_DIR / f"{safe}.resource.jsonl"
+
+
+def _read_action_resource_samples(action_id: str, *, limit: int = 200) -> list[dict[str, Any]]:
+    path = _action_resource_sample_path(action_id)
+    rows: list[dict[str, Any]] = []
+    if not path.exists():
+        return rows
+    for line in _tail_text_lines(path, max(1, limit)):
+        try:
+            row = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(row, dict):
+            rows.append(row)
+    return rows
+
+
+def _last_action_resource_sample(action_id: str) -> dict[str, Any]:
+    rows = _read_action_resource_samples(action_id, limit=1)
+    return rows[-1] if rows else {}
+
+
+def _action_resource_sampling_enabled(payload: dict[str, Any], action_id: str) -> bool:
+    return bool(payload.get("resource_samples_path"))
+
+
+def _append_action_resource_sample(
+    *,
+    action_id: str,
+    action_type: str,
+    pid: int | None,
+    phase: str,
+    status: str,
+    force: bool = False,
+) -> dict[str, Any]:
+    if not action_id:
+        return {}
+    pid_int = int(pid or 0)
+    alive = _pid_alive(pid_int) if pid_int else False
+    last = _last_action_resource_sample(action_id)
+    now = datetime.now(UTC)
+    if not force and last:
+        last_phase = str(last.get("phase") or "")
+        last_time = _parse_datetime(last.get("sampled_at"))
+        if phase == "end" and last_phase == "end":
+            return last
+        if last_time and (now - last_time).total_seconds() < ACTION_RESOURCE_SAMPLE_MIN_SECONDS:
+            return last
+    resource = _pid_resource_snapshot(pid_int) if alive else {}
+    row = {
+        "schema_version": ACTION_RESOURCE_SAMPLE_SCHEMA_VERSION,
+        "action_id": action_id,
+        "action_type": action_type,
+        "pid": pid_int or None,
+        "phase": phase,
+        "status": status,
+        "sampled_at": now.isoformat(),
+        "alive": alive,
+        "cpu_percent": resource.get("cpu_percent"),
+        "mem_percent": resource.get("mem_percent"),
+        "rss_bytes": resource.get("rss_bytes"),
+        "resource_scope": "action process snapshot; sampled on action start/status polling/end, not a continuous daemon",
+    }
+    path = _action_resource_sample_path(action_id)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a", encoding="utf-8") as handle:
+            handle.write(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n")
+    except OSError:
+        return row
+    return row
+
+
+def _action_resource_summary(samples: list[dict[str, Any]]) -> dict[str, Any]:
+    if not samples:
+        return {
+            "sample_count": 0,
+            "coverage": "none",
+            "note": "No action process resource samples recorded for this action.",
+        }
+    cpu_values = [float(row.get("cpu_percent")) for row in samples if row.get("cpu_percent") is not None]
+    rss_values = [int(row.get("rss_bytes")) for row in samples if row.get("rss_bytes") is not None]
+    return {
+        "schema_version": ACTION_RESOURCE_SAMPLE_SCHEMA_VERSION,
+        "sample_count": len(samples),
+        "coverage": "sampled",
+        "first_sampled_at": str(samples[0].get("sampled_at") or ""),
+        "last_sampled_at": str(samples[-1].get("sampled_at") or ""),
+        "phases": sorted({str(row.get("phase") or "") for row in samples if row.get("phase")}),
+        "cpu_percent": {
+            "avg": round(sum(cpu_values) / len(cpu_values), 2) if cpu_values else None,
+            "max": round(max(cpu_values), 2) if cpu_values else None,
+        },
+        "rss_bytes": {
+            "max": max(rss_values) if rss_values else None,
+            "latest": rss_values[-1] if rss_values else None,
+        },
+        "note": "Poll-based action process samples; this is not full historical CPU extent for old actions.",
+    }
+
+
+def _global_action_resource_sample_events(limit: int) -> list[dict[str, Any]]:
+    paths = sorted(
+        ACTIONS_DIR.glob("*.resource.jsonl"),
+        key=lambda path: path.stat().st_mtime if path.exists() else 0,
+        reverse=True,
+    )
+    out: list[dict[str, Any]] = []
+    for path in paths:
+        action_id = path.name.replace(".resource.jsonl", "")
+        action_file = ACTIONS_DIR / f"{action_id}.json"
+        try:
+            action_payload = json.loads(action_file.read_text(encoding="utf-8")) if action_file.exists() else {}
+        except (OSError, json.JSONDecodeError):
+            action_payload = {}
+        if not _action_resource_sampling_enabled(action_payload if isinstance(action_payload, dict) else {}, action_id):
+            continue
+        for row in reversed(_read_action_resource_samples(action_id, limit=limit)):
+            out.append(_global_telemetry_event(
+                source_kind="action_resource_sample",
+                event_id=f"{row.get('action_id')}:{row.get('sampled_at')}:{row.get('phase')}",
+                event_time=str(row.get("sampled_at") or ""),
+                feature_key="action_resource",
+                tool_key=str(row.get("action_type") or "action"),
+                source_system="runtime/actions/*.resource.jsonl",
+                workflow_id=str(row.get("action_id") or ""),
+                action_id=str(row.get("action_id") or ""),
+                status=str(row.get("status") or ""),
+                cpu_percent=row.get("cpu_percent"),
+                rss_bytes=row.get("rss_bytes"),
+                metadata={
+                    "action_type": row.get("action_type"),
+                    "phase": row.get("phase"),
+                    "pid": row.get("pid"),
+                    "alive": row.get("alive"),
+                    "resource_scope": row.get("resource_scope"),
+                },
+            ))
+            if len(out) >= limit:
+                return out
+    return out
 
 
 def _global_telemetry_event(**kwargs: Any) -> dict[str, Any]:
@@ -16137,8 +16291,10 @@ def _start_action(
     now = datetime.now(UTC).isoformat()
     process_env = os.environ.copy()
     progress_path = ACTIONS_DIR / f"{action_id}.progress.json"
+    resource_path = _action_resource_sample_path(action_id)
     process_env["SUITE_ACTION_ID"] = action_id
     process_env["SUITE_ACTION_PROGRESS"] = str(progress_path)
+    process_env["SUITE_ACTION_RESOURCE_SAMPLES"] = str(resource_path)
     if env:
         process_env.update(env)
     with out_path.open("ab") as stdout, err_path.open("ab") as stderr:
@@ -16155,8 +16311,17 @@ def _start_action(
         "stdout": str(out_path),
         "stderr": str(err_path),
         "progress_path": str(progress_path),
+        "resource_samples_path": str(resource_path),
         "metadata": metadata,
     }
+    _append_action_resource_sample(
+        action_id=action_id,
+        action_type=action_type,
+        pid=proc.pid,
+        phase="start",
+        status="running",
+        force=True,
+    )
     _write_action(payload)
     return 202, payload
 
@@ -16182,6 +16347,30 @@ def _action_status(path: Path, *, detail: bool = False) -> dict[str, Any]:
     payload["updated_seconds_ago"] = int((datetime.now(UTC) - updated).total_seconds()) if updated else None
     payload["display_name"] = _action_display_name(str(payload.get("action_type") or payload.get("action_id") or "action"))
     action_type = str(payload.get("action_type") or "")
+    action_id = str(payload.get("action_id") or path.stem)
+    current_status = str(payload.get("status") or "")
+    sample_enabled = _action_resource_sampling_enabled(payload, action_id)
+    if sample_enabled and current_status == "running":
+        _append_action_resource_sample(
+            action_id=action_id,
+            action_type=action_type,
+            pid=int(pid) if pid else None,
+            phase="poll",
+            status=current_status,
+        )
+    elif sample_enabled and current_status == "finished":
+        _append_action_resource_sample(
+            action_id=action_id,
+            action_type=action_type,
+            pid=int(pid) if pid else None,
+            phase="end",
+            status=current_status,
+            force=not any(str(row.get("phase") or "") == "end" for row in _read_action_resource_samples(action_id, limit=20)),
+        )
+    resource_samples = _read_action_resource_samples(action_id, limit=200)
+    payload["resource_summary"] = _action_resource_summary(resource_samples)
+    if detail:
+        payload["resource_samples"] = resource_samples[-50:]
     is_meeting = action_type.startswith("meeting")
     wants_full_stdout = detail and (is_meeting or action_type == "aichat-local-pull")
     if detail:

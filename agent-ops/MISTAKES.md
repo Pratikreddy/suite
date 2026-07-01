@@ -829,3 +829,11 @@ Agent note: "AGENT OPS / mistakes.md" in *Suite Agent Notes*.
 - Correction: The Suite overview now passes the live ledger payload into `renderSuiteOverview()` and shows a visible `Global cost / latency / CPU ledger` card with partial status, event count, known cost, p95 latency, CPU snapshot count, and missing full-gate dimensions.
 - Proof: Live `/api/telemetry/global-ledger?limit=120` returned `320` normalized events across annotation, AI-chat, read-api latency, action history, and process snapshots. Repeated GETs did not mutate `palimpsest`, `aichats`, `media`, `suite_data_registry`, `agentops`, or `switchboard`.
 - Guardrail: Do not mark `global_cost_latency_cpu_ledger` complete yet. The endpoint is the truthful v0 ledger surface; it is not the full historical/action-resource ledger the user asked for.
+
+## Action Resource Sampling Poll-Dedupe Bug - 2026-07-01
+
+- Mistake caught by verifier: The first action-resource sampler patch wrote `start` and `end`, but repeated `poll` samples were deduped forever because the code returned early whenever the last phase matched the current phase.
+- Correction: Repeated `poll` samples are now allowed after `ACTION_RESOURCE_SAMPLE_MIN_SECONDS`; only duplicate `end` samples are suppressed. A harmless `telemetry-sampler-proof` action proved phases `start`, `poll`, and `end`.
+- Mistake caught by proof: The first implementation also let old actions with accidental `*.resource.jsonl` files count as resource-sampled actions. That overcounted the UI source line as `action resource sample 61`.
+- Correction: Only actions whose action JSON explicitly has `resource_samples_path` are counted as resource-sampled. The live ledger now reports `action_resource_sample=5`, from the two explicit harmless proof actions.
+- Guardrail: This is still not full CPU/process extent. It is future-action, poll-based, parent-PID process sampling. Historical actions and unpolled intervals remain incomplete, and the confidence gate must remain `NO PASS`.

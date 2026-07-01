@@ -2018,3 +2018,49 @@ This clean branch records only Suite v1 backend brics. Historical full-suite arc
   - suite-v1-global-telemetry-ledger-v0 | observability | programmatic | done | suite-global-ledger-v0-20260701 | One read-only endpoint now normalizes existing annotation, AI-chat, request-latency, action, and process telemetry into a single partial ledger surface | wall_id=suite-v1-observability | parent_wall_id=suite-v1-backend | evidence_path=backend/api/read_api.py | closeout_state=green | wall_membership=observability,cost,latency,cpu
   - suite-v1-global-ledger-overview-card | suite-ui | programmatic | done | suite-global-ledger-v0-20260701 | Suite overview shows the partial global ledger with event count, known cost, p95 latency, CPU snapshot count, and missing full-gate dimensions | wall_id=suite-v1-suite-overview | parent_wall_id=suite-v1-ui | evidence_path=frontend/suite.html | closeout_state=green | wall_membership=ui,observability,truth-labels
   - suite-v1-global-ledger-full-coverage | observability | programmatic | active | suite-global-ledger-v0-20260701 | Full cost by feature/page/workflow/model/user and CPU/process extent by action remain open after v0 normalization | wall_id=suite-v1-observability | parent_wall_id=suite-v1-backend | evidence_path=backend/tools/suite_confidence_gate.py | closeout_state=amber | wall_membership=ledger,cost,latency,cpu
+
+## 2026-07-01T16:19:05+05:30 | Suite action resource sampling for future actions
+- Tags: suite-v1, observability, telemetry, actions, cpu, latency, verification
+- Owner: Codex manager with report-only verifier James.
+- Status: verified partial.
+- Summary: Added action CPU/RSS resource sampling for future Suite actions and proved it through harmless action/API/UI flows without claiming full global ledger completion.
+- Changed Paths: backend/api/read_api.py, backend/tools/suite_confidence_gate.py, frontend/suite.html, data/children/media/runtime/media-index.jsonl, agent-ops/research.md, agent-ops/MISTAKES.md, data/children/switchboard/source/local/tasks-completed.md
+- Proof:
+  - Verifier James found that the first sampler patch deduped repeated poll samples forever; this was fixed before commit.
+  - Harmless action `telemetry-sampler-proof-bdbd611192` ran `/bin/sleep 12` and produced resource phases `start`, `poll`, and `end`.
+  - `/api/palimpsest/actions?action_id=telemetry-sampler-proof-bdbd611192&detail=1` returned `resource_summary.sample_count=3`.
+  - `/api/telemetry/global-ledger?detail=1&limit=500` returned `action_resource_sample=5` after filtering accidental old action resource files.
+  - Suite overview screenshot captured at `agent-ops/proof/2026-07-01-suite-trust-gap/action-resource/suite-overview-action-resource-sampled.png`.
+  - Screenshot was ingested into media as `desktop_screenshot` on `screenshots` lane; media rows moved `199 -> 200`.
+  - Repeated GETs did not mutate `palimpsest`, `aichats`, `media`, `suite_data_registry`, `agentops`, or `switchboard`.
+- Scope Check:
+  - No paid annotation started.
+  - No data pulls, scrapers, meeting extraction, or sync-all were run.
+  - Redis/Kafka/ClickHouse were not marked complete.
+  - `global_cost_latency_cpu_ledger` remains `NO PASS`; future action samples are not full historical/process-tree CPU extent.
+- Brick Entries:
+  - suite-v1-action-resource-sampling | observability | programmatic | done | suite-action-resource-sampling-20260701 | Future actions record action-level CPU/RSS samples on start/status polling/end and expose summaries through action status and global ledger | wall_id=suite-v1-observability | parent_wall_id=suite-v1-backend | evidence_path=backend/api/read_api.py | closeout_state=green | wall_membership=actions,cpu,telemetry
+  - suite-v1-action-resource-sampling-limits | observability | programmatic | active | suite-action-resource-sampling-20260701 | Historical actions, child-process CPU, and unpolled intervals remain incomplete; full global ledger gate remains denied | wall_id=suite-v1-observability | parent_wall_id=suite-v1-backend | evidence_path=backend/tools/suite_confidence_gate.py | closeout_state=amber | wall_membership=ledger,cpu,verification
+
+## 2026-07-01T16:11:40+05:30 | pratikr.com Whis search polish and dev mode fix
+- Tags: pratikr, whis, search, dev-mode, vercel, demo-proof
+- Owner: Codex manager.
+- Status: deployed verified.
+- Summary: Polished the dynamic Whis search page, removed the extra Whis wand/staff markup, filtered public search heavy/religious results, added tiny dev-mode result totals, configured the dev-mode password safely in local/Vercel env, and deployed to `https://www.pratikr.com`.
+- Changed Paths: /Users/p/Desktop/main/pratikr/.gitignore, /Users/p/Desktop/main/pratikr/frontend/.env.example, /Users/p/Desktop/main/pratikr/frontend/src/app/globals.css, /Users/p/Desktop/main/pratikr/frontend/src/components/data-search-results.tsx, /Users/p/Desktop/main/pratikr/frontend/src/components/whis.tsx, /Users/p/Desktop/main/pratikr/frontend/src/lib/whis-public-search.ts, /Users/p/Desktop/main/pratikr/frontend/tests/whis-public-search.test.ts
+- Proof:
+  - Commit `d98546a6a6cee665029f514b872771c20a2b5787` pushed to `Pratikreddy/pratikr` main.
+  - Vercel deployment `https://pratikr-5c51qwf4u-pratikreddy.vercel.app` was aliased to `https://www.pratikr.com`.
+  - `npm run lint`, `npm test`, and `npm run build` passed.
+  - Vercel env list shows `DEV_MODE_PASSWORD` encrypted for Production and Preview; local and live `/api/dev-mode` returned `ok=true` without printing the password.
+  - Live `/api/whis/search` for `chart on usa` returned `select_chart_item`, id `energy-mix-united-states`, domain `energy`.
+  - Live `/data/search?q=data+on+usa` browser proof showed `21` cards, `13` media thumbs, `8` fallback thumbs, hidden native scrollbars, and no visible blocked terms.
+  - Proof screenshots/logs: `agent-ops/proof/pratikr/2026-07-01-whis-search-animation/11-local-search-page-polished.png`, `12-local-search-dev-totals.png`, `13-live-search-page-polished.png`, `14-live-search-dev-totals.png`, `15-live-verification.json`, `16-live-api-devmode-search.json`.
+- Scope Check:
+  - No OpenRouter key, dev-mode password, raw Whis prompt, or private Suite/Palimpsest content was printed, committed, or stored in proof.
+  - No Palimpsest data refresh was pulled into the public site in this pass; current public-safe data was filtered only.
+  - Full Whis character skeletal/library animation remains a future animation pass.
+- Brick Entries:
+  - pratikr-whis-search-page-polish | pratikr | programmatic | done | pratikr-whis-search-polish-devmode-20260701 | Dynamic Whis search now has polished lanes, real media, animated fallback previews, arrow controls, and hidden native scrollbars | wall_id=pratikr-whis | parent_wall_id=pratikr-site | evidence_path=frontend/src/components/data-search-results.tsx | closeout_state=green | wall_membership=whis,search,ui
+  - pratikr-whis-extra-staff-removed | pratikr | programmatic | done | pratikr-whis-search-polish-devmode-20260701 | Removed extra wand/staff/spark overlay markup so Whis uses the original character image only | wall_id=pratikr-whis | parent_wall_id=pratikr-site | evidence_path=frontend/src/components/whis.tsx | closeout_state=green | wall_membership=whis,animation
+  - pratikr-dev-mode-password-configured | pratikr | programmatic | done | pratikr-whis-search-polish-devmode-20260701 | DEV_MODE_PASSWORD configured as sensitive env locally and in Vercel Production/Preview; example env documents only the key name | wall_id=pratikr-dev-mode | parent_wall_id=pratikr-site | evidence_path=frontend/.env.example | closeout_state=green | wall_membership=dev-mode,secrets,vercel

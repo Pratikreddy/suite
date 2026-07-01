@@ -450,7 +450,7 @@ def telemetry_gate() -> dict[str, Any]:
         "missing_for_full_gate": {
             "cost": "A partial /api/telemetry/global-ledger endpoint exists, but cost is not globally captured by feature/page/workflow/model/user for every Suite AI request.",
             "latency": "The partial ledger includes endpoint latency and annotation model latency, but not workflow/model/user latency across all actions.",
-            "cpu": "The partial ledger includes current process snapshots, but no per-action CPU/process extent over action lifetime.",
+            "cpu": "The partial ledger now includes future action resource samples when actions start/status-poll/end, but historical and unpolled intervals still lack full process extent.",
         },
         "note": "Partial normalized ledger exists at /api/telemetry/global-ledger; global cost/latency/CPU coverage is still not complete.",
     }

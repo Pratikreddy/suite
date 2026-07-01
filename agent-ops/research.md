@@ -29781,3 +29781,35 @@ Full proof note: `agent-ops/generated/2026-07-01-suite-trust-gap-source-ui-fixes
 | Confidence gate | `global_cost_latency_cpu_ledger` now sees the v0 endpoint but remains `NO PASS`. Completion remains `DENIED`. |
 | Still missing | Full cost by feature/page/workflow/model/user; global latency by endpoint/workflow/model/user; CPU/RSS extent across the lifetime of every action. |
 | Scope check | No paid annotation started. No pulls/scrapers/meeting extraction started. Redis/Kafka/ClickHouse were not marked complete. |
+
+## 2026-07-01T16:19:05+05:30 | Suite Action Resource Sampling For Future Actions
+
+| item | status |
+|---|---|
+| Verifier | James ran report-only review and found the poll-dedupe bug before commit. |
+| Backend | `_start_action()` now exports `SUITE_ACTION_RESOURCE_SAMPLES` and records `resource_samples_path` in action JSON. |
+| Sampling | Action status polling writes sampled CPU/RSS records to `*.resource.jsonl`; repeated `poll` samples are allowed after the sampling interval; duplicate `end` rows are suppressed. |
+| Guardrail | Old actions are not counted as sampled unless their action JSON explicitly has `resource_samples_path`. |
+| API proof | Harmless `/bin/sleep` action `telemetry-sampler-proof-bdbd611192` produced phases `start`, `poll`, `end`, `sample_count=3`, and appeared in `/api/palimpsest/actions?action_id=...&detail=1`. |
+| Ledger proof | `/api/telemetry/global-ledger?detail=1&limit=500` exposed `action_resource_sample=5` after filtering accidental old files. |
+| UI proof | Suite overview screenshot shows `action resource sample 5`, `CPU/RSS snapshots 10`, and still says coverage is partial. |
+| Screenshot | `agent-ops/proof/2026-07-01-suite-trust-gap/action-resource/suite-overview-action-resource-sampled.png`. |
+| Media ingest | Screenshot ingested as `desktop_screenshot` on `screenshots` lane with provider `suite_action_resource_ui_proof`; media rows moved `199 -> 200`. |
+| Verifier media proof | Independent verifier screenshot `agent-ops/proof/2026-07-01-suite-trust-gap/verifier-ui-api/suite-overview-verifier-action-resource.png` ingested as media id `e8c2ce605fcae7e9` on `screenshots` / `desktop_screenshot`; media rows now `201`. |
+| GET mutation proof | Repeated live GETs left `palimpsest=21660`, `aichats=428372`, `media=199`, `suite_data_registry=237`, `agentops=225`, and `switchboard=174` unchanged before proof media sync. |
+| Still missing | Full historical CPU/process extent, child-process CPU, and unpolled action intervals. Do not mark `global_cost_latency_cpu_ledger` complete. |
+
+## 2026-07-01T16:11:40+05:30 | pratikr.com Whis Search Polish And Dev Mode Fix
+
+| item | status |
+|---|---|
+| Deploy | `https://www.pratikr.com` live at commit `d98546a6a6cee665029f514b872771c20a2b5787`; Vercel deployment `https://pratikr-5c51qwf4u-pratikreddy.vercel.app`. |
+| Search page | `/data/search` now has polished horizontal lanes, hidden native scrollbars, arrow controls, media thumbnails, and animated fallback previews for no-media cards. |
+| Whis character | Removed the extra `.whis-wand` and `.whis-spark` markup/CSS; the existing Whis image remains the source of truth for character/staff art. |
+| Search safety | Public search bundles filter religious/heavy terms from rendered results while keeping typed chart/map/tweet searches scoped to the requested data type. |
+| Dev mode | `DEV_MODE_PASSWORD` is configured locally and in Vercel Production/Preview as a sensitive env var. Only the placeholder was added to `.env.example`; no secret values were printed or committed. |
+| Tiny totals | Dev mode shows an in-page pill with top/charts/maps/X posts/media counts. |
+| Verification | `npm run lint`, `npm test`, and `npm run build` passed. Live `/api/dev-mode` returned `ok=true`; live `/api/whis/search` for `chart on usa` returned `select_chart_item` id `energy-mix-united-states`. |
+| Browser proof | Live DOM had `21` cards, `13` media thumbs, `8` fallback thumbs, row scrollbar width `none`, and no visible blocked terms. |
+| Proof | `agent-ops/proof/pratikr/2026-07-01-whis-search-animation/11-local-search-page-polished.png`, `12-local-search-dev-totals.png`, `13-live-search-page-polished.png`, `14-live-search-dev-totals.png`, `15-live-verification.json`, `16-live-api-devmode-search.json`. |
+| Open edge | No Palimpsest data refresh was pulled into the public site in this pass; the current public-safe shortlist was filtered only. Full Whis character skeletal/library animation remains a future animation pass. |
