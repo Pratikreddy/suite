@@ -1766,3 +1766,29 @@ This clean branch records only Suite v1 backend brics. Historical full-suite arc
   - This is a gate and proof update, not a completion claim.
 - Brick Entries:
   - suite-v1-live-confidence-gate | verification | programmatic | active | suite-trust-gap-confidence-gate-20260701 | Live gate denies done until required backend/data/infra/UI proof exists | wall_id=suite-v1-verification | parent_wall_id=suite-v1-backend | evidence_path=backend/tools/suite_confidence_gate.py | closeout_state=amber | wall_membership=verification,palimpsest,redis,kafka,clickhouse
+
+## 2026-07-01T10:10:00+05:30 | Suite trust-gap AI-chat and meeting P0 slice
+- Tags: suite-v1, aichats, meetings, ui-qol, confidence-gate, proof
+- Summary: Fixed AI-chat recent card readability/weight, meeting selection loading cleanup, and added an AI-chat hot-path schema-safety gate.
+- Changed Paths: backend/api/read_api.py, frontend/suite.html, backend/tools/suite_confidence_gate.py, backend/tests/test_aichat_hot_path_schema_safety.py, agent-ops/generated/2026-07-01-suite-trust-gap-aichat-meeting-gate-proof.md, data/children/media/runtime/media-index.jsonl
+- Read Back:
+  - AI-chat recent cards no longer expose raw JSON status envelopes in top titles.
+  - Meeting detail selection clears loading state after success or failure.
+  - Normal AI-chat pull uses `repair=False`; explicit schema repair remains operator-only.
+  - Completion permission remains DENIED.
+- Verification:
+  - `py_compile` passed for changed Python files.
+  - Frontend extracted script `node --check` passed.
+  - `test_aichat_hot_path_schema_safety.py` passed.
+  - `test_read_source_labels.py` passed with 58 checks.
+  - Live `/api/palimpsest/aichat/recent-threads?limit=5` returned readable titles, `sample_rows=2500`, and source label `source: child table/internal`.
+  - Confidence gate strict mode exited 1 with expected `completion_permission=DENIED`.
+  - Screenshot proof captured as `58-live-aichat-readable-cards.png` and `59-live-meeting-selection-contained.png`.
+- Scope Check:
+  - No paid annotation started.
+  - No Redis/Kafka/ClickHouse claim made.
+  - Managed Suite group was reloaded for live proof; this restarted read-api, UI, matrix collector, Matrix containers, and portchecker.
+- Brick Entries:
+  - suite-v1-aichat-recent-card-readability | aichats | programmatic | done | suite-trust-gap-aichat-meeting-20260701 | Recent AI-chat cards use readable snippets instead of raw JSON-like status envelopes | wall_id=suite-v1-tools-aichat | parent_wall_id=suite-v1-ui | evidence_path=agent-ops/proof/2026-07-01-suite-trust-gap/58-live-aichat-readable-cards.png | closeout_state=green | wall_membership=aichats,cards,ui-qol
+  - suite-v1-meeting-selection-loading-fix | meetings | programmatic | done | suite-trust-gap-aichat-meeting-20260701 | Meeting selected row stays active and loading clears after detail fetch | wall_id=suite-v1-tools-meetings | parent_wall_id=suite-v1-ui | evidence_path=agent-ops/proof/2026-07-01-suite-trust-gap/59-live-meeting-selection-contained.png | closeout_state=green | wall_membership=meetings,selection,ui-qol
+  - suite-v1-aichat-hot-path-schema-gate | aichats | verification | active | suite-trust-gap-aichat-meeting-20260701 | Normal AI-chat pull cannot request schema repair flags and confidence gate checks the contract | wall_id=suite-v1-verification | parent_wall_id=suite-v1-backend | evidence_path=backend/tests/test_aichat_hot_path_schema_safety.py | closeout_state=amber | wall_membership=aichats,deadlock,verification

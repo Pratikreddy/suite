@@ -1465,9 +1465,15 @@ async function selectMeeting(id,key=id){
   });
   const detail=$("meetingDetail");
   if(detail) detail.innerHTML=`<div class="card card-pad"><div class="empty">Loading selected meeting…</div></div>`;
-  try{st.detail=await json(`/api/palimpsest/meeting/${encodeURIComponent(id)}`)}catch(e){if(detail)detail.innerHTML=`<div class="card card-pad"><div class="empty">Meeting detail unavailable.</div></div>`;return}
+  try{st.detail=await json(`/api/palimpsest/meeting/${encodeURIComponent(id)}`)}
+  catch(e){
+    if(detail)detail.innerHTML=`<div class="card card-pad"><div class="empty">Meeting detail unavailable.</div></div>`;
+    return;
+  }
+  finally{
+    document.querySelectorAll("[data-mid]").forEach(b=>b.classList.toggle("loading", false));
+  }
   if(st.selectedMeeting!==requested) return;
-  document.querySelectorAll("[data-mid]").forEach(b=>b.classList.toggle("loading", false));
   const d=st.detail, a=d.artifacts||{}, s=d.artifact_summary||{};
   const readerBody=st.reader==="breakdown"?esc(d.breakdown):st.reader==="screenshots"?meetingScreenshotsHtml(d.screenshots||{}):speakerTranscript(d.transcript);
   $("meetingDetail").innerHTML=`<div class="card"><video controls preload="metadata" src="${a.compressed_proxy?media(a.compressed_proxy):""}"></video><div class="card-pad grid4"><div class="metric"><b>${dur(s.duration_sec)}</b><span>Duration</span></div><div class="metric"><b>${bytes(s.compressed_proxy_size_bytes)}</b><span>Video</span></div><div class="metric"><b>${s.selected_screenshots??"-"}</b><span>Screenshots</span></div><div class="metric"><b>${Number(s.transcript_chars||0).toLocaleString()}</b><span>Transcript chars</span></div></div></div><div class="card" style="margin-top:10px"><div class="tabs"><button data-reader="transcript" class="${st.reader==="transcript"?"active":""}">Transcript</button><button data-reader="screenshots" class="${st.reader==="screenshots"?"active":""}">Screenshots</button><button data-reader="breakdown" class="${st.reader==="breakdown"?"active":""}">Breakdown</button></div><div id="reader" class="card-pad reader scroll">${readerBody}</div></div><div class="card card-pad" style="margin-top:10px"><strong>Parallel Context</strong><div class="list" style="margin-top:8px">${(d.parallel_context||[]).map(ctx=>`<div class="row"><div class="row-title">${esc(ctx.label||ctx.id)}</div>${ctx.converted_mp4?`<audio controls preload="metadata" src="${media(ctx.converted_mp4)}"></audio>`:""}<div class="row-meta">${esc(ctx.relationship)} · ${dur(ctx.ffprobe?.duration_sec)} · ${bytes(ctx.ffprobe?.size_bytes)}</div><button data-memo="${esc(ctx.whisper?.transcript_text||"")}">Show Memo Transcript</button></div>`).join("")||`<span class="muted">No attached context.</span>`}</div></div><div class="card card-pad" style="margin-top:10px"><strong>Artifacts</strong><div class="list" style="margin-top:8px">${(d.output_targets||[]).map(t=>`<div class="row"><div class="row-title">${esc(t.label)} <span class="${t.exists?"green":"yellow"}">${t.exists?"ready":"missing"}</span></div><div class="path">${esc(t.path)}</div><button data-open="${esc(t.path)}">Open</button></div>`).join("")}</div></div>`;

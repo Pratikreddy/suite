@@ -48,6 +48,8 @@ TOOL_ENDPOINT = {
     "finances": "finance",
 }
 
+ACTIONS_DIR = ROOT / "data" / "children" / "meetings" / "actions"
+
 
 def utc_now() -> str:
     return datetime.now(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
@@ -258,6 +260,81 @@ def infra_gate() -> dict[str, Any]:
     }
 
 
+def _safe_read(path: Path) -> str:
+    try:
+        return path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
+
+
+def _parse_action_time(value: Any) -> str:
+    if not value:
+        return ""
+    return str(value)
+
+
+def _aichat_action_history(limit: int = 30) -> list[dict[str, Any]]:
+    actions: list[dict[str, Any]] = []
+    if not ACTIONS_DIR.exists():
+        return actions
+    for path in sorted(ACTIONS_DIR.glob("aichat-local-pull-*.json"), key=lambda item: item.stat().st_mtime, reverse=True)[:limit]:
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        stdout = _safe_read(Path(str(payload.get("stdout") or "")))
+        stderr = _safe_read(Path(str(payload.get("stderr") or "")))
+        deadlock = "DeadlockDetected" in stdout or "deadlock detected" in stdout or "DeadlockDetected" in stderr or "deadlock detected" in stderr
+        actions.append(
+            {
+                "file": path.name,
+                "created_at": _parse_action_time(payload.get("created_at")),
+                "updated_at": _parse_action_time(payload.get("updated_at")),
+                "status": payload.get("status"),
+                "result": payload.get("result"),
+                "result_detail": payload.get("result_detail") or "",
+                "deadlock_detected": deadlock,
+            }
+        )
+    return actions
+
+
+def aichat_hot_path_schema_gate() -> dict[str, Any]:
+    sync_text = _safe_read(ROOT / "backend" / "children" / "aichats" / "sync.py")
+    manager_text = _safe_read(ROOT / "backend" / "sync" / "manager.py")
+    pull_start = manager_text.find("def aichat_pull_sync")
+    pull_end = manager_text.find("\ndef main", pull_start)
+    pull_block = manager_text[pull_start:pull_end if pull_end > pull_start else None]
+    normal_sync_repair_false = "ensure_aichat_schema(conn, repair=False)" in sync_text
+    repair_cli_guard = "if args.repair_schema and not args.typed_ready" in sync_text
+    normal_pull_omits_repair_flags = "--repair-schema" not in pull_block and "--typed-ready" not in pull_block
+    actions = sorted(_aichat_action_history(), key=lambda item: item.get("created_at") or item.get("updated_at") or "")
+    latest_success = next((item for item in reversed(actions) if item.get("result") == "ok"), None)
+    latest_success_time = latest_success.get("created_at") if latest_success else ""
+    deadlocks_after_success = [
+        item
+        for item in actions
+        if item.get("deadlock_detected") and latest_success_time and str(item.get("created_at") or "") > latest_success_time
+    ]
+    old_deadlocks = [item for item in actions if item.get("deadlock_detected")]
+    checks = {
+        "run_sync_uses_repair_false": normal_sync_repair_false,
+        "repair_schema_requires_typed_ready": repair_cli_guard,
+        "normal_pull_command_omits_repair_flags": normal_pull_omits_repair_flags,
+        "post_deadlock_success_exists": bool(latest_success),
+        "no_deadlocks_after_latest_success": not deadlocks_after_success,
+    }
+    return {
+        "gate": "aichat_hot_path_schema_safety",
+        "status": "PASS" if all(checks.values()) else "NO PASS",
+        "checks": checks,
+        "latest_success": latest_success or {},
+        "deadlock_failures_seen": old_deadlocks[:5],
+        "deadlocks_after_latest_success": deadlocks_after_success,
+        "note": "Normal AI-chat pull validates schema with repair=False; explicit --typed-ready --repair-schema remains operator-only.",
+    }
+
+
 def telemetry_gate() -> dict[str, Any]:
     paths = {
         "annotation_telemetry": "/api/annotation/telemetry",
@@ -317,6 +394,7 @@ def build_report() -> dict[str, Any]:
         mother_gate(),
         projection_gate(),
         api_gate(),
+        aichat_hot_path_schema_gate(),
         infra_gate(),
         telemetry_gate(),
         annotation_gate(),

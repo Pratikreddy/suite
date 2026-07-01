@@ -29639,3 +29639,16 @@ Full proof note: `agent-ops/generated/2026-07-01-suite-trust-gap-source-ui-fixes
 | tests | `test_palimpsest_projection.py`, `test_action_queue.py`, `test_runtime_optional.py`, and `test_read_source_labels.py` passed. |
 | projection sync | `agentops` inserted 2 rows and `switchboard` inserted 2 rows; both reported duplicate/missing/orphan counts of 0. |
 | scope | No paid annotation, no service reload, no infra install, no Redis/Kafka/ClickHouse completion claim. |
+
+## 2026-07-01T10:10:00+05:30 | AI-Chat Card Readability, Meeting Selection, And AI Pull Gate Slice
+
+| item | status |
+|---|---|
+| AI-chat recent cards | Fixed server-side title/preview normalization for JSON-like subagent status envelopes; reduced default recent-thread sample to 2,500 and truncated heavy card text fields. |
+| Meeting selection | Fixed stuck loading state by clearing `.meeting-row.loading` in `finally` after detail fetch. |
+| AI-chat pull schema safety | Added `test_aichat_hot_path_schema_safety.py` and live confidence-gate check; normal pull validates schema with `repair=False` and action command does not pass repair flags. |
+| Live proof | `/api/palimpsest/aichat/recent-threads?limit=5` returned readable top titles, `source: child table/internal`, and about 500 ms live latency with `sample_rows=2500`. |
+| Screenshot proof | `58-live-aichat-readable-cards.png`, `59-live-meeting-selection-contained.png`. |
+| Media lane | Screenshots 58 and 59 indexed as `desktop_screenshot` rows and synced through media. |
+| Reload note | `./start.sh reload read-api` restarted the managed Suite group, not only read-api; final PIDs: read-api 31245, UI 31248, matrix collector 31251, portchecker 31257. |
+| Completion permission | Still `DENIED`; Redis/Kafka/ClickHouse truth, global telemetry, and annotation/version coverage remain open. |

@@ -772,3 +772,10 @@ Agent note: "AGENT OPS / mistakes.md" in *Suite Agent Notes*.
 - Correction: The generated not-done backlog is the acceptance gate. Full Redis read cache, Kafka/Redpanda consumer/executor, ClickHouse mirror, all-lane human-style E2E, AI-chat DDL-deadlock risk, Palimpsest-first hard gate, global cost/latency/CPU ledger, explicit metadata/labeling/annotation taxonomy, and full UI card cleanup all remain open until independently verified.
 - Guardrail: No "done" answer is allowed without a fresh independent verifier pass that checks every acceptance area in `agent-ops/generated/2026-07-01-suite-not-done-backlog.md`.
 - Added enforcement: `backend/tools/suite_confidence_gate.py --strict` must also grant completion. Current result is `DENIED`; this is intentional and prevents another premature closeout.
+
+## Suite Reload Scope And AI-Chat Card Proof - 2026-07-01
+
+- Mistake risk: Saying "reload read-api only" is inaccurate when `./start.sh reload read-api` restarts the managed Suite group.
+- Correction: Report that the reload restarted read-api, palimpsest-ui, matrix-collector, Matrix containers, and portchecker; Metabase remained skipped because the jar is missing.
+- Mistake risk: Treating AI-chat card cleanup as done from code alone.
+- Correction: Live endpoint proof and screenshots are required. This slice proves raw JSON status envelopes were removed from top recent-thread card titles and the endpoint uses a smaller `sample_rows=2500`; broader AI-chat UX and global latency work remain open.

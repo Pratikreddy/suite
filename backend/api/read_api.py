@@ -10507,6 +10507,9 @@ def _aichat_generic_title(value: str) -> bool:
             " local message",
             " token receipt",
             " model usage",
+            " unknown message",
+            "codex session ",
+            "claude session ",
         )
     )
 
@@ -10520,12 +10523,12 @@ def _aichat_snippet(value: Any, limit: int = 110) -> str:
 
 
 def _aichat_title_candidate(row: dict[str, Any]) -> str:
-    title = _aichat_snippet(row.get("title") or "", 90)
+    title = _aichat_readable_text(row.get("title") or "", 90)
     if title and not _aichat_generic_title(title):
         return title
     role = str(row.get("role") or "").lower()
     row_type = str(row.get("row_type") or "").lower()
-    text = _aichat_snippet(row.get("content_text") or row.get("conversation_text") or "", 110)
+    text = _aichat_readable_text(row.get("content_text") or row.get("conversation_text") or "", 110)
     if text and (row_type == "message" or role in {"user", "assistant", "system", "tool"}):
         return text
     return title
@@ -10717,10 +10720,41 @@ def _aichat_context_noise(text: str) -> bool:
     return stripped.startswith(("<permissions instructions>", "<app-context>", "<collaboration_mode>", "# AGENTS.md instructions"))
 
 
+def _aichat_readable_text(value: Any, limit: int = 180) -> str:
+    text = str(value or "").strip()
+    if not text:
+        return ""
+    if _aichat_context_noise(text):
+        return ""
+    if text.startswith("{") and len(text) < 20000:
+        status_match = re.search(r'"status"\s*:\s*\{\s*"(completed|errored)"\s*:\s*"([^"]+)', text, flags=re.S)
+        if status_match and '"agent_path"' in text:
+            label = "Subagent completed" if status_match.group(1) == "completed" else "Subagent errored"
+            detail = status_match.group(2).replace("\\n", " ").replace("\\t", " ")
+            return _aichat_snippet(f"{label}: {detail}", limit)
+        try:
+            payload = json.loads(text)
+        except json.JSONDecodeError:
+            payload = None
+        if isinstance(payload, dict):
+            status = payload.get("status") if isinstance(payload.get("status"), dict) else {}
+            for key, label in (("completed", "Subagent completed"), ("errored", "Subagent errored")):
+                detail = status.get(key)
+                if isinstance(detail, str) and detail.strip():
+                    return _aichat_snippet(f"{label}: {detail}", limit)
+            if payload.get("agent_path") and status:
+                return _aichat_snippet("Subagent status update", limit)
+    text = re.sub(r"^PLEASE IMPLEMENT THIS PLAN:\s*", "", text, flags=re.I).strip()
+    text = re.sub(r"^#+\s*", "", text).strip()
+    if _aichat_context_noise(text):
+        return ""
+    return _aichat_snippet(text, limit)
+
+
 def aichat_recent_threads_payload(params: dict[str, list[str]]) -> dict[str, Any]:
     started = time.perf_counter()
     limit = min(100, max(1, _int_param(params, "limit", 25)))
-    sample = min(25000, max(1000, _int_param(params, "sample", 8000)))
+    sample = min(25000, max(1000, _int_param(params, "sample", 2500)))
     source_preview = str((params.get("source_preview") or ["0"])[0] or "").strip().lower() in {"1", "true", "yes"}
     filters = []
     values: list[Any] = []
@@ -10751,7 +10785,7 @@ def aichat_recent_threads_payload(params: dict[str, list[str]]) -> dict[str, Any
         SELECT aichat_id, palimpsest_id, title, source_record_id, event_at, happened_at, created_at,
                row_type, source_lane_id, source_provider, aichat_chat_id, source_chat_id,
                source_conversation_id, source_session_id, source_thread_id, role, model,
-               total_tokens, content_text, conversation_text
+               total_tokens, substr(content_text, 1, 800) AS content_text, substr(conversation_text, 1, 800) AS conversation_text
         FROM aichats
         {where}
         ORDER BY event_at DESC, source_row_number DESC
@@ -10769,7 +10803,7 @@ def aichat_recent_threads_payload(params: dict[str, list[str]]) -> dict[str, Any
             {
                 "thread_id": thread_id,
                 "title": _aichat_title_candidate(row) or thread_id,
-                "preview": _aichat_snippet(row.get("content_text") or row.get("conversation_text") or "", 180),
+                "preview": _aichat_readable_text(row.get("content_text") or row.get("conversation_text") or "", 180),
                 "latest_at": row.get("event_at") or row.get("happened_at") or row.get("created_at") or "",
                 "source_lane_id": row.get("source_lane_id") or "",
                 "source_provider": row.get("source_provider") or "",
@@ -10803,7 +10837,7 @@ def aichat_recent_threads_payload(params: dict[str, list[str]]) -> dict[str, Any
             item["title"] = candidate
             item["_user_title_seen"] = True
         if not item.get("preview"):
-            item["preview"] = _aichat_snippet(row.get("content_text") or row.get("conversation_text") or "", 180)
+            item["preview"] = _aichat_readable_text(row.get("content_text") or row.get("conversation_text") or "", 180)
         latest = str(row.get("event_at") or row.get("happened_at") or row.get("created_at") or "")
         if latest > str(item["latest_at"] or ""):
             item["latest_at"] = latest
@@ -10829,6 +10863,14 @@ def aichat_recent_threads_payload(params: dict[str, list[str]]) -> dict[str, Any
                 item["title"] = source_preview
                 item["preview"] = source_preview
                 item["has_text"] = True
+        clean_title = _aichat_readable_text(item.get("title") or "", 120)
+        clean_preview = _aichat_readable_text(item.get("preview") or "", 180)
+        if clean_title and not _aichat_generic_title(clean_title):
+            item["title"] = clean_title
+        elif clean_preview:
+            item["title"] = clean_preview
+        if clean_preview:
+            item["preview"] = clean_preview
         item.pop("_user_title_seen", None)
         filtered_threads.append(item)
     threads = sorted(filtered_threads, key=lambda item: str(item.get("latest_at") or ""), reverse=True)[:limit]
