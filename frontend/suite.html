@@ -686,7 +686,7 @@ function openRouterWalletDropdown(wallet){
           <div class="metric"><b>${moneyFixed(usage,4)}</b><span>provider usage</span></div>
           <div class="metric"><b>${moneyFixed(totalCredits,2)}</b><span>provider credits</span></div>
         </div>
-        <div class="prov">source: /api/openrouter/wallet -> OpenRouter live APIs. Not the local annotation cap.</div>
+        <div class="prov">source: /api/openrouter/wallet · ${esc(wallet.source_kind||"provider_live_openrouter")} · OpenRouter live APIs. Not the local annotation cap.</div>
         <div class="prov">${keyBits.length?keyBits.join(" · "):"OpenRouter key state unavailable"}${wallet.latency?` · wallet ${fmtMs(wallet.latency.total_ms||wallet.client_latency_ms)}`:""}</div>
         ${providerErrors.length?`<div class="prov">provider/API issue: ${providerErrors.map(([k,v])=>`${esc(k)} ${esc(String(v))}`).join(" · ")}</div>`:""}
       </div>
@@ -1988,16 +1988,40 @@ async function loadAnnotation(){
   const overviewStart=performance.now();
   const walletStart=performance.now();
   const spendStart=performance.now();
-  const [annotation, openrouterWallet, annotationSpend] = await Promise.all([
+  const runsStart=performance.now();
+  const [annotation, openrouterWallet, annotationSpend, annotationRuns] = await Promise.all([
     json("/api/annotation/overview").then(p=>(p.client_latency_ms=performance.now()-overviewStart,p)),
     json("/api/openrouter/wallet").then(p=>(p.client_latency_ms=performance.now()-walletStart,p)).catch(e=>({configured:null,errors:{wallet:e.message||"unavailable"},latency:{total_ms:0},client_latency_ms:performance.now()-walletStart})),
     json("/api/annotation/spend?limit=40").then(p=>(p.client_latency_ms=performance.now()-spendStart,p)).catch(e=>({rows:[],by_type:{},by_model:{},error:e.message||"spend history unavailable",client_latency_ms:performance.now()-spendStart})),
+    json("/api/annotation/runs?limit=100").then(p=>(p.client_latency_ms=performance.now()-runsStart,p)).catch(e=>({rows:[],error:e.message||"run ledger unavailable",client_latency_ms:performance.now()-runsStart})),
   ]);
   annotation.page_client_latency_ms=performance.now()-pageStart;
   st.annotation = annotation;
   st.openrouterWallet = openrouterWallet;
   st.annotationSpend = annotationSpend;
+  st.annRunsLatencyMs = annotationRuns.client_latency_ms;
+  hydrateAnnotationRuns(annotationRuns);
   st.annotationLoading = false;
+}
+function hydrateAnnotationRuns(payload){
+  const rows=Array.isArray(payload?.rows)?payload.rows:[];
+  const next={};
+  rows.forEach(row=>{
+    const ty=String(row.type||"").trim();
+    if(!ty || next[ty]) return;
+    const status=String(row.status||"").toLowerCase();
+    next[ty]={
+      ...row,
+      complete: status==="complete" || status==="stale" || Boolean(row.complete),
+      poll_warning: row.stale ? "stale run log; start a new run to continue" : (row.poll_warning||""),
+      error: status==="error" ? (row.blocked_reason||row.error||"annotation run error") : (row.error||""),
+    };
+  });
+  Object.entries(st.annRuns||{}).forEach(([ty,run])=>{
+    if(!next[ty] && run && run.run_id) next[ty]=run;
+  });
+  st.annRuns=next;
+  st.annRunRows=rows;
 }
 function annotationSkeleton(){
   const lanes=[
@@ -2039,6 +2063,9 @@ function renderAnnotation(){
   const over=cap!==null&&spent!==null&&spent>=cap;
   const limits=(a.contract&&a.contract.limits)||{};
   const lat=a.latency||{}, wlat=(st.openrouterWallet&&st.openrouterWallet.latency)||{};
+  const spendRows=firstFiniteNumber(st.annotationSpend?.ledger_rows_total,st.annotationSpend?.row_count);
+  const spendSourceKind=st.annotationSpend?.source_kind||"local_annotation_ledger";
+  const walletSourceKind=st.openrouterWallet?.source_kind||"provider_live_openrouter";
   const spendBar=`<div class="track" style="height:14px"><div class="fill" style="width:${Math.min(100,100*spentForMath/capForMath)}%;background:${over?'rgba(239,68,68,.55)':'rgba(34,197,94,.3)'}"></div></div>`;
   setContent(`
     <div class="card card-pad ann-spend-card" style="margin-bottom:12px;display:grid;gap:8px">
@@ -2047,9 +2074,10 @@ function renderAnnotation(){
       ${spendBar}
       <div class="prov">Envelope (fixed every lane): ${a.envelope_keys.join(" · ")}</div>
       <div class="prov">source: palimpsest father · Contract: lane-owned fields · dense tags capped at ${Number(limits.tags_max||32)} · relationships only after annotation completion</div>
+      <div class="prov">wallet: ${esc(walletSourceKind)} · spend: ${esc(spendSourceKind)} · local ledger rows ${integerText(spendRows)} · local costs are estimates unless provider billing is explicitly linked</div>
       <details>
         <summary style="cursor:pointer;font-size:12px">Latency + run boundary</summary>
-        <div class="prov" style="margin-top:6px">overview ${fmtMs(lat.total_ms)} · db ${fmtMs(lat.db_connect_ms)} · query ${fmtMs(lat.overview_query_ms)} · wallet ${fmtMs(wlat.total_ms||st.openrouterWallet?.client_latency_ms)} · spend ${fmtMs(st.annotationSpend?.client_latency_ms)} · page ${fmtMs(a.page_client_latency_ms)}</div>
+        <div class="prov" style="margin-top:6px">overview ${fmtMs(lat.total_ms)} · db ${fmtMs(lat.db_connect_ms)} · query ${fmtMs(lat.overview_query_ms)} · wallet ${fmtMs(wlat.total_ms||st.openrouterWallet?.client_latency_ms)} · spend ${fmtMs(st.annotationSpend?.client_latency_ms)} · runs ${fmtMs(st.annRunsLatencyMs)} · page ${fmtMs(a.page_client_latency_ms)}</div>
         <div class="prov" style="margin-top:4px">Before a run: select targets, build packets, log the run, then write annotations. Prompt/input/output review stays visible per lane.</div>
       </details>
     </div>

@@ -84,6 +84,11 @@ DOWNLOADS_MEDIA_ROOTS = (
 PRODUCT_SOURCE_LABEL = "source: palimpsest father"
 CHILD_SOURCE_LABEL = "source: child table/internal"
 LOCAL_ANNOTATION_LEDGER_SOURCE_LABEL = "source: local annotation ledger"
+PROVIDER_LIVE_SOURCE_LABEL = "source: provider live"
+PRODUCT_SOURCE_KIND = "palimpsest_father"
+CHILD_SOURCE_KIND = "child_table_internal"
+LOCAL_LEDGER_SOURCE_KIND = "local_annotation_ledger"
+PROVIDER_LIVE_SOURCE_KIND = "provider_live_openrouter"
 _AICHAT_HAS_V2_CACHE: tuple[float, bool] | None = None
 _AICHAT_DAILY_SCOPE_CACHE: tuple[float, str, tuple[Any, ...]] | None = None
 PRODUCT_READ_CONTRACT = {
@@ -103,12 +108,14 @@ def product_source_metadata(surface_kind: str, *, source_detail: str = "") -> di
         **PRODUCT_READ_CONTRACT,
         "classification": "product father projection",
         "source_label": PRODUCT_SOURCE_LABEL,
+        "source_kind": PRODUCT_SOURCE_KIND,
         "surface_kind": surface_kind,
     }
     if source_detail:
         source_contract["source_detail"] = source_detail
     metadata: dict[str, Any] = {
         "source_label": PRODUCT_SOURCE_LABEL,
+        "source_kind": PRODUCT_SOURCE_KIND,
         "surface_kind": surface_kind,
         "source_contract": source_contract,
         "read_contract": PRODUCT_READ_CONTRACT,
@@ -139,6 +146,7 @@ def child_source_metadata(
         **PRODUCT_READ_CONTRACT,
         "classification": "child/source-detail exception",
         "source_label": CHILD_SOURCE_LABEL,
+        "source_kind": CHILD_SOURCE_KIND,
         "surface_kind": surface_kind,
         "exception_reason": exception_reason,
     }
@@ -146,6 +154,7 @@ def child_source_metadata(
         source_contract["product_fallback"] = product_fallback
     metadata: dict[str, Any] = {
         "source_label": CHILD_SOURCE_LABEL,
+        "source_kind": CHILD_SOURCE_KIND,
         "surface_kind": surface_kind,
         "source_contract": source_contract,
         "exception_reason": exception_reason,
@@ -174,6 +183,7 @@ def with_local_source_metadata(
     source_detail: str,
 ) -> dict[str, Any]:
     payload.setdefault("source_label", source_label)
+    payload.setdefault("source_kind", LOCAL_LEDGER_SOURCE_KIND)
     payload.setdefault("surface_kind", surface_kind)
     payload.setdefault("source_detail", source_detail)
     payload.setdefault(
@@ -182,6 +192,7 @@ def with_local_source_metadata(
             **PRODUCT_READ_CONTRACT,
             "classification": "local ledger/source detail",
             "source_label": source_label,
+            "source_kind": LOCAL_LEDGER_SOURCE_KIND,
             "surface_kind": surface_kind,
             "source_detail": source_detail,
             "product_fallback": PRODUCT_FATHER_FALLBACK,
@@ -4233,6 +4244,19 @@ def openrouter_wallet_payload() -> dict[str, Any]:
     out: dict[str, Any] = {
         "schema_version": "suite-openrouter-wallet-v1",
         "configured": bool(key),
+        "source_label": PROVIDER_LIVE_SOURCE_LABEL,
+        "source_kind": PROVIDER_LIVE_SOURCE_KIND,
+        "surface_kind": "OpenRouter provider wallet",
+        "source_detail": "Live OpenRouter key and credits APIs; this is not Suite local annotation spend.",
+        "source_contract": {
+            **PRODUCT_READ_CONTRACT,
+            "classification": "provider live external",
+            "source_label": PROVIDER_LIVE_SOURCE_LABEL,
+            "source_kind": PROVIDER_LIVE_SOURCE_KIND,
+            "surface_kind": "OpenRouter provider wallet",
+            "source_detail": "Live OpenRouter key and credits APIs; local spend remains in /api/annotation/spend-history.",
+            "product_fallback": "No Palimpsest fallback for provider wallet balance; local annotation spend history is separate.",
+        },
         "source": config.get("source", ""),
         "masked": config.get("masked", ""),
         "local_model_usage_estimated_cost_usd": round(float(local_spend.get("estimated_cost_usd") or 0.0), 6),
@@ -13498,11 +13522,12 @@ def annotation_runs_payload(params: dict[str, list[str]]) -> tuple[int, dict[str
         last = events[-1] if events else {}
         first = events[0] if events else {}
         status = ann.run_status(run_id)
+        row_status = "stale" if status.get("stale") else ("complete" if status.get("complete") else "running")
         rows.append({
             "run_id": run_id,
             "type": status.get("type") or first.get("type") or "",
             "mode": status.get("mode") or first.get("mode") or "",
-            "status": "complete" if status.get("complete") else "running",
+            "status": row_status,
             "last_event": status.get("last_event") or last.get("event") or "",
             "created_at": first.get("ts") or "",
             "updated_at": status.get("last_ts") or last.get("ts") or "",
@@ -13511,6 +13536,8 @@ def annotation_runs_payload(params: dict[str, list[str]]) -> tuple[int, dict[str
             "failed_rows": int(status.get("failed_rows") or 0),
             "spend_usd": float(status.get("spend_usd") or 0.0),
             "blocked_reason": status.get("blocked_reason") or "",
+            "stale": bool(status.get("stale")),
+            "stale_after_minutes": int(status.get("stale_after_minutes") or 0),
         })
     rows.sort(key=lambda row: str(row.get("updated_at") or row.get("created_at") or ""), reverse=True)
     return 200, with_local_source_metadata(

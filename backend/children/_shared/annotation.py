@@ -57,6 +57,7 @@ ANNOTATION_CONTRACT = {
 
 DEFAULT_SPEND_CAP_USD = 1.00
 SPEND_CAP_USD = float(os.environ.get("SUITE_ANNOTATION_SPEND_CAP_USD", str(DEFAULT_SPEND_CAP_USD)) or DEFAULT_SPEND_CAP_USD)
+RUN_STALE_AFTER = timedelta(hours=2)
 ROOT = Path(__file__).resolve().parents[3]
 RUNTIME_DIR = ROOT / "runtime" / "annotation"
 CONFIG_PATH = RUNTIME_DIR / "config.json"
@@ -1873,6 +1874,21 @@ def _as_list(value: Any) -> list[Any]:
     return value if isinstance(value, list) else ([] if value in (None, "") else [value])
 
 
+def _parse_run_ts(value: Any) -> datetime | None:
+    text = str(value or "").strip()
+    if not text:
+        return None
+    try:
+        if text.endswith("Z"):
+            text = text[:-1] + "+00:00"
+        parsed = datetime.fromisoformat(text)
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=UTC)
+    return parsed.astimezone(UTC)
+
+
 def run_status(run_id: str) -> dict[str, Any]:
     run_id = str(run_id or "")[:96]
     events: list[dict[str, Any]] = []
@@ -1928,6 +1944,15 @@ def run_status(run_id: str) -> dict[str, Any]:
                 latency = event.get("latency") if isinstance(event.get("latency"), dict) else {}
     if not annotated:
         annotated = len(completed_ids)
+    terminal_event = bool(last_event and last_event.get("event") in {"run_complete", "run_error"})
+    last_ts_text = str(last_event.get("ts") or "") if last_event else ""
+    last_ts = _parse_run_ts(last_ts_text)
+    stale = bool(events and not terminal_event and last_ts and datetime.now(UTC) - last_ts > RUN_STALE_AFTER)
+    if stale and not blocked_reason:
+        blocked_reason = (
+            f"stale run log: no annotation event since {last_ts_text}; "
+            "treat as stopped until a new run is started"
+        )
     return {
         "schema_version": "suite-annotation-run-status-v1",
         "run_id": run_id,
@@ -1940,7 +1965,9 @@ def run_status(run_id: str) -> dict[str, Any]:
         "failed_rows": failed,
         "spend_usd": round(spend_usd, 6),
         "blocked_reason": blocked_reason,
-        "complete": bool(last_event and last_event.get("event") in {"run_complete", "run_error"}),
+        "stale": stale,
+        "stale_after_minutes": int(RUN_STALE_AFTER.total_seconds() // 60),
+        "complete": bool(terminal_event or stale),
         "last_event": last_event.get("event") if last_event else "",
         "last_ts": last_event.get("ts") if last_event else "",
         "active_row": {

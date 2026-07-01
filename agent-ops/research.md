@@ -29652,3 +29652,18 @@ Full proof note: `agent-ops/generated/2026-07-01-suite-trust-gap-source-ui-fixes
 | Media lane | Screenshots 58 and 59 indexed as `desktop_screenshot` rows and synced through media. |
 | Reload note | `./start.sh reload read-api` restarted the managed Suite group, not only read-api; final PIDs: read-api 31245, UI 31248, matrix collector 31251, portchecker 31257. |
 | Completion permission | Still `DENIED`; Redis/Kafka/ClickHouse truth, global telemetry, and annotation/version coverage remain open. |
+
+## 2026-07-01T11:35:00+05:30 | Annotation Runs, Wallet Source-Kind, And Stale Run Slice
+
+| item | status |
+|---|---|
+| Annotation run ledger | Old incomplete June 27 run-ledger rows now return `status=stale`, `stale=true`, and a blocked reason instead of appearing as live running work. |
+| Annotation page hydration | The annotation page now fetches `/api/annotation/runs?limit=100` on load and hydrates `st.annRuns` by lane, so run state survives page reloads/browser sessions. |
+| Source kinds | Product father payloads expose `source_kind=palimpsest_father`; child/detail payloads expose `child_table_internal`; annotation ledgers expose `local_annotation_ledger`; OpenRouter wallet exposes `provider_live_openrouter`. |
+| Wallet/spend UI | The annotation header shows provider wallet versus local ledger provenance and ledger row count without opening the dropdown. |
+| Live API proof | `/api/annotation/runs?limit=10` reports stale rows for `ann-x-mqwwp2td-02d206` and `ann-x-mqwwp2ff-675ee4`; `/api/openrouter/wallet` reports provider-live source kind; `/api/annotation/spend-history` reports local-ledger source kind. |
+| Screenshot proof | `60-before-annotation-runs-source-kind.png`, `61-after-annotation-runs-source-kind.png`. |
+| Media lane | Proofshots 60 and 61 are queryable in `media` as desktop screenshots. |
+| Tests | `test_annotation_run_stale_status.py` passed, `test_read_source_labels.py` passed with 77 checks, py_compile passed, frontend extracted script `node --check` passed. |
+| Reload note | `./start.sh reload read-api` restarted the managed Suite group again: read-api 22325, UI 22328, matrix collector 22331, Matrix containers, and portchecker 22337; Metabase skipped missing jar. |
+| Completion permission | Still `DENIED`; Redis/Kafka/ClickHouse truth, global telemetry, annotation/version coverage, and full Palimpsest-only enforcement remain open. |

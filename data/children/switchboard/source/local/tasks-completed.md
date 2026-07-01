@@ -1792,3 +1792,29 @@ This clean branch records only Suite v1 backend brics. Historical full-suite arc
   - suite-v1-aichat-recent-card-readability | aichats | programmatic | done | suite-trust-gap-aichat-meeting-20260701 | Recent AI-chat cards use readable snippets instead of raw JSON-like status envelopes | wall_id=suite-v1-tools-aichat | parent_wall_id=suite-v1-ui | evidence_path=agent-ops/proof/2026-07-01-suite-trust-gap/58-live-aichat-readable-cards.png | closeout_state=green | wall_membership=aichats,cards,ui-qol
   - suite-v1-meeting-selection-loading-fix | meetings | programmatic | done | suite-trust-gap-aichat-meeting-20260701 | Meeting selected row stays active and loading clears after detail fetch | wall_id=suite-v1-tools-meetings | parent_wall_id=suite-v1-ui | evidence_path=agent-ops/proof/2026-07-01-suite-trust-gap/59-live-meeting-selection-contained.png | closeout_state=green | wall_membership=meetings,selection,ui-qol
   - suite-v1-aichat-hot-path-schema-gate | aichats | verification | active | suite-trust-gap-aichat-meeting-20260701 | Normal AI-chat pull cannot request schema repair flags and confidence gate checks the contract | wall_id=suite-v1-verification | parent_wall_id=suite-v1-backend | evidence_path=backend/tests/test_aichat_hot_path_schema_safety.py | closeout_state=amber | wall_membership=aichats,deadlock,verification
+
+## 2026-07-01T11:35:00+05:30 | Annotation stale-run and wallet provenance slice
+- Tags: suite-v1, annotation, wallet, source-contract, proof, confidence-gate
+- Summary: Fixed stale annotation run classification, hydrated annotation run state from the backend ledger on page load, and separated provider-live OpenRouter wallet provenance from local annotation spend/cap ledger provenance.
+- Changed Paths: backend/children/_shared/annotation.py, backend/api/read_api.py, frontend/suite.html, backend/tests/test_annotation_run_stale_status.py, backend/tests/test_read_source_labels.py, agent-ops/generated/2026-07-01-suite-trust-gap-annotation-runs-wallet-proof.md, data/children/media/runtime/media-index.jsonl
+- Read Back:
+  - Old incomplete annotation run-ledger rows are no longer shown as active running runs after the stale timeout.
+  - The annotation page fetches `/api/annotation/runs?limit=100` and hydrates run state from the backend ledger.
+  - OpenRouter wallet is labeled provider-live; local annotation spend/cap/history are local ledger estimates/protection.
+  - Completion permission remains denied by the live confidence gate.
+- Verification:
+  - `test_annotation_run_stale_status.py` passed.
+  - `test_read_source_labels.py` passed with 77 checks.
+  - Python compile and frontend extracted script syntax checks passed.
+  - Live `/api/annotation/runs`, `/api/openrouter/wallet`, `/api/annotation/spend-history`, and `/api/annotation/overview` were checked after reload.
+  - Screenshot proof captured as `60-before-annotation-runs-source-kind.png` and `61-after-annotation-runs-source-kind.png`.
+  - Proof screenshots 60 and 61 are queryable in the media lane as `desktop_screenshot` rows.
+- Scope Check:
+  - No paid annotation started.
+  - No Redis/Kafka/ClickHouse completion claim made.
+  - Managed Suite group was reloaded for live proof; this restarted read-api, UI, matrix collector, Matrix containers, and portchecker.
+- Brick Entries:
+  - suite-v1-annotation-stale-run-classification | annotation | programmatic | done | suite-trust-gap-annotation-runs-wallet-20260701 | Old incomplete run-ledger rows become stale/terminal instead of active running work | wall_id=suite-v1-annotation | parent_wall_id=suite-v1-read-api | evidence_path=backend/tests/test_annotation_run_stale_status.py | closeout_state=green | wall_membership=annotation,ledger,runs
+  - suite-v1-annotation-run-hydration | annotation | programmatic | done | suite-trust-gap-annotation-runs-wallet-20260701 | Annotation UI hydrates run state from `/api/annotation/runs` on page load | wall_id=suite-v1-annotation | parent_wall_id=suite-v1-ui | evidence_path=frontend/suite.html | closeout_state=green | wall_membership=annotation,ui,ledger
+  - suite-v1-wallet-source-kind-provenance | wallet | programmatic | done | suite-trust-gap-annotation-runs-wallet-20260701 | OpenRouter wallet and local spend/cap ledgers expose distinct source kinds | wall_id=suite-v1-wallet | parent_wall_id=suite-v1-read-api | evidence_path=backend/tests/test_read_source_labels.py | closeout_state=green | wall_membership=wallet,source-contract,spend
+  - suite-v1-full-annotation-taxonomy-still-open | annotation | verification | active | suite-trust-gap-annotation-runs-wallet-20260701 | Full annotation metadata/labeling/versioning coverage remains open and denied by the confidence gate | wall_id=suite-v1-annotation | parent_wall_id=suite-v1-verification | evidence_path=backend/tools/suite_confidence_gate.py | closeout_state=amber | wall_membership=annotation,taxonomy,versioning

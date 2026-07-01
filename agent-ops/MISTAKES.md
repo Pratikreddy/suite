@@ -779,3 +779,11 @@ Agent note: "AGENT OPS / mistakes.md" in *Suite Agent Notes*.
 - Correction: Report that the reload restarted read-api, palimpsest-ui, matrix-collector, Matrix containers, and portchecker; Metabase remained skipped because the jar is missing.
 - Mistake risk: Treating AI-chat card cleanup as done from code alone.
 - Correction: Live endpoint proof and screenshots are required. This slice proves raw JSON status envelopes were removed from top recent-thread card titles and the endpoint uses a smaller `sample_rows=2500`; broader AI-chat UX and global latency work remain open.
+
+## Annotation Run Ledger And Wallet Provenance Overclaim - 2026-07-01
+
+- Mistake: Old incomplete annotation ledger rows could keep rendering as `running` after a browser reload even when their last event was days old. That made stale historical work look like an active poller/run.
+- Correction: `run_status()` now marks incomplete runs stale after a bounded timeout and `/api/annotation/runs` exposes `status=stale`, `stale=true`, and a blocked reason. The UI hydrates runs from the backend ledger on page load instead of relying only on browser-local state.
+- Mistake: Provider wallet and local annotation spend/cap were still too easy to conflate unless the user opened details.
+- Correction: OpenRouter wallet payloads are labeled `source_kind=provider_live_openrouter`; annotation run/spend ledgers are labeled `source_kind=local_annotation_ledger`; the annotation header now states provider wallet and local ledger provenance.
+- Guardrail: Do not say the annotation board is fully complete unless live API proof confirms stale rows are not presented as running and provider wallet/local spend are visibly separated. This slice fixes the stale-run/source-kind problem only; full annotation taxonomy/versioning and global cost/latency/CPU ledger are still open.

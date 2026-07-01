@@ -32,8 +32,10 @@ def check(label: str, cond: bool, detail: str = "") -> None:
 def require_child_contract(label: str, payload: dict[str, Any]) -> None:
     contract = payload.get("source_contract") if isinstance(payload.get("source_contract"), dict) else {}
     check(f"{label} has child source_label", payload.get("source_label") == m.CHILD_SOURCE_LABEL, str(payload.get("source_label")))
+    check(f"{label} has child source_kind", payload.get("source_kind") == m.CHILD_SOURCE_KIND, str(payload.get("source_kind")))
     check(f"{label} has surface_kind", bool(payload.get("surface_kind")), json.dumps(payload, sort_keys=True)[:240])
     check(f"{label} has source_contract", bool(contract), json.dumps(payload, sort_keys=True)[:240])
+    check(f"{label} contract has child source_kind", contract.get("source_kind") == m.CHILD_SOURCE_KIND, str(contract))
     check(f"{label} contract names father", contract.get("father_table") == "palimpsest", str(contract))
     check(f"{label} contract names mother", contract.get("mother_table") == "suite_data_registry", str(contract))
     check(f"{label} has exception_reason", bool(payload.get("exception_reason")), json.dumps(payload, sort_keys=True)[:240])
@@ -42,10 +44,18 @@ def require_child_contract(label: str, payload: dict[str, Any]) -> None:
 def require_product_contract(label: str, payload: dict[str, Any]) -> None:
     contract = payload.get("source_contract") if isinstance(payload.get("source_contract"), dict) else {}
     check(f"{label} has product source_label", payload.get("source_label") == m.PRODUCT_SOURCE_LABEL, str(payload.get("source_label")))
+    check(f"{label} has product source_kind", payload.get("source_kind") == m.PRODUCT_SOURCE_KIND, str(payload.get("source_kind")))
     check(f"{label} has product surface_kind", bool(payload.get("surface_kind")), json.dumps(payload, sort_keys=True)[:240])
     check(f"{label} has product source_contract", bool(contract), json.dumps(payload, sort_keys=True)[:240])
+    check(f"{label} contract has product source_kind", contract.get("source_kind") == m.PRODUCT_SOURCE_KIND, str(contract))
     check(f"{label} product contract names father", contract.get("father_table") == "palimpsest", str(contract))
     check(f"{label} product contract names mother", contract.get("mother_table") == "suite_data_registry", str(contract))
+
+
+def require_local_contract(label: str, payload: dict[str, Any]) -> None:
+    contract = payload.get("source_contract") if isinstance(payload.get("source_contract"), dict) else {}
+    check(f"{label} has local source_kind", payload.get("source_kind") == m.LOCAL_LEDGER_SOURCE_KIND, str(payload.get("source_kind")))
+    check(f"{label} contract has local source_kind", contract.get("source_kind") == m.LOCAL_LEDGER_SOURCE_KIND, str(contract))
 
 
 def patch_attr(patches: list[tuple[Any, str, Any]], obj: Any, name: str, value: Any) -> None:
@@ -429,7 +439,21 @@ def test_annotation_runs_payload_local_source_contract() -> None:
         restore(patches)
     check("annotation runs status ok", status == 200, str(status))
     check("annotation runs local source label", payload.get("source_label") == m.LOCAL_ANNOTATION_LEDGER_SOURCE_LABEL, str(payload.get("source_label")))
+    require_local_contract("annotation runs", payload)
     check("annotation runs returns row", payload.get("rows", [{}])[0].get("run_id") == "ann-test", json.dumps(payload, sort_keys=True)[:300])
+
+
+def test_openrouter_wallet_provider_source_contract() -> None:
+    patches: list[tuple[Any, str, Any]] = []
+    try:
+        patch_attr(patches, m, "_openrouter_api_key", lambda: "")
+        payload = m.openrouter_wallet_payload()
+    finally:
+        restore(patches)
+    contract = payload.get("source_contract") if isinstance(payload.get("source_contract"), dict) else {}
+    check("wallet has provider source label", payload.get("source_label") == m.PROVIDER_LIVE_SOURCE_LABEL, str(payload.get("source_label")))
+    check("wallet has provider source_kind", payload.get("source_kind") == m.PROVIDER_LIVE_SOURCE_KIND, str(payload.get("source_kind")))
+    check("wallet contract has provider source_kind", contract.get("source_kind") == m.PROVIDER_LIVE_SOURCE_KIND, str(contract))
 
 
 if __name__ == "__main__":
@@ -442,5 +466,6 @@ if __name__ == "__main__":
     test_annotation_overview_product_contract()
     test_aichat_daily_scope_includes_newer_synced_rows()
     test_annotation_runs_payload_local_source_contract()
+    test_openrouter_wallet_provider_source_contract()
     print(f"\n{PASS} passed, {FAIL} failed")
     sys.exit(1 if FAIL else 0)
