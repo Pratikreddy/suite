@@ -2089,3 +2089,38 @@ This clean branch records only Suite v1 backend brics. Historical full-suite arc
   - pratikr-whis-search-page-polish | pratikr | programmatic | done | pratikr-whis-search-polish-devmode-20260701 | Dynamic Whis search now has polished lanes, real media, animated fallback previews, arrow controls, and hidden native scrollbars | wall_id=pratikr-whis | parent_wall_id=pratikr-site | evidence_path=frontend/src/components/data-search-results.tsx | closeout_state=green | wall_membership=whis,search,ui
   - pratikr-whis-extra-staff-removed | pratikr | programmatic | done | pratikr-whis-search-polish-devmode-20260701 | Removed extra wand/staff/spark overlay markup so Whis uses the original character image only | wall_id=pratikr-whis | parent_wall_id=pratikr-site | evidence_path=frontend/src/components/whis.tsx | closeout_state=green | wall_membership=whis,animation
   - pratikr-dev-mode-password-configured | pratikr | programmatic | done | pratikr-whis-search-polish-devmode-20260701 | DEV_MODE_PASSWORD configured as sensitive env locally and in Vercel Production/Preview; example env documents only the key name | wall_id=pratikr-dev-mode | parent_wall_id=pratikr-site | evidence_path=frontend/.env.example | closeout_state=green | wall_membership=dev-mode,secrets,vercel
+
+## 2026-07-01T20:01:41+05:30 | Suite annotation review version visibility
+- Tags: suite-v1, annotation, versioning, palimpsest, ui-proof, trust-gap
+- Owner: Codex manager.
+- Status: verified live partial.
+- Summary: Made existing v1 annotation version metadata visible in the annotation review API/UI so humans and agents can see the version label, version count, and Palimpsest father source while reviewing annotated rows.
+- Changed Paths: backend/api/read_api.py, frontend/suite.html, data/children/media/runtime/media-index.jsonl, agent-ops/MISTAKES.md, agent-ops/research.md, data/children/switchboard/source/local/tasks-completed.md
+- Proof:
+  - `/api/annotation/rows?type=x&limit=3&detail=1` returned `source_label=source: palimpsest father`, `latency.versioned_rows=3`, and sampled rows with `annotation_version=x-v1-dense-visual-20260628` plus `version_count=1`.
+  - `suite_confidence_gate.py --json` now passes `annotation_metadata_labeling_versioning`.
+  - Browser proof screenshot captured at `agent-ops/proof/2026-07-01-suite-trust-gap/annotation-versioning/annotation-review-version-column.png`.
+  - Screenshot ingested as `desktop_screenshot` on `screenshots` lane with provider `suite_annotation_version_ui_proof`, media id `82058cdef28cb285`.
+  - Repeated annotation GETs did not mutate `palimpsest`, `aichats`, `media`, `suite_data_registry`, `agentops`, or `switchboard` before proof media/doc sync.
+- Scope Check:
+  - No paid annotation started.
+  - No pulls, scrapers, meeting extraction, or sync-all were run.
+  - No stored annotation history was faked; this is response/UI visibility for existing v1 rows.
+  - Redis/Kafka/ClickHouse and full global ledger gates remain open.
+- Brick Entries:
+  - suite-v1-annotation-version-review-visible | annotation | programmatic | done | suite-annotation-versioning-20260701 | Annotation review API/UI exposes annotation version label, current version id, and version count for existing rows | wall_id=suite-v1-annotation | parent_wall_id=suite-v1-backend | evidence_path=backend/api/read_api.py | closeout_state=green | wall_membership=annotation,versioning,palimpsest
+  - suite-v1-annotation-version-proof-media | media | programmatic | done | suite-annotation-versioning-20260701 | UI proof screenshot for versioned annotation review rows was ingested through screenshots/desktop_screenshot media lane | wall_id=suite-v1-media | parent_wall_id=suite-v1-data | evidence_path=data/children/media/runtime/media-index.jsonl | closeout_state=green | wall_membership=media,proof,agent-ops
+
+## 2026-07-01T20:10:00+05:30 | Suite Redis/Kafka follow-up audit
+- Tags: suite-v1, redis, kafka, action-progress, polling, palimpsest, trust-gap
+- Owner: Codex manager with report-only agents Kuhn (Redis) and Tesla (Kafka/action progress).
+- Status: active follow-up.
+- Summary: Bounded agents re-audited Redis read coverage and Kafka/action progress. They confirmed Redis is not all reads and Kafka/Redpanda is not the action executor.
+- Findings:
+  - Redis is proven only for `/api/search/newspaper`; all other product reads still need explicit read-through coverage or a documented direct-read exception.
+  - Redpanda is reachable and topics exist, but current work execution still happens through direct local launchers/local annotation threads plus JSONL/outbox evidence.
+  - Meetings and annotation already have meaningful progress; AI chat is partial; X scraper progress is internal but not bridged into Suite action polling; finance/media/communications/tools need normalized progress.
+- Follow-up Tasks:
+  - suite-v1-redis-readthrough-expand | redis | active | Add shared Redis read-through coverage to fast-home, compact status, activity index/activities, tools, and compact tool payloads with Palimpsest/Postgres fallback.
+  - suite-v1-action-event-outbox-contract | kafka | active | Add Postgres-first action/action_event/outbox/DLQ/lock contract and bridge meetings, annotation, AI-chat pull, and X scraper progress into it before claiming Kafka executor readiness.
+  - suite-v1-progress-ui-normalization | ui | active | Render the same normalized progress object across tool cards, meetings, AI-chat, X scraper, annotation, finance, media, and communications.

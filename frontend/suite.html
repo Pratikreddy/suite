@@ -2657,6 +2657,9 @@ const ANN_COLUMN_CHOICES=[
   {key:"__cost",label:"cost"},
   {key:"__latency",label:"latency"},
   {key:"__tokens",label:"tokens/model"},
+  {key:"__version",label:"version"},
+  {key:"__version_id",label:"version id"},
+  {key:"__version_history",label:"version history"},
   {key:"gist",label:"gist"},
   {key:"type",label:"type"},
   {key:"fields.evidence_summary",label:"fields.evidence_summary"},
@@ -2666,7 +2669,7 @@ const ANN_COLUMN_CHOICES=[
   {key:"fields.visual_detail_score",label:"fields.visual_detail_score"},
   {key:"confidence",label:"confidence"}
 ];
-const ANN_DEFAULT_COLS=["__media","__entity","__cost","__tokens","gist","type","fields.evidence_summary","confidence"];
+const ANN_DEFAULT_COLS=["__media","__entity","__version","__cost","__tokens","gist","type","fields.evidence_summary","confidence"];
 const ANN_COL_MIGRATION={
   evidence_summary:"fields.evidence_summary",
   media_descriptions:"fields.media_descriptions",
@@ -2707,10 +2710,15 @@ function annFixedText(row,key){
   const stats=latest.model_stats&&typeof latest.model_stats==="object"?latest.model_stats:{};
   const input=Number(cost.input_tokens||0), output=Number(cost.output_tokens||0), total=Number(cost.total_tokens||0);
   const model=cost.model||stats.model||"";
+  const versioning=row.versioning&&typeof row.versioning==="object"?row.versioning:{};
+  const version=row.annotation&&typeof row.annotation==="object"?row.annotation:{};
   if(key==="__entity") return `${row.title||row.palimpsest_id||""}${row.palimpsest_id?`\n${row.palimpsest_id}`:""}`;
   if(key==="__cost") return `${usd(cost.usd||0)}${latest.status?`\n${latest.status}`:""}${latest.run_id?`\n${latest.run_id}`:""}`;
   if(key==="__latency") return `total ${fmtMs(latency.total_ms||0)}\nmodel ${fmtMs(latency.model_ms||0)}`;
   if(key==="__tokens") return `${total?kmTok(total):"—"} tok\nin ${kmTok(input)} · out ${kmTok(output)}${model?`\n${model}`:""}`;
+  if(key==="__version") return `${versioning.annotation_version||version.annotation_version||"—"}\nv${Number(versioning.version_count||version.version_count||1).toLocaleString()}${versioning.has_history?" · history":""}`;
+  if(key==="__version_id") return `${versioning.current_version_id||version.current_version_id||"—"}`;
+  if(key==="__version_history") return (versioning.versions||version.versions||[]).length ? annValueToText(versioning.versions||version.versions) : "first version";
   return "";
 }
 function annColumnText(row,key){

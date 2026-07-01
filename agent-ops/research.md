@@ -29831,3 +29831,31 @@ Full proof note: `agent-ops/generated/2026-07-01-suite-trust-gap-source-ui-fixes
 | GET mutation proof | Repeated live GET/API checks left `palimpsest=21664`, `aichats=428372`, `media=201`, `suite_data_registry=237`, `agentops=226`, and `switchboard=175` unchanged before proof media/doc sync. |
 | Tests | `py_compile` passed for changed Python files. `backend/tests/test_runtime_optional.py` passed `17/17`; `backend/tests/test_action_queue.py` passed `22/22`; `backend/tests/test_annotation_queue_integration.py` passed `8/8`. |
 | Completion | Still not complete. `redis_kafka_clickhouse_truth` and `global_cost_latency_cpu_ledger` must remain denied until full route/action coverage is proven or explicitly deferred. |
+
+## 2026-07-01T20:01:41+05:30 | Suite Annotation Review Version Visibility
+
+| item | status |
+|---|---|
+| Scope | Response/UI visibility fix only; no paid annotation, no pulls, no scraper runs, no meeting extraction. |
+| Backend | `/api/annotation/rows` now derives response-only version metadata for annotation rows: `annotation_version`, `current_version_id`, `version_count`, and `versioning`. |
+| UI | Annotation review default columns now include `VERSION`; optional column picker entries expose version id and history. |
+| Live API proof | `/api/annotation/rows?type=x&limit=3&detail=1` returned `source_label=source: palimpsest father`, `latency.versioned_rows=3`, and sampled rows with `annotation_version=x-v1-dense-visual-20260628`, `version_count=1`, and `schema_version=suite-annotation-version-metadata-v1`. |
+| Confidence gate | `annotation_metadata_labeling_versioning` now passes. Completion still denied because `redis_kafka_clickhouse_truth` and `global_cost_latency_cpu_ledger` remain open. |
+| UI proof | `agent-ops/proof/2026-07-01-suite-trust-gap/annotation-versioning/annotation-review-version-column.png` shows review rows with `VERSION`, `x-v1-dense-visual-20260628`, `v1`, snippets/read-more, and `source: palimpsest father`. |
+| Media ingest | Proof screenshot ingested as `desktop_screenshot` on `screenshots` lane with provider `suite_annotation_version_ui_proof`, media id `82058cdef28cb285`. |
+| GET mutation proof | Repeated annotation GETs left `palimpsest=21667`, `aichats=428372`, `media=202`, `suite_data_registry=237`, `agentops=227`, and `switchboard=176` unchanged before proof media/doc sync. |
+| Guardrail | This does not create a new stored annotation version. It makes existing v1/first-pass rows visible and machine-readable in the review API/UI. |
+
+## 2026-07-01T20:10:00+05:30 | Redis And Kafka Follow-Up Audit By Bounded Agents
+
+| question | answer |
+|---|---|
+| Is all Suite reading Redis? | No. Redis is proven only for `/api/search/newspaper`. |
+| Is Kafka/Redpanda the action executor? | No. Redpanda is reachable and topics exist, but current Suite execution still uses direct local launchers/local annotation threads with JSONL/outbox-style producer evidence. |
+| Redis agent | Kuhn, report-only, no file changes. |
+| Kafka/action-progress agent | Tesla, report-only, no file changes. |
+| Redis next P1 | Add read-through caching to `/api/palimpsest/fast-home`, compact `/api/status?counts=1`, activity index/activities, `/api/tools`, and compact `/api/palimpsest/tool/<tool>`. |
+| Redis direct/stay SQL | Raw child detail, arbitrary data-table pages, wallet/provider truth, annotation truth/spend ledgers, meeting/chat/media details, and action status truth. |
+| Kafka/action next P0 | Add Postgres-first `suite_action`, `suite_action_event`, `suite_action_outbox`, `suite_action_dead_letter`, and `suite_action_lock` contract, then bridge meetings, annotation, AI-chat pull, and X scraper progress into it. |
+| Polling gap | Meetings and annotation have meaningful progress. AI chat has partial staged progress. X has internal scraper progress not bridged into Suite action polling. Finance/media/communications/tools are mostly coarse or missing. |
+| Guardrail | Do not install or claim Kafka/Redpanda executor completion until a real consumer/executor, DLQ/replay, idempotency, and per-lane progress proof exist. |

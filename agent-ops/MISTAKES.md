@@ -844,3 +844,12 @@ Agent note: "AGENT OPS / mistakes.md" in *Suite Agent Notes*.
 - Correction: Redis is currently proven only for `/api/search/newspaper` read-through cache with Palimpsest/Postgres fallback. The first request can miss and fall back, the second can hit Redis, and `cache=0` bypasses Redis while still returning the Palimpsest father projection.
 - Correction: Kafka/Redpanda action progress is currently a partial queue/progress ledger. `/api/palimpsest/actions` returns `suite-action-progress-v1` rows and `/api/infra/status` exposes queue counts, but direct process launch still performs execution and no full external Kafka consumer/executor is asserted.
 - Guardrail: Do not say "all reads are Redis" or "Kafka is done" until every required product read route and every allowed action/pull type has route-level proof, fallback proof, and UI proof. Completion remains denied for `redis_kafka_clickhouse_truth`.
+
+## Annotation Version Visibility Hidden In Review Rows - 2026-07-01
+
+- Mistake risk: Saying annotation versioning is complete because v1 rows exist in `annotation_json` while the actual review API/UI does not expose a usable version id, version count, or version label to humans and agents.
+- Correction: `/api/annotation/rows` now derives response-only version metadata for every annotation row: `annotation_version`, `current_version_id`, `version_count`, and a compact `versioning` block. This does not rewrite old rows or fake history.
+- Correction: The annotation review table now includes a default `VERSION` column and optional version-id/history columns. The proof screenshot shows `x-v1-dense-visual-20260628`, `v1`, `source: palimpsest father`, snippets, and read-more controls together.
+- Proof: `/api/annotation/rows?type=x&limit=3&detail=1` returned `latency.versioned_rows=3`, `source_label=source: palimpsest father`, and version metadata on every sampled row. The confidence gate now passes `annotation_metadata_labeling_versioning`.
+- Media proof: `agent-ops/proof/2026-07-01-suite-trust-gap/annotation-versioning/annotation-review-version-column.png` was ingested into the media lane as `desktop_screenshot`, media id `82058cdef28cb285`.
+- Guardrail: Do not claim full Suite completion from this. `redis_kafka_clickhouse_truth` and `global_cost_latency_cpu_ledger` remain denied.

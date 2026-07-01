@@ -14070,6 +14070,65 @@ def _truncate_packet_value(value: Any, *, depth: int = 0) -> Any:
     return value
 
 
+def _annotation_version_metadata(annotation: dict[str, Any], palimpsest_id: str) -> dict[str, Any]:
+    """UI/API version metadata derived from the current annotation envelope.
+
+    First-pass annotations do not have historical `versions[]` yet, but they are
+    still versioned rows: the current annotation is version 1. This is response
+    metadata only; it does not rewrite `palimpsest.annotation_json`.
+    """
+    if not isinstance(annotation, dict):
+        annotation = {}
+    fields = annotation.get("fields") if isinstance(annotation.get("fields"), dict) else {}
+    history = [item for item in (annotation.get("versions") or []) if isinstance(item, dict)]
+    annotation_version = str(
+        fields.get("annotation_version")
+        or annotation.get("annotation_version")
+        or annotation.get("version")
+        or annotation.get("v")
+        or "unversioned"
+    )
+    try:
+        version_count = int(annotation.get("version_count") or 0)
+    except (TypeError, ValueError):
+        version_count = 0
+    if version_count <= 0:
+        version_count = len(history) + 1
+    basis = json.dumps(
+        {
+            "palimpsest_id": palimpsest_id,
+            "annotation_version": annotation_version,
+            "at": annotation.get("at"),
+            "by": annotation.get("by"),
+            "model": annotation.get("model"),
+            "gist": annotation.get("gist"),
+        },
+        sort_keys=True,
+        default=str,
+    )
+    history_summary = []
+    for index, item in enumerate(history[-20:]):
+        old_fields = item.get("fields") if isinstance(item.get("fields"), dict) else {}
+        history_summary.append({
+            "index": index + 1,
+            "annotation_version": str(old_fields.get("annotation_version") or item.get("annotation_version") or item.get("version") or item.get("v") or "unknown"),
+            "at": item.get("at") or "",
+            "by": item.get("by") or "",
+            "model": item.get("model") or "",
+            "gist": item.get("gist") or "",
+            "confidence": item.get("confidence"),
+        })
+    return {
+        "schema_version": "suite-annotation-version-metadata-v1",
+        "annotation_version": annotation_version,
+        "current_version_id": "annver_" + hashlib.sha1(basis.encode("utf-8")).hexdigest()[:20],
+        "version_count": version_count,
+        "history_count": len(history),
+        "has_history": bool(history),
+        "versions": history_summary,
+    }
+
+
 def annotation_rows_payload(params: dict[str, list[str]]) -> tuple[int, dict[str, Any]]:
     started = time.perf_counter()
     type_key = (params.get("type") or [""])[0]
@@ -14123,11 +14182,18 @@ def annotation_rows_payload(params: dict[str, list[str]]) -> tuple[int, dict[str
         for r in rows:
             d = dict(r) if isinstance(r, dict) else {k: r[i] for i, k in enumerate(cols)}
             try:
-                annobj = json.loads(d.get("annotation_json") or "{}")
+                full_annobj = json.loads(d.get("annotation_json") or "{}")
             except Exception:
-                annobj = {}
+                full_annobj = {}
+            versioning = _annotation_version_metadata(full_annobj if isinstance(full_annobj, dict) else {}, str(d.get("palimpsest_id") or ""))
+            annobj = full_annobj if isinstance(full_annobj, dict) else {}
             if not detail:
                 annobj = _compact_annotation_value(annobj)
+            if isinstance(annobj, dict):
+                annobj.setdefault("annotation_version", versioning["annotation_version"])
+                annobj.setdefault("current_version_id", versioning["current_version_id"])
+                annobj.setdefault("version_count", versioning["version_count"])
+                annobj.setdefault("versions", versioning["versions"])
             meta = _json_payload(d.get("metadata_json"), {})
             telemetry = meta.get("annotation_telemetry") if isinstance(meta, dict) else {}
             telemetry = telemetry if isinstance(telemetry, dict) else {}
@@ -14152,6 +14218,7 @@ def annotation_rows_payload(params: dict[str, list[str]]) -> tuple[int, dict[str
             media_ref_count += len(media_refs)
             out.append({"palimpsest_id": d["palimpsest_id"], "title": d["title"],
                         "happened_at": d["happened_at"], "annotation": annobj,
+                        "versioning": versioning,
                         "source_path": d.get("source_path"), "media": media_refs,
                         "annotation_telemetry": telemetry,
                         "annotation_events": annotation_events})
@@ -14180,6 +14247,7 @@ def annotation_rows_payload(params: dict[str, list[str]]) -> tuple[int, dict[str
                      "run_completed_rows": int(run_status.get("completed_rows") or 0) if run_id else 0,
                      "run_failed_rows": int(run_status.get("failed_rows") or 0) if run_id else 0,
                      "media_refs": media_ref_count,
+                     "versioned_rows": sum(1 for row in out if int((row.get("versioning") or {}).get("version_count") or 0) >= 1),
                      "source": "read_api.annotation_rows_payload",
                  }}
 
