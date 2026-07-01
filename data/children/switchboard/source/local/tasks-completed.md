@@ -1718,3 +1718,51 @@ This clean branch records only Suite v1 backend brics. Historical full-suite arc
   - suite-v1-tools-server-only-ordering | tools | programmatic | done | suite-trust-gap-source-ui-20260701 | Tools submenu no longer uses browser-local click history as product activity | wall_id=suite-v1-tools | parent_wall_id=suite-v1-ui | evidence_path=frontend/suite.html | closeout_state=green | wall_membership=tools,source-contract,ui
   - suite-v1-ui-card-overflow-sampled-fix | ui | programmatic | done | suite-trust-gap-source-ui-20260701 | Sampled Meeting and Finance overflow/card issues fixed and screenshot-proven | wall_id=suite-v1-ui-polish | parent_wall_id=suite-v1-ui | evidence_path=agent-ops/generated/2026-07-01-suite-trust-gap-source-ui-fixes.md | closeout_state=green | wall_membership=cards,meetings,finance
   - suite-v1-infra-full-stack-still-open-20260701 | infra | audit | active | suite-trust-gap-source-ui-20260701 | Redis/Kafka/ClickHouse/all-lane E2E remain open and must not be claimed complete | wall_id=suite-v1-runtime-infra | parent_wall_id=suite-v1-backend | evidence_path=agent-ops/MISTAKES.md | closeout_state=amber | wall_membership=redis,kafka,clickhouse,truth-contract
+
+## 2026-07-01T09:31:28+05:30 | Suite trust-gap not-done backlog acceptance gate
+- Tags: suite-v1, trust-gap, backlog, acceptance-gate, planning
+- Summary: Added a CEO-readable not-done backlog and acceptance gate for the active Suite trust-gap goal. This is a planning/backlog record, not completion.
+- Changed Paths: agent-ops/generated/2026-07-01-suite-not-done-backlog.md, agent-ops/research.md, agent-ops/MISTAKES.md, data/children/switchboard/source/local/tasks-completed.md, agent-ops/canonical-edits/suite-edit-log.jsonl
+- Read Back:
+  - Full Redis read cache is not done.
+  - Kafka/Redpanda consumer/executor is not done.
+  - ClickHouse mirror is not done.
+  - All-lane human-style E2E API tests are not done.
+  - AI-chat pull DDL-deadlock risk remains open.
+  - Palimpsest-first hard gate remains open.
+  - Cost/latency/CPU global ledger remains incomplete.
+  - Annotation/versioning/metadata/labeling taxonomy must be explicit.
+  - UI card cleanup remains partial.
+  - No future agent can say done without independent verifier pass.
+- Verification:
+  - Generated backlog includes P0/P1/P2 backlog, acceptance criteria, proof standards, forbidden claims, and exact next implementation order.
+- Scope Check:
+  - No application code changed.
+  - No paid annotation started.
+  - No services restarted.
+  - No Redis/Kafka/ClickHouse/Redpanda installed.
+  - No commit or push.
+  - Planning/backlog task only.
+
+## 2026-07-01T09:39:17+05:30 | Suite trust-gap executable confidence gate
+- Tags: suite-v1, confidence-gate, verification, trust-gap, runtime
+- Summary: Added a live executable confidence gate that denies completion until Redis/Kafka/ClickHouse truth, global telemetry, and annotation/version coverage are proven.
+- Changed Paths: backend/tools/suite_confidence_gate.py, agent-ops/generated/2026-07-01-suite-not-done-backlog.md, agent-ops/research.md, agent-ops/MISTAKES.md, data/children/switchboard/source/local/tasks-completed.md, agent-ops/canonical-edits/suite-edit-log.jsonl
+- Read Back:
+  - Current completion permission is DENIED.
+  - Passing gates: child mother/father identity, mother registry metadata, Palimpsest compressed projection, API source contract.
+  - Failing gates: Redis/Kafka/ClickHouse truth, global cost/latency/CPU ledger, annotation/metadata/labeling/version coverage.
+  - Strict command exits 1 by design until all required gates pass.
+- Verification:
+  - `runtime/venv/bin/python -m py_compile backend/tools/suite_confidence_gate.py` passed.
+  - `runtime/venv/bin/python backend/tools/suite_confidence_gate.py --json` produced `/tmp/suite-confidence-gate.json` with `completion_permission=DENIED`.
+  - `runtime/venv/bin/python backend/tools/suite_confidence_gate.py --strict` exited 1.
+  - `test_palimpsest_projection.py`, `test_action_queue.py`, `test_runtime_optional.py`, and `test_read_source_labels.py` passed.
+  - Explicit projection sync inserted 2 `agentops` rows and 2 `switchboard` rows, with duplicate/missing/orphan counts of 0 for both tables.
+- Scope Check:
+  - No paid annotation started.
+  - No services restarted.
+  - No Redis/Kafka/ClickHouse/Redpanda install performed.
+  - This is a gate and proof update, not a completion claim.
+- Brick Entries:
+  - suite-v1-live-confidence-gate | verification | programmatic | active | suite-trust-gap-confidence-gate-20260701 | Live gate denies done until required backend/data/infra/UI proof exists | wall_id=suite-v1-verification | parent_wall_id=suite-v1-backend | evidence_path=backend/tools/suite_confidence_gate.py | closeout_state=amber | wall_membership=verification,palimpsest,redis,kafka,clickhouse

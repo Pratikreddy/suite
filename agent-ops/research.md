@@ -29616,3 +29616,26 @@ Action for future agents: do not report "annotation done/ready" for any lane wit
 | Broader card cleanup across every product surface. |
 
 Full proof note: `agent-ops/generated/2026-07-01-suite-trust-gap-source-ui-fixes.md`
+
+## 2026-07-01T09:31:28+05:30 | Suite Trust-Gap Not-Done Backlog And Acceptance Gate
+
+| item | status |
+|---|---|
+| CEO-readable backlog | Created `agent-ops/generated/2026-07-01-suite-not-done-backlog.md` with P0/P1/P2 backlog, acceptance criteria, proof standards, forbidden claims, and exact next implementation order. |
+| Preserved truth | Full Redis cache, Kafka/Redpanda consumer/executor, ClickHouse mirror, all-lane human-style E2E, AI-chat DDL-deadlock risk, Palimpsest-first hard gate, cost/latency/CPU ledger, taxonomy enforcement, and full UI card cleanup remain open. |
+| Gate | No future agent can claim the Suite trust-gap goal is done without an independent verifier pass. |
+| Scope | Documentation/ledger only; no application code changed, no paid annotation, no service restart, no Redis/Kafka/ClickHouse/Redpanda install, no commit or push. |
+
+## 2026-07-01T09:39:17+05:30 | Suite Trust-Gap Executable Confidence Gate
+
+| item | status |
+|---|---|
+| executable gate | Added `backend/tools/suite_confidence_gate.py` as a live runtime confidence gate. |
+| current completion permission | `DENIED` |
+| passing gates | Child mother/father identity, mother registry metadata, compressed Palimpsest projection, API source contract. |
+| failing gates | Redis/Kafka/ClickHouse truth, global cost/latency/CPU ledger, annotation/metadata/labeling/version coverage. |
+| strict command | `runtime/venv/bin/python backend/tools/suite_confidence_gate.py --strict` exits `1` while completion is denied. |
+| JSON proof | `/tmp/suite-confidence-gate.json` |
+| tests | `test_palimpsest_projection.py`, `test_action_queue.py`, `test_runtime_optional.py`, and `test_read_source_labels.py` passed. |
+| projection sync | `agentops` inserted 2 rows and `switchboard` inserted 2 rows; both reported duplicate/missing/orphan counts of 0. |
+| scope | No paid annotation, no service reload, no infra install, no Redis/Kafka/ClickHouse completion claim. |

@@ -765,3 +765,10 @@ Agent note: "AGENT OPS / mistakes.md" in *Suite Agent Notes*.
 - Correction: Finance now stacks responsively on narrower Suite layouts, and selected transaction detail is clamped/contained. Meeting rows/detail also get overflow clamps.
 - Guardrail: Browser screenshots must be visually inspected after capture. A screenshot path alone is not proof if the image still shows the bug.
 - Guardrail: Do not treat Redis, Kafka/Redpanda, or ClickHouse reachability as completion. Current verified state remains partial unless consumer/cache/mirror behavior is proven with live API/user-flow tests.
+
+## Suite Trust-Gap Final-Done Claim Guardrail - 2026-07-01
+
+- Mistake risk: A future agent may read the recent source/UI fixes, infra reachability, or slice-level proof as permission to say the trust-gap goal is complete.
+- Correction: The generated not-done backlog is the acceptance gate. Full Redis read cache, Kafka/Redpanda consumer/executor, ClickHouse mirror, all-lane human-style E2E, AI-chat DDL-deadlock risk, Palimpsest-first hard gate, global cost/latency/CPU ledger, explicit metadata/labeling/annotation taxonomy, and full UI card cleanup all remain open until independently verified.
+- Guardrail: No "done" answer is allowed without a fresh independent verifier pass that checks every acceptance area in `agent-ops/generated/2026-07-01-suite-not-done-backlog.md`.
+- Added enforcement: `backend/tools/suite_confidence_gate.py --strict` must also grant completion. Current result is `DENIED`; this is intentional and prevents another premature closeout.
