@@ -1995,3 +1995,26 @@ This clean branch records only Suite v1 backend brics. Historical full-suite arc
   - suite-v1-annotation-version-gate-proof | annotation | programmatic | done | suite-annotation-version-gate-20260701 | Live annotation overview, packet preview, rows, run ledger, and telemetry now prove v1 fields, one canonical row, quality gate, versioned rows, and Palimpsest telemetry | wall_id=suite-v1-annotation | parent_wall_id=suite-v1-backend | evidence_path=backend/tools/suite_confidence_gate.py | closeout_state=green | wall_membership=annotation,palimpsest,verification
   - suite-v1-suite-infra-truth-labels | suite-ui | programmatic | done | suite-annotation-version-gate-20260701 | Suite overview now shows partial cache, not full orchestration, and telemetry-only mirror instead of generic reachable labels | wall_id=suite-v1-suite-overview | parent_wall_id=suite-v1-ui | evidence_path=frontend/suite.html | closeout_state=green | wall_membership=ui,infra,truth-labels
   - suite-v1-infra-and-global-ledger-still-open | verification | programmatic | active | suite-annotation-version-gate-20260701 | Completion remains denied for full Redis/Kafka/ClickHouse truth and global cost/latency/CPU ledger by feature/page/workflow/model/user | wall_id=suite-v1-confidence-gate | parent_wall_id=suite-v1-backend | evidence_path=backend/tools/suite_confidence_gate.py | closeout_state=amber | wall_membership=redis,kafka,clickhouse,ledger
+
+## 2026-07-01T15:51:52+05:30 | Suite global telemetry ledger v0
+- Tags: suite-v1, observability, telemetry, cost, latency, cpu, ui-proof
+- Owner: Codex manager with report-only verifier Nietzsche.
+- Status: verified partial.
+- Summary: Added a single read-only global telemetry ledger endpoint and Suite overview card that normalize existing cost/latency/action/process evidence without claiming the full gate is complete.
+- Changed Paths: backend/api/read_api.py, backend/tools/suite_confidence_gate.py, frontend/suite.html, data/children/media/runtime/media-index.jsonl, agent-ops/research.md, agent-ops/MISTAKES.md, data/children/switchboard/source/local/tasks-completed.md
+- Proof:
+  - `/api/telemetry/global-ledger?limit=120` returned HTTP 200 with `schema_version=suite-global-telemetry-ledger-v0`, `coverage.status=partial`, and `320` normalized events.
+  - Sources represented: annotation Palimpsest telemetry, AI-chat model usage rows, read-api request latency, action JSON history, and runtime process snapshots.
+  - Suite overview screenshot captured at `agent-ops/proof/2026-07-01-suite-trust-gap/global-ledger/suite-overview-global-ledger.png`.
+  - Screenshot was ingested into media as `desktop_screenshot` on `screenshots` lane; media rows moved `198 -> 199`.
+  - Browser proof caught and forced repair of a `ledger` scope bug before closeout.
+  - Repeated GETs did not mutate `palimpsest`, `aichats`, `media`, `suite_data_registry`, `agentops`, or `switchboard`.
+- Scope Check:
+  - No paid annotation started.
+  - No pulls, scrapers, meeting extraction, or sync-all were run.
+  - Redis/Kafka/ClickHouse were not marked complete.
+  - `global_cost_latency_cpu_ledger` remains `NO PASS` because full cost/page/user/workflow and CPU action-extent coverage is still missing.
+- Brick Entries:
+  - suite-v1-global-telemetry-ledger-v0 | observability | programmatic | done | suite-global-ledger-v0-20260701 | One read-only endpoint now normalizes existing annotation, AI-chat, request-latency, action, and process telemetry into a single partial ledger surface | wall_id=suite-v1-observability | parent_wall_id=suite-v1-backend | evidence_path=backend/api/read_api.py | closeout_state=green | wall_membership=observability,cost,latency,cpu
+  - suite-v1-global-ledger-overview-card | suite-ui | programmatic | done | suite-global-ledger-v0-20260701 | Suite overview shows the partial global ledger with event count, known cost, p95 latency, CPU snapshot count, and missing full-gate dimensions | wall_id=suite-v1-suite-overview | parent_wall_id=suite-v1-ui | evidence_path=frontend/suite.html | closeout_state=green | wall_membership=ui,observability,truth-labels
+  - suite-v1-global-ledger-full-coverage | observability | programmatic | active | suite-global-ledger-v0-20260701 | Full cost by feature/page/workflow/model/user and CPU/process extent by action remain open after v0 normalization | wall_id=suite-v1-observability | parent_wall_id=suite-v1-backend | evidence_path=backend/tools/suite_confidence_gate.py | closeout_state=amber | wall_membership=ledger,cost,latency,cpu

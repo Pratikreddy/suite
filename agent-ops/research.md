@@ -29764,3 +29764,20 @@ Full proof note: `agent-ops/generated/2026-07-01-suite-trust-gap-source-ui-fixes
 | Proof screenshots | `agent-ops/proof/2026-07-01-suite-trust-gap/final-ui/home.png`, `suite-overview-infra-truth.png`, `annotation-overview-v1-proof.png`, `tools-source-labels.png`. |
 | Remaining denied gates | `redis_kafka_clickhouse_truth`; `global_cost_latency_cpu_ledger`. |
 | Scope check | No paid annotation was started. Redis/Kafka/ClickHouse are still not claimed complete. Global cost/latency/CPU ledger is still not complete. |
+
+## 2026-07-01T15:51:52+05:30 | Suite Global Telemetry Ledger v0
+
+| item | status |
+|---|---|
+| Endpoint | Added read-only `/api/telemetry/global-ledger`. |
+| Coverage | `partial`; it normalizes existing telemetry but does not claim full global coverage. |
+| Sources normalized | Annotation Palimpsest telemetry, AI-chat model usage rows, read-api request logs, action JSON history, runtime process snapshots. |
+| Live proof | `/api/telemetry/global-ledger?limit=120` returned `320` normalized events: annotation `120`, AI-chat model usage `120`, read-api latency `16`, action history `59`, runtime process snapshots `5`. |
+| UI proof | Suite overview now shows `Global cost / latency / CPU ledger` with partial status and missing full-gate dimensions. |
+| Screenshot | `agent-ops/proof/2026-07-01-suite-trust-gap/global-ledger/suite-overview-global-ledger.png`. |
+| Media ingest | Screenshot ingested as `desktop_screenshot` on `screenshots` lane with provider `suite_global_ledger_ui_proof`; media rows moved `198 -> 199`. |
+| Browser proof bug found | First screenshot attempt caught a real UI scope bug (`ledger` referenced outside `renderSuiteOverview` scope); fixed before final screenshot. |
+| GET mutation proof | Repeated live GETs left `palimpsest=21655`, `aichats=428372`, `media=198`, `suite_data_registry=237`, `agentops=223`, and `switchboard=172` unchanged before proof media/doc sync. |
+| Confidence gate | `global_cost_latency_cpu_ledger` now sees the v0 endpoint but remains `NO PASS`. Completion remains `DENIED`. |
+| Still missing | Full cost by feature/page/workflow/model/user; global latency by endpoint/workflow/model/user; CPU/RSS extent across the lifetime of every action. |
+| Scope check | No paid annotation started. No pulls/scrapers/meeting extraction started. Redis/Kafka/ClickHouse were not marked complete. |

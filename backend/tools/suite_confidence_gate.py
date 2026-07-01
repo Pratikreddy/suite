@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import time
 from datetime import UTC, datetime
@@ -30,7 +31,7 @@ from backend.mother.schema import CHILD_TABLE_ID_COLUMNS, CHILD_TABLE_NAMES  # n
 from backend.sync import action_queue, manager, palimpsest_projection  # noqa: E402
 
 
-API = "http://127.0.0.1:8790"
+API = os.environ.get("SUITE_CONFIDENCE_API", "http://127.0.0.1:8790").rstrip("/")
 
 TOOL_ENDPOINT = {
     "aichats": "aichat",
@@ -382,6 +383,7 @@ def telemetry_gate() -> dict[str, Any]:
         "annotation_telemetry": "/api/annotation/telemetry",
         "annotation_spend_history": "/api/annotation/spend-history?limit=1",
         "status": "/api/status",
+        "global_telemetry_ledger": "/api/telemetry/global-ledger?limit=100",
     }
     checks = {}
     for name, path in paths.items():
@@ -409,6 +411,16 @@ def telemetry_gate() -> dict[str, Any]:
                 "request_latency_latest_at": request_latency.get("latest_at"),
                 "endpoint_count": len(request_latency.get("endpoints") or []),
             }
+        elif name == "global_telemetry_ledger":
+            summary = payload.get("summary", {}) if isinstance(payload.get("summary"), dict) else {}
+            coverage = payload.get("coverage", {}) if isinstance(payload.get("coverage"), dict) else {}
+            proof = {
+                "coverage_status": coverage.get("status"),
+                "event_count": summary.get("event_count"),
+                "returned_events": summary.get("returned_events"),
+                "by_source": summary.get("by_source"),
+                "missing_for_full_gate": coverage.get("missing_for_full_gate"),
+            }
         checks[name] = {
             "path": path,
             "http": code,
@@ -422,6 +434,7 @@ def telemetry_gate() -> dict[str, Any]:
     global_latency = False
     global_cpu = False
     available_ledgers = {
+        "global_telemetry_ledger_v0": checks.get("global_telemetry_ledger", {}).get("proof", {}),
         "annotation_cost_latency_by_run_model": checks.get("annotation_telemetry", {}).get("proof", {}),
         "annotation_spend_ledger": checks.get("annotation_spend_history", {}).get("proof", {}),
         "api_request_latency_by_endpoint": checks.get("status", {}).get("proof", {}),
@@ -435,11 +448,11 @@ def telemetry_gate() -> dict[str, Any]:
         "global_cpu_process_extent_by_action": global_cpu,
         "available_ledgers": available_ledgers,
         "missing_for_full_gate": {
-            "cost": "Annotation/OpenRouter estimates exist, but no global feature/page/workflow/model/user cost ledger is exposed.",
-            "latency": "Read API request latency exists by endpoint, but not by workflow/model/user across all actions.",
-            "cpu": "Runtime status has process/load snapshots, but no per-action CPU/process-extent ledger is exposed.",
+            "cost": "A partial /api/telemetry/global-ledger endpoint exists, but cost is not globally captured by feature/page/workflow/model/user for every Suite AI request.",
+            "latency": "The partial ledger includes endpoint latency and annotation model latency, but not workflow/model/user latency across all actions.",
+            "cpu": "The partial ledger includes current process snapshots, but no per-action CPU/process extent over action lifetime.",
         },
-        "note": "Partial annotation/OpenRouter/status telemetry exists; global cost/latency/CPU ledger is not complete.",
+        "note": "Partial normalized ledger exists at /api/telemetry/global-ledger; global cost/latency/CPU coverage is still not complete.",
     }
 
 

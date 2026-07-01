@@ -11272,6 +11272,359 @@ def observability_payload(params: dict[str, list[str]] | None = None) -> dict[st
         }
 
 
+def global_telemetry_ledger_payload(params: dict[str, list[str]] | None = None) -> dict[str, Any]:
+    """Normalize existing telemetry into one read-only, explicitly partial ledger."""
+    started = time.perf_counter()
+    params = params or {}
+    limit = max(20, min(_int_param(params, "limit", 200), 2000))
+    detail = _truthy_param(params, "detail")
+    events: list[dict[str, Any]] = []
+    source_status: list[dict[str, Any]] = []
+    with db_connect() as conn:
+        annotation_events = _global_annotation_telemetry_events(conn, limit)
+        aichat_events = _global_aichat_model_usage_events(conn, limit)
+    request_events = _global_request_latency_events(limit)
+    action_events = _global_action_history_events(limit)
+    process_events = _global_runtime_process_events()
+    source_groups = [
+        ("annotation_palimpsest_events", annotation_events, "cost, tokens, model, run/workflow, latency for annotation only"),
+        ("aichat_model_usage_rows", aichat_events, "AI-chat model/token/cost-estimate rows where source captured them"),
+        ("read_api_request_log", request_events, "endpoint latency from read-api log lines"),
+        ("action_json_history", action_events, "action status, duration, command, and current CPU/RSS if process still exists"),
+        ("runtime_process_snapshot", process_events, "current service CPU/RSS snapshot"),
+    ]
+    for source, rows, capability in source_groups:
+        source_status.append({
+            "source": source,
+            "events": len(rows),
+            "capability": capability,
+            "coverage": "partial" if rows else "empty",
+        })
+        events.extend(rows)
+    events.sort(key=lambda item: str(item.get("event_time") or ""), reverse=True)
+    summary = _global_telemetry_summary(events)
+    returned_events = events if detail else events[:limit]
+    coverage = {
+        "status": "partial",
+        "global_cost_by_feature_page_workflow_model_user": False,
+        "global_latency_by_endpoint_workflow_model": False,
+        "global_cpu_process_extent_by_action": False,
+        "implemented_now": [
+            "annotation cost/latency/model/run events from Palimpsest father rows",
+            "AI-chat model usage/cost estimates from typed rows joined back to Palimpsest labels",
+            "read API endpoint latency from append-only request log",
+            "action status/duration from action JSON files",
+            "current process CPU/RSS snapshots from pid files",
+        ],
+        "missing_for_full_gate": {
+            "cost": "No single durable event schema yet captures cost by feature, page, workflow, model, and actor/user for every Suite AI request.",
+            "latency": "Endpoint latency exists and annotation model latency exists, but workflow/model/user latency is not global across all actions.",
+            "cpu": "Current process snapshots exist, but per-action CPU/RSS samples over the full action lifetime are not recorded.",
+        },
+        "sql_truth": "Postgres/Palimpsest remains truth; this endpoint reads existing SQL rows, local ledgers, and logs.",
+        "clickhouse_truth": "ClickHouse is not treated as truth here; it remains an optional telemetry mirror.",
+        "redis_truth": "Redis is not used for correctness here; cached views must fall back to SQL/Palimpsest.",
+        "kafka_truth": "Kafka-compatible queue proof is action orchestration only, not a source-of-truth ledger.",
+    }
+    return {
+        "schema_version": "suite-global-telemetry-ledger-v0",
+        "generated_at": datetime.now(UTC).isoformat(),
+        "source_label": "source: mixed telemetry ledgers",
+        "source_kind": "observability_partial_ledger",
+        "source_contract": {
+            "classification": "read-only observability projection",
+            "father_table": "palimpsest",
+            "mother_table": "suite_data_registry",
+            "rule": "This endpoint normalizes existing telemetry without writing rows; missing dimensions are explicit, not silently filled.",
+        },
+        "coverage": coverage,
+        "sources": source_status,
+        "summary": {**summary, "returned_events": len(returned_events), "return_truncated": len(returned_events) < len(events)},
+        "events": returned_events,
+        "latency": {"total_ms": _elapsed_ms(started), "limit": limit, "detail": detail, "source": "read_api.global_telemetry_ledger_payload"},
+    }
+
+
+def _global_annotation_telemetry_events(conn: sqlite3.Connection, limit: int) -> list[dict[str, Any]]:
+    rows = conn.execute(
+        """
+        SELECT palimpsest_id, kind, title, happened_at, feature_key, tool_key, source_system, metadata_json, events_json
+        FROM palimpsest
+        WHERE COALESCE(metadata_json,'') LIKE '%annotation_telemetry%'
+        ORDER BY updated_at DESC
+        LIMIT ?
+        """,
+        (limit,),
+    ).fetchall()
+    out: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for raw in rows:
+        row = dict(raw)
+        event_rows = _json_payload(row.get("events_json"), [])
+        if not isinstance(event_rows, list):
+            event_rows = []
+        meta = _json_payload(row.get("metadata_json"), {})
+        telemetry = meta.get("annotation_telemetry") if isinstance(meta, dict) else {}
+        latest = telemetry.get("latest") if isinstance(telemetry, dict) and isinstance(telemetry.get("latest"), dict) else {}
+        candidates = [event for event in event_rows if isinstance(event, dict) and str(event.get("event_type") or "").startswith("llm.annotation.")]
+        if not candidates and latest:
+            candidates = [latest]
+        for event in candidates:
+            event_id = str(event.get("event_id") or f"{row.get('palimpsest_id')}:{event.get('occurred_at') or len(out)}")
+            if event_id in seen:
+                continue
+            seen.add(event_id)
+            cost = event.get("cost") if isinstance(event.get("cost"), dict) else {}
+            latency = event.get("latency") if isinstance(event.get("latency"), dict) else {}
+            model_stats = event.get("model_stats") if isinstance(event.get("model_stats"), dict) else {}
+            workflow = event.get("workflow") if isinstance(event.get("workflow"), dict) else {}
+            actor = event.get("actor") if isinstance(event.get("actor"), dict) else {}
+            out.append(_global_telemetry_event(
+                source_kind="annotation_palimpsest_event",
+                event_id=event_id,
+                event_time=str(event.get("occurred_at") or row.get("happened_at") or ""),
+                palimpsest_id=str(row.get("palimpsest_id") or ""),
+                feature_key=str(row.get("feature_key") or "annotation"),
+                tool_key=str(row.get("tool_key") or "annotation"),
+                source_system=str(row.get("source_system") or "palimpsest"),
+                surface="annotation",
+                workflow_id=str(workflow.get("workflow_id") or workflow.get("run_id") or event.get("run_id") or ""),
+                run_id=str(workflow.get("run_id") or event.get("run_id") or ""),
+                actor_id=str(actor.get("actor_id") or actor.get("id") or ""),
+                model=str(cost.get("model") or model_stats.get("model") or ""),
+                provider=str(cost.get("provider") or "openrouter"),
+                status=str(event.get("status") or ""),
+                cost_usd=_float_value(cost.get("usd")),
+                input_tokens=int(cost.get("input_tokens") or 0),
+                output_tokens=int(cost.get("output_tokens") or 0),
+                total_tokens=int(cost.get("total_tokens") or 0),
+                latency_ms=int(float(latency.get("total_ms") or 0)),
+                model_latency_ms=int(float(latency.get("model_ms") or 0)),
+            ))
+    return out[:limit]
+
+
+def _global_aichat_model_usage_events(conn: sqlite3.Connection, limit: int) -> list[dict[str, Any]]:
+    try:
+        rows = conn.execute(
+            """
+            SELECT c.aichat_id, c.palimpsest_id, c.source_lane_id, c.source_provider, c.event_at, c.happened_at,
+                   c.model, c.input_tokens, c.output_tokens, c.reasoning_tokens, c.cached_input_tokens,
+                   c.tool_tokens, c.total_tokens, c.estimated_cost_usd, c.cost_source, c.cost_confidence,
+                   p.feature_key, p.tool_key, p.source_system
+            FROM aichats c
+            LEFT JOIN palimpsest p ON p.palimpsest_id = c.palimpsest_id
+            WHERE c.row_type='model_usage'
+            ORDER BY COALESCE(NULLIF(c.event_at,''), NULLIF(c.happened_at,''), c.updated_at) DESC
+            LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+    except suite_db.db_errors():
+        return []
+    out = []
+    for raw in rows:
+        row = dict(raw)
+        out.append(_global_telemetry_event(
+            source_kind="aichat_model_usage",
+            event_id=str(row.get("aichat_id") or ""),
+            event_time=str(row.get("event_at") or row.get("happened_at") or ""),
+            palimpsest_id=str(row.get("palimpsest_id") or ""),
+            feature_key=str(row.get("feature_key") or "aichat"),
+            tool_key=str(row.get("tool_key") or "aichat"),
+            source_system=str(row.get("source_system") or "aichats"),
+            source_lane_id=str(row.get("source_lane_id") or ""),
+            provider=str(row.get("source_provider") or ""),
+            model=str(row.get("model") or ""),
+            status="recorded",
+            cost_usd=_float_value(row.get("estimated_cost_usd")),
+            input_tokens=int(row.get("input_tokens") or 0),
+            output_tokens=int(row.get("output_tokens") or 0),
+            total_tokens=int(row.get("total_tokens") or 0),
+            metadata={"cost_source": row.get("cost_source"), "cost_confidence": row.get("cost_confidence")},
+        ))
+    return out
+
+
+def _global_request_latency_events(limit: int) -> list[dict[str, Any]]:
+    lines = _tail_text_lines(READ_API_LOG, limit)
+    pattern = re.compile(r"^(?P<ts>\S+)\s+(?P<method>\S+)\s+(?P<path>\S+)\s+(?P<ms>\d+)ms\s+engine=(?P<engine>\S+)$")
+    out = []
+    for index, line in enumerate(lines):
+        match = pattern.match(line.strip())
+        if not match:
+            continue
+        raw_path = match.group("path")
+        endpoint = urlparse(raw_path).path or raw_path
+        out.append(_global_telemetry_event(
+            source_kind="read_api_request_latency",
+            event_id=f"read-api:{match.group('ts')}:{index}",
+            event_time=match.group("ts"),
+            feature_key="read_api",
+            tool_key="suite",
+            source_system="runtime/logs/read-api.log",
+            endpoint=endpoint,
+            surface=endpoint,
+            status="ok",
+            latency_ms=int(match.group("ms")),
+            metadata={"method": match.group("method"), "path": raw_path, "engine": match.group("engine")},
+        ))
+    return out
+
+
+def _global_action_history_events(limit: int) -> list[dict[str, Any]]:
+    paths = sorted(
+        (path for path in ACTIONS_DIR.glob("*.json") if not path.name.endswith(".progress.json")),
+        key=lambda path: path.stat().st_mtime if path.exists() else 0,
+        reverse=True,
+    )[:limit]
+    out = []
+    for path in paths:
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        created = _parse_datetime(payload.get("created_at"))
+        updated = _parse_datetime(payload.get("updated_at"))
+        duration_ms = int((updated - created).total_seconds() * 1000) if created and updated else 0
+        pid = int(payload.get("pid") or 0)
+        resource = _pid_resource_snapshot(pid) if pid and _pid_alive(pid) else {}
+        progress_path = Path(str(payload.get("progress_path") or ""))
+        progress = {}
+        if progress_path.exists():
+            try:
+                parsed = json.loads(progress_path.read_text(encoding="utf-8"))
+                if isinstance(parsed, dict):
+                    progress = parsed
+            except (OSError, json.JSONDecodeError):
+                progress = {}
+        action_type = str(payload.get("action_type") or "")
+        out.append(_global_telemetry_event(
+            source_kind="action_json_history",
+            event_id=str(payload.get("action_id") or path.stem),
+            event_time=str(payload.get("updated_at") or payload.get("created_at") or ""),
+            feature_key=str((payload.get("metadata") or {}).get("feature_key") or action_type or "action"),
+            tool_key=str((payload.get("metadata") or {}).get("tool_key") or action_type or "action"),
+            source_system="runtime/actions",
+            workflow_id=str(payload.get("action_id") or path.stem),
+            action_id=str(payload.get("action_id") or path.stem),
+            status=str(payload.get("result") or payload.get("status") or ""),
+            latency_ms=duration_ms,
+            cpu_percent=resource.get("cpu_percent"),
+            rss_bytes=resource.get("rss_bytes"),
+            metadata={
+                "action_type": action_type,
+                "pid": pid or None,
+                "cwd": payload.get("cwd"),
+                "progress_stage": progress.get("stage") or progress.get("step") or "",
+                "progress_percent": progress.get("percent"),
+                "resource_scope": "current process snapshot only" if resource else "not available historically",
+            },
+        ))
+    return out
+
+
+def _global_runtime_process_events() -> list[dict[str, Any]]:
+    rows = []
+    now = datetime.now(UTC).isoformat()
+    for proc in runtime_resource_status().get("processes", []):
+        rows.append(_global_telemetry_event(
+            source_kind="runtime_process_snapshot",
+            event_id=f"process:{proc.get('service')}:{proc.get('pid')}:{now}",
+            event_time=now,
+            feature_key="runtime",
+            tool_key=str(proc.get("service") or "service"),
+            source_system="pid_files_ps",
+            status="snapshot",
+            cpu_percent=proc.get("cpu_percent"),
+            rss_bytes=proc.get("rss_bytes"),
+            metadata={"service": proc.get("service"), "pid": proc.get("pid"), "mem_percent": proc.get("mem_percent")},
+        ))
+    return rows
+
+
+def _pid_resource_snapshot(pid: int) -> dict[str, Any]:
+    try:
+        raw = subprocess.check_output(["ps", "-o", "%cpu=,%mem=,rss=", "-p", str(pid)], text=True, timeout=0.5).strip()
+        parts = raw.split()
+        return {
+            "cpu_percent": float(parts[0]) if len(parts) > 0 else None,
+            "mem_percent": float(parts[1]) if len(parts) > 1 else None,
+            "rss_bytes": int(parts[2]) * 1024 if len(parts) > 2 else None,
+        }
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return {}
+
+
+def _global_telemetry_event(**kwargs: Any) -> dict[str, Any]:
+    fields = {
+        "source_kind": "",
+        "event_id": "",
+        "event_time": "",
+        "palimpsest_id": "",
+        "feature_key": "",
+        "tool_key": "",
+        "source_system": "",
+        "source_lane_id": "",
+        "surface": "",
+        "endpoint": "",
+        "workflow_id": "",
+        "run_id": "",
+        "action_id": "",
+        "actor_id": "",
+        "model": "",
+        "provider": "",
+        "status": "",
+        "cost_usd": 0.0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "latency_ms": 0,
+        "model_latency_ms": 0,
+        "cpu_percent": None,
+        "rss_bytes": None,
+        "metadata": {},
+    }
+    fields.update(kwargs)
+    fields["cost_usd"] = round(_float_value(fields.get("cost_usd")), 10)
+    for key in ("input_tokens", "output_tokens", "total_tokens", "latency_ms", "model_latency_ms"):
+        try:
+            fields[key] = int(fields.get(key) or 0)
+        except (TypeError, ValueError):
+            fields[key] = 0
+    return fields
+
+
+def _global_telemetry_summary(events: list[dict[str, Any]]) -> dict[str, Any]:
+    costs = [float(item.get("cost_usd") or 0.0) for item in events]
+    latencies = [int(item.get("latency_ms") or 0) for item in events if int(item.get("latency_ms") or 0) > 0]
+    by_source = Counter(str(item.get("source_kind") or "") for item in events)
+    by_model = Counter(str(item.get("model") or "") for item in events if item.get("model"))
+    by_endpoint = Counter(str(item.get("endpoint") or "") for item in events if item.get("endpoint"))
+    by_feature = Counter(str(item.get("feature_key") or "") for item in events if item.get("feature_key"))
+    by_action = Counter(str((item.get("metadata") or {}).get("action_type") or "") for item in events if (item.get("metadata") or {}).get("action_type"))
+    return {
+        "event_count": len(events),
+        "total_cost_usd": round(sum(costs), 8),
+        "total_tokens": sum(int(item.get("total_tokens") or 0) for item in events),
+        "costed_events": sum(1 for value in costs if value > 0),
+        "latency_events": len(latencies),
+        "latency_ms": {
+            "avg": round(sum(latencies) / len(latencies), 2) if latencies else 0,
+            "p50": _percentile(latencies, 50) if latencies else 0,
+            "p95": _percentile(latencies, 95) if latencies else 0,
+            "max": max(latencies) if latencies else 0,
+        },
+        "cpu_snapshot_events": sum(1 for item in events if item.get("cpu_percent") is not None),
+        "rss_snapshot_events": sum(1 for item in events if item.get("rss_bytes") is not None),
+        "by_source": dict(by_source.most_common()),
+        "by_feature": dict(by_feature.most_common(20)),
+        "by_model": dict(by_model.most_common(20)),
+        "by_endpoint": dict(by_endpoint.most_common(20)),
+        "by_action_type": dict(by_action.most_common(20)),
+    }
+
+
 def _latest_source_lane_observability() -> dict[str, Any]:
     path = ROOT / "runtime" / "observability" / "source_lanes.jsonl"
     for line in reversed(_tail_text_lines(path, 20)):
@@ -14519,6 +14872,8 @@ def build_response(path: str, params: dict[str, list[str]] | None = None) -> tup
         return 200, data_model_api_payload(params)
     if path == "/api/infra/status":
         return 200, infra_status_payload()
+    if path == "/api/telemetry/global-ledger":
+        return 200, global_telemetry_ledger_payload(params)
     if path == "/api/read-contract":
         return 200, child_read_contract_audit()
     if path == "/api/registry":

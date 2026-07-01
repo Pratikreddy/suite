@@ -820,3 +820,12 @@ Agent note: "AGENT OPS / mistakes.md" in *Suite Agent Notes*.
 - Correction: The Suite overview now renders `partial cache`, `not full orchestration`, and `telemetry only mirror`, matching `/api/infra/status`.
 - Proof: `media` proof screenshots were ingested through the `screenshots` source lane and `desktop_screenshot` row type. Media count moved `194 -> 198`; duplicate IDs, missing required fields, and orphans stayed `0`.
 - Guardrail: Completion remains denied for `redis_kafka_clickhouse_truth` and `global_cost_latency_cpu_ledger`. Do not report the whole goal complete until those gates pass or the user explicitly defers them.
+
+## Global Ledger Scope And Hidden UI Proof Bug - 2026-07-01
+
+- Mistake risk: Saying the global cost/latency/CPU ledger is complete just because annotation telemetry, local spend history, AI-chat usage rows, read-api latency logs, action JSON files, and process snapshots all exist separately.
+- Correction: Added `/api/telemetry/global-ledger` as a read-only normalizer over the existing sources. It returns `coverage.status=partial`, source counts, normalized events, and explicit missing dimensions for full cost by feature/page/workflow/model/user, latency by endpoint/workflow/model, and CPU/process extent by action.
+- Mistake caught by proof: The first browser screenshot attempt failed because the Suite overview used the new `ledger` variable outside its function scope. Syntax checks did not catch this. Browser proof caught it before closeout.
+- Correction: The Suite overview now passes the live ledger payload into `renderSuiteOverview()` and shows a visible `Global cost / latency / CPU ledger` card with partial status, event count, known cost, p95 latency, CPU snapshot count, and missing full-gate dimensions.
+- Proof: Live `/api/telemetry/global-ledger?limit=120` returned `320` normalized events across annotation, AI-chat, read-api latency, action history, and process snapshots. Repeated GETs did not mutate `palimpsest`, `aichats`, `media`, `suite_data_registry`, `agentops`, or `switchboard`.
+- Guardrail: Do not mark `global_cost_latency_cpu_ledger` complete yet. The endpoint is the truthful v0 ledger surface; it is not the full historical/action-resource ledger the user asked for.
