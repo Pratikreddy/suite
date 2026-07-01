@@ -811,3 +811,12 @@ Agent note: "AGENT OPS / mistakes.md" in *Suite Agent Notes*.
 - Correction: `/api/infra/status` now distinguishes reachability from full coverage. Redis is partial route cache only, the queue has local no-executor drain proof only, and ClickHouse is API telemetry only, not full Palimpsest mirror.
 - Guardrail: Do not mark `redis_kafka_clickhouse_truth` complete until Redis covers the required Suite read models with Postgres fallback, Kafka/Redpanda has a real consumer/executor proof, and ClickHouse has a Palimpsest analytical mirror high-water mark.
 - Guardrail: Do not mark the global ledger complete until cost, latency, and CPU/process extent are queryable across feature/page/workflow/model/user, not just annotation and read-api slices.
+
+## Annotation Version Gate And Infra UI Overclaim - 2026-07-01
+
+- Mistake risk: The confidence gate was still hard-coded to fail `annotation_metadata_labeling_versioning` even after the live annotation APIs exposed v1 packet fields, run history, save-as-version code paths, Palimpsest father rows, and telemetry. A permanently red gate hides the difference between real remaining work and already-proven work.
+- Correction: `suite_confidence_gate.py` now proves annotation readiness from live `/api/annotation/overview`, `/api/annotation/packet-preview?type=x`, `/api/annotation/rows?type=x&limit=1`, `/api/annotation/runs`, and `/api/annotation/telemetry`. The gate passes only when v1 fields, quality gate, one canonical row, versioned rows, run ledger, and Palimpsest telemetry are all present.
+- Mistake risk: The Suite overview showed optional infra as simply `reachable`, which can be misread as Redis/Kafka/ClickHouse being fully implemented.
+- Correction: The Suite overview now renders `partial cache`, `not full orchestration`, and `telemetry only mirror`, matching `/api/infra/status`.
+- Proof: `media` proof screenshots were ingested through the `screenshots` source lane and `desktop_screenshot` row type. Media count moved `194 -> 198`; duplicate IDs, missing required fields, and orphans stayed `0`.
+- Guardrail: Completion remains denied for `redis_kafka_clickhouse_truth` and `global_cost_latency_cpu_ledger`. Do not report the whole goal complete until those gates pass or the user explicitly defers them.

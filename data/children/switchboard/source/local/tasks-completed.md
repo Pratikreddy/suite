@@ -1902,6 +1902,33 @@ This clean branch records only Suite v1 backend brics. Historical full-suite arc
   - No OpenRouter call is used for mixed public-data search or exact public map/chart matching.
   - This does not claim full analytics dashboards, session replay review, or all possible public data labeling are complete.
 
+## 2026-07-01T15:20:37+05:30 | pratikr.com Whis `chart on usa` search hotfix
+- Tags: pratikr, vercel, whis, search-quality, charts, usa, demo-proof
+- Owner: Codex local.
+- Status: completed and deployed.
+- Commit: `5ed4f3356a2310988a19abc0768a9f01f15adf28` on `/Users/p/Desktop/main/pratikr` `main`.
+- Live: `https://www.pratikr.com`; Vercel checks `pratikr` and `pratikr-96at` succeeded.
+- Root Cause:
+  - `usa` was scored with substring matching, so unrelated words like `usage/status` could score X posts.
+  - The `/data/search` page did not restrict typed `chart` queries to chart results.
+  - The first USA synonym pass also treated `states` too broadly, which let Indian state charts into the USA chart search.
+- Done:
+  - Replaced substring scoring with token/phrase matching for search terms.
+  - Added typed result-bundle filtering, so chart/map/tweet queries stay inside the requested data type.
+  - Tightened USA matching to `usa`, `United States`, `U.S.`, `united-states`, `America`, and `American`, without generic `states`.
+- Verification:
+  - `npm test -- --run tests/whis-public-search.test.ts` passed with 8 tests.
+  - `npm run lint`, `npm test`, `npm run build`, and `git diff --check` passed.
+  - Live `/api/whis/search` for `chart on usa` returned `select_chart_item`, `kind=charts`, `title=United States energy mix video frame`.
+  - Live `/data/search?q=chart%20on%20usa` rendered chart-scope copy and no X posts lane, no `ai coding note`, and no `Indian income-taxpayer distribution`.
+- Proof:
+  - `agent-ops/proof/pratikr/2026-07-01-whis-search-animation/08-live-chart-usa-fixed.png`
+  - `agent-ops/proof/pratikr/2026-07-01-whis-search-animation/09-api-chart-usa-fixed.json`
+  - `agent-ops/proof/pratikr/2026-07-01-whis-search-animation/10-page-chart-usa-fixed.json`
+- Scope Check:
+  - No API keys or raw private data were printed, committed, or stored in proof.
+  - No OpenRouter call is used for this search hotfix path.
+
 ## 2026-07-01T14:40:00+05:30 | Suite media screenshot lane and watcher race fix
 - Tags: suite-v1, media, screenshots, palimpsest, matrix, switchboard, proof
 - Owner: Codex manager with report-only verifier Gauss.
@@ -1947,3 +1974,24 @@ This clean branch records only Suite v1 backend brics. Historical full-suite arc
   - suite-v1-aichats-mother-metadata-repair | aichats | programmatic | done | suite-aichat-mother-repair-20260701 | Repaired stale aichats child metadata so every row has registry-derived mother metadata and Palimpsest projection verifies green | wall_id=suite-v1-aichats | parent_wall_id=suite-v1-backend | evidence_path=backend/sync/manager.py | closeout_state=green | wall_membership=aichats,mother-registry,palimpsest
   - suite-v1-infra-proof-boundary | infra | programmatic | active | suite-aichat-mother-repair-20260701 | Redis/Kafka/ClickHouse status now separates partial proof from full completion; full cache, consumer executor, and Palimpsest mirror remain open | wall_id=suite-v1-runtime | parent_wall_id=suite-v1-backend | evidence_path=backend/tools/suite_confidence_gate.py | closeout_state=amber | wall_membership=redis,kafka,clickhouse,verification
   - suite-v1-global-ledger-open | observability | programmatic | active | suite-aichat-mother-repair-20260701 | Annotation and API telemetry exist, but global cost/latency/CPU ledger by feature/page/workflow/model/user is still not complete | wall_id=suite-v1-observability | parent_wall_id=suite-v1-backend | evidence_path=backend/tools/suite_confidence_gate.py | closeout_state=amber | wall_membership=observability,cost,latency,cpu
+
+## 2026-07-01T15:28:58+05:30 | Suite annotation version gate and infra UI truth labels
+- Tags: suite-v1, annotation, infra, palimpsest, screenshots, media, verification
+- Owner: Codex manager with report-only verifier Laplace.
+- Status: verified partial.
+- Summary: Made annotation metadata/versioning proof live instead of hard-coded red, exposed compact status table counts including mother registry, and changed Suite infra cards so reachability cannot be mistaken for full Redis/Kafka/ClickHouse completion.
+- Changed Paths: backend/tools/suite_confidence_gate.py, backend/api/read_api.py, frontend/suite.html, data/children/media/runtime/media-index.jsonl, agent-ops/research.md, agent-ops/MISTAKES.md, data/children/switchboard/source/local/tasks-completed.md
+- Proof:
+  - `backend/tools/suite_confidence_gate.py --json` now reports `annotation_metadata_labeling_versioning=PASS`.
+  - Completion remains `DENIED` for `redis_kafka_clickhouse_truth` and `global_cost_latency_cpu_ledger`.
+  - `/api/status?counts=1` exposes `table_counts.palimpsest=21647`, `table_counts.media=198`, and `table_counts.suite_data_registry=237`.
+  - Repeated GETs did not mutate `palimpsest`, `aichats`, `media`, or `suite_data_registry`.
+  - Final screenshots were captured under `agent-ops/proof/2026-07-01-suite-trust-gap/final-ui/` and ingested to media through `source_lane_id=screenshots`, `row_type=desktop_screenshot`.
+- Scope Check:
+  - No paid annotation was started.
+  - Redis/Kafka/ClickHouse were not marked complete.
+  - Global cost/latency/CPU ledger was not marked complete.
+- Brick Entries:
+  - suite-v1-annotation-version-gate-proof | annotation | programmatic | done | suite-annotation-version-gate-20260701 | Live annotation overview, packet preview, rows, run ledger, and telemetry now prove v1 fields, one canonical row, quality gate, versioned rows, and Palimpsest telemetry | wall_id=suite-v1-annotation | parent_wall_id=suite-v1-backend | evidence_path=backend/tools/suite_confidence_gate.py | closeout_state=green | wall_membership=annotation,palimpsest,verification
+  - suite-v1-suite-infra-truth-labels | suite-ui | programmatic | done | suite-annotation-version-gate-20260701 | Suite overview now shows partial cache, not full orchestration, and telemetry-only mirror instead of generic reachable labels | wall_id=suite-v1-suite-overview | parent_wall_id=suite-v1-ui | evidence_path=frontend/suite.html | closeout_state=green | wall_membership=ui,infra,truth-labels
+  - suite-v1-infra-and-global-ledger-still-open | verification | programmatic | active | suite-annotation-version-gate-20260701 | Completion remains denied for full Redis/Kafka/ClickHouse truth and global cost/latency/CPU ledger by feature/page/workflow/model/user | wall_id=suite-v1-confidence-gate | parent_wall_id=suite-v1-backend | evidence_path=backend/tools/suite_confidence_gate.py | closeout_state=amber | wall_membership=redis,kafka,clickhouse,ledger

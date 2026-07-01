@@ -29708,6 +29708,18 @@ Full proof note: `agent-ops/generated/2026-07-01-suite-trust-gap-source-ui-fixes
 | Proof | `agent-ops/proof/pratikr/2026-07-01-whis-search-animation/01-whis-mixed-search.png`, `02-whis-exact-map-result.png`, `03-whis-character-roam.png`, `04-whis-meta.json`, `05-api-mixed-search.json`, `06-api-world-population-map.json`, `07-live-search-page.png`. |
 | Secret boundary | No API keys, raw private Suite/Palimpsest content, or raw Whis prompts were committed or stored in proof. Open-data-search analytics uses a generic target instead of the raw query. |
 
+## 2026-07-01T15:20:37+05:30 | pratikr.com Whis `chart on usa` search hotfix
+
+| item | status |
+|---|---|
+| Deploy | `https://www.pratikr.com` live at commit `5ed4f3356a2310988a19abc0768a9f01f15adf28`; Vercel checks `pratikr` and `pratikr-96at` both succeeded. |
+| Root cause | `usa` was scored with substring matching, so unrelated words such as `usage/status` could score X posts. The search page also did not restrict typed `chart` queries to chart results. |
+| Fix | Search scoring now uses token/phrase matching; `usa` maps to `United States`, `U.S.`, `united-states`, `America`, and `American`, not generic `states`. Typed searches filter bundles to their requested data type. |
+| Live proof | `/api/whis/search` for `chart on usa` returns `select_chart_item`, `kind=charts`, `title=United States energy mix video frame`. |
+| Page proof | `/data/search?q=chart%20on%20usa` shows chart-scope copy and chart results only; no `X posts`, no `ai coding note`, and no `Indian income-taxpayer distribution`. |
+| Verification | `npm test -- --run tests/whis-public-search.test.ts`, `npm run lint`, `npm test`, `npm run build`, and `git diff --check` passed. |
+| Proof | `agent-ops/proof/pratikr/2026-07-01-whis-search-animation/08-live-chart-usa-fixed.png`, `09-api-chart-usa-fixed.json`, `10-page-chart-usa-fixed.json`. |
+
 ## 2026-07-01T14:40:00+05:30 | Suite Media Screenshot Lane And Watcher Race Fix
 
 | item | status |
@@ -29735,3 +29747,20 @@ Full proof note: `agent-ops/generated/2026-07-01-suite-trust-gap-source-ui-fixes
 | ClickHouse proof | ClickHouse is reachable and API request telemetry has high-water mark `2026-07-01 09:33:25.061`. This is `telemetry_only`, not a full Palimpsest analytical mirror. |
 | Confidence gate | Core data gates now pass: child identity, mother metadata, compressed Palimpsest projection, API source contract, AI-chat hot path safety. Completion remains `DENIED` for full Redis/Kafka/ClickHouse truth, global cost/latency/CPU ledger, and all-lane annotation metadata/versioning. |
 | Independent verifier | Harvey ran report-only route and DB stability checks. Result matched local proof: no GET mutations; aichats mother/projection green; remaining denied gates are the same three. |
+
+## 2026-07-01T15:28:58+05:30 | Suite Annotation Version Gate And Infra UI Truth Labels
+
+| item | status |
+|---|---|
+| Commit base | Built on `da63c99 fix(suite): stabilize trust gap data flows`; this slice is not a full goal closeout. |
+| Independent verifier | Laplace ran report-only UI/API verification. It did not edit files, run paid annotation, start syncs/pulls, reload services, or install infra. |
+| Verifier finding fixed | Suite infra cards could be misread as complete because they showed only reachable status. |
+| UI fix | Suite overview now visibly renders Redis as `partial cache`, Kafka/Redpanda as `not full orchestration`, and ClickHouse as `telemetry only mirror`. |
+| API proof fix | `/api/status?counts=1` now exposes direct `table_counts` for `palimpsest`, child tables, and `suite_data_registry`, instead of making operators dig through nested data-model tables or admin child reads. |
+| Annotation gate fix | `annotation_metadata_labeling_versioning` now evaluates live annotation overview, packet preview, rows, run ledger, and telemetry. It passes only when v1 fields, one canonical row, quality gate, versioned rows, and Palimpsest telemetry are all visible. |
+| Live route proof | `/api/health`, `/api/status?counts=1`, `/api/infra/status`, `/api/annotation/overview`, `/api/annotation/packet-preview?type=x`, `/api/annotation/rows?type=x&limit=1`, and `/api/annotation/runs?limit=5` returned HTTP 200 after reload. |
+| GET mutation proof | Repeated GETs did not change `palimpsest`, `aichats`, `media`, or `suite_data_registry`. |
+| Media proof ingest | Final UI screenshots were ingested through `source_lane_id=screenshots`, `row_type=desktop_screenshot`, `source_provider=suite_trust_gap_ui_proof`; media rows moved `194 -> 198`. |
+| Proof screenshots | `agent-ops/proof/2026-07-01-suite-trust-gap/final-ui/home.png`, `suite-overview-infra-truth.png`, `annotation-overview-v1-proof.png`, `tools-source-labels.png`. |
+| Remaining denied gates | `redis_kafka_clickhouse_truth`; `global_cost_latency_cpu_ledger`. |
+| Scope check | No paid annotation was started. Redis/Kafka/ClickHouse are still not claimed complete. Global cost/latency/CPU ledger is still not complete. |

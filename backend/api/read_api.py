@@ -10076,6 +10076,19 @@ def status_payload(params: dict[str, list[str]] | None = None) -> dict[str, Any]
     t0 = time.perf_counter()
     data_model = data_model_payload(compact=not detail, include_counts=live_counts)
     timings["data_model_ms"] = _elapsed_ms(t0)
+    table_counts = {
+        str(table.get("name") or ""): int(table.get("row_count") or 0)
+        for table in (data_model.get("tables") or [])
+        if isinstance(table, dict) and table.get("row_count") is not None
+    }
+    if live_counts:
+        try:
+            with db_connect() as count_conn:
+                table_counts["suite_data_registry"] = int(
+                    count_conn.execute('SELECT COUNT(*) AS n FROM "suite_data_registry"').fetchone()["n"] or 0
+                )
+        except suite_db.db_errors():
+            table_counts.setdefault("suite_data_registry", 0)
     t0 = time.perf_counter()
     services = service_uptime_rows()
     timings["services_ms"] = _elapsed_ms(t0)
@@ -10129,6 +10142,12 @@ def status_payload(params: dict[str, list[str]] | None = None) -> dict[str, Any]
         "code_lines": code,
         "data_lines": data_lines,
         "data_model": data_model,
+        "table_counts": table_counts,
+        "table_counts_source": (
+            "data_model compact live count(*) over approved Palimpsest tables"
+            if table_counts else
+            "deferred; call /api/status?counts=1 for compact live counts or /api/status?detail=1 for full scans"
+        ),
         "read_contract": PRODUCT_READ_CONTRACT,
         "read_contract_audit": child_read_contract_audit(),
         "lane_totals": totals,

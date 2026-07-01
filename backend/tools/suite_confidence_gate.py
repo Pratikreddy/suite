@@ -446,22 +446,88 @@ def telemetry_gate() -> dict[str, Any]:
 def annotation_gate() -> dict[str, Any]:
     runs_code, runs_payload, runs_latency, runs_error = http_json("/api/annotation/runs?limit=5")
     overview_code, overview, overview_latency, overview_error = http_json("/api/annotation/overview")
-    cards = overview.get("cards", []) if isinstance(overview.get("cards"), list) else []
+    packet_code, packet_payload, packet_latency, packet_error = http_json("/api/annotation/packet-preview?type=x", timeout=45)
+    rows_code, rows_payload, rows_latency, rows_error = http_json("/api/annotation/rows?type=x&limit=1", timeout=45)
+    telemetry_code, telemetry_payload, telemetry_latency, telemetry_error = http_json("/api/annotation/telemetry?limit=5", timeout=45)
+    types = overview.get("types", []) if isinstance(overview.get("types"), list) else []
     coverage = {
         str(card.get("type") or ""): {
             "annotated": card.get("annotated"),
-            "pending": card.get("pending"),
+            "unannotated": card.get("unannotated"),
             "fields": card.get("fields"),
+            "viewer_columns": card.get("viewer_columns"),
+            "label_field": card.get("label_field"),
+            "label_vocab_count": len(card.get("label_vocab") or []),
         }
-        for card in cards
+        for card in types
     }
+    x_card = coverage.get("x", {})
+    x_fields = set(x_card.get("fields") or [])
+    required_x_fields = {
+        "annotation_version",
+        "key_points",
+        "content_type",
+        "extracted_text",
+        "media_descriptions",
+        "media_ocr",
+        "evidence_summary",
+        "visual_detail_score",
+        "packet_coverage_score",
+        "needs_retry",
+        "retry_reason",
+    }
+    packet_contract = packet_payload.get("output_contract", {}) if isinstance(packet_payload.get("output_contract"), dict) else {}
+    packet_preflight = packet_payload.get("preflight", {}) if isinstance(packet_payload.get("preflight"), dict) else {}
+    packet_summary = packet_payload.get("packet_summary", {}) if isinstance(packet_payload.get("packet_summary"), dict) else {}
+    rows = rows_payload.get("rows", []) if isinstance(rows_payload.get("rows"), list) else []
+    first_annotation = rows[0].get("annotation", {}) if rows and isinstance(rows[0], dict) else {}
+    first_fields = first_annotation.get("fields", {}) if isinstance(first_annotation.get("fields"), dict) else {}
+    telemetry_summary = telemetry_payload.get("summary", {}) if isinstance(telemetry_payload.get("summary"), dict) else {}
+    source_text = _safe_read(ROOT / "backend" / "children" / "_shared" / "annotation.py")
+    api_text = _safe_read(ROOT / "backend" / "api" / "read_api.py")
+    checks = {
+        "overview_http_ok": overview_code == 200,
+        "overview_reads_palimpsest_father": overview.get("source_label") == "source: palimpsest father",
+        "all_annotation_lanes_present": set(coverage) >= {"x", "charts", "maps", "aichats", "meetings", "finances", "media", "articles", "youtube", "switchboard", "agentops"},
+        "x_v1_required_fields_registered": required_x_fields.issubset(x_fields),
+        "x_viewer_columns_registered": bool(x_card.get("viewer_columns")),
+        "x_label_vocab_registered": int(x_card.get("label_vocab_count") or 0) > 0,
+        "packet_preview_http_ok": packet_code == 200,
+        "packet_preview_ready": bool(packet_preflight.get("ready")),
+        "packet_is_one_canonical_row": int(packet_summary.get("logical_item_count") or 0) == 1,
+        "packet_quality_gate_present": "x-v1" in str(packet_contract.get("quality_gate") or ""),
+        "packet_has_v1_fields": required_x_fields.issubset(set(packet_contract.get("lane_fields") or [])),
+        "runs_api_http_ok": runs_code == 200 and int(runs_payload.get("row_count") or 0) > 0,
+        "runs_ledger_labeled": runs_payload.get("source_label") == "source: local annotation ledger",
+        "rows_api_http_ok": rows_code == 200,
+        "rows_read_palimpsest_father": rows_payload.get("source_label") == "source: palimpsest father",
+        "versioned_rows_visible": bool(first_annotation.get("version_count") or first_annotation.get("versions")),
+        "x_v1_row_visible": str(first_fields.get("annotation_version") or "") == "x-v1-dense-visual-20260628",
+        "telemetry_http_ok": telemetry_code == 200,
+        "telemetry_reads_palimpsest_father": telemetry_payload.get("source_label") == "source: palimpsest father",
+        "telemetry_has_cost_latency": bool(telemetry_summary.get("events") and telemetry_summary.get("latency_ms")),
+        "save_as_version_code_path_present": "_versioned_annotation_payload" in source_text and "save_as_version" in api_text,
+    }
+    status = "PASS" if all(checks.values()) else "NO PASS"
     return {
         "gate": "annotation_metadata_labeling_versioning",
-        "status": "NO PASS",
+        "status": status,
+        "checks": checks,
         "runs_api": {"http": runs_code, "source_label": runs_payload.get("source_label"), "row_count": runs_payload.get("row_count"), "latency_ms": runs_latency, "error": runs_error},
         "overview": {"http": overview_code, "source_label": overview.get("source_label"), "latency_ms": overview_latency, "error": overview_error},
+        "packet_preview": {
+            "http": packet_code,
+            "latency_ms": packet_latency,
+            "error": packet_error,
+            "ready": packet_preflight.get("ready"),
+            "logical_item_count": packet_summary.get("logical_item_count"),
+            "quality_gate": packet_contract.get("quality_gate"),
+        },
+        "rows_api": {"http": rows_code, "source_label": rows_payload.get("source_label"), "latency_ms": rows_latency, "error": rows_error},
+        "telemetry": {"http": telemetry_code, "source_label": telemetry_payload.get("source_label"), "latency_ms": telemetry_latency, "error": telemetry_error},
         "coverage": coverage,
-        "note": "Run history API exists, but dense annotation/version registry/all-lane coverage is not complete.",
+        "missing_for_full_gate": [name for name, ok in checks.items() if not ok],
+        "note": "Dense annotation/version registry is proven only when overview, packet preview, rows, run ledger, and Palimpsest telemetry all expose the v1 contract.",
     }
 
 

@@ -1695,6 +1695,23 @@ function suiteDeltaMeta(t){
   return bits.map(x=>`<span>${esc(x)}</span>`).join("");
 }
 function suiteInfraStrip(infra){
+  const truth=(label,x)=>{
+    x=x||{};
+    if(label==="Redis"){
+      const cov=String(x.coverage_status||"unknown").replace(/_/g," ");
+      return {status:x.full_read_cache?"full cache":`${cov} cache`,cls:x.full_read_cache?"green":"yellow",note:x.missing_for_full_gate||x.role||"Postgres/Palimpsest remains durable truth"};
+    }
+    if(label==="Kafka/Redpanda"){
+      const full=String(x.consumer_status||"")==="running"||Boolean(x.consumer_executor_proven);
+      return {status:full?"consumer running":"not full orchestration",cls:full?"green":"yellow",note:x.missing_for_full_gate||x.role||"action queue proof only"};
+    }
+    if(label==="ClickHouse"){
+      const mirror=String(x.mirror_status||"not_proven").replace(/_/g," ");
+      return {status:x.full_palimpsest_mirror?mirror:`${mirror} mirror`,cls:x.full_palimpsest_mirror?"green":"yellow",note:x.missing_for_full_gate||x.role||"telemetry is not a full Palimpsest mirror"};
+    }
+    const ok=!!x.reachable, cfg=!!x.configured;
+    return {status:ok?"reachable":cfg?"configured, unavailable":"not configured",cls:ok?"green":cfg?"yellow":"muted",note:x.next_config||"derived layer only"};
+  };
   const items=[
     ["Redis",infra?.redis],
     ["Kafka/Redpanda",infra?.kafka_redpanda],
@@ -1702,11 +1719,9 @@ function suiteInfraStrip(infra){
   ];
   return `<div class="grid3" style="margin-top:10px">${items.map(([label,x])=>{
     x=x||{};
-    const ok=!!x.reachable, cfg=!!x.configured;
-    const cls=ok?"green":cfg?"yellow":"muted";
-    const status=ok?"reachable":cfg?"configured, unavailable":"not configured";
-    const target=x.bootstrap_servers||[x.host,x.port].filter(Boolean).join(":")||"";
-    return `<div class="metric"><b class="${cls}">${esc(status)}</b><span>${esc(label)}${target?` · ${esc(target)}`:""} · ${esc(x.next_config||"derived layer only")}</span></div>`;
+    const t=truth(label,x);
+    const target=x.bootstrap_servers||x.url||[x.host,x.port].filter(Boolean).join(":")||"";
+    return `<div class="metric"><b class="${t.cls}">${esc(t.status)}</b><span>${esc(label)}${target?` · ${esc(target)}`:""} · ${esc(t.note)}</span></div>`;
   }).join("")}</div>`;
 }
 async function renderSuite(){
