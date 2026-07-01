@@ -24,7 +24,16 @@ MEDIA_ROOT = ROOT / "data" / "children" / "media" / "runtime"
 MEDIA_INDEX = MEDIA_ROOT / "media-index.jsonl"
 
 
-def ingest(path: Path, media_root: Path, *, description: str = "", tags: list[str] | None = None) -> dict:
+def ingest(
+    path: Path,
+    media_root: Path,
+    *,
+    description: str = "",
+    tags: list[str] | None = None,
+    row_type: str = "media",
+    source_lane_id: str = "media_library",
+    source_provider: str = "media_ingest",
+) -> dict:
     from PIL import Image, ImageOps
     raw = path.read_bytes()
     sha = hashlib.sha256(raw).hexdigest()
@@ -50,6 +59,9 @@ def ingest(path: Path, media_root: Path, *, description: str = "", tags: list[st
         "original_size_bytes": int(original_size),
         "stored_size_bytes": int(stored_size),
         "compressed": 1,
+        "row_type": row_type,
+        "source_lane_id": source_lane_id,
+        "source_provider": source_provider,
         "happened_at": datetime.fromtimestamp(path.stat().st_mtime, tz=timezone.utc).isoformat(),
         "captured_at": datetime.now(timezone.utc).isoformat(),
     }
@@ -79,11 +91,22 @@ def main() -> int:
     ap.add_argument("--media-root", type=Path, default=MEDIA_ROOT)
     ap.add_argument("--description", default="")
     ap.add_argument("--tag", action="append", default=[])
+    ap.add_argument("--row-type", default="media")
+    ap.add_argument("--source-lane-id", default="media_library")
+    ap.add_argument("--source-provider", default="media_ingest")
     args = ap.parse_args()
     if not args.path.exists():
         print(json.dumps({"error": "path not found", "path": str(args.path)}))
         return 2
-    entry = ingest(args.path, args.media_root, description=args.description, tags=args.tag)
+    entry = ingest(
+        args.path,
+        args.media_root,
+        description=args.description,
+        tags=args.tag,
+        row_type=args.row_type,
+        source_lane_id=args.source_lane_id,
+        source_provider=args.source_provider,
+    )
     o, s = entry["original_size_bytes"], entry["stored_size_bytes"]
     entry["saved_pct"] = round(100 * (o - s) / o, 1) if o else 0.0
     print(json.dumps(entry, ensure_ascii=False, indent=2))

@@ -28,7 +28,10 @@ def registry_payload(
 ) -> dict[str, Any]:
     db_registry_rows = db_registry_rows or []
     db_counts = _counts_by_table(db_registry_rows)
-    specs = [child_spec(table)] if table else all_child_specs()
+    if table == "palimpsest":
+        specs = []
+    else:
+        specs = [child_spec(table)] if table else all_child_specs()
     table_model = {
         item.get("name"): item
         for item in (data_model or {}).get("tables", [])
@@ -70,6 +73,7 @@ def registry_payload(
         "generated_at": datetime.now(UTC).isoformat(),
         "table": table,
         "father": father_contract(),
+        "father_table_requested": table == "palimpsest",
         "mother_table": "suite_data_registry",
         "children": children,
         "tools": [tool for child in children for tool in child.get("tools", [])],

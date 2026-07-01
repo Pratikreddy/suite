@@ -1450,16 +1450,18 @@ def _insert_media_items(conn: sqlite3.Connection) -> None:
         orig, stored = int(entry.get("original_size_bytes") or 0), int(entry.get("stored_size_bytes") or 0)
         saved = f", {round(100 * (orig - stored) / orig)}% smaller" if orig else ""
         description = str(entry.get("description") or "").strip()
-        tags = ["media", str(entry.get("media_type") or "image"), *[str(tag).strip() for tag in (entry.get("tags") if isinstance(entry.get("tags"), list) else []) if str(tag).strip()]]
+        row_type = str(entry.get("row_type") or entry.get("media_type") or "media").strip()
+        source_lane_id = str(entry.get("source_lane_id") or "media_library").strip()
+        tags = ["media", row_type, str(entry.get("media_type") or "image"), *[str(tag).strip() for tag in (entry.get("tags") if isinstance(entry.get("tags"), list) else []) if str(tag).strip()]]
         _insert_external_item(
             conn,
             item_type="media",
-            source_name="media_library",
+            source_name=source_lane_id,
             source_table="media-index.jsonl",
             source_id=str(entry["id"]),
             source_path=MEDIA_INDEX,
             title=str(entry.get("title") or f"media {entry['id']}"),
-            summary=description or f"{entry.get('media_type', 'image')} {width}x{height}{saved}",
+            summary=description or f"{row_type} {width}x{height}{saved}",
             body=description,
             happened_at=str(entry.get("happened_at") or ""),
             captured_at=str(entry.get("captured_at") or ""),
@@ -2491,6 +2493,9 @@ def _child_visible_kind(table: str, row: sqlite3.Row) -> str:
         if source_type:
             return source_type if not record_kind else f"{source_type}:{record_kind}"
     if table == "media":
+        row_type = str(metadata.get("row_type") or "").strip()
+        if row_type:
+            return row_type
         media_type = str(metadata.get("media_type") or "").strip()
         if media_type:
             return media_type
@@ -2568,6 +2573,11 @@ def _sync_child_tables_from_palimpsest(conn: sqlite3.Connection, *, clear_first:
     for row in rows:
         table = _child_table_for_palimpsest_row(row)
         if not table:
+            continue
+        if table == "media":
+            # Media child rows are owned by data/children/media/runtime/media-index.jsonl
+            # via backend.sync.manager. The legacy spine mirror cannot preserve
+            # screenshot row types/source lanes and creates duplicate generic image rows.
             continue
         id_column = CHILD_TABLE_ID_COLUMNS[table]
         table_sql = _quote_identifier(table)
@@ -3979,6 +3989,14 @@ def _tcp_probe(host: str, port: int | None, timeout: float = 0.2) -> dict[str, A
 
 def redis_status_payload() -> dict[str, Any]:
     probe = runtime_optional.redis_status()
+    cached_routes = [
+        {
+            "route": "/api/search/newspaper",
+            "namespace": "read_api.search.newspaper",
+            "fallback": "postgres_palimpsest",
+            "ttl_seconds": _newspaper_cache_ttl_seconds(),
+        }
+    ]
     return {
         "component": "redis",
         "configured": bool(probe.get("configured")),
@@ -3992,6 +4010,13 @@ def redis_status_payload() -> dict[str, Any]:
         "detail": probe.get("detail", ""),
         "latency_ms": probe.get("latency_ms"),
         "cache_schema_version": runtime_optional.REDIS_CACHE_SCHEMA_VERSION,
+        "coverage_status": "partial",
+        "cached_routes": cached_routes,
+        "cached_route_count": len(cached_routes),
+        "fallback": "postgres_palimpsest",
+        "fallback_proven_for_routes": [item["route"] for item in cached_routes],
+        "full_read_cache": False,
+        "missing_for_full_gate": "Only /api/search/newspaper has a real Redis read-through wrapper with SQL/Palimpsest fallback.",
         "next_config": "Run ./start.sh infra-start for the local optional Redis/Redpanda/ClickHouse stack; override with SUITE_REDIS_URL if needed.",
     }
 
@@ -4027,6 +4052,10 @@ def kafka_status_payload() -> dict[str, Any]:
 
 def clickhouse_status_payload() -> dict[str, Any]:
     probe = runtime_optional.clickhouse_status()
+    telemetry = runtime_optional.clickhouse_telemetry_summary() if probe.get("reachable") else {
+        "status": "unavailable",
+        "detail": "ClickHouse is not reachable; high-water mark was not probed.",
+    }
     return {
         "component": "clickhouse",
         "configured": bool(probe.get("configured")),
@@ -4040,17 +4069,24 @@ def clickhouse_status_payload() -> dict[str, Any]:
         "telemetry_enabled": bool(probe.get("telemetry_enabled")),
         "telemetry_table": probe.get("table"),
         "telemetry_schema_version": runtime_optional.CLICKHOUSE_TELEMETRY_SCHEMA_VERSION,
+        "telemetry": telemetry,
+        "telemetry_high_water_mark": telemetry.get("high_water_mark") if isinstance(telemetry, dict) else "",
+        "mirror_status": "telemetry_only" if (isinstance(telemetry, dict) and telemetry.get("high_water_mark")) else "not_proven",
+        "full_palimpsest_mirror": False,
+        "missing_for_full_gate": "Only API request telemetry can be written to ClickHouse here; no Palimpsest analytical mirror job/high-water mark is present.",
         "next_config": "Run ./start.sh infra-start for the local optional Redis/Redpanda/ClickHouse stack; analytical mirror jobs are a separate explicit step.",
     }
 
 
 def infra_status_payload() -> dict[str, Any]:
+    queue = action_queue.queue_status()
     return {
         "schema_version": "suite-infra-status-v1",
         "generated_at": datetime.now(UTC).isoformat(),
         "truth_contract": "Postgres/Palimpsest is durable truth. Redis is cache, Kafka/Redpanda is event orchestration, ClickHouse is an optional analytical mirror.",
         "redis": redis_status_payload(),
         "kafka_redpanda": kafka_status_payload(),
+        "action_queue": queue,
         "clickhouse": clickhouse_status_payload(),
     }
 
@@ -6883,6 +6919,100 @@ def _finance_tool_payload(conn: Any | None = None, *, preview_limit_info: dict[s
     }
 
 
+def _media_tool_payload(conn: Any, *, preview_limit: int = 24) -> dict[str, Any]:
+    preview_limit = max(1, min(int(preview_limit or 24), 100))
+    total = int(conn.execute('SELECT COUNT(*) FROM media').fetchone()[0] or 0)
+    palimpsest_fathers = int(
+        conn.execute(
+            """
+            SELECT COUNT(DISTINCT p.palimpsest_id)
+            FROM media m
+            JOIN palimpsest p ON p.palimpsest_id = m.palimpsest_id
+            """
+        ).fetchone()[0]
+        or 0
+    )
+    bad_generic_screenshots = int(
+        conn.execute(
+            """
+            SELECT COUNT(*)
+            FROM media
+            WHERE (title LIKE '%Screenshot%' OR metadata_json LIKE '%screenshot%')
+              AND NOT (row_type='desktop_screenshot' AND source_lane_id='screenshots')
+            """
+        ).fetchone()[0]
+        or 0
+    )
+    duplicate_source_groups = int(
+        conn.execute(
+            """
+            SELECT COUNT(*) FROM (
+              SELECT source_record_id
+              FROM media
+              GROUP BY source_record_id
+              HAVING COUNT(*) > 1
+            ) d
+            """
+        ).fetchone()[0]
+        or 0
+    )
+    buckets = [
+        dict(row)
+        for row in conn.execute(
+            """
+            SELECT
+              COALESCE(NULLIF(row_type,''),'media') AS row_type,
+              COALESCE(NULLIF(source_lane_id,''),'media_library') AS source_lane_id,
+              COALESCE(NULLIF(source_provider,''),'media_library') AS source_provider,
+              COUNT(*) AS rows
+            FROM media
+            GROUP BY 1,2,3
+            ORDER BY rows DESC, row_type, source_lane_id, source_provider
+            """
+        )
+    ]
+    preview_rows = [
+        dict(row)
+        for row in conn.execute(
+            """
+            SELECT
+              media_id, palimpsest_id, title, summary, row_type, source_lane_id,
+              source_provider, media_type, mime_type, stored_path, original_path,
+              image_width, image_height, original_size_bytes, stored_size_bytes,
+              happened_at, captured_at
+            FROM media
+            ORDER BY COALESCE(NULLIF(captured_at,''), NULLIF(happened_at,'')) DESC, media_id
+            LIMIT ?
+            """,
+            (preview_limit,),
+        )
+    ]
+    return {
+        "plain_what": "Media source-detail rows. Product surfaces should read Palimpsest father rows; this page is for compressed assets, proof screenshots, and source-lane audit.",
+        "row_count": total,
+        "metrics": [
+            {"label": "Media rows", "value": total},
+            {"label": "Palimpsest fathers", "value": palimpsest_fathers},
+            {"label": "Screenshot rows", "value": sum(int(row.get("rows") or 0) for row in buckets if row.get("row_type") == "desktop_screenshot")},
+            {"label": "Duplicate source ids", "value": duplicate_source_groups},
+            {"label": "Bad screenshot rows", "value": bad_generic_screenshots},
+        ],
+        "breakdown": {
+            "buckets": buckets,
+            "preview_rows": preview_rows,
+            "preview_limit": preview_limit,
+            "duplicate_source_groups": duplicate_source_groups,
+            "bad_generic_screenshot_rows": bad_generic_screenshots,
+            "readiness": {
+                "screenshot_lane": "ok" if bad_generic_screenshots == 0 else "needs_cleanup",
+                "one_child_per_media_source_id": duplicate_source_groups == 0,
+                "father_projection": "ok" if palimpsest_fathers == total else "mismatch",
+            },
+        },
+        "actions": _actions(["media_ingest"]),
+    }
+
+
 def tool_payload(tool: str, params: dict[str, list[str]] | None = None) -> dict[str, Any]:
     started = time.perf_counter()
     params = params or {}
@@ -6955,6 +7085,7 @@ def tool_payload(tool: str, params: dict[str, list[str]] | None = None) -> dict[
                 "metrics": _notes_metrics(conn),
                 "actions": _held_actions(["notes_ocr"]),
             },
+            "media": lambda: _media_tool_payload(conn),
             "finance": lambda: _finance_tool_payload(conn, preview_limit_info=finance_limit_info),
         }
         if tool not in tools:
@@ -7038,6 +7169,7 @@ def _tool_payload_postgres(
                 "metrics": _notes_metrics(conn),
                 "actions": _held_actions(["notes_ocr"]),
             },
+            "media": lambda: _media_tool_payload(conn),
             "finance": lambda: _finance_tool_payload(conn, preview_limit_info=finance_limit_info),
         }
         if tool not in tools:
@@ -9908,6 +10040,7 @@ def status_payload(params: dict[str, list[str]] | None = None) -> dict[str, Any]
     started = time.perf_counter()
     params = params or {}
     detail = _truthy_param(params, "detail")
+    live_counts = detail or _truthy_param(params, "counts") or _truthy_param(params, "live_counts")
     timings: dict[str, float] = {}
     t0 = time.perf_counter()
     health = health_payload()
@@ -9941,7 +10074,7 @@ def status_payload(params: dict[str, list[str]] | None = None) -> dict[str, Any]
         data_lines["available"] = True
         timings["data_lines_ms"] = _elapsed_ms(t0)
     t0 = time.perf_counter()
-    data_model = data_model_payload(compact=not detail, include_counts=detail)
+    data_model = data_model_payload(compact=not detail, include_counts=live_counts)
     timings["data_model_ms"] = _elapsed_ms(t0)
     t0 = time.perf_counter()
     services = service_uptime_rows()
@@ -10008,8 +10141,15 @@ def status_payload(params: dict[str, list[str]] | None = None) -> dict[str, Any]
             "total_ms": _elapsed_ms(started),
             "detail": detail,
             "mode": "detail" if detail else "compact",
-            "deferred_sections": [] if detail else ["code_lines", "data_lines", "actions_deep_scan"],
+            "live_counts": live_counts,
+            "deferred_sections": [] if detail else [
+                "code_lines",
+                "data_lines",
+                "actions_deep_scan",
+                *(["data_model_counts"] if not live_counts else []),
+            ],
             "detail_endpoint": "/api/status?detail=1",
+            "live_counts_endpoint": "/api/status?counts=1",
             "source": "read_api.status_payload",
         },
     }
@@ -10140,10 +10280,15 @@ def data_model_payload(*, compact: bool = False, include_counts: bool = True) ->
             },
         }
     pg = suite_db.is_postgres()
-    conn = db_connect() if pg else sqlite3.connect(database_path(), timeout=30, factory=ClosingConnection)
+    # Compact data-model is used by the live Suite overview. On Postgres it must
+    # be a pure read path; the shared db_connect() prepares runtime temp tables
+    # and can accidentally touch projection code while the UI is polling.
+    conn = suite_db.connect_postgres() if (pg and compact) else (db_connect() if pg else sqlite3.connect(database_path(), timeout=30, factory=ClosingConnection))
     if not pg:
         conn.row_factory = sqlite3.Row
     with conn:
+        if pg and compact:
+            conn.execute("SET TRANSACTION READ ONLY")
         if compact:
             tables = []
             for table_name in approved_tables:
@@ -10473,6 +10618,18 @@ def registry_api_payload(params: dict[str, list[str]] | None = None) -> dict[str
         "source": "read_api.registry_api_payload",
     }
     return payload
+
+
+def data_model_api_payload(params: dict[str, list[str]] | None = None) -> dict[str, Any]:
+    params = params or {}
+    compact = _truthy_param(params, "compact")
+    defer_counts = _truthy_param(params, "defer_counts")
+    explicit_counts = _truthy_param(params, "counts") or _truthy_param(params, "live_counts")
+    # Standalone compact data-model is often left open in a browser tab while the
+    # Suite overview polls /api/status?counts=1. Keep this route contract-only by
+    # default so a diagnostic tab cannot perturb source/detail child tables.
+    include_counts = (not defer_counts) and (explicit_counts or not compact)
+    return data_model_payload(compact=compact, include_counts=include_counts)
 
 
 def tools_registry_api_payload() -> dict[str, Any]:
@@ -12283,7 +12440,7 @@ def _detect_action_failure(stderr_tail: str, stdout_tail: str) -> str:
         failures = _intish(collect.get("failures") or collect.get("failed_items") or payload.get("failed_items"))
         error = str(payload.get("error") or collect.get("error") or "").strip()
         if status in {"ok", "completed", "complete", "success", "done"} and not failures and not error:
-            continue
+            return ""
         if status in {"failed", "error", "collect_failed", "index_failed", "child_sync_failed", "failed_before_run"} or failures or error:
             return (error or str(collect.get("message") or status or "action failed"))[:200]
     blob = f"{stderr_tail}\n{stdout_tail}".lower()
@@ -14339,6 +14496,8 @@ def build_response(path: str, params: dict[str, list[str]] | None = None) -> tup
         return 200, local_llm_status_payload()
     if path == "/api/status":
         return 200, status_payload(params)
+    if path == "/api/data-model":
+        return 200, data_model_api_payload(params)
     if path == "/api/infra/status":
         return 200, infra_status_payload()
     if path == "/api/read-contract":

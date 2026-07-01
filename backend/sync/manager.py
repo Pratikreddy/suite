@@ -1150,6 +1150,41 @@ def prune_stale_x_generated_rows(conn: Any, records: list[dict[str, Any]]) -> in
     return 0
 
 
+def prune_stale_media_generated_rows(conn: Any, records: list[dict[str, Any]]) -> int:
+    """Keep one media child row per media-index source id."""
+    desired: dict[str, tuple[str, str, str]] = {}
+    for record in records:
+        source_record_id = str(record.get("source_record_id") or "").strip()
+        if not source_record_id:
+            continue
+        desired[source_record_id] = (
+            str(record.get("row_type") or DEFAULT_ROW_TYPE["media"]),
+            str(record.get("source_lane_id") or "media_library"),
+            str(record.get("source_provider") or "media_library"),
+        )
+    pruned = 0
+    for source_record_id, expected in desired.items():
+        rows = conn.execute(
+            """
+            SELECT media_id, row_type, source_lane_id, source_provider
+            FROM media
+            WHERE source_record_id = ?
+            """,
+            (source_record_id,),
+        ).fetchall()
+        for row in rows:
+            actual = (
+                str(row["row_type"] or ""),
+                str(row["source_lane_id"] or ""),
+                str(row["source_provider"] or ""),
+            )
+            if actual == expected:
+                continue
+            conn.execute("DELETE FROM media WHERE media_id = ?", (str(row["media_id"]),))
+            pruned += 1
+    return pruned
+
+
 def upsert_parent(conn: Any, record: dict[str, Any], palimpsest_id: str) -> None:
     parent_metadata_json = record.get("parent_metadata_json") or record["metadata_json"]
     parent_content_hash = record.get("parent_content_hash") or record["content_hash"]
@@ -1350,6 +1385,8 @@ def sync_table(table: str, *, dry_run: bool = False) -> dict[str, Any]:
                         errors.append(f"{record.get('source_record_id', '')}: {exc}"[:500])
                 if table == "x" and not errors:
                     pruned = prune_stale_x_generated_rows(conn, records)
+                elif table == "media" and not errors:
+                    pruned = prune_stale_media_generated_rows(conn, records)
                 try:
                     conn.commit()
                 except Exception:
@@ -3836,7 +3873,7 @@ def adapter_media() -> list[dict[str, Any]]:
                 source_path=str(R.MEDIA_INDEX),
                 event_at=str(entry.get("happened_at") or ""),
                 captured_at=str(entry.get("captured_at") or ""),
-                row_type=str(entry.get("media_type") or "media"),
+                row_type=str(entry.get("row_type") or entry.get("media_type") or "media"),
                 source_lane_id=str(entry.get("source_lane_id") or "media_library"),
                 source_provider=str(entry.get("source_provider") or "media-index.jsonl"),
                 metadata=metadata,

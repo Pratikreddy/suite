@@ -1818,3 +1818,132 @@ This clean branch records only Suite v1 backend brics. Historical full-suite arc
   - suite-v1-annotation-run-hydration | annotation | programmatic | done | suite-trust-gap-annotation-runs-wallet-20260701 | Annotation UI hydrates run state from `/api/annotation/runs` on page load | wall_id=suite-v1-annotation | parent_wall_id=suite-v1-ui | evidence_path=frontend/suite.html | closeout_state=green | wall_membership=annotation,ui,ledger
   - suite-v1-wallet-source-kind-provenance | wallet | programmatic | done | suite-trust-gap-annotation-runs-wallet-20260701 | OpenRouter wallet and local spend/cap ledgers expose distinct source kinds | wall_id=suite-v1-wallet | parent_wall_id=suite-v1-read-api | evidence_path=backend/tests/test_read_source_labels.py | closeout_state=green | wall_membership=wallet,source-contract,spend
   - suite-v1-full-annotation-taxonomy-still-open | annotation | verification | active | suite-trust-gap-annotation-runs-wallet-20260701 | Full annotation metadata/labeling/versioning coverage remains open and denied by the confidence gate | wall_id=suite-v1-annotation | parent_wall_id=suite-v1-verification | evidence_path=backend/tools/suite_confidence_gate.py | closeout_state=amber | wall_membership=annotation,taxonomy,versioning
+
+## 2026-07-01T12:25:00+05:30 | AI-chat pull hot-path maintenance slice
+- Tags: suite-v1, aichats, pull, maintenance-boundary, confidence-gate
+- Summary: Removed registry seeding and legacy broad backfill from the normal AI-chat local pull hot path; those writes now remain explicit operator maintenance instead of hidden pull work.
+- Changed Paths: backend/children/aichats/sync.py, backend/tests/test_aichat_hot_path_schema_safety.py, backend/tools/suite_confidence_gate.py, agent-ops/generated/2026-07-01-suite-aichat-hotpath-maintenance-proof.md
+- Read Back:
+  - Normal AI-chat pull still validates schema/readiness and can insert/upsert new Palimpsest/aichats rows.
+  - Normal AI-chat pull no longer calls `seed_registry()` or `backfill_existing_aichats()`.
+  - Legacy broad backfill requires explicit `--typed-ready --backfill-existing` while writers are idle.
+  - Completion permission remains denied because Redis/Kafka/ClickHouse, global telemetry, and annotation taxonomy/version coverage remain open.
+- Verification:
+  - `py_compile` passed for changed Python files.
+  - `test_aichat_hot_path_schema_safety.py` passed.
+  - `suite_confidence_gate.py --json` reported `aichat_hot_path_schema_safety=PASS` and `completion_permission=DENIED`.
+- Scope Check:
+  - No AI-chat pull was run.
+  - No paid annotation started.
+  - No service reload was performed in this slice.
+  - No Redis/Kafka/ClickHouse completion claim made.
+- Brick Entries:
+  - suite-v1-aichat-normal-pull-maintenance-free | aichats | programmatic | done | suite-aichat-hotpath-maintenance-20260701 | Normal AI-chat pull skips registry seed and legacy backfill, and validates runtime readiness instead | wall_id=suite-v1-aichats | parent_wall_id=suite-v1-backend | evidence_path=backend/children/aichats/sync.py | closeout_state=green | wall_membership=aichats,pull,maintenance-boundary
+  - suite-v1-aichat-hotpath-gate-hardened | verification | programmatic | done | suite-aichat-hotpath-maintenance-20260701 | Confidence gate checks no repair flags, no registry seed, no legacy backfill, and validation-only helper defaults | wall_id=suite-v1-verification | parent_wall_id=suite-v1-backend | evidence_path=backend/tests/test_aichat_hot_path_schema_safety.py | closeout_state=green | wall_membership=aichats,verification,deadlock
+
+## 2026-07-01T12:20:55+05:30 | pratikr.com Whis public data search, icon rail, and density deploy
+- Tags: pratikr, vercel, whis, public-data-search, data-rail, timeline-density, demo-proof
+- Owner: Codex local.
+- Status: completed and deployed.
+- Commit: `5a02f12da172d6b73e824d4f0bf53a361b1459e8` on `/Users/p/Desktop/main/pratikr` `main`.
+- Live: `https://www.pratikr.com`; Vercel checks `pratikr` and `pratikr-96at` succeeded.
+- Done:
+  - Added zero-token Whis public map/chart search before OpenRouter fallback.
+  - Added exact chart/map item actions so Whis can open the data loader modal, not only switch tabs.
+  - Tightened tour trigger so chart/map prompts do not start the tour.
+  - Added collapsible icon-only data rail with usable icons for Data, Maps, Charts, and X posts.
+  - Adjusted Data and Timeline density so demo viewing needs less browser zoom adjustment.
+- Verification:
+  - `npm run lint`, `npm test`, `npm run build`, `npm audit --omit=dev`, and `git diff --check` passed.
+  - Live `/api/whis/search` matched the gender/country query to `Women employed in factories ranking`.
+  - Live browser proof opened the chart modal from Whis, kept tour idle, verified collapsed rail widths, verified mobile data rail, and verified `/life` no horizontal overflow.
+- Proof:
+  - `agent-ops/proof/pratikr/2026-07-01-demo-fixes/live-whis-chart-search-modal.png`
+  - `agent-ops/proof/pratikr/2026-07-01-demo-fixes/live-data-rail-collapsed-icons.png`
+  - `agent-ops/proof/pratikr/2026-07-01-demo-fixes/live-life-density.png`
+  - `agent-ops/proof/pratikr/2026-07-01-demo-fixes/live-mobile-data-rail.png`
+- Tracking note:
+  - LLM model/tokens/cost/latency/success-error tracking remains in code; zero-token data-search events emit `pratikr.whis_data_search`.
+  - PostHog Vercel env list was not rechecked because `npx vercel` hit npm cache `EACCES`; no sudo/cache ownership change was performed.
+
+## 2026-07-01T14:41:59+05:30 | pratikr.com Whis mixed search, result cache, and character animation deploy
+- Tags: pratikr, vercel, whis, mixed-search, search-cache, public-data, animation, demo-proof
+- Owner: Codex local with Noether labeling/search worker.
+- Status: completed and deployed.
+- Commit: `3f303c9e855331c0ad27e320c2770e1fcf07900f` on `/Users/p/Desktop/main/pratikr` `main`.
+- Live: `https://www.pratikr.com`; Vercel checks `pratikr` and `pratikr-96at` succeeded.
+- Done:
+  - Added `/data/search?q=...` as a Whis-opened mixed public-data result page for broad topics across charts, maps, and X posts.
+  - Added `open_data_search` as a typed internal action and kept raw search text out of analytics action targets.
+  - Kept specific map/chart prompts on exact item loaders; `a map on world population ?` now opens the cleaned `World populations compared` map.
+  - Added session-local Whis result cache chips and per-message `Open result` links.
+  - Added deterministic public-safe map/chart metadata enrichment and OCR corrections without a paid or external labeling call.
+  - Added `/api/whis/meta` for dev overlay model visibility without exposing secrets.
+  - Upgraded closed Whis motion with wider roaming plus wand/spark animation, with reduced-motion protection.
+- Verification:
+  - `npm test -- --run tests/whis-public-search.test.ts` passed with 7 tests.
+  - `npm run lint`, `npm test`, `npm run build`, and `git diff --check` passed.
+  - Local browser proof: Whis opened `/data/search?q=income+in+india`, showed `Indian income-taxpayer distribution`, and exposed `Open result` plus recent cache.
+  - Local browser proof: Whis opened the exact `World populations compared` map modal.
+  - Local motion proof: Whis orb moved with `dx=-12.1`, `dy=-12.3`, `wand=true`, `sparks=3`.
+  - Live proof: `/api/whis/search` returned `open_data_search` for `income in india`.
+  - Live proof: `/api/whis/search` returned `select_map_item` and `World populations compared` for `a map on world population ?`.
+  - Live proof: `/data/search?q=income%20in%20india` rendered top matches and `Indian income-taxpayer distribution`.
+- Proof:
+  - `agent-ops/proof/pratikr/2026-07-01-whis-search-animation/01-whis-mixed-search.png`
+  - `agent-ops/proof/pratikr/2026-07-01-whis-search-animation/02-whis-exact-map-result.png`
+  - `agent-ops/proof/pratikr/2026-07-01-whis-search-animation/03-whis-character-roam.png`
+  - `agent-ops/proof/pratikr/2026-07-01-whis-search-animation/04-whis-meta.json`
+  - `agent-ops/proof/pratikr/2026-07-01-whis-search-animation/05-api-mixed-search.json`
+  - `agent-ops/proof/pratikr/2026-07-01-whis-search-animation/06-api-world-population-map.json`
+  - `agent-ops/proof/pratikr/2026-07-01-whis-search-animation/07-live-search-page.png`
+- Scope Check:
+  - No API keys or raw private data were printed, committed, or stored in proof.
+  - No OpenRouter call is used for mixed public-data search or exact public map/chart matching.
+  - This does not claim full analytics dashboards, session replay review, or all possible public data labeling are complete.
+
+## 2026-07-01T14:40:00+05:30 | Suite media screenshot lane and watcher race fix
+- Tags: suite-v1, media, screenshots, palimpsest, matrix, switchboard, proof
+- Owner: Codex manager with report-only verifier Gauss.
+- Status: verified partial.
+- Summary: Fixed the media-count race where duplicate Matrix/communications watcher processes could reinsert legacy generic media rows after the media sync cleaned them.
+- Changed Paths: backend/children/communications/matrix_collect.py, start.sh, backend/api/read_api.py, backend/children/media/media_ingest.py, backend/children/media/lanes.py, backend/sync/manager.py, data/children/media/runtime/media-index.jsonl, agent-ops/generated/2026-07-01-suite-media-screenshot-lane-watcher-proof.md
+- Proof:
+  - agent-ops/proof/2026-07-01-suite-trust-gap/14-final-suite-media-190-after-watcher-lock.png
+  - agent-ops/proof/2026-07-01-suite-trust-gap/15-final-suite-media-190-fullpage.png
+  - agent-ops/proof/2026-07-01-suite-trust-gap/16-final-suite-media-card-190.png
+  - agent-ops/proof/2026-07-01-suite-trust-gap/17-final-suite-media-card-190-count-visible.png
+- Verification:
+  - `py_compile` passed for read API, sync manager, and Matrix collector.
+  - `bash -n start.sh` passed.
+  - `./start.sh reload` stopped orphan Matrix watcher PID 7710 and started one managed watcher PID 44492.
+  - After proof screenshot ingest, media rows stayed 194, screenshot rows 171, legacy generic rows 0, duplicate source IDs 0 across watcher interval and live API route probes.
+  - Suite UI DOM showed media `194 total rows` and no `316 total rows`.
+- Scope Check:
+  - No paid annotation started.
+  - No Redis/Kafka/ClickHouse installation or completion claim made.
+  - Metabase remains skipped because the jar is missing.
+- Brick Entries:
+  - suite-v1-media-screenshot-source-lane | media | programmatic | done | suite-media-watcher-proof-20260701 | Proof screenshots are ingested as desktop_screenshot rows on the screenshots source lane and synced through the media adapter | wall_id=suite-v1-media | parent_wall_id=suite-v1-backend | evidence_path=data/children/media/runtime/media-index.jsonl | closeout_state=green | wall_membership=media,screenshots,proof
+  - suite-v1-matrix-watcher-single-writer | communications | programmatic | done | suite-media-watcher-proof-20260701 | Matrix collector watch mode now uses a lock and start.sh stops orphan watcher processes before launching the managed watcher | wall_id=suite-v1-communications | parent_wall_id=suite-v1-backend | evidence_path=backend/children/communications/matrix_collect.py | closeout_state=green | wall_membership=communications,orchestration,lock
+  - suite-v1-media-route-mutation-proof | verification | programmatic | done | suite-media-watcher-proof-20260701 | Live routes no longer mutate media counts after the duplicate watcher cleanup and compact data-model count deferral | wall_id=suite-v1-verification | parent_wall_id=suite-v1-backend | evidence_path=agent-ops/generated/2026-07-01-suite-media-screenshot-lane-watcher-proof.md | closeout_state=green | wall_membership=verification,api,media
+
+## 2026-07-01T15:05:00+05:30 | Suite AI-chat mother repair and infra proof boundary
+- Tags: suite-v1, aichats, mother-registry, palimpsest, infra, verification
+- Owner: Codex manager with report-only verifier Harvey and bounded backend worker Singer.
+- Status: verified partial.
+- Summary: Repaired stale AI-chat mother registry metadata and made Redis/Kafka/ClickHouse status truthful without claiming full completion.
+- Changed Paths: backend/sync/manager.py, backend/api/read_api.py, backend/api/runtime_optional.py, backend/sync/action_queue.py, backend/tools/suite_confidence_gate.py, agent-ops/research.md, agent-ops/MISTAKES.md, data/children/switchboard/source/local/tasks-completed.md
+- Proof:
+  - `backend/sync/manager.py backfill-mother --table aichats --json` updated 26,652 rows and verified `bad_tables=[]`.
+  - `backend/sync/palimpsest_projection.py --table aichats --json` reported `status=ok`, `child_rows=428372`, `fathers=6816`, and `missing_mother_registry_metadata=0`.
+  - Live GET route pass did not mutate `palimpsest`, `aichats`, `media`, `suite_data_registry`, screenshot rows, or media duplicate source ids.
+  - `/api/infra/status` reports Redis `coverage_status=partial`, queue `local_drain_proven=true`, and ClickHouse `mirror_status=telemetry_only`.
+- Scope Check:
+  - No paid annotation started.
+  - No full Redis/Kafka/ClickHouse completion claim made.
+  - Completion gate still denies full goal completion for full infra truth, global ledger, and all-lane annotation metadata/versioning.
+- Brick Entries:
+  - suite-v1-aichats-mother-metadata-repair | aichats | programmatic | done | suite-aichat-mother-repair-20260701 | Repaired stale aichats child metadata so every row has registry-derived mother metadata and Palimpsest projection verifies green | wall_id=suite-v1-aichats | parent_wall_id=suite-v1-backend | evidence_path=backend/sync/manager.py | closeout_state=green | wall_membership=aichats,mother-registry,palimpsest
+  - suite-v1-infra-proof-boundary | infra | programmatic | active | suite-aichat-mother-repair-20260701 | Redis/Kafka/ClickHouse status now separates partial proof from full completion; full cache, consumer executor, and Palimpsest mirror remain open | wall_id=suite-v1-runtime | parent_wall_id=suite-v1-backend | evidence_path=backend/tools/suite_confidence_gate.py | closeout_state=amber | wall_membership=redis,kafka,clickhouse,verification
+  - suite-v1-global-ledger-open | observability | programmatic | active | suite-aichat-mother-repair-20260701 | Annotation and API telemetry exist, but global cost/latency/CPU ledger by feature/page/workflow/model/user is still not complete | wall_id=suite-v1-observability | parent_wall_id=suite-v1-backend | evidence_path=backend/tools/suite_confidence_gate.py | closeout_state=amber | wall_membership=observability,cost,latency,cpu

@@ -11,10 +11,11 @@ SPEC = {
     "parent_kind": "media",
     "child_id_column": "media_id",
     "default_row_type": "media",
-    "row_types": ("media", "derivative", "compression_event", "source_artifact"),
+    "row_types": ("media", "derivative", "compression_event", "source_artifact", "desktop_screenshot"),
     "locks": ("existing media index locked", "append-only screenshot/media ingest"),
     "source_lanes": [
         source_lane("media_library", label="Media library", mechanism="full_tool", provider="media_ingest", storage="image/audio artifacts + media-index.jsonl -> media rows", current_path="data/children/media/runtime", target_home="data/children/media/runtime"),
+        source_lane("screenshots", label="Screenshots", mechanism="full_tool", provider="media_ingest", storage="desktop/proof screenshots + media-index.jsonl -> media rows", current_path="agent-ops/proof and Desktop screenshots", target_home="data/children/media/runtime"),
     ],
     "consumption_lanes": [
         consumption_lane("media_browser", label="Media browser", consumer="tools_ui"),

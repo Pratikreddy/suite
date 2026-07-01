@@ -152,6 +152,21 @@ pid_matches_service() {
   esac
 }
 
+stop_orphan_matrix_collectors() {
+  local keep="${1:-}" pid
+  for pid in $(pgrep -f "$MATRIX_COLLECTOR watch --materialize --transcribe" 2>/dev/null || true); do
+    [[ -z "$pid" || "$pid" == "$$" || "$pid" == "$keep" ]] && continue
+    if pid_matches_service matrix-collector "$pid"; then
+      kill "$pid" 2>/dev/null || true
+      sleep 0.2
+      if pid_alive "$pid"; then
+        kill -KILL "$pid" 2>/dev/null || true
+      fi
+      printf 'matrix-collector: stopped orphan PID %s\n' "$pid"
+    fi
+  done
+}
+
 tracked_pid() {
   local service="$1" file pid listener
   file="$(pid_file "$service")"
@@ -252,6 +267,7 @@ start_service() {
       nohup "$PYTHON" "$UI_SERVER" --host "$SERVICE_HOST" --port "$PALIMPSEST_PORT" >>"$log" 2>&1 &
       ;;
     matrix-collector)
+      stop_orphan_matrix_collectors
       nohup "$PYTHON" "$MATRIX_COLLECTOR" watch --materialize --transcribe --interval "${MATRIX_COLLECT_INTERVAL:-10}" >>"$log" 2>&1 &
       ;;
     metabase)
@@ -546,6 +562,7 @@ foreground() {
   }
   trap cleanup EXIT INT TERM
   start_matrix_stack
+  stop_orphan_matrix_collectors
   "$PYTHON" "$READ_API" --host "$SERVICE_HOST" --port "$API_PORT" &
   pids+=("$!")
   "$PYTHON" "$UI_SERVER" --host "$SERVICE_HOST" --port "$PALIMPSEST_PORT" &

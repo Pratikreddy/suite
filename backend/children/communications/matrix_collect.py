@@ -12,6 +12,7 @@ source system; Suite receives normalized source rows and materializes from those
 from __future__ import annotations
 
 import argparse
+import fcntl
 import hashlib
 import json
 import mimetypes
@@ -37,6 +38,7 @@ ATTACHMENT_ROOT = COMM_ROOT / "media"
 MEDIA_ROOT = ROOT / "data" / "children" / "media" / "runtime"
 MEDIA_INDEX = MEDIA_ROOT / "media-index.jsonl"
 TRANSCRIPTS_ROOT = COMM_ROOT / "transcripts"
+WATCH_LOCK_PATH = COMM_ROOT / "matrix-collector.watch.lock"
 WHISPER_CLI = Path("/Library/Frameworks/Python.framework/Versions/3.11/bin/whisper")
 DEFAULT_HOMESERVER = "http://100.81.48.106:8008"
 SOURCE_REF_ID = "source_palimpsest_matrix_element_001"
@@ -644,12 +646,31 @@ def main() -> int:
         print(json.dumps({"room_id": room_id, "room_name": args.ensure_room}, indent=2))
         return 0
     if args.command == "watch":
-        while True:
+        COMM_ROOT.mkdir(parents=True, exist_ok=True)
+        with WATCH_LOCK_PATH.open("w", encoding="utf-8") as lock_fh:
             try:
-                print(json.dumps(run_once(args), sort_keys=True), flush=True)
-            except Exception as exc:
-                print(json.dumps({"error": str(exc), "at": now_iso()}, sort_keys=True), flush=True)
-            time.sleep(max(args.interval, 1.0))
+                fcntl.flock(lock_fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                print(
+                    json.dumps(
+                        {
+                            "error": "matrix collector watch already running",
+                            "lock": str(WATCH_LOCK_PATH),
+                            "at": now_iso(),
+                        },
+                        sort_keys=True,
+                    ),
+                    flush=True,
+                )
+                return 75
+            lock_fh.write(f"{os.getpid()}\n")
+            lock_fh.flush()
+            while True:
+                try:
+                    print(json.dumps(run_once(args), sort_keys=True), flush=True)
+                except Exception as exc:
+                    print(json.dumps({"error": str(exc), "at": now_iso()}, sort_keys=True), flush=True)
+                time.sleep(max(args.interval, 1.0))
     print(json.dumps(run_once(args), indent=2, sort_keys=True))
     return 0
 

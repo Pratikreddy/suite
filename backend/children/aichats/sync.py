@@ -271,7 +271,7 @@ def source_lane_from_provider(provider: str) -> str:
     }.get(provider, provider or "unknown")
 
 
-def ensure_columns(conn: Any, table: str, columns: Mapping[str, str], *, repair: bool = True) -> None:
+def ensure_columns(conn: Any, table: str, columns: Mapping[str, str], *, repair: bool = False) -> None:
     present = {row["name"] for row in conn.execute(f'PRAGMA table_info("{table}")')}
     missing = [name for name in columns if name not in present]
     if missing and not repair:
@@ -328,7 +328,7 @@ def _sqlite_unique_palimpsest_indexes(conn: sqlite3.Connection, table: str) -> l
     return names
 
 
-def drop_child_palimpsest_unique(conn: Any, table: str, *, repair: bool = True) -> None:
+def drop_child_palimpsest_unique(conn: Any, table: str, *, repair: bool = False) -> None:
     if suite_db.is_postgres():
         constraint_name = f"{table}_palimpsest_id_key"
         if not _pg_constraint_exists(conn, table, constraint_name):
@@ -367,7 +367,7 @@ def child_typed_indexes(table: str) -> list[str]:
     ]
 
 
-def ensure_all_child_typed_schema(conn: Any, *, repair: bool = True) -> None:
+def ensure_all_child_typed_schema(conn: Any, *, repair: bool = False) -> None:
     if repair:
         create_palimpsest_schema(conn, reset=False)
     ensure_registry_constraint(conn, repair=repair)
@@ -386,7 +386,7 @@ def ensure_all_child_typed_schema(conn: Any, *, repair: bool = True) -> None:
             conn.execute(sql)
 
 
-def ensure_aichat_schema(conn: Any, *, repair: bool = True) -> None:
+def ensure_aichat_schema(conn: Any, *, repair: bool = False) -> None:
     ensure_all_child_typed_schema(conn, repair=repair)
     indexes = [
         "CREATE INDEX IF NOT EXISTS ix_aichats_palimpsest ON aichats(palimpsest_id)",
@@ -665,6 +665,56 @@ def backfill_existing_aichats(conn: Any) -> int:
     return len(updates)
 
 
+def validate_aichat_runtime_ready(conn: Any) -> dict[str, Any]:
+    """Read-only readiness check for normal AI-chat pulls.
+
+    Routine local pulls may insert new Palimpsest/aichats rows, but they must
+    not also run registry seeding or legacy backfills. Those are explicit
+    maintenance operations because they can touch broad table ranges.
+    """
+    required_registry_levels = {"table", "row_type", "source_lane", "consumption_lane", "id_rule"}
+    rows = conn.execute(
+        """
+        SELECT registry_level, COUNT(*) AS n
+        FROM suite_data_registry
+        WHERE child_table='aichats'
+          AND registry_level IN ('table','row_type','source_lane','consumption_lane','id_rule')
+        GROUP BY registry_level
+        """
+    ).fetchall()
+    registry_counts = {str(row["registry_level"]): int(row["n"] or 0) for row in rows}
+    missing_registry = sorted(level for level in required_registry_levels if registry_counts.get(level, 0) <= 0)
+    legacy_missing = int(
+        conn.execute(
+            """
+            SELECT COUNT(*) AS n
+            FROM aichats
+            WHERE COALESCE(palimpsest_id,'')=''
+               OR COALESCE(source_lane_id,'')=''
+               OR COALESCE(source_record_id,'')=''
+               OR COALESCE(source_event_id,'')=''
+               OR COALESCE(aichat_chat_id,'')=''
+            """
+        ).fetchone()["n"]
+        or 0
+    )
+    if missing_registry:
+        raise RuntimeError(
+            "aichats registry metadata is incomplete for normal pull: "
+            f"{', '.join(missing_registry)}; run `backend/children/aichats/sync.py --typed-ready --json` while writers are idle"
+        )
+    if legacy_missing:
+        raise RuntimeError(
+            f"{legacy_missing} existing aichats rows still need broad legacy backfill; "
+            "run `backend/children/aichats/sync.py --typed-ready --backfill-existing --json` while writers are idle"
+        )
+    return {
+        "registry_counts": registry_counts,
+        "legacy_backfill_required_rows": legacy_missing,
+        "maintenance_writes_in_normal_pull": False,
+    }
+
+
 def table_snapshot(conn: Any) -> dict[str, dict[str, Any]]:
     snapshot: dict[str, dict[str, Any]] = {}
     for table in CHILD_TABLE_NAMES:
@@ -785,7 +835,7 @@ def backfill_child_typed_rows(conn: Any) -> dict[str, int]:
     return touched
 
 
-def run_typed_ready(*, repair_schema: bool = False) -> dict[str, Any]:
+def run_typed_ready(*, repair_schema: bool = False, backfill_existing: bool = False) -> dict[str, Any]:
     started = now_iso()
     with suite_db.connect_postgres() if suite_db.is_postgres() else sqlite3.connect(ROOT / "runtime" / "db" / "suite-v1.5.sqlite3") as conn:
         if not suite_db.is_postgres():
@@ -794,6 +844,7 @@ def run_typed_ready(*, repair_schema: bool = False) -> dict[str, Any]:
         ensure_all_child_typed_schema(conn, repair=repair_schema)
         registry_count = seed_registry(conn)
         touched = backfill_child_typed_rows(conn)
+        existing_backfilled = backfill_existing_aichats(conn) if backfill_existing else 0
         after = table_snapshot(conn)
         missing = {}
         orphan_counts = {}
@@ -815,9 +866,11 @@ def run_typed_ready(*, repair_schema: bool = False) -> dict[str, Any]:
             "started_at": started,
             "finished_at": now_iso(),
             "repair_schema": repair_schema,
+            "backfill_existing": backfill_existing,
             "before": before,
             "after": after,
             "registry_rows_seeded_attempted": registry_count,
+            "existing_aichats_backfilled": existing_backfilled,
             "registry_rows": registry_rows,
             "rows_touched": touched,
             "missing": missing,
@@ -1403,8 +1456,7 @@ def run_sync(lanes: set[str] | None = None) -> dict[str, Any]:
         before["palimpsest"] = int(conn.execute("SELECT COUNT(*) FROM palimpsest").fetchone()[0])
         before["aichats"] = int(conn.execute("SELECT COUNT(*) FROM aichats").fetchone()[0])
         ensure_aichat_schema(conn, repair=False)
-        registry_count = seed_registry(conn)
-        backfilled = backfill_existing_aichats(conn)
+        runtime_ready = validate_aichat_runtime_ready(conn)
         chat_map = existing_chat_map(conn)
         known_hashes = existing_aichat_hashes(conn, selected_lanes)
         counts = Counter()
@@ -1435,8 +1487,9 @@ def run_sync(lanes: set[str] | None = None) -> dict[str, Any]:
         "finished_at": now_iso(),
         "before": before,
         "after": {"palimpsest": after_p, "aichats": after_a},
-        "registry_rows_seeded": registry_count,
-        "existing_aichats_backfilled": backfilled,
+        "registry_rows_seeded": 0,
+        "existing_aichats_backfilled": 0,
+        "runtime_ready": runtime_ready,
         "selected_lanes": sorted(selected_lanes),
         "parsed_counts": dict(counts),
         "write_counts": dict(write_counts),
@@ -1451,6 +1504,7 @@ def main() -> int:
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--typed-ready", action="store_true", help="Prepare all child tables for registry-backed typed rows without source sync")
     parser.add_argument("--repair-schema", action="store_true", help="Allow explicit schema DDL/repair. Never use this from routine pulls while writers are active.")
+    parser.add_argument("--backfill-existing", action="store_true", help="With --typed-ready, run broad legacy aichats backfill while writers are idle.")
     parser.add_argument("--lane", action="append", choices=sorted(PARSERS), help="Sync only one source lane; may be repeated")
     parser.add_argument("--web-export-dir", default=str(Path.home() / "Downloads"), help="Folder containing ChatGPT/Claude web exports")
     args = parser.parse_args()
@@ -1459,7 +1513,12 @@ def main() -> int:
     AI_SOURCE_LANES["claude_web"]["root"] = web_export_dir
     if args.repair_schema and not args.typed_ready:
         parser.error("--repair-schema is only valid with --typed-ready")
-    result = run_typed_ready(repair_schema=args.repair_schema) if args.typed_ready else run_sync(set(args.lane or []))
+    if args.backfill_existing and not args.typed_ready:
+        parser.error("--backfill-existing is only valid with --typed-ready")
+    result = run_typed_ready(
+        repair_schema=args.repair_schema,
+        backfill_existing=args.backfill_existing,
+    ) if args.typed_ready else run_sync(set(args.lane or []))
     print(json.dumps(result, indent=2, sort_keys=True) if args.json else result)
     return 0
 

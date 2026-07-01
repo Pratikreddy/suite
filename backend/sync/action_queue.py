@@ -456,6 +456,8 @@ def queue_status(path: Path | None = None) -> dict[str, Any]:
     all_events = list(iter_events(target))
     latest = latest_events(target)
     counts = {name: 0 for name in ("produced", "queued", "consumed", "dead_letter", "duplicate")}
+    latest_consumed: dict[str, Any] | None = None
+    latest_dead_letter: dict[str, Any] | None = None
     for event in latest.values():
         status = str(event.get("status") or "")
         kafka = (event.get("delivery") or {}).get("kafka") if isinstance(event.get("delivery"), Mapping) else {}
@@ -463,6 +465,14 @@ def queue_status(path: Path | None = None) -> dict[str, Any]:
             counts["produced"] += 1
         if status in counts and status != "produced":
             counts[status] += 1
+        if status == "consumed" and (
+            latest_consumed is None or str(event.get("updated_at") or "") > str(latest_consumed.get("updated_at") or "")
+        ):
+            latest_consumed = event
+        if status == "dead_letter" and (
+            latest_dead_letter is None or str(event.get("updated_at") or "") > str(latest_dead_letter.get("updated_at") or "")
+        ):
+            latest_dead_letter = event
     by_lane: dict[str, dict[str, int]] = {}
     for event in latest.values():
         lane = str(event.get("lane") or "unknown")
@@ -482,6 +492,17 @@ def queue_status(path: Path | None = None) -> dict[str, Any]:
         "actions_tracked": len(latest),
         "counts": counts,
         "by_lane": by_lane,
+        "consumer_progress": {
+            "local_drain_consumed_count": counts["consumed"],
+            "local_drain_proven": counts["consumed"] > 0,
+            "latest_consumed_at": str((latest_consumed or {}).get("updated_at") or ""),
+            "latest_consumed_action_id": str((latest_consumed or {}).get("action_id") or ""),
+            "latest_consumer": (latest_consumed or {}).get("consumer") if isinstance((latest_consumed or {}).get("consumer"), Mapping) else {},
+            "dead_letter_count": counts["dead_letter"],
+            "latest_dead_letter_at": str((latest_dead_letter or {}).get("updated_at") or ""),
+            "latest_dead_letter_action_id": str((latest_dead_letter or {}).get("action_id") or ""),
+            "executor_scope": "local drain records consumption/locking only; it does not execute paid annotation or mutate Palimpsest truth",
+        },
         "kafka_compatibility": {
             "label": "Kafka-compatible action events",
             "bootstrap_servers": kafka_bootstrap_servers(),

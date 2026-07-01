@@ -368,6 +368,49 @@ def clickhouse_status(*, probe_default: bool = True) -> dict[str, Any]:
         }
 
 
+def clickhouse_telemetry_summary() -> dict[str, Any]:
+    cfg = _clickhouse_config()
+    started = time.perf_counter()
+    base_status = {
+        "schema_version": CLICKHOUSE_TELEMETRY_SCHEMA_VERSION,
+        "component": "clickhouse",
+        "operation": "telemetry_summary",
+        "configured": bool(cfg.get("configured")),
+        "url": cfg["url_redacted"],
+        "table": cfg.get("table"),
+        "telemetry_enabled": bool(cfg.get("enabled")),
+    }
+    if not cfg.get("enabled"):
+        return {**base_status, "status": "disabled", "detail": "ClickHouse telemetry is not enabled", "latency_ms": _elapsed_ms(started)}
+    try:
+        table_sql = _clickhouse_identifier(str(cfg.get("table") or "suite_api_request_events"))
+        if cfg.get("database"):
+            database = _clickhouse_identifier(str(cfg["database"]))
+            table_sql = f"{database}.{table_sql}"
+        query = f"SELECT count(), max(event_time) FROM {table_sql} FORMAT TSV"
+        status_code, body = _clickhouse_request(cfg, query)
+        if not (200 <= status_code < 300):
+            return {**base_status, "status": "error", "detail": body[:200], "latency_ms": _elapsed_ms(started), "target_table": table_sql}
+        first_line = (body.splitlines() or [""])[0]
+        parts = first_line.split("\t")
+        row_count = int(parts[0]) if parts and parts[0].isdigit() else 0
+        high_water_mark = parts[1].strip() if len(parts) > 1 and parts[1].strip() not in {"", "0000-00-00 00:00:00"} else ""
+        return {
+            **base_status,
+            "status": "ok",
+            "row_count": row_count,
+            "high_water_mark": high_water_mark,
+            "target_table": table_sql,
+            "latency_ms": _elapsed_ms(started),
+            "detail": "ClickHouse API request telemetry high-water mark read from table",
+        }
+    except urllib.error.HTTPError as exc:
+        detail = exc.read(500).decode("utf-8", "replace") if hasattr(exc, "read") else str(exc)
+        return {**base_status, "status": "unavailable", "detail": _safe_detail(exc) + " " + detail[:300], "latency_ms": _elapsed_ms(started)}
+    except (OSError, urllib.error.URLError, ValueError, OptionalRuntimeError, TimeoutError) as exc:
+        return {**base_status, "status": "unavailable", "detail": _safe_detail(exc), "latency_ms": _elapsed_ms(started)}
+
+
 def clickhouse_insert_json_each_row(table: str, rows: list[dict[str, Any]]) -> dict[str, Any]:
     global _CLICKHOUSE_BACKOFF_UNTIL
     cfg = _clickhouse_config()

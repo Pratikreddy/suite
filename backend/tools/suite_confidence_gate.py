@@ -223,13 +223,24 @@ def api_gate() -> dict[str, Any]:
 
 def infra_gate() -> dict[str, Any]:
     code, infra, latency, error = http_json("/api/infra/status")
-    queue = action_queue.queue_status()
+    queue = infra.get("action_queue", {}) if isinstance(infra, dict) else {}
+    if not queue:
+        queue = action_queue.queue_status()
     redis = infra.get("redis", {}) if isinstance(infra, dict) else {}
     kafka = infra.get("kafka_redpanda", {}) if isinstance(infra, dict) else {}
     clickhouse = infra.get("clickhouse", {}) if isinstance(infra, dict) else {}
+    redis_partial = bool(redis.get("coverage_status") == "partial" and redis.get("fallback") == "postgres_palimpsest")
     redis_full = bool(redis.get("coverage_status") == "full" and redis.get("fallback") == "postgres_palimpsest")
-    kafka_full = bool(queue.get("counts", {}).get("consumed", 0) and queue.get("counts", {}).get("dead_letter", 0) is not None and kafka.get("consumer_status") == "running")
-    clickhouse_full = bool(clickhouse.get("mirror_status") == "full" and clickhouse.get("high_water_mark"))
+    consumer_progress = queue.get("consumer_progress", {}) if isinstance(queue.get("consumer_progress"), dict) else {}
+    kafka_full = bool(
+        queue.get("counts", {}).get("consumed", 0)
+        and queue.get("counts", {}).get("dead_letter", 0) is not None
+        and kafka.get("consumer_status") == "running"
+    )
+    local_drain_proven = bool(consumer_progress.get("local_drain_proven"))
+    clickhouse_telemetry = clickhouse.get("telemetry", {}) if isinstance(clickhouse.get("telemetry"), dict) else {}
+    clickhouse_high_water_mark = clickhouse.get("telemetry_high_water_mark") or clickhouse_telemetry.get("high_water_mark")
+    clickhouse_full = bool(clickhouse.get("mirror_status") == "full" and clickhouse_high_water_mark)
     return {
         "gate": "redis_kafka_clickhouse_truth",
         "status": "PASS" if (code == 200 and redis_full and kafka_full and clickhouse_full) else "NO PASS",
@@ -240,7 +251,12 @@ def infra_gate() -> dict[str, Any]:
             "reachable": redis.get("reachable"),
             "status": redis.get("status"),
             "full_read_cache_proven": redis_full,
-            "note": "Reachable is not full Suite read cache.",
+            "partial_read_cache_proven": redis_partial,
+            "coverage_status": redis.get("coverage_status"),
+            "cached_routes": redis.get("cached_routes"),
+            "fallback": redis.get("fallback"),
+            "missing_for_full_gate": redis.get("missing_for_full_gate"),
+            "note": "Redis has only route-level read-through proof when cached_routes is present; reachable is not full Suite read cache.",
         },
         "kafka_redpanda": {
             "reachable": kafka.get("reachable"),
@@ -248,14 +264,22 @@ def infra_gate() -> dict[str, Any]:
             "actions_tracked": queue.get("actions_tracked"),
             "counts": queue.get("counts"),
             "consumer_executor_proven": kafka_full,
-            "note": "Producer/reachability is not full orchestration.",
+            "local_drain_proven": local_drain_proven,
+            "consumer_progress": consumer_progress,
+            "missing_for_full_gate": "No long-running Kafka/Redpanda consumer_status=running proof is exposed; local drain is append-only proof only.",
+            "note": "Producer/reachability is not full orchestration; local drain proof does not run paid annotation.",
         },
         "clickhouse": {
             "reachable": clickhouse.get("reachable"),
             "status": clickhouse.get("status"),
             "telemetry_enabled": clickhouse.get("telemetry_enabled"),
+            "telemetry_table": clickhouse.get("telemetry_table"),
+            "telemetry_high_water_mark": clickhouse_high_water_mark,
+            "telemetry": clickhouse_telemetry,
             "full_palimpsest_mirror_proven": clickhouse_full,
-            "note": "Telemetry is not full analytical mirror.",
+            "mirror_status": clickhouse.get("mirror_status"),
+            "missing_for_full_gate": clickhouse.get("missing_for_full_gate"),
+            "note": "API telemetry high-water mark is not full Palimpsest analytical mirror proof.",
         },
     }
 
@@ -305,9 +329,23 @@ def aichat_hot_path_schema_gate() -> dict[str, Any]:
     pull_start = manager_text.find("def aichat_pull_sync")
     pull_end = manager_text.find("\ndef main", pull_start)
     pull_block = manager_text[pull_start:pull_end if pull_end > pull_start else None]
+    sync_start = sync_text.find("def run_sync")
+    sync_end = sync_text.find("\ndef main", sync_start)
+    sync_block = sync_text[sync_start:sync_end if sync_end > sync_start else None]
     normal_sync_repair_false = "ensure_aichat_schema(conn, repair=False)" in sync_text
     repair_cli_guard = "if args.repair_schema and not args.typed_ready" in sync_text
     normal_pull_omits_repair_flags = "--repair-schema" not in pull_block and "--typed-ready" not in pull_block
+    normal_run_sync_omits_registry_seed = "seed_registry(conn)" not in sync_block
+    normal_run_sync_omits_legacy_backfill = "backfill_existing_aichats(conn)" not in sync_block
+    normal_run_sync_validates_runtime_ready = "validate_aichat_runtime_ready(conn)" in sync_block
+    helpers_default_validation_only = all(
+        text in sync_text
+        for text in (
+            "def ensure_columns(conn: Any, table: str, columns: Mapping[str, str], *, repair: bool = False)",
+            "def ensure_all_child_typed_schema(conn: Any, *, repair: bool = False)",
+            "def ensure_aichat_schema(conn: Any, *, repair: bool = False)",
+        )
+    )
     actions = sorted(_aichat_action_history(), key=lambda item: item.get("created_at") or item.get("updated_at") or "")
     latest_success = next((item for item in reversed(actions) if item.get("result") == "ok"), None)
     latest_success_time = latest_success.get("created_at") if latest_success else ""
@@ -321,6 +359,10 @@ def aichat_hot_path_schema_gate() -> dict[str, Any]:
         "run_sync_uses_repair_false": normal_sync_repair_false,
         "repair_schema_requires_typed_ready": repair_cli_guard,
         "normal_pull_command_omits_repair_flags": normal_pull_omits_repair_flags,
+        "normal_run_sync_omits_registry_seed": normal_run_sync_omits_registry_seed,
+        "normal_run_sync_omits_legacy_backfill": normal_run_sync_omits_legacy_backfill,
+        "normal_run_sync_validates_runtime_ready": normal_run_sync_validates_runtime_ready,
+        "schema_helpers_default_to_validation_only": helpers_default_validation_only,
         "post_deadlock_success_exists": bool(latest_success),
         "no_deadlocks_after_latest_success": not deadlocks_after_success,
     }
@@ -331,7 +373,7 @@ def aichat_hot_path_schema_gate() -> dict[str, Any]:
         "latest_success": latest_success or {},
         "deadlock_failures_seen": old_deadlocks[:5],
         "deadlocks_after_latest_success": deadlocks_after_success,
-        "note": "Normal AI-chat pull validates schema with repair=False; explicit --typed-ready --repair-schema remains operator-only.",
+        "note": "Normal AI-chat pull validates schema with repair=False and skips maintenance seeding/backfill; explicit --typed-ready maintenance remains operator-only.",
     }
 
 
@@ -344,6 +386,29 @@ def telemetry_gate() -> dict[str, Any]:
     checks = {}
     for name, path in paths.items():
         code, payload, latency, error = http_json(path, timeout=30)
+        proof: dict[str, Any] = {}
+        if name == "annotation_telemetry":
+            summary = payload.get("summary", {}) if isinstance(payload.get("summary"), dict) else {}
+            proof = {
+                "events": summary.get("events"),
+                "palimpsest_rows": summary.get("palimpsest_rows"),
+                "by_model": summary.get("by_model"),
+                "latency_ms": summary.get("latency_ms"),
+            }
+        elif name == "annotation_spend_history":
+            proof = {
+                "total_usd": payload.get("total_usd") or payload.get("total"),
+                "row_count": payload.get("row_count"),
+                "spend_config": payload.get("spend_config"),
+            }
+        elif name == "status":
+            request_latency = payload.get("request_latency", {}) if isinstance(payload.get("request_latency"), dict) else {}
+            proof = {
+                "request_latency_log": request_latency.get("log_path"),
+                "request_latency_samples": request_latency.get("sample_lines"),
+                "request_latency_latest_at": request_latency.get("latest_at"),
+                "endpoint_count": len(request_latency.get("endpoints") or []),
+            }
         checks[name] = {
             "path": path,
             "http": code,
@@ -351,10 +416,16 @@ def telemetry_gate() -> dict[str, Any]:
             "latency_ms": latency,
             "error": error,
             "pass": code == 200,
+            "proof": proof,
         }
     global_cost = False
     global_latency = False
     global_cpu = False
+    available_ledgers = {
+        "annotation_cost_latency_by_run_model": checks.get("annotation_telemetry", {}).get("proof", {}),
+        "annotation_spend_ledger": checks.get("annotation_spend_history", {}).get("proof", {}),
+        "api_request_latency_by_endpoint": checks.get("status", {}).get("proof", {}),
+    }
     return {
         "gate": "global_cost_latency_cpu_ledger",
         "status": "PASS" if global_cost and global_latency and global_cpu else "NO PASS",
@@ -362,7 +433,13 @@ def telemetry_gate() -> dict[str, Any]:
         "global_cost_by_feature_page_workflow_model_user": global_cost,
         "global_latency_by_endpoint_workflow_model": global_latency,
         "global_cpu_process_extent_by_action": global_cpu,
-        "note": "Partial annotation/OpenRouter/status telemetry exists; global ledger is not complete.",
+        "available_ledgers": available_ledgers,
+        "missing_for_full_gate": {
+            "cost": "Annotation/OpenRouter estimates exist, but no global feature/page/workflow/model/user cost ledger is exposed.",
+            "latency": "Read API request latency exists by endpoint, but not by workflow/model/user across all actions.",
+            "cpu": "Runtime status has process/load snapshots, but no per-action CPU/process-extent ledger is exposed.",
+        },
+        "note": "Partial annotation/OpenRouter/status telemetry exists; global cost/latency/CPU ledger is not complete.",
     }
 
 

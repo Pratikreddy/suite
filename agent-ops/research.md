@@ -29667,3 +29667,71 @@ Full proof note: `agent-ops/generated/2026-07-01-suite-trust-gap-source-ui-fixes
 | Tests | `test_annotation_run_stale_status.py` passed, `test_read_source_labels.py` passed with 77 checks, py_compile passed, frontend extracted script `node --check` passed. |
 | Reload note | `./start.sh reload read-api` restarted the managed Suite group again: read-api 22325, UI 22328, matrix collector 22331, Matrix containers, and portchecker 22337; Metabase skipped missing jar. |
 | Completion permission | Still `DENIED`; Redis/Kafka/ClickHouse truth, global telemetry, annotation/version coverage, and full Palimpsest-only enforcement remain open. |
+
+## 2026-07-01T12:25:00+05:30 | AI-Chat Pull Hot-Path Maintenance Slice
+
+| item | status |
+|---|---|
+| Normal AI-chat sync | `run_sync()` validates runtime readiness and no longer calls registry seeding or legacy backfill. |
+| Maintenance boundary | Broad registry/schema/backfill work is explicit operator maintenance; legacy AI-chat backfill requires `--typed-ready --backfill-existing`. |
+| Schema helper defaults | AI-chat schema helpers now default to validation-only `repair=False`. |
+| Test proof | `test_aichat_hot_path_schema_safety.py` passed with checks for no repair flags, no registry seed, no legacy backfill, read-api action wrapper safety, and confidence-gate coverage. |
+| Gate proof | `aichat_hot_path_schema_safety=PASS`; `completion_permission=DENIED` remains because Redis/Kafka/ClickHouse, global telemetry, and annotation taxonomy/version coverage are still open. |
+| Full proof note | `agent-ops/generated/2026-07-01-suite-aichat-hotpath-maintenance-proof.md`. |
+
+## 2026-07-01T12:20:55+05:30 | pratikr.com Whis public data search, icon rail, and density deploy
+
+| item | status |
+|---|---|
+| Deploy | `https://www.pratikr.com` live at commit `5a02f12da172d6b73e824d4f0bf53a361b1459e8`; Vercel checks `pratikr` and `pratikr-96at` both succeeded. |
+| Whis search | `/api/whis/search` runs before OpenRouter and matched `show me the gender gap of some country` to `Women employed in factories ranking` with `action.type=select_chart_item`. |
+| Whis UI proof | Live browser proof routed from home to `/data`, selected Charts, opened the chart modal, and did not start the tour. |
+| Tour cleanup | Tour starts only on exact tour intent/button, not any prompt containing chart/map text. |
+| Data rail | Rail collapses to icon-only controls; live proof showed `58px` rail, `42px` icon buttons, `34px` toggle, and no horizontal overflow. |
+| Density | Data and Timeline pages use denser/wider route-local layout; live `/life` proof showed no horizontal overflow. |
+| Tracking | LLM calls still capture model/tokens/cost/latency/success-error; zero-token data searches emit `pratikr.whis_data_search` with `token_cost=0` and no raw prompt payload. |
+| Vercel env note | PostHog env list was not rechecked because `npx vercel` hit npm cache `EACCES`; no sudo or cache ownership change was performed. |
+| Proof | `agent-ops/proof/pratikr/2026-07-01-demo-fixes/live-whis-chart-search-modal.png`, `live-data-rail-collapsed-icons.png`, `live-life-density.png`, `live-mobile-data-rail.png`. |
+
+## 2026-07-01T14:41:59+05:30 | pratikr.com Whis mixed search, result cache, and character animation deploy
+
+| item | status |
+|---|---|
+| Deploy | `https://www.pratikr.com` live at commit `3f303c9e855331c0ad27e320c2770e1fcf07900f`; Vercel checks `pratikr` and `pratikr-96at` both succeeded. |
+| Mixed search | Broad Whis topics such as `income in india` open `/data/search?q=income+in+india`, a zero-token mixed search page across charts, maps, and X posts. |
+| Exact search | Specific map/chart prompts still open exact loader items; `a map on world population ?` returns `select_map_item` and `World populations compared`. |
+| Result cache | Whis chat stores clickable session-local recent result chips and per-message `Open result` links for reopening prior search results. |
+| Labeling/search metadata | Added deterministic public-safe enrichment for map/chart tags, OCR title cleanup, and ranking that rewards original query words in titles. No external labeling call was made. |
+| Dev mode | Added `/api/whis/meta`, returning non-secret Whis model/search state so the dev overlay can display the configured model before a paid response. |
+| Whis animation | Closed Whis now roams more visibly and renders wand/spark elements; local motion proof measured `dx=-12.1`, `dy=-12.3`, `wand=true`, `sparks=3`. Reduced-motion disables the animations. |
+| Verification | `npm run lint`, `npm test`, `npm run build`, and `git diff --check` passed. Live API/page probes passed after deploy. |
+| Proof | `agent-ops/proof/pratikr/2026-07-01-whis-search-animation/01-whis-mixed-search.png`, `02-whis-exact-map-result.png`, `03-whis-character-roam.png`, `04-whis-meta.json`, `05-api-mixed-search.json`, `06-api-world-population-map.json`, `07-live-search-page.png`. |
+| Secret boundary | No API keys, raw private Suite/Palimpsest content, or raw Whis prompts were committed or stored in proof. Open-data-search analytics uses a generic target instead of the raw query. |
+
+## 2026-07-01T14:40:00+05:30 | Suite Media Screenshot Lane And Watcher Race Fix
+
+| item | status |
+|---|---|
+| Screenshot lane | Proof screenshots 14-17 ingested through media as `desktop_screenshot` / `screenshots` / `suite_proof_screenshot`. |
+| Media row ownership | Media child rows are synced from `data/children/media/runtime/media-index.jsonl`; legacy Palimpsest mirror path skips `media`. |
+| Race found | Independent verifier Gauss showed the table route could flip media from clean `190` to dirty `316` while duplicate Matrix watchers were running. |
+| Root cause | Two `communications/tools.py watch --materialize --transcribe` processes existed: old orphan PID `7710` plus managed PID `27953`. |
+| Fix | Added a nonblocking watcher lock in `matrix_collect.py` and orphan cleanup in `start.sh`; reload stopped orphan PID `7710`. |
+| Route proof | After screenshot ingest, media stayed `194`, screenshots `171`, legacy generic rows `0`, duplicate source ids `0` across watcher interval, `/api/health`, `/api/status?counts=1`, `/api/data-model?compact=1`, `/api/data/table?table=media&limit=5`, and `/api/palimpsest/tool/media`. |
+| UI proof | Browser DOM showed Suite media row `194 total rows`, `has316=false`. Screenshot proof before ingest is under `agent-ops/proof/2026-07-01-suite-trust-gap/14-17*`. |
+| Reload note | `./start.sh reload` restarted read-api, palimpsest-ui, matrix-collector, Matrix containers, and portchecker; Metabase remained skipped because the jar is missing. |
+| Completion permission | Still `DENIED`; this does not complete Redis/Kafka/ClickHouse, global telemetry, full Palimpsest-only hard gate, or all-lane E2E. |
+
+## 2026-07-01T15:05:00+05:30 | Suite AI-Chat Mother Repair And Infra Proof Boundary
+
+| item | status |
+|---|---|
+| AI-chat mother metadata | Repaired `26,652` stale `aichats` child rows through the explicit manager command `backend/sync/manager.py backfill-mother --table aichats --json`. |
+| AI-chat projection | `backend/sync/palimpsest_projection.py --table aichats --json` now reports `status=ok`, `child_rows=428372`, `distinct_palimpsest_fathers=6816`, `missing_mother_registry_metadata=0`, and `product_projection_exists=true`. |
+| Live route proof | `/api/status?counts=1`, `/api/data-model?compact=1`, `/api/palimpsest/tool/aichat`, `/api/palimpsest/tool/media`, `/api/annotation/overview`, `/api/annotation/spend-history?limit=5`, and `/api/infra/status` returned HTTP 200 after reload. |
+| GET mutation proof | Across the live route pass, `palimpsest=21645`, `aichats=428372`, `media=194`, `suite_data_registry=237`, screenshot rows `171`, and media duplicate source ids `0` did not change. |
+| Redis proof | Redis is reachable and partially used only for `/api/search/newspaper` read-through cache with `postgres_palimpsest` fallback. It is not full Suite read cache. |
+| Kafka/queue proof | One no-op action event `act_1f14a342e8703bc92ae833c4ca1c2c70` was produced and locally drained as `consumed_no_executor`; no paid annotation or Palimpsest truth mutation ran. No long-running Kafka consumer/executor is proven. |
+| ClickHouse proof | ClickHouse is reachable and API request telemetry has high-water mark `2026-07-01 09:33:25.061`. This is `telemetry_only`, not a full Palimpsest analytical mirror. |
+| Confidence gate | Core data gates now pass: child identity, mother metadata, compressed Palimpsest projection, API source contract, AI-chat hot path safety. Completion remains `DENIED` for full Redis/Kafka/ClickHouse truth, global cost/latency/CPU ledger, and all-lane annotation metadata/versioning. |
+| Independent verifier | Harvey ran report-only route and DB stability checks. Result matched local proof: no GET mutations; aichats mother/projection green; remaining denied gates are the same three. |

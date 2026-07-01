@@ -787,3 +787,27 @@ Agent note: "AGENT OPS / mistakes.md" in *Suite Agent Notes*.
 - Mistake: Provider wallet and local annotation spend/cap were still too easy to conflate unless the user opened details.
 - Correction: OpenRouter wallet payloads are labeled `source_kind=provider_live_openrouter`; annotation run/spend ledgers are labeled `source_kind=local_annotation_ledger`; the annotation header now states provider wallet and local ledger provenance.
 - Guardrail: Do not say the annotation board is fully complete unless live API proof confirms stale rows are not presented as running and provider wallet/local spend are visibly separated. This slice fixes the stale-run/source-kind problem only; full annotation taxonomy/versioning and global cost/latency/CPU ledger are still open.
+
+## AI-Chat Pull Hot Path Maintenance Overclaim - 2026-07-01
+
+- Mistake: It was not enough to say normal AI-chat pull used `repair=False`. The normal `run_sync()` path still called `seed_registry()` and `backfill_existing_aichats()`, so a user-triggered pull could still do broad maintenance writes while being described as a simple sync.
+- Correction: Normal AI-chat sync now performs read-only runtime readiness validation, then inserts/upserts new Palimpsest/aichats rows only. Registry seeding and legacy broad backfill are explicit operator maintenance paths, with legacy backfill gated behind `--typed-ready --backfill-existing`.
+- Guardrail: The hot-path safety gate must check no registry seeding, no legacy backfill, no repair flags, and validation-only schema helper defaults. Do not call AI-chat pull fully safe from deadlocks unless this gate passes and a post-deadlock success exists.
+
+## Media Screenshot Lane Race And False Count Proof - 2026-07-01
+
+- Mistake: The Suite overview and media tool could appear clean immediately after explicit media sync, but a background writer could reintroduce legacy generic media rows and make the UI show `316` instead of the clean media-index count.
+- Root cause: Two Matrix/communications watcher processes were running at once. The old orphan watcher was outside the managed PID file and continued materializing while the new managed watcher also ran.
+- Correction: `matrix_collect.py watch` now takes a nonblocking lock, `start.sh` cleans orphan Matrix watcher processes before starting the managed watcher, and the old orphan PID `7710` was stopped during reload.
+- Correction: Standalone `/api/data-model?compact=1` now defers counts by default and does not use the heavier live-count path unless `counts=1` is explicit.
+- Proof: After proof screenshots were ingested, media stayed `194`, screenshot rows `171`, legacy generic rows `0`, and duplicate `source_record_id` groups `0` after a watcher interval and after `/api/health`, `/api/status?counts=1`, `/api/data-model?compact=1`, `/api/data/table?table=media&limit=5`, and `/api/palimpsest/tool/media`.
+- Guardrail: Do not trust a single post-sync count if a daemon can materialize the same table. Future media/communications tests must prove stability across at least one watcher interval plus the user-facing API routes.
+
+## AI-Chat Mother Metadata And Infra Reachability Overclaim - 2026-07-01
+
+- Mistake: Passing AI-chat child/father ID checks was not enough. `aichats` still had stale/missing mother registry metadata on `26,652` rows, so the confidence gate correctly failed `mother_registry_metadata` and `palimpsest_compressed_projection`.
+- Correction: Run the explicit repair path, not a hidden read-path write: `backend/sync/manager.py backfill-mother --table aichats --json`. After repair, `aichats` had `missing_mother_metadata=0`, `missing_registry_rows=0`, no orphan rows, and `6816` compressed Palimpsest father projections.
+- Mistake risk: Saying Redis/Kafka/ClickHouse are done because ports are reachable.
+- Correction: `/api/infra/status` now distinguishes reachability from full coverage. Redis is partial route cache only, the queue has local no-executor drain proof only, and ClickHouse is API telemetry only, not full Palimpsest mirror.
+- Guardrail: Do not mark `redis_kafka_clickhouse_truth` complete until Redis covers the required Suite read models with Postgres fallback, Kafka/Redpanda has a real consumer/executor proof, and ClickHouse has a Palimpsest analytical mirror high-water mark.
+- Guardrail: Do not mark the global ledger complete until cost, latency, and CPU/process extent are queryable across feature/page/workflow/model/user, not just annotation and read-api slices.

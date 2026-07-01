@@ -192,7 +192,13 @@ const dur = s => {s=Math.round(Number(s||0)); if(!s)return "-"; const h=Math.flo
 const media = (p, view="") => `${API}/api/palimpsest/media?path=${encodeURIComponent(p)}${view?`&view=${encodeURIComponent(view)}`:""}`;
 const ddmmyy = v => {const t=String(v||"").slice(0,10); const m=t.match(/^(\d{4})-(\d{2})-(\d{2})$/); return m?`${m[3]}-${m[2]}-${m[1].slice(2)}`:t;};
 const mtime = t => {const m=String(t||"").match(/at\s+(\d{1,2})\s+(\d{2})\s+\d{2}\s+([ap]m)/i); return m?`${m[1]}:${m[2]} ${m[3].toLowerCase()}`:"";};
-async function json(path, opts){const r=await fetch(`${API}${path}`, opts); if(!r.ok) throw new Error(`${r.status} ${r.statusText}`); return r.json()}
+async function json(path, opts){
+  const init = opts ? {...opts} : {};
+  if(!init.cache) init.cache = "no-store";
+  const r=await fetch(`${API}${path}`, init);
+  if(!r.ok) throw new Error(`${r.status} ${r.statusText}`);
+  return r.json()
+}
 async function post(path, payload){return json(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload||{})})}
 async function openTarget(path){ if(path) await post("/api/palimpsest/actions/open-target",{target:path}); }
 function setTitle(t,s){$("pageTitle").textContent=t;$("pageSub").textContent=s||""}
@@ -1675,16 +1681,17 @@ function sourceBadge(label){
   const text=label||"source: palimpsest father";
   return `<span class="source-badge ${String(text).includes("child table")?"child":""}">${esc(text)}</span>`;
 }
-function suiteRowsDeferred(t){return t?.row_count===null || t?.row_count===undefined || t?.counts_deferred || t?.row_count_basis}
+function suiteRowsDeferred(t){const basis=String(t?.row_count_basis||"").toLowerCase();return t?.row_count===null || t?.row_count===undefined || !!t?.counts_deferred || basis.includes("deferred")}
 function suiteRowCount(t){return suiteRowsDeferred(t) ? null : Number(t.row_count||0)}
 function suiteRowDisplay(t){const n=suiteRowCount(t);return n===null?"deferred":n.toLocaleString()}
 function suiteRowSubtext(t,label="rows"){return suiteRowsDeferred(t) ? esc(t.row_count_basis||"detail needed for live count") : label}
+function suiteColumnDisplay(t){return t?.column_count===null || t?.column_count===undefined ? "columns compact" : `${Number(t.column_count||0)} live cols`}
 function suiteDeltaMeta(t){
   const f=t.freshness||{};
   const bits=[suiteRowsDeferred(t) ? (t.row_count_basis||"row count deferred") : `${Number(t.row_count||0).toLocaleString()} total rows`];
   if(f.latest_at) bits.push(`latest ${humanDate(f.latest_at)}`);
   if(f.last_24h_rows!==null && f.last_24h_rows!==undefined) bits.push(`${Number(f.last_24h_rows||0).toLocaleString()} last 24h`);
-  else if(f.delta_basis) bits.push(esc(f.delta_basis));
+  else if(f.delta_basis && !String(f.delta_basis).toLowerCase().includes("deferred")) bits.push(esc(f.delta_basis));
   return bits.map(x=>`<span>${esc(x)}</span>`).join("");
 }
 function suiteInfraStrip(infra){
@@ -1705,7 +1712,7 @@ function suiteInfraStrip(infra){
 async function renderSuite(){
   setTitle("Suite", "Product source: palimpsest father. Child tables are internal/source-detail/admin.");
   setContent(`<div id="suiteRoot"><div class="empty" style="min-height:140px">Loading suite…</div></div>`);
-  let s; try{ s=await json("/api/status"); }catch{ const r=$("suiteRoot"); if(r)r.innerHTML=`<div class="empty">Status unavailable.</div>`; return; }
+  let s; try{ s=await json(`/api/status?counts=1&t=${Date.now()}`); }catch{ const r=$("suiteRoot"); if(r)r.innerHTML=`<div class="empty">Status unavailable.</div>`; return; }
   const tables=(s.data_model||{}).tables||[];
   const parent=tables.find(t=>/parent/i.test(t.role||""))||{};
   const kids=tables.filter(t=>t!==parent);
@@ -1728,8 +1735,8 @@ function renderSuiteOverview(s, parent, kids){
   const upStrip=`<div class="grid4" style="grid-template-columns:repeat(${Math.max(svc.length,1)},minmax(0,1fr))">${svc.map(x=>`<div class="metric"><b class="${x.alive?"green":"yellow"}">${esc(x.uptime||"-")}</b><span>${esc(x.service)} · :${esc(x.port||"-")} · ${x.alive?"live":"down"}${x.uptime_source?` · ${esc(x.uptime_source)}`:""}</span></div>`).join("")||'<div class="metric"><b>-</b><span>no services</span></div>'}</div>`;
   const maxRows=Math.max(1,...kids.map(t=>suiteRowCount(t)||0));
   const parentRows=suiteRowCount(parent);
-  const father=`<div class="card card-pad" style="margin-top:14px"><div class="brkrow"><div class="lab"><b style="font-size:16px">${suiteIcon("palimpsest")} ${esc(parent.name||"palimpsest")}</b><div class="prov">${esc(parent.role||"parent spine")} · mother: suite_data_registry · ${Number(parent.column_count||0)} live columns</div><div class="row-meta">${sourceBadge(parent.source_label)}${suiteDeltaMeta(parent)}</div></div><div class="track"><div class="fill" style="width:${parentRows===null?0:100}%"></div></div><div class="stat"><b style="font-size:16px">${suiteRowDisplay(parent)}</b><div class="prov">${sbz(parent.size_bytes)} · ${suiteRowSubtext(parent,"spine rows")}</div></div></div></div>`;
-  const kidRows=kids.map(t=>{const rel=(t.relations||[]).map(r=>r.from&&r.to?`${r.from} → ${r.to}`:"").filter(Boolean).join(" · ") || t.joins_to || "no live join column";const rows=suiteRowCount(t);return `<button class="brkrow" data-suite="${esc(t.name)}" style="text-align:left;background:none;border:0;border-bottom:1px solid var(--line);width:100%;height:auto;padding:9px 4px;cursor:pointer"><div class="lab"><b>${suiteIcon(t.name)} ${esc(t.name)}</b><div class="prov">${esc(t.role||"child")} · ${Number(t.column_count||0)} live cols · ${esc(rel)}</div><div class="row-meta">${sourceBadge(t.source_label)}${suiteDeltaMeta(t)}</div></div><div class="track"><div class="fill" style="width:${rows===null?0:Math.round(rows/maxRows*100)}%"></div></div><div class="stat"><b>${suiteRowDisplay(t)}</b><div class="prov">${sbz(t.size_bytes)}${suiteRowsDeferred(t)?"":" · rows"}</div></div></button>`}).join("");
+  const father=`<div class="card card-pad" style="margin-top:14px"><div class="brkrow"><div class="lab"><b style="font-size:16px">${suiteIcon("palimpsest")} ${esc(parent.name||"palimpsest")}</b><div class="prov">${esc(parent.role||"parent spine")} · mother: suite_data_registry · ${suiteColumnDisplay(parent)}</div><div class="row-meta">${sourceBadge(parent.source_label)}${suiteDeltaMeta(parent)}</div></div><div class="track"><div class="fill" style="width:${parentRows===null?0:100}%"></div></div><div class="stat"><b style="font-size:16px">${suiteRowDisplay(parent)}</b><div class="prov">${sbz(parent.size_bytes)} · ${suiteRowSubtext(parent,"spine rows")}</div></div></div></div>`;
+  const kidRows=kids.map(t=>{const rel=(t.relations||[]).map(r=>r.from&&r.to?`${r.from} → ${r.to}`:"").filter(Boolean).join(" · ") || t.joins_to || "no live join column";const rows=suiteRowCount(t);return `<button class="brkrow" data-suite="${esc(t.name)}" style="text-align:left;background:none;border:0;border-bottom:1px solid var(--line);width:100%;height:auto;padding:9px 4px;cursor:pointer"><div class="lab"><b>${suiteIcon(t.name)} ${esc(t.name)}</b><div class="prov">${esc(t.role||"child")} · ${suiteColumnDisplay(t)} · ${esc(rel)}</div><div class="row-meta">${sourceBadge(t.source_label)}${suiteDeltaMeta(t)}</div></div><div class="track"><div class="fill" style="width:${rows===null?0:Math.round(rows/maxRows*100)}%"></div></div><div class="stat"><b>${suiteRowDisplay(t)}</b><div class="prov">${sbz(t.size_bytes)}${suiteRowsDeferred(t)?"":" · rows"}</div></div></button>`}).join("");
   $("suiteBody").innerHTML=`${upStrip}${suiteInfraStrip(s.infra||{})}${father}<div class="card-head" style="margin:16px 0 10px;padding:12px 14px"><strong>Child tables (${kids.length})</strong><span class="prov">internal/admin detail; product consumption prefers father rows</span></div><div class="brk">${kidRows}</div>`;
   $("suiteBody").querySelectorAll("[data-suite]").forEach(b=>b.onclick=()=>{st.suiteTable=b.dataset.suite;renderSuite();});
 }
