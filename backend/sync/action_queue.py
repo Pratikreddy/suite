@@ -27,6 +27,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Iterator, Mapping
 
+from backend.sync import action_events
+
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMA_VERSION = "suite-action-event-v1"
 DEFAULT_TOPIC = "suite.actions.events"
@@ -356,6 +358,13 @@ def _intish(value: Any) -> int:
         return 0
 
 
+def _floatish(value: Any) -> float:
+    try:
+        return float(value or 0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
 def action_progress_from_event(event: Mapping[str, Any]) -> dict[str, Any]:
     """Return a UI-ready progress row for a queue/orchestration event.
 
@@ -399,6 +408,10 @@ def action_progress_from_event(event: Mapping[str, Any]) -> dict[str, Any]:
         "selected": len(payload.get("row_ids") or []) if isinstance(payload.get("row_ids"), list) else 0,
         "failures": failures,
     }
+    total = counts["planned"] or counts["row_count"] or counts["selected"]
+    completed = total if status == "consumed" else 0
+    retries = _intish(payload.get("retries") or payload.get("retry_count"))
+    duplicates = 1 if status == "duplicate" else _intish(payload.get("duplicates") or payload.get("duplicate_count"))
     return {
         "schema_version": "suite-action-progress-v1",
         "action_id": str(event.get("action_id") or ""),
@@ -410,7 +423,16 @@ def action_progress_from_event(event: Mapping[str, Any]) -> dict[str, Any]:
         "phase": phase,
         "stage": phase,
         "progress_pct": pct,
+        "completed": completed,
+        "total": total,
+        "failed": failures,
+        "retries": retries,
+        "duplicates": duplicates,
         "counts": counts,
+        "latency": {"ms": _intish(payload.get("latency_ms")), "source": "local_jsonl_action_queue"},
+        "latency_ms": _intish(payload.get("latency_ms")),
+        "cost_usd": _floatish(payload.get("cost_usd")),
+        "tokens": _intish(payload.get("tokens")),
         "failures": {"count": failures, "summary": error_text[:300]},
         "current_item": str(payload.get("current_item") or payload.get("run_id") or ""),
         "resource_summary": {
@@ -425,7 +447,10 @@ def action_progress_from_event(event: Mapping[str, Any]) -> dict[str, Any]:
         "result_summary": "queue event recorded" if status not in {"dead_letter", "duplicate"} else phase,
         "error_summary": error_text[:500],
         "orchestration": {
-            "scope": "partial_local_jsonl_outbox_plus_optional_kafka_producer",
+            "transport": "local_jsonl",
+            "kafka_ready": True,
+            "full_kafka_executor": False,
+            "scope": "legacy_local_jsonl_outbox_plus_optional_kafka_producer",
             "queue_status": status,
             "kafka_status": kafka.get("status"),
             "kafka_reason": kafka.get("reason"),
@@ -467,8 +492,10 @@ def produce_event(
     errors = validate_event(event)
     if errors:
         raise ActionQueueError("; ".join(errors))
-    existing = _existing_by_idempotency(path).get(event["idempotency_key"])
-    if existing and str(existing.get("status") or "") not in {"dead_letter"}:
+    existing = action_events.find_action_by_idempotency(str(event["idempotency_key"]))
+    if existing is None:
+        existing = _existing_by_idempotency(path).get(event["idempotency_key"])
+    if existing and str(existing.get("status") or "") not in {"dead_letter", "dead_lettered", "failed"}:
         duplicate = {
             **event,
             "action_id": f"dup_{uuid.uuid4().hex}",
@@ -480,6 +507,12 @@ def produce_event(
                 "local_jsonl": {"status": "write_pending"},
             },
         }
+        duplicate["delivery"]["postgres"] = action_events.record_queue_event(
+            duplicate,
+            event_name="action.duplicate_suppressed",
+            status="duplicate",
+            metadata={"duplicate_of": str(existing.get("action_id") or "")},
+        )
         duplicate["delivery"]["local_jsonl"] = _append_jsonl(duplicate, path)
         return {
             "status": "duplicate",
@@ -489,6 +522,7 @@ def produce_event(
             "delivery": duplicate["delivery"],
             "note": "idempotency key already exists; no new queued action was created",
         }
+    requested_record = action_events.record_queue_event(event, event_name="action.requested", status="requested")
     kafka_delivery = try_kafka_emit(event) if emit_kafka else {"status": "skipped", "reason": "emit_kafka_false"}
     queued = {
         **event,
@@ -499,6 +533,8 @@ def produce_event(
             "local_jsonl": {"status": "write_pending"},
         },
     }
+    queued["delivery"]["postgres_requested"] = requested_record
+    queued["delivery"]["postgres"] = action_events.record_queue_event(queued, event_name="action.queued", status="queued")
     queued["delivery"]["local_jsonl"] = _append_jsonl(queued, path)
     return {"status": "queued", "action_id": queued["action_id"], "event": queued, "delivery": queued["delivery"]}
 
@@ -630,6 +666,7 @@ def mark_event_status(
     consumer: Mapping[str, Any] | None = None,
     result: Mapping[str, Any] | None = None,
     error: str = "",
+    event_name: str = "",
 ) -> dict[str, Any]:
     """Append a status update for an existing action event.
 
@@ -665,7 +702,60 @@ def mark_event_status(
     write = _append_jsonl(updated, target)
     if isinstance(updated.get("delivery"), dict):
         updated["delivery"]["local_jsonl_status_update"] = write
-    return {"status": "updated", "action_id": event_id, "event_status": new_status, "write": write}
+    mapped_event = event_name or {
+        "queued": "action.queued",
+        "produced": "action.queued",
+        "consumed": "action.started",
+        "dead_letter": "action.dead_lettered",
+        "duplicate": "action.duplicate_suppressed",
+    }.get(new_status, "action.heartbeat")
+    try:
+        canonical = action_events.record_queue_event(
+            updated,
+            event_name=mapped_event,
+            status=new_status,
+            metadata={
+                "consumer": dict(consumer or {}),
+                "result": dict(result or {}),
+                "status_update_source": "action_queue.mark_event_status",
+            },
+            error_summary=error,
+        )
+    except Exception as exc:  # noqa: BLE001 - legacy JSONL lifecycle remains the fallback.
+        canonical = {"status": "error", "error_summary": str(exc)[:500]}
+    return {"status": "updated", "action_id": event_id, "event_status": new_status, "write": write, "canonical": canonical}
+
+
+def record_progress_event(
+    action_id: str,
+    event_name: str,
+    *,
+    status: str = "",
+    path: Path | None = None,
+    metadata: Mapping[str, Any] | None = None,
+    error_summary: str = "",
+) -> dict[str, Any]:
+    """Record a canonical progress event without changing legacy JSONL state."""
+    event_id = str(action_id or "").strip()
+    if not event_id:
+        raise ActionQueueError("action_id is required")
+    current = latest_events(path or queue_path()).get(event_id)
+    if not current:
+        return {"status": "not_found", "action_id": event_id}
+    event = {**current, "status": status or str(current.get("status") or "")}
+    try:
+        return action_events.record_queue_event(
+            event,
+            event_name=event_name,
+            status=status or str(event.get("status") or ""),
+            metadata={
+                "status_update_source": "action_queue.record_progress_event",
+                **dict(metadata or {}),
+            },
+            error_summary=error_summary,
+        )
+    except Exception as exc:  # noqa: BLE001 - callers should keep their legacy progress fallback.
+        return {"status": "error", "action_id": event_id, "error_summary": str(exc)[:500]}
 
 
 def drain_local(*, limit: int = 10, path: Path | None = None) -> dict[str, Any]:
@@ -702,6 +792,15 @@ def drain_local(*, limit: int = 10, path: Path | None = None) -> dict[str, Any]:
                 },
             }
             _append_jsonl(consumed, target)
+            try:
+                action_events.record_queue_event(
+                    consumed,
+                    event_name="action.lock_acquired",
+                    status="consumed",
+                    metadata={"consumer": consumed.get("consumer"), "source": "action_queue.drain_local"},
+                )
+            except Exception:
+                pass
             drained.append({"action_id": consumed["action_id"], "lane": consumed["lane"], "lock_scope": consumed["lock_scope"]})
     return {
         "schema_version": "suite-action-queue-drain-v1",

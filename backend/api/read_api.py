@@ -220,6 +220,7 @@ ANNOTATION_ROWS_COMPACT_MAX_LIMIT = 200
 from backend.mother.registry import registry_payload as suite_registry_payload
 from backend.mother.registry import tools_payload as suite_tools_payload
 from backend.children._shared import annotation as ann
+from backend.sync import action_events
 from backend.sync import action_queue
 
 
@@ -4001,7 +4002,52 @@ def redis_status_payload() -> dict[str, Any]:
             "source": "palimpsest father projection",
             "ignored_key_params": sorted(runtime_optional.DEFAULT_CACHE_IGNORED_PARAMS),
             "metadata": "responses include cache.status, cache.decision, cache.path, cache.fallback_used, and latency.cache_status",
-        }
+        },
+        {
+            "route": "/api/palimpsest/fast-home",
+            "namespace": "read_api.palimpsest.fast_home",
+            "fallback": "postgres_palimpsest",
+            "ttl_seconds": _redis_route_cache_ttl_seconds("FAST_HOME", 20, maximum=60),
+            "version": "suite-palimpsest-fast-home-v1",
+            "source": "palimpsest father projection",
+            "mode": "compact bounded limit",
+        },
+        {
+            "route": "/api/status?counts=1",
+            "namespace": "read_api.status.compact_counts",
+            "fallback": "postgres_palimpsest",
+            "ttl_seconds": _redis_route_cache_ttl_seconds("STATUS_COUNTS", 10, maximum=30),
+            "version": "suite-status-v1",
+            "source": "compact status/count read model",
+            "mode": "compact counts only; detail status remains direct",
+        },
+        {
+            "route": "/api/palimpsest/activity-index",
+            "namespace": "read_api.palimpsest.activity_index",
+            "fallback": "postgres_palimpsest",
+            "ttl_seconds": _redis_route_cache_ttl_seconds("ACTIVITY_INDEX", 30, maximum=120),
+            "version": "suite-palimpsest-activity-index-v1",
+            "source": "palimpsest father projection",
+            "mode": "compact only; detail=1 remains direct",
+        },
+        {
+            "route": "/api/palimpsest/activities",
+            "namespace": "read_api.palimpsest.activities",
+            "fallback": "postgres_palimpsest",
+            "ttl_seconds": _redis_route_cache_ttl_seconds("ACTIVITIES", 20, maximum=60),
+            "version": "suite-palimpsest-activities-v1",
+            "source": "palimpsest father projection",
+            "mode": "bounded father-card params only; child/detail requests remain direct",
+        },
+        {
+            "route": "/api/tools",
+            "namespace": "read_api.tools.registry",
+            "fallback": "postgres_palimpsest",
+            "ttl_seconds": _redis_route_cache_ttl_seconds("TOOLS", 45, maximum=120),
+            "version": "suite-tools-registry-v1",
+            "source": "suite registry/control read model",
+            "mode": "compact registry list",
+        },
     ]
     return {
         "component": "redis",
@@ -4020,9 +4066,20 @@ def redis_status_payload() -> dict[str, Any]:
         "cached_routes": cached_routes,
         "cached_route_count": len(cached_routes),
         "fallback": "postgres_palimpsest",
-        "fallback_proven_for_routes": [item["route"] for item in cached_routes],
+        "fallback_configured_for_routes": [item["route"] for item in cached_routes],
+        "fallback_proven_for_routes": ["/api/search/newspaper", "/api/palimpsest/activity-index"],
         "full_read_cache": False,
-        "missing_for_full_gate": "Only /api/search/newspaper has a real Redis read-through wrapper with SQL/Palimpsest fallback.",
+        "not_cached_routes": [
+            {
+                "route": "/api/palimpsest/tool/<tool>",
+                "reason": "tool pages are labeled child/source-detail exceptions with actions/operator controls; normal product reads should use Palimpsest father projections",
+            },
+            {
+                "route": "/api/palimpsest/activities?detail=1 or source=child",
+                "reason": "detail/child mode can expose assistant child rows and large payloads",
+            },
+        ],
+        "missing_for_full_gate": "Redis coverage is still partial and limited to bounded read-model routes; child/detail, action, wallet/provider, annotation, finance truth, meeting artifacts, raw chat, and table-detail routes remain direct.",
         "next_config": "Run ./start.sh infra-start for the local optional Redis/Redpanda/ClickHouse stack; override with SUITE_REDIS_URL if needed.",
     }
 
@@ -7480,25 +7537,39 @@ def action_status_payload(params: dict[str, list[str]] | None = None) -> dict[st
     detail = str((params.get("detail") or [""])[0]).lower() in {"1", "true", "yes", "full"}
     action_id = str((params.get("action_id") or [""])[0]).strip()
     limit = max(1, min(_int_param(params, "limit", 20), 200))
+    canonical_progress, canonical_rows, canonical_meta = _canonical_action_progress_index(
+        action_id=action_id,
+        limit=max(limit, 200) if not action_id else 50,
+    )
     queue_progress, queue_rows = _action_progress_index()
     paths = [path for path in ACTIONS_DIR.glob("*.json") if not path.name.endswith(".progress.json")]
     if action_id:
         paths = [path for path in paths if path.stem == action_id]
+    canonical_subjects = {str(key) for key in canonical_progress if str(key)}
+    legacy_paths = [
+        path for path in paths
+        if not canonical_subjects or path.stem not in canonical_subjects
+    ]
     all_actions = sorted(
-        (_action_status(path, detail=detail or bool(action_id), queue_progress=queue_progress) for path in paths),
+        (_action_status(path, detail=detail or bool(action_id), queue_progress={**queue_progress, **canonical_progress}) for path in legacy_paths),
         key=lambda item: item["updated_at"],
         reverse=True,
     )
     action_ids = {str(action.get("action_id") or "") for action in all_actions}
     if action_id:
-        if not all_actions and action_id in queue_progress:
+        if canonical_rows:
+            all_actions = canonical_rows
+        elif not all_actions and action_id in queue_progress:
             all_actions = [row for row in queue_rows if row.get("action_id") == action_id or row.get("queue_subject_action_id") == action_id]
     else:
         queue_only = [
             row for row in queue_rows
             if str(row.get("queue_subject_action_id") or row.get("action_id") or "") not in action_ids
             and str(row.get("action_id") or "") not in action_ids
+            and str(row.get("queue_subject_action_id") or row.get("action_id") or "") not in canonical_subjects
+            and str(row.get("action_id") or "") not in canonical_subjects
         ]
+        all_actions.extend(canonical_rows)
         all_actions.extend(queue_only)
         all_actions.sort(key=lambda item: str(item.get("live_updated_at") or item.get("updated_at") or ""), reverse=True)
     total_available = len(all_actions)
@@ -7516,8 +7587,12 @@ def action_status_payload(params: dict[str, list[str]] | None = None) -> dict[st
         "orchestration_gate": {
             "status": "partial",
             "full_kafka_executor": False,
+            "transport": "postgres_outbox",
+            "kafka_ready": True,
+            "canonical_rows_visible": len(canonical_rows),
             "queue_rows_visible": len(queue_rows),
-            "source_of_truth": "Postgres/Palimpsest remains durable truth; action JSON and queue JSONL are runtime/progress ledgers.",
+            "source_of_truth": "suite_action and suite_action_event are canonical for new action progress; legacy action JSON/JSONL rows are fallback for historical gaps.",
+            "canonical_status": canonical_meta,
             "missing_for_full_gate": [
                 "not every historical direct action has a matching queue event",
                 "Kafka/Redpanda producer acknowledgement does not prove external consumer execution",
@@ -8342,14 +8417,24 @@ def _newspaper_cache_ttl_seconds() -> int:
         return 15
 
 
+def _newspaper_cache_key_params(params: dict[str, list[str]]) -> dict[str, list[str]]:
+    detail = str((params.get("detail") or [""])[0]).lower() in {"1", "true", "yes", "full"}
+    requested_limit = max(1, _int_param(params, "limit", 12))
+    limit = max(1, min(requested_limit, 200 if detail else 50))
+    return {"detail": ["1" if detail else "0"], "limit": [str(limit)]}
+
+
 def newspaper_payload(params: dict[str, list[str]]) -> dict[str, Any]:
     return runtime_optional.redis_read_through_json(
         route="/api/search/newspaper",
         namespace="read_api.search.newspaper",
         version="suite-private-newspaper-v1",
         params=params,
+        key_params=_newspaper_cache_key_params(params),
         ttl_seconds=_newspaper_cache_ttl_seconds(),
         source="palimpsest father projection",
+        source_label=PRODUCT_SOURCE_LABEL,
+        freshness_token=lambda _params: _redis_freshness_token("newspaper", GATE_PATH),
         live_builder=_newspaper_payload_live,
     )
 
@@ -10672,6 +10757,156 @@ def tools_registry_api_payload() -> dict[str, Any]:
         "source": "read_api.tools_registry_api_payload",
     }
     return payload
+
+
+def _redis_route_cache_ttl_seconds(name: str, default: int, *, maximum: int = 300) -> int:
+    env_name = f"SUITE_REDIS_{name}_CACHE_TTL_SECONDS"
+    try:
+        return max(1, min(maximum, int(os.environ.get(env_name, str(default)))))
+    except ValueError:
+        return default
+
+
+def _redis_freshness_token(label: str, *paths: Path) -> str:
+    parts = [label, "postgres_palimpsest"]
+    for path in paths:
+        try:
+            stat = path.stat()
+            parts.append(f"{_relative(path)}:{stat.st_mtime_ns}:{stat.st_size}")
+        except OSError:
+            parts.append(f"{_relative(path)}:missing")
+    return "|".join(parts)
+
+
+def _single_param(params: dict[str, list[str]], key: str) -> str:
+    return str((params.get(key) or [""])[0]).strip()
+
+
+def _fast_home_cache_key_params(params: dict[str, list[str]]) -> dict[str, list[str]]:
+    requested = max(1, _int_param(params, "limit", 500) if "limit" in params else 500)
+    return {"limit": [str(min(requested, 1000))]}
+
+
+def cached_palimpsest_fast_home_payload(params: dict[str, list[str]]) -> dict[str, Any]:
+    return runtime_optional.redis_read_through_json(
+        route="/api/palimpsest/fast-home",
+        namespace="read_api.palimpsest.fast_home",
+        version="suite-palimpsest-fast-home-v1",
+        params=params,
+        key_params=_fast_home_cache_key_params(params),
+        ttl_seconds=_redis_route_cache_ttl_seconds("FAST_HOME", 20, maximum=60),
+        source="palimpsest father projection",
+        source_label=PRODUCT_SOURCE_LABEL,
+        freshness_token=lambda _params: _redis_freshness_token("fast-home", GATE_PATH),
+        live_builder=palimpsest_fast_home_payload,
+    )
+
+
+def _status_counts_cacheable(params: dict[str, list[str]]) -> bool:
+    return not _truthy_param(params, "detail") and (_truthy_param(params, "counts") or _truthy_param(params, "live_counts"))
+
+
+def cached_status_payload(params: dict[str, list[str]]) -> dict[str, Any]:
+    if not _status_counts_cacheable(params):
+        return status_payload(params)
+    return runtime_optional.redis_read_through_json(
+        route="/api/status",
+        namespace="read_api.status.compact_counts",
+        version="suite-status-v1",
+        params=params,
+        key_params={"counts": ["1"]},
+        ttl_seconds=_redis_route_cache_ttl_seconds("STATUS_COUNTS", 10, maximum=30),
+        source="compact status/count read model",
+        source_label="source: suite status read model",
+        freshness_token=lambda _params: _redis_freshness_token("status-counts", GATE_PATH),
+        live_builder=status_payload,
+    )
+
+
+def cached_activity_index_payload(params: dict[str, list[str]] | None = None) -> dict[str, Any]:
+    params = params or {}
+    if _truthy_param(params, "detail", "full"):
+        return activity_index_payload(params)
+    return runtime_optional.redis_read_through_json(
+        route="/api/palimpsest/activity-index",
+        namespace="read_api.palimpsest.activity_index",
+        version="suite-palimpsest-activity-index-v1",
+        params=params,
+        key_params={},
+        ttl_seconds=_redis_route_cache_ttl_seconds("ACTIVITY_INDEX", 30, maximum=120),
+        source="palimpsest father projection",
+        source_label=PRODUCT_SOURCE_LABEL,
+        freshness_token=lambda _params: _redis_freshness_token("activity-index", GATE_PATH),
+        live_builder=activity_index_payload,
+    )
+
+
+def _activities_cacheable(params: dict[str, list[str]]) -> bool:
+    child_detail = str(
+        (params.get("source") or params.get("detail") or params.get("child_detail") or [""])[0]
+    ).lower() in {"child", "internal", "source-detail", "source_detail", "1", "true", "yes", "full"}
+    return not child_detail and not _truthy_param(params, "detail", "full")
+
+
+def _activities_cache_key_params(params: dict[str, list[str]]) -> dict[str, list[str]]:
+    limit_info = _bounded_limit(
+        params,
+        default=ACTIVITY_QUERY_LIMIT_DEFAULT,
+        max_limit=ACTIVITY_QUERY_LIMIT_MAX,
+        detail_max_limit=ACTIVITY_QUERY_DETAIL_LIMIT_MAX,
+        detail=False,
+    )
+    key_params: dict[str, list[str]] = {"limit": [str(limit_info["limit"])]}
+    stream = _single_param(params, "stream")
+    if stream in PALIMPSEST_ACTIVITY_STREAMS:
+        key_params["stream"] = [stream]
+    for key in ("date", "from", "to"):
+        day = _date_param(params, key)
+        if day:
+            key_params[key] = [day.isoformat()]
+    month_day = _single_param(params, "month_day")
+    if re.fullmatch(r"\d{2}-\d{2}", month_day):
+        key_params["month_day"] = [month_day]
+    year = _int_param(params, "year", 0) if "year" in params else 0
+    if year > 0:
+        key_params["year"] = [str(year)]
+    month = _int_param(params, "month", 0) if "month" in params else 0
+    if 1 <= month <= 12:
+        key_params["month"] = [str(month)]
+    return key_params
+
+
+def cached_activities_payload(params: dict[str, list[str]]) -> dict[str, Any]:
+    if not _activities_cacheable(params):
+        return activities_payload(params)
+    return runtime_optional.redis_read_through_json(
+        route="/api/palimpsest/activities",
+        namespace="read_api.palimpsest.activities",
+        version="suite-palimpsest-activities-v1",
+        params=params,
+        key_params=_activities_cache_key_params(params),
+        ttl_seconds=_redis_route_cache_ttl_seconds("ACTIVITIES", 20, maximum=60),
+        source="palimpsest father projection",
+        source_label=PRODUCT_SOURCE_LABEL,
+        freshness_token=lambda _params: _redis_freshness_token("activities", GATE_PATH),
+        live_builder=activities_payload,
+    )
+
+
+def cached_tools_registry_api_payload(params: dict[str, list[str]] | None = None) -> dict[str, Any]:
+    params = params or {}
+    return runtime_optional.redis_read_through_json(
+        route="/api/tools",
+        namespace="read_api.tools.registry",
+        version="suite-tools-registry-v1",
+        params=params,
+        key_params={},
+        ttl_seconds=_redis_route_cache_ttl_seconds("TOOLS", 45, maximum=120),
+        source="suite registry/control read model",
+        source_label="source: suite registry/control",
+        freshness_token=lambda _params: _redis_freshness_token("tools-registry", GATE_PATH, SOURCE_REFS_PATH),
+        live_builder=lambda _params: tools_registry_api_payload(),
+    )
 
 
 def _aichat_thread_key(row: dict[str, Any]) -> str:
@@ -14778,6 +15013,56 @@ def _action_progress_index() -> tuple[dict[str, dict[str, Any]], list[dict[str, 
     return by_subject, rows
 
 
+def _canonical_action_progress_index(
+    *,
+    action_id: str = "",
+    limit: int = 200,
+) -> tuple[dict[str, dict[str, Any]], list[dict[str, Any]], dict[str, Any]]:
+    """Postgres action progress keyed by canonical action id and subject id."""
+    by_subject: dict[str, dict[str, Any]] = {}
+    rows: list[dict[str, Any]] = []
+    meta: dict[str, Any] = {
+        "status": "unavailable",
+        "source": "suite_action/suite_action_event",
+        "transport": "postgres_outbox",
+        "kafka_ready": True,
+        "full_kafka_executor": False,
+    }
+    try:
+        progress_rows = action_events.fetch_action_progress(action_id=action_id, limit=limit)
+    except Exception as exc:  # noqa: BLE001 - legacy action files remain the fallback.
+        meta.update({"status": "error", "error_summary": str(exc)[:500]})
+        return by_subject, rows, meta
+    meta.update({"status": "ok", "row_count": len(progress_rows)})
+    for progress in progress_rows:
+        canonical_id = str(progress.get("action_id") or "")
+        subject_id = str(progress.get("subject_action_id") or canonical_id)
+        if canonical_id:
+            by_subject[canonical_id] = progress
+        if subject_id:
+            by_subject[subject_id] = progress
+        action_type = str(progress.get("action_type") or "action")
+        status = str(progress.get("status") or "")
+        failures = progress.get("failures") if isinstance(progress.get("failures"), dict) else {}
+        row = {
+            "action_id": subject_id or canonical_id,
+            "canonical_action_id": canonical_id,
+            "action_type": action_type,
+            "display_name": _action_display_name(action_type),
+            "status": status,
+            "result": "failed" if status in {"failed", "dead_lettered"} else ("ok" if status == "completed" else status),
+            "result_detail": str(failures.get("summary") or ""),
+            "updated_at": progress.get("updated_at") or "",
+            "live_updated_at": progress.get("updated_at") or "",
+            "created_at": progress.get("requested_at") or progress.get("updated_at") or "",
+            "action_source": "postgres_action_event" if subject_id == canonical_id else "postgres_action_event_for_direct_action",
+            "queue_subject_action_id": subject_id,
+            "action_progress": progress,
+        }
+        rows.append(row)
+    return by_subject, rows, meta
+
+
 def _action_counts_from_payload(payload: dict[str, Any], progress: dict[str, Any]) -> dict[str, Any]:
     action_type = str(payload.get("action_type") or "")
     counts: dict[str, Any] = {
@@ -14911,7 +15196,11 @@ def _action_progress_coverage(actions: list[dict[str, Any]]) -> dict[str, Any]:
             row["has_resource_summary"] += 1
         orchestration = progress.get("orchestration") if isinstance(progress.get("orchestration"), dict) else {}
         queue = orchestration.get("queue") if isinstance(orchestration.get("queue"), dict) else {}
-        if queue or action.get("action_source") == "queue_event_ledger_only":
+        if (
+            queue
+            or action.get("action_source") in {"queue_event_ledger_only", "postgres_action_event", "postgres_action_event_for_direct_action"}
+            or orchestration.get("transport") == "postgres_outbox"
+        ):
             row["has_queue_event"] += 1
         row["source_modes"].add(str(action.get("action_source") or "action_json"))
     out: dict[str, dict[str, Any]] = {}
@@ -15253,6 +15542,13 @@ def _annotation_run_worker(
                     target_ids=row_ids or None,
                     save_as_version=save_as_version,
                 )
+            if action_id:
+                action_queue.record_progress_event(
+                    action_id,
+                    "action.completed",
+                    status="completed",
+                    metadata={"component": "read_api._annotation_run_worker", "run_id": run_id},
+                )
     except Exception as exc:  # noqa: BLE001 - surface background failures in run-status.
         if action_id:
             try:
@@ -15308,7 +15604,7 @@ def build_response(path: str, params: dict[str, list[str]] | None = None) -> tup
     if path == "/api/local-llm/status":
         return 200, local_llm_status_payload()
     if path == "/api/status":
-        return 200, status_payload(params)
+        return 200, cached_status_payload(params)
     if path == "/api/data-model":
         return 200, data_model_api_payload(params)
     if path == "/api/infra/status":
@@ -15320,7 +15616,7 @@ def build_response(path: str, params: dict[str, list[str]] | None = None) -> tup
     if path == "/api/registry":
         return 200, registry_api_payload(params)
     if path == "/api/tools":
-        return 200, tools_registry_api_payload()
+        return 200, cached_tools_registry_api_payload(params)
     if path == "/api/search":
         return 200, search_payload(params)
     if path == "/api/items":
@@ -15366,16 +15662,16 @@ def build_response(path: str, params: dict[str, list[str]] | None = None) -> tup
     if path == "/api/palimpsest/streams":
         return 200, streams_payload()
     if path == "/api/palimpsest/fast-home":
-        return 200, palimpsest_fast_home_payload(params)
+        return 200, cached_palimpsest_fast_home_payload(params)
     if path == "/api/palimpsest/assistant-source-inventory":
         with db_connect() as conn:
             return 200, {"schema_version": "suite-palimpsest-assistant-source-inventory-v1", "sources": source_inventory_payload(conn)}
     if path == "/api/palimpsest/source-refs":
         return 200, source_refs_payload()
     if path == "/api/palimpsest/activities":
-        return 200, activities_payload(params)
+        return 200, cached_activities_payload(params)
     if path == "/api/palimpsest/activity-index":
-        return 200, activity_index_payload(params)
+        return 200, cached_activity_index_payload(params)
     if path == "/api/palimpsest/calendar":
         return 200, calendar_payload(params)
     if path == "/api/palimpsest/token-stats":
@@ -16816,6 +17112,22 @@ def _action_status(
             for key in ("result", "result_detail", "progress", "meeting_id", "output_video", "pull_stats", "x_pull_stats")
             if key in payload
         })
+        queue_summary = payload.get("queue") if isinstance(payload.get("queue"), dict) else {}
+        queue_action_id = str(queue_summary.get("action_id") or "")
+        if queue_action_id:
+            result = str(payload.get("result") or "")
+            failed = result == "failed"
+            action_queue.record_progress_event(
+                queue_action_id,
+                "action.failed" if failed else "action.completed",
+                status="failed" if failed else "completed",
+                metadata={
+                    "component": "read_api._action_status",
+                    "direct_action_id": str(payload.get("action_id") or path.stem),
+                    "result": result or "ok",
+                },
+                error_summary=str(payload.get("result_detail") or "") if failed else "",
+            )
     queue_row = (queue_progress or {}).get(str(payload.get("action_id") or path.stem))
     payload["action_progress"] = _normal_action_progress(payload, queue_row)
     return payload

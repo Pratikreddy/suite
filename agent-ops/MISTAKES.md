@@ -853,3 +853,11 @@ Agent note: "AGENT OPS / mistakes.md" in *Suite Agent Notes*.
 - Proof: `/api/annotation/rows?type=x&limit=3&detail=1` returned `latency.versioned_rows=3`, `source_label=source: palimpsest father`, and version metadata on every sampled row. The confidence gate now passes `annotation_metadata_labeling_versioning`.
 - Media proof: `agent-ops/proof/2026-07-01-suite-trust-gap/annotation-versioning/annotation-review-version-column.png` was ingested into the media lane as `desktop_screenshot`, media id `82058cdef28cb285`.
 - Guardrail: Do not claim full Suite completion from this. `redis_kafka_clickhouse_truth` and `global_cost_latency_cpu_ledger` remain denied.
+
+## Redis Expansion And Kafka-Ready Action Events Still Are Not Full Completion - 2026-07-01
+
+- Mistake risk: Treating the new Redis wrappers as "all reads are Redis". They are not. Only bounded read-model routes are cached: newspaper, fast-home, compact status counts, activity index, bounded activities, and tools registry.
+- Correction: Every Redis-backed response carries cache metadata and still falls back to `truth_source=postgres_palimpsest` on miss, stale, Redis down, or `cache=0`.
+- Mistake risk: Treating `suite_action_event` / `suite_action_outbox` as Kafka completion. They are not a Kafka executor. They are the Postgres-first action-progress foundation and replayable outbox shape.
+- Correction: `/api/palimpsest/actions` exposes `transport=postgres_outbox`, `kafka_ready=true`, and `full_kafka_executor=false`. Direct launchers still execute work.
+- Guardrail: Do not mark the full gate complete until child/detail exclusions are explicitly covered, all intended product read routes have proof, and a real consumer/executor/DLQ/replay path exists or is explicitly deferred.

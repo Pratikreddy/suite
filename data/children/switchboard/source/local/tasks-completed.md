@@ -2124,3 +2124,44 @@ This clean branch records only Suite v1 backend brics. Historical full-suite arc
   - suite-v1-redis-readthrough-expand | redis | active | Add shared Redis read-through coverage to fast-home, compact status, activity index/activities, tools, and compact tool payloads with Palimpsest/Postgres fallback.
   - suite-v1-action-event-outbox-contract | kafka | active | Add Postgres-first action/action_event/outbox/DLQ/lock contract and bridge meetings, annotation, AI-chat pull, and X scraper progress into it before claiming Kafka executor readiness.
   - suite-v1-progress-ui-normalization | ui | active | Render the same normalized progress object across tool cards, meetings, AI-chat, X scraper, annotation, finance, media, and communications.
+
+## 2026-07-01T20:31:44+05:30 | Suite Redis read-through expansion and action event foundation
+- Tags: suite-v1, redis, kafka, postgres-outbox, action-progress, polling, palimpsest
+- Owner: Codex manager with workers Bohr (Redis) and Bernoulli (action events).
+- Status: verified partial.
+- Summary: Added bounded Redis read-through caching to product read-model routes and added a Postgres-first action/event/outbox/DLQ/lock foundation for Kafka-ready action progress without claiming a full Kafka executor.
+- Changed Paths: backend/api/runtime_optional.py, backend/api/read_api.py, backend/sync/action_queue.py, backend/sync/action_events.py, backend/tests/test_runtime_optional.py, backend/tests/test_action_queue.py, backend/tests/test_annotation_queue_integration.py, backend/tests/test_action_events.py, agent-ops/MISTAKES.md, agent-ops/research.md, data/children/switchboard/source/local/tasks-completed.md
+- Proof:
+  - Redis temp API proof on port `8799` showed `cache=0` fallback for fast-home, status counts, activity-index, activities, and tools with `truth_source=postgres_palimpsest`.
+  - Redis temp API proof showed activity-index `miss -> hit` with `path=redis_hit`.
+  - Action temp API proof on port `8799` showed `/api/palimpsest/actions` canonical status `ok`, `canonical_rows_visible=1`, `transport=postgres_outbox`, `kafka_ready=true`, `full_kafka_executor=false`.
+  - Tests passed: `test_runtime_optional` 24/0, `test_action_queue` 22/0, `test_annotation_queue_integration` 8/0, and `test_action_events` direct assertions.
+- Scope Check:
+  - No paid annotation started.
+  - No AI-chat pull, X scraper, meeting extraction, sync-all, Docker install, or external Kafka executor was run.
+  - Redis is still not all reads; Kafka/Redpanda is still not the executor.
+- Brick Entries:
+  - suite-v1-redis-readthrough-expanded-v1 | redis | programmatic | done | suite-redis-action-events-20260701 | Bounded Palimpsest/product read routes use Redis read-through envelopes with Postgres/Palimpsest fallback and cache metadata | wall_id=suite-v1-performance | parent_wall_id=suite-v1-backend | evidence_path=backend/api/runtime_optional.py | closeout_state=green | wall_membership=redis,palimpsest,api
+  - suite-v1-action-events-postgres-outbox-v1 | kafka | programmatic | done | suite-redis-action-events-20260701 | New Postgres action/event/outbox/DLQ/lock tables provide Kafka-ready ordered progress without asserting external Kafka execution | wall_id=suite-v1-orchestration | parent_wall_id=suite-v1-backend | evidence_path=backend/sync/action_events.py | closeout_state=green | wall_membership=kafka,postgres-outbox,actions
+  - suite-v1-full-redis-kafka-coverage | infra | programmatic | active | suite-redis-action-events-20260701 | Full Redis route coverage, full progress UI normalization, and real Kafka/Redpanda consumer executor remain open | wall_id=suite-v1-trust-gap | parent_wall_id=suite-v1-backend | evidence_path=backend/tools/suite_confidence_gate.py | closeout_state=amber | wall_membership=redis,kafka,truth-gate
+
+## 2026-07-01T20:13:35+05:30 | pratikr.com Whis draggable placement and search density
+- Tags: pratikr, whis, search, draggable, vercel, demo-proof
+- Owner: Codex manager.
+- Status: deployed verified.
+- Summary: Compact Whis search cards now show more results per rail, and the Whis orb can be dragged to a user-chosen viewport position with local persistence.
+- Changed Paths: /Users/p/Desktop/main/pratikr/frontend/src/app/globals.css, /Users/p/Desktop/main/pratikr/frontend/src/components/whis.tsx
+- Proof:
+  - Commit `90350b4957889b9b6e71ac533b21debe23659245` pushed to `Pratikreddy/pratikr` main.
+  - Vercel deployment `https://pratikr-i959q4shh-pratikreddy.vercel.app` was aliased to `https://www.pratikr.com`.
+  - `npm run lint`, `npm test`, `npm run build`, and `git diff --check` passed.
+  - Live `/data/search?q=data+on+usa` returned HTTP 200.
+  - Live browser proof measured `cardWidth=274`, `cardHeight=381`, `cardCount=10`, `fullyVisible=4`, `intersecting=5`, and Whis moved from default anchor to a placed header position with `data-whis-dragged=true` and a saved `localStorage` position.
+  - Proof screenshots/logs: `agent-ops/proof/pratikr/2026-07-01-whis-draggable-search-density/09-prod-density-drag-final.png`, `10-prod-density-drag-final.json`, `11-live-density-drag-final.png`, `12-live-density-drag-final.json`.
+- Scope Check:
+  - No OpenRouter key, dev-mode password, raw Whis prompt, or private Suite/Palimpsest content was printed, committed, or stored in proof.
+  - Kamehameha/extra character-action animation is still future work; this pass shipped draggable placement and card-density polish only.
+- Brick Entries:
+  - pratikr-whis-search-density | pratikr | programmatic | done | pratikr-whis-draggable-search-density-20260701 | Whis search cards are compact responsive result cards so more results are visible per horizontal rail | wall_id=pratikr-whis | parent_wall_id=pratikr-site | evidence_path=frontend/src/app/globals.css | closeout_state=green | wall_membership=whis,search,ui
+  - pratikr-whis-draggable-placement | pratikr | programmatic | done | pratikr-whis-draggable-search-density-20260701 | Whis orb supports drag placement, viewport clamping, side-aware chat alignment, and localStorage position persistence | wall_id=pratikr-whis | parent_wall_id=pratikr-site | evidence_path=frontend/src/components/whis.tsx | closeout_state=green | wall_membership=whis,animation,interaction
+  - pratikr-whis-character-action-easter-egg | pratikr | design | active | pratikr-whis-draggable-search-density-20260701 | Consider a tasteful future character action/easter egg, but do not add random props or alter locked Whis character art | wall_id=pratikr-whis | parent_wall_id=pratikr-site | evidence_path=frontend/src/components/whis.tsx | closeout_state=amber | wall_membership=whis,animation,design

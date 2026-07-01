@@ -17,7 +17,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 SCHEMA_VERSION = "suite-runtime-optional-v1"
@@ -261,31 +261,129 @@ def _cache_bypass_requested(params: dict[str, Any] | None) -> bool:
     return False
 
 
+def _cache_param_values(params: dict[str, Any] | None) -> dict[str, list[str]]:
+    safe_params: dict[str, list[str]] = {}
+    for key, value in sorted((params or {}).items()):
+        if _SECRET_PARAM_RE.search(str(key)):
+            continue
+        values = value if isinstance(value, list) else [value]
+        safe_params[str(key)] = [str(item)[:240] for item in values]
+    return safe_params
+
+
+def _iso_utc(value: datetime) -> str:
+    return value.astimezone(UTC).isoformat()
+
+
+def _parse_utc(value: Any) -> datetime | None:
+    text = str(value or "").strip()
+    if not text:
+        return None
+    try:
+        parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=UTC)
+    return parsed.astimezone(UTC)
+
+
+def _resolve_freshness_token(
+    freshness_token: str | Callable[[dict[str, Any]], str] | None,
+    params: dict[str, Any],
+) -> str:
+    if freshness_token is None:
+        return ""
+    try:
+        value = freshness_token(params) if callable(freshness_token) else freshness_token
+    except Exception as exc:  # noqa: BLE001 - cache metadata must not break live fallback.
+        value = f"freshness-token-error:{_safe_detail(exc)}"
+    return str(value or "")[:500]
+
+
+def _cache_store_payload(payload: dict[str, Any], cache_metadata: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "cache_envelope": {
+            key: cache_metadata.get(key)
+            for key in (
+                "cache_schema",
+                "route",
+                "namespace",
+                "route_version",
+                "truth_source",
+                "source_label",
+                "generated_at",
+                "expires_at",
+                "ttl_seconds",
+                "freshness_token",
+                "key_params",
+            )
+        },
+        "payload": payload,
+    }
+
+
+def _cached_payload_and_envelope(cached: dict[str, Any]) -> tuple[dict[str, Any] | None, dict[str, Any], str]:
+    envelope = cached.get("cache_envelope")
+    payload = cached.get("payload")
+    if isinstance(envelope, dict) and isinstance(payload, dict):
+        return payload, envelope, ""
+    return None, {}, "legacy cache envelope missing"
+
+
+def _cache_stale_reason(envelope: dict[str, Any], *, freshness_token: str, now: datetime) -> str:
+    if envelope.get("cache_schema") != REDIS_CACHE_SCHEMA_VERSION:
+        return "cache schema mismatch"
+    expires_at = _parse_utc(envelope.get("expires_at"))
+    if expires_at is None:
+        return "expires_at missing"
+    if expires_at <= now:
+        return "expired"
+    stored_token = str(envelope.get("freshness_token") or "")
+    if stored_token != str(freshness_token or ""):
+        return "freshness_token_changed"
+    return ""
+
+
 def _cache_metadata(
     *,
     route: str,
     namespace: str,
     version: str,
     source: str,
+    source_label: str | None,
     key: str,
     ttl_seconds: int,
     params: dict[str, Any] | None,
     key_params: dict[str, Any],
+    generated_at: str,
+    expires_at: str,
+    freshness_token: str,
 ) -> dict[str, Any]:
     ignored = sorted(str(param) for param in set((params or {}).keys()) - set(key_params.keys()) if not _SECRET_PARAM_RE.search(str(param)))
+    ttl = max(1, min(300, int(ttl_seconds)))
     return {
         "component": "redis",
+        "cache_schema": REDIS_CACHE_SCHEMA_VERSION,
         "route": route,
         "namespace": namespace,
+        "route_version": version,
         "version": version,
         "source": source,
+        "source_label": source_label or source,
         "truth_source": "postgres_palimpsest",
         "derived_cache": True,
         "key": key,
-        "key_params": sorted(key_params.keys()),
+        "key_params": _cache_param_values(key_params),
+        "key_param_names": sorted(key_params.keys()),
         "ignored_params": ignored,
-        "ttl_seconds": max(1, min(300, int(ttl_seconds))),
+        "generated_at": generated_at,
+        "expires_at": expires_at,
+        "ttl_seconds": ttl,
+        "freshness_token": freshness_token,
         "fallback": "postgres_palimpsest",
+        "fallback_path": "postgres_palimpsest_direct",
+        "fallback_status": "available",
     }
 
 
@@ -323,19 +421,32 @@ def redis_read_through_json(
     source: str,
     live_builder: Callable[[dict[str, Any]], dict[str, Any]],
     ignored_params: set[str] | frozenset[str] | None = None,
+    key_params: dict[str, Any] | None = None,
+    source_label: str | None = None,
+    freshness_token: str | Callable[[dict[str, Any]], str] | None = None,
 ) -> dict[str, Any]:
     started = time.perf_counter()
-    key_params = cache_key_params(params, ignored_params=ignored_params)
-    key = cache_key(namespace, key_params, version=version)
+    params = params or {}
+    effective_key_params = cache_key_params(key_params if key_params is not None else params, ignored_params=ignored_params)
+    key = cache_key(namespace, effective_key_params, version=version)
+    ttl = max(1, min(300, int(ttl_seconds)))
+    now = datetime.now(UTC)
+    generated_at = _iso_utc(now)
+    expires_at = _iso_utc(now + timedelta(seconds=ttl))
+    resolved_freshness_token = _resolve_freshness_token(freshness_token, params)
     base_cache = _cache_metadata(
         route=route,
         namespace=namespace,
         version=version,
         source=source,
+        source_label=source_label,
         key=key,
-        ttl_seconds=ttl_seconds,
+        ttl_seconds=ttl,
         params=params,
-        key_params=key_params,
+        key_params=effective_key_params,
+        generated_at=generated_at,
+        expires_at=expires_at,
+        freshness_token=resolved_freshness_token,
     )
 
     if _cache_bypass_requested(params):
@@ -350,27 +461,38 @@ def redis_read_through_json(
             "path": "postgres_palimpsest_direct",
             "fallback_used": True,
             "fallback_reason": "cache bypass requested",
+            "fallback_status": "used",
         }
         return payload
 
     cached_payload, get_status = redis_get_json(key)
     if cached_payload is not None:
-        payload = dict(cached_payload)
-        latency = dict(payload.get("latency") or {})
-        latency.update({"cache_hit": True, "cache_status": "hit", "cache_total_ms": _elapsed_ms(started), "fallback_used": False})
-        payload["latency"] = latency
-        payload["cache"] = {
-            **base_cache,
-            "status": "hit",
-            "decision": "hit",
-            "path": "redis_hit",
-            "fallback_used": False,
-            "get": get_status,
-        }
-        return payload
+        payload, envelope, envelope_error = _cached_payload_and_envelope(cached_payload)
+        stale_reason = envelope_error or _cache_stale_reason(envelope, freshness_token=resolved_freshness_token, now=now)
+        if not stale_reason and payload is not None:
+            hit_cache = {
+                **base_cache,
+                "generated_at": str(envelope.get("generated_at") or base_cache["generated_at"]),
+                "expires_at": str(envelope.get("expires_at") or base_cache["expires_at"]),
+                "freshness_token": str(envelope.get("freshness_token") or ""),
+            }
+            latency = dict(payload.get("latency") or {})
+            latency.update({"cache_hit": True, "cache_status": "hit", "cache_total_ms": _elapsed_ms(started), "fallback_used": False})
+            payload["latency"] = latency
+            payload["cache"] = {
+                **hit_cache,
+                "status": "hit",
+                "decision": "hit",
+                "path": "redis_hit",
+                "fallback_used": False,
+                "fallback_status": "not_used",
+                "get": get_status,
+            }
+            return payload
+        get_status = {**get_status, "cache_status": "stale", "stale_reason": stale_reason}
 
     payload = live_builder(params)
-    set_status = redis_set_json(key, payload, ttl_seconds=ttl_seconds)
+    set_status = redis_set_json(key, _cache_store_payload(dict(payload), base_cache), ttl_seconds=ttl)
     cache_status = str(get_status.get("cache_status") or "miss")
     latency = dict(payload.get("latency") or {})
     latency.update({"cache_hit": False, "cache_status": cache_status, "cache_total_ms": _elapsed_ms(started), "fallback_used": True})
@@ -382,6 +504,7 @@ def redis_read_through_json(
         "path": "postgres_palimpsest_fallback",
         "fallback_used": True,
         "fallback_reason": cache_status,
+        "fallback_status": "used",
         "get": get_status,
         "set": set_status,
     }

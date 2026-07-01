@@ -34,10 +34,12 @@ def check(label: str, cond: bool, detail: str = "") -> None:
 def temp_queue():
     old_queue = os.environ.get("SUITE_ACTION_QUEUE_PATH")
     old_locks = os.environ.get("SUITE_ACTION_LOCK_DIR")
+    old_postgres = os.environ.get("SUITE_ACTION_EVENTS_DISABLE_POSTGRES")
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         os.environ["SUITE_ACTION_QUEUE_PATH"] = str(root / "queue.jsonl")
         os.environ["SUITE_ACTION_LOCK_DIR"] = str(root / "locks")
+        os.environ["SUITE_ACTION_EVENTS_DISABLE_POSTGRES"] = "1"
         try:
             yield root / "queue.jsonl"
         finally:
@@ -49,6 +51,10 @@ def temp_queue():
                 os.environ.pop("SUITE_ACTION_LOCK_DIR", None)
             else:
                 os.environ["SUITE_ACTION_LOCK_DIR"] = old_locks
+            if old_postgres is None:
+                os.environ.pop("SUITE_ACTION_EVENTS_DISABLE_POSTGRES", None)
+            else:
+                os.environ["SUITE_ACTION_EVENTS_DISABLE_POSTGRES"] = old_postgres
 
 
 @contextlib.contextmanager

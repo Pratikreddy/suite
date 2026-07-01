@@ -29859,3 +29859,33 @@ Full proof note: `agent-ops/generated/2026-07-01-suite-trust-gap-source-ui-fixes
 | Kafka/action next P0 | Add Postgres-first `suite_action`, `suite_action_event`, `suite_action_outbox`, `suite_action_dead_letter`, and `suite_action_lock` contract, then bridge meetings, annotation, AI-chat pull, and X scraper progress into it. |
 | Polling gap | Meetings and annotation have meaningful progress. AI chat has partial staged progress. X has internal scraper progress not bridged into Suite action polling. Finance/media/communications/tools are mostly coarse or missing. |
 | Guardrail | Do not install or claim Kafka/Redpanda executor completion until a real consumer/executor, DLQ/replay, idempotency, and per-lane progress proof exist. |
+
+## 2026-07-01T20:31:44+05:30 | Redis Read-Through Expansion And Postgres Action Events
+
+| item | status |
+|---|---|
+| Redis worker | Bohr implemented the read-model expansion; closed after report. |
+| Action worker | Bernoulli implemented the Postgres-first action-event/outbox foundation; closed after report. |
+| Redis now cached | `/api/search/newspaper`, `/api/palimpsest/fast-home`, compact `/api/status?counts=1`, compact `/api/palimpsest/activity-index`, bounded `/api/palimpsest/activities`, and `/api/tools`. |
+| Redis refused | `/api/palimpsest/tool/<tool>`, arbitrary `/api/data/table`, action status truth, wallet/provider truth, annotation truth/spend, meeting artifacts/transcripts/media, raw AI chat/thread detail, and finance/payment truth stay direct. |
+| Redis proof | Temp API on port `8799`: each newly wrapped route returned `cache.status=bypass`, `path=postgres_palimpsest_direct`, `truth_source=postgres_palimpsest` with `cache=0`; activity-index returned `miss` then `hit` with `path=redis_hit`. |
+| Action tables | Added `suite_action`, `suite_action_event`, `suite_action_outbox`, `suite_action_dead_letter`, and `suite_action_lock` through the Postgres-first action event module. |
+| Action bridge | Generic `_start_action()`, action queue produce/status, local drain lock acquisition, and annotation runner events are bridged into canonical action progress. |
+| Action proof | Temp API on port `8799`: `/api/palimpsest/actions?limit=10&detail=1` returned `canonical_status=ok`, `canonical_rows_visible=1`, `transport=postgres_outbox`, `kafka_ready=true`, `full_kafka_executor=false`. |
+| Test proof | `py_compile` passed; direct runners passed: `test_runtime_optional` 24/0, `test_action_queue` 22/0, `test_annotation_queue_integration` 8/0, `test_action_events` direct assertions. |
+| Scope check | No paid annotation, no AI-chat pull, no X scrape, no meeting extraction, no sync-all, no install, no Docker change. |
+| Remaining | This is still not "all reads are Redis" and still not a Kafka/Redpanda executor. ClickHouse full Palimpsest mirror remains open. |
+
+## 2026-07-01T20:13:35+05:30 | pratikr.com Whis Draggable Placement And Search Card Density
+
+| item | status |
+|---|---|
+| Deploy | `https://www.pratikr.com` live at commit `90350b4957889b9b6e71ac533b21debe23659245`; Vercel deployment `https://pratikr-i959q4shh-pratikreddy.vercel.app`. |
+| Search cards | Whis search result cards are compact responsive cards with smaller media, tighter titles/summaries/tags, hidden native scrollbars, and preserved open actions. |
+| Whis placement | The Whis orb can be dragged around the viewport; placement is clamped, saved in `localStorage`, and the chat aligns inward from the chosen side. |
+| Drag fix | Disabled native image dragging and added pointer/mouse drag handling so dragging the Whis image does not trigger Chrome image-drag cancellation. |
+| Verification | `npm run lint`, `npm test`, `npm run build`, and `git diff --check` passed. |
+| Live proof | `https://www.pratikr.com/data/search?q=data+on+usa` returned HTTP 200; live browser metrics measured `cardWidth=274`, `cardHeight=381`, `cardCount=10`, `fullyVisible=4`, `intersecting=5`, and `Whis dragged=true` with stored position present. |
+| Proof | `agent-ops/proof/pratikr/2026-07-01-whis-draggable-search-density/09-prod-density-drag-final.png`, `10-prod-density-drag-final.json`, `11-live-density-drag-final.png`, `12-live-density-drag-final.json`. |
+| Scope check | No OpenRouter key, dev-mode password, raw Whis prompt, or private Suite/Palimpsest content was printed, committed, or stored in proof. |
+| Open edge | The playful Kamehameha/character-action idea is not implemented yet; this pass only shipped draggable placement and card-density polish. |

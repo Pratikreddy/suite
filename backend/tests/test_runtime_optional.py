@@ -227,8 +227,102 @@ def test_read_through_ignores_volatile_params_and_can_bypass() -> None:
 
     check("read-through first call stores live fallback", first["cache"]["decision"] == "fallback" and first["cache"]["status"] == "miss", str(first.get("cache")))
     check("read-through ignores volatile t param", second["cache"]["status"] == "hit" and calls["live"] == 2, str(second.get("cache")))
-    check("read-through exposes stable key params", second["cache"]["key_params"] == ["limit"] and "t" in second["cache"]["ignored_params"], str(second.get("cache")))
+    check("read-through exposes stable key params", second["cache"]["key_params"] == {"limit": ["2"]} and "t" in second["cache"]["ignored_params"], str(second.get("cache")))
+    check("read-through exposes cache envelope freshness", bool(second["cache"].get("generated_at")) and bool(second["cache"].get("expires_at")) and second["cache"].get("truth_source") == "postgres_palimpsest", str(second.get("cache")))
     check("read-through cache=0 bypasses Redis", bypass["cache"]["status"] == "bypass" and bypass["items"][0]["title"] == "live-2", str(bypass))
+
+
+def test_read_through_stale_freshness_token_falls_back() -> None:
+    calls = {"live": 0}
+    token = {"value": "first"}
+
+    def live_builder(params):
+        calls["live"] += 1
+        return {
+            "schema_version": "test-v1",
+            "items": [{"title": f"live-{calls['live']}"}],
+            "latency": {"source": "live-test"},
+        }
+
+    with fake_redis() as port, patched_env(
+        {
+            "SUITE_REDIS_HOST": "127.0.0.1",
+            "SUITE_REDIS_PORT": str(port),
+            "SUITE_REDIS_TIMEOUT_SECONDS": "1",
+        }
+    ):
+        runtime_optional._REDIS_BACKOFF_UNTIL = 0.0
+        first = runtime_optional.redis_read_through_json(
+            route="/api/test",
+            namespace="read_api.test",
+            version="test-v1",
+            params={"limit": ["2"]},
+            ttl_seconds=15,
+            source="palimpsest father projection",
+            freshness_token=lambda _params: token["value"],
+            live_builder=live_builder,
+        )
+        second = runtime_optional.redis_read_through_json(
+            route="/api/test",
+            namespace="read_api.test",
+            version="test-v1",
+            params={"limit": ["2"]},
+            ttl_seconds=15,
+            source="palimpsest father projection",
+            freshness_token=lambda _params: token["value"],
+            live_builder=live_builder,
+        )
+        token["value"] = "second"
+        third = runtime_optional.redis_read_through_json(
+            route="/api/test",
+            namespace="read_api.test",
+            version="test-v1",
+            params={"limit": ["2"]},
+            ttl_seconds=15,
+            source="palimpsest father projection",
+            freshness_token=lambda _params: token["value"],
+            live_builder=live_builder,
+        )
+
+    check("freshness-token stable entry hits Redis", first["cache"]["status"] == "miss" and second["cache"]["status"] == "hit" and calls["live"] == 2, str(second.get("cache")))
+    check("freshness-token change falls back live", third["cache"]["status"] == "stale" and third["cache"]["get"].get("stale_reason") == "freshness_token_changed", str(third.get("cache")))
+    check("stale fallback returns refreshed payload", third["items"][0]["title"] == "live-2", str(third))
+
+
+def test_activity_index_wrapper_uses_read_through() -> None:
+    from backend.api import read_api
+
+    old_live = read_api.activity_index_payload
+    calls = {"live": 0}
+
+    def fake_live(params: dict[str, list[str]] | None = None):
+        calls["live"] += 1
+        return {
+            "schema_version": "suite-palimpsest-activity-index-v1",
+            "count": calls["live"],
+            "source_label": read_api.PRODUCT_SOURCE_LABEL,
+            "latency": {"source": "live-test"},
+        }
+
+    try:
+        read_api.activity_index_payload = fake_live  # type: ignore[assignment]
+        with fake_redis() as port, patched_env(
+            {
+                "SUITE_REDIS_HOST": "127.0.0.1",
+                "SUITE_REDIS_PORT": str(port),
+                "SUITE_REDIS_TIMEOUT_SECONDS": "1",
+            }
+        ):
+            runtime_optional._REDIS_BACKOFF_UNTIL = 0.0
+            first = read_api.cached_activity_index_payload({})
+            second = read_api.cached_activity_index_payload({"_": ["volatile"]})
+            bypass = read_api.cached_activity_index_payload({"cache": ["0"]})
+    finally:
+        read_api.activity_index_payload = old_live  # type: ignore[assignment]
+
+    check("activity-index wrapper stores first live response", first["cache"]["status"] == "miss" and first["count"] == 1, str(first.get("cache")))
+    check("activity-index wrapper reuses Redis on compact hit", second["cache"]["status"] == "hit" and second["count"] == 1, str(second.get("cache")))
+    check("activity-index wrapper honors cache bypass", bypass["cache"]["status"] == "bypass" and bypass["count"] == 2, str(bypass.get("cache")))
 
 
 def test_clickhouse_status_and_insert() -> None:
@@ -308,6 +402,8 @@ if __name__ == "__main__":
     test_cache_key_redacts_secret_params()
     test_redis_json_round_trip()
     test_read_through_ignores_volatile_params_and_can_bypass()
+    test_read_through_stale_freshness_token_falls_back()
+    test_activity_index_wrapper_uses_read_through()
     test_clickhouse_status_and_insert()
     test_clickhouse_disabled_without_probe()
     test_newspaper_cache_unavailable_falls_back_to_live_payload()
