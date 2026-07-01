@@ -754,3 +754,14 @@ Agent note: "AGENT OPS / mistakes.md" in *Suite Agent Notes*.
 - Correction: Daily usage now uses an adaptive scope: v2 rows are preferred for historical overlapping days, and newer canonical synced rows are included after the max v2 day.
 - Live proof: `/api/palimpsest/activities?stream=ai_chat&source=child&limit=2` now reports `db_latest_day=2026-06-30`, and `/api/palimpsest/tool/aichat` reports `breakdown.db_latest_day=2026-06-30`.
 - Guardrail: When an endpoint returns both row samples and aggregate metadata, verify they agree on latest day before saying the surface is fresh.
+
+## Tools Recency, Annotation Runs, And Card Overflow Overclaim - 2026-07-01
+
+- Mistake: The Tools submenu was described as server/activity-driven, but the implementation still used browser-local `suite.toolHits` / `localLast` as an ordering input. That made a local click look like product activity.
+- Correction: Tool ordering now removes local click history and sorts by server action timestamps, stream row counts, then registry lanes. Collapsed Tools also hides helper/reason text so the rail is icons-only.
+- Mistake: `/api/annotation/runs` was discussed as if run history was API-addressable, but live `/api/annotation/runs?limit=5` returned 404.
+- Correction: Added a read-only `/api/annotation/runs` route backed by the local run ledger and labeled `source: local annotation ledger`.
+- Mistake: Meeting and Finance card fixes were previously too shallow. Browser proof showed Finance still rendering one-letter vertical detail text at the current viewport.
+- Correction: Finance now stacks responsively on narrower Suite layouts, and selected transaction detail is clamped/contained. Meeting rows/detail also get overflow clamps.
+- Guardrail: Browser screenshots must be visually inspected after capture. A screenshot path alone is not proof if the image still shows the bug.
+- Guardrail: Do not treat Redis, Kafka/Redpanda, or ClickHouse reachability as completion. Current verified state remains partial unless consumer/cache/mirror behavior is proven with live API/user-flow tests.

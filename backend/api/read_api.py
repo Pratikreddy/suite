@@ -13436,6 +13436,55 @@ def annotation_run_status_payload(params: dict[str, list[str]]) -> tuple[int, di
     return 200, ann.run_status(run_id)
 
 
+def annotation_runs_payload(params: dict[str, list[str]]) -> tuple[int, dict[str, Any]]:
+    started = time.perf_counter()
+    limit = max(1, min(100, _int_param(params, "limit", 20)))
+    events_by_run: dict[str, list[dict[str, Any]]] = {}
+    path = getattr(ann, "RUN_LEDGER_PATH", None)
+    if path and Path(path).exists():
+        for raw in Path(path).read_text(encoding="utf-8").splitlines():
+            try:
+                event = json.loads(raw)
+            except Exception:
+                continue
+            run_id = str(event.get("run_id") or "").strip()
+            if not run_id:
+                continue
+            events_by_run.setdefault(run_id, []).append(event)
+    rows: list[dict[str, Any]] = []
+    for run_id, events in events_by_run.items():
+        last = events[-1] if events else {}
+        first = events[0] if events else {}
+        status = ann.run_status(run_id)
+        rows.append({
+            "run_id": run_id,
+            "type": status.get("type") or first.get("type") or "",
+            "mode": status.get("mode") or first.get("mode") or "",
+            "status": "complete" if status.get("complete") else "running",
+            "last_event": status.get("last_event") or last.get("event") or "",
+            "created_at": first.get("ts") or "",
+            "updated_at": status.get("last_ts") or last.get("ts") or "",
+            "planned_rows": int(status.get("planned_rows") or 0),
+            "completed_rows": int(status.get("completed_rows") or 0),
+            "failed_rows": int(status.get("failed_rows") or 0),
+            "spend_usd": float(status.get("spend_usd") or 0.0),
+            "blocked_reason": status.get("blocked_reason") or "",
+        })
+    rows.sort(key=lambda row: str(row.get("updated_at") or row.get("created_at") or ""), reverse=True)
+    return 200, with_local_source_metadata(
+        {
+            "schema_version": "suite-annotation-runs-v1",
+            "rows": rows[:limit],
+            "row_count": len(rows),
+            "limit": limit,
+            "latency": {"total_ms": _elapsed_ms(started), "source": "read_api.annotation_runs_payload"},
+        },
+        "annotation run ledger",
+        LOCAL_ANNOTATION_LEDGER_SOURCE_LABEL,
+        "Read-only local annotation run ledger; this is operational history, not provider wallet balance.",
+    )
+
+
 def _annotation_html_shell(title: str, body: str, *, refresh_seconds: int = 0) -> str:
     refresh = f'<meta http-equiv="refresh" content="{int(refresh_seconds)}">' if refresh_seconds else ""
     return f"""<!doctype html>
@@ -14203,6 +14252,8 @@ def build_response(path: str, params: dict[str, list[str]] | None = None) -> tup
         return annotation_rows_payload(params)
     if path == "/api/annotation/run-status":
         return annotation_run_status_payload(params)
+    if path == "/api/annotation/runs":
+        return annotation_runs_payload(params)
     if path == "/api/annotation/diagnostics":
         return 200, annotation_diagnostics_payload()
     if path == "/api/annotation/spend":

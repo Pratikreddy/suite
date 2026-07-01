@@ -29580,3 +29580,39 @@ Proof screenshots:
 | missing | `/api/annotation/runs?limit=5` returns `404`; no simple read-only recent-run API exists yet. |
 
 These are open goal items, not completed work.
+
+## 2026-07-01T06:57:31+05:30 | Claude (external audit) — Data Layer Taxonomy: Metadata vs Labeling/Tagging vs Annotation
+
+| layer | definition (Pratik's framing) | current coverage found live |
+|---|---|---|
+| Metadata | Built progressively across pipeline stages, starting when a record enters its child table and continuing through every stage built after. Not a single one-time field. | Registry chain (`row_type_registry_id`, `mother_type_id`, `content_type_ids`) exists in code, confirmed in `backend/children/x/intelligence_v2.py` and `backend/sync/manager.py`. |
+| Labeling / tagging | Many discrete structured labels/tags applied per item. | Partially present via `content_type_ids`, `links_json`, `checks_json` on father rows. Not audited lane-by-lane. |
+| Annotation | Dense English description of the item; for images/charts/chats specifically, a dense extraction or summary of what is actually present. | Only `x` lane has real coverage: 526/1454 (~36%). All other lanes (finances, meetings, maps, charts, aichats, media, communications, articles, youtube) are at 0% for this layer. |
+
+Full note: `agent-ops/generated/2026-07-01-claude-data-layer-taxonomy-note.md`
+
+Action for future agents: do not report "annotation done/ready" for any lane without stating which of the three layers above the claim actually covers. "Annotation coverage %" historically has meant layer 3 only, not metadata or labeling completeness.
+
+## 2026-07-01T09:15:00+05:30 | Suite Trust-Gap Source/UI Fixes After External Audit
+
+| area | status | evidence |
+|---|---|---|
+| `/api/annotation/runs` | fixed live | Route now returns HTTP 200 with `schema_version=suite-annotation-runs-v1`, 12 run rows, and `source: local annotation ledger`. |
+| Tools recency source | fixed | Browser-local `suite.toolHits` is no longer used for ordering. Tools sort by server action timestamps, stream row counts, then registry lanes. |
+| Tools collapsed rail | fixed | Screenshot `53-live-tools-server-only-order.png` shows collapsed rail icons only, no leftover helper/reason text. |
+| Today source label | fixed | Screenshot `54-live-today-source-label.png` shows `source: palimpsest father`. |
+| Suite deferred counts | fixed | Screenshot `55-live-suite-deferred-counts.png` shows `deferred`, not false `0 total rows deferred`. |
+| Meeting overflow | fixed for sampled surface | Screenshot `56-live-meeting-overflow-clamp.png` shows selected meeting/source-detail layout contained. |
+| Finance overflow | fixed for sampled surface | Screenshot `57-live-finance-overflow-clamp.png` shows selected transaction detail stacked cleanly; no vertical one-letter text. |
+| Proof media | updated | Proof screenshots 53-57 indexed in `data/children/media/runtime/media-index.jsonl` as `desktop_screenshot` rows. |
+
+| still open / do not claim done |
+|---|
+| Full Redis read cache across Suite. |
+| Kafka/Redpanda broker-consumed executor with retry, dead-letter, and lag/status. |
+| Full ClickHouse analytical mirror over Palimpsest/Postgres. |
+| Full all-lane user-flow E2E test matrix. |
+| AI-chat pull DDL-deadlock risk from schema changes inside sync path. |
+| Broader card cleanup across every product surface. |
+
+Full proof note: `agent-ops/generated/2026-07-01-suite-trust-gap-source-ui-fixes.md`

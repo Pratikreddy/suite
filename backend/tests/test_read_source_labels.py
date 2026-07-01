@@ -93,6 +93,8 @@ def make_aichat_conn() -> sqlite3.Connection:
             output_tokens INTEGER,
             reasoning_tokens INTEGER,
             cached_input_tokens INTEGER,
+            cache_creation_input_tokens INTEGER,
+            cache_read_input_tokens INTEGER,
             tool_tokens INTEGER,
             total_tokens INTEGER,
             sync_status TEXT
@@ -357,6 +359,79 @@ def test_annotation_overview_product_contract() -> None:
     check("annotation overview keeps schema", payload.get("schema_version") == "suite-annotation-overview-test", json.dumps(payload, sort_keys=True)[:240])
 
 
+def test_aichat_daily_scope_includes_newer_synced_rows() -> None:
+    conn = make_aichat_conn()
+    patches: list[tuple[Any, str, Any]] = []
+    try:
+        conn.execute(
+            """
+            INSERT INTO aichats(
+                aichat_id, palimpsest_id, title, summary, source_record_id, event_at,
+                row_type, source_lane_id, source_provider, aichat_chat_id, source_chat_id,
+                source_message_id, source_row_number, role, model, content_text,
+                input_tokens, output_tokens, total_tokens, sync_status
+            )
+            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+            """,
+            (
+                "v2-old",
+                "p-old",
+                "Old v2",
+                "",
+                "msg-old",
+                "2026-06-23T01:00:00+00:00",
+                "message",
+                "codex_local",
+                "codex",
+                "chat-old",
+                "chat-old",
+                "m-old",
+                1,
+                "user",
+                "gpt-test",
+                "old v2 row",
+                1,
+                1,
+                2,
+                "assistant_usage_v2_synced",
+            ),
+        )
+        patch_attr(patches, m.suite_db, "is_postgres", lambda: False)
+        patch_attr(patches, m, "_AICHAT_HAS_V2_CACHE", None)
+        patch_attr(patches, m, "_AICHAT_DAILY_SCOPE_CACHE", None)
+        rows = m._aichat_daily_usage_from_db(conn, limit_days=30)
+    finally:
+        restore(patches)
+        conn.close()
+    latest = max((str(row.get("day") or "") for row in rows), default="")
+    check("aichat daily scope includes newer synced rows", latest == "2026-06-30", json.dumps(rows, sort_keys=True)[:300])
+
+
+def test_annotation_runs_payload_local_source_contract() -> None:
+    patches: list[tuple[Any, str, Any]] = []
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp) / "annotation-runs.jsonl"
+            ledger.write_text(
+                "\n".join(
+                    [
+                        json.dumps({"ts": "2026-06-30T01:00:00", "event": "run_start", "run_id": "ann-test", "type": "x", "mode": "real", "planned_rows": 2}),
+                        json.dumps({"ts": "2026-06-30T01:00:01", "event": "row_written", "run_id": "ann-test", "type": "x", "row_id": "p1", "usd": 0.001}),
+                        json.dumps({"ts": "2026-06-30T01:00:02", "event": "run_complete", "run_id": "ann-test", "type": "x", "annotated": 1, "failed": 0, "spend_usd": 0.001}),
+                    ]
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            patch_attr(patches, m.ann, "RUN_LEDGER_PATH", ledger)
+            status, payload = m.annotation_runs_payload({"limit": ["5"]})
+    finally:
+        restore(patches)
+    check("annotation runs status ok", status == 200, str(status))
+    check("annotation runs local source label", payload.get("source_label") == m.LOCAL_ANNOTATION_LEDGER_SOURCE_LABEL, str(payload.get("source_label")))
+    check("annotation runs returns row", payload.get("rows", [{}])[0].get("run_id") == "ann-test", json.dumps(payload, sort_keys=True)[:300])
+
+
 if __name__ == "__main__":
     test_ai_usage_source_contract()
     test_aichat_thread_source_contracts()
@@ -365,5 +440,7 @@ if __name__ == "__main__":
     test_finance_preview_limit_metadata()
     test_meeting_source_contract()
     test_annotation_overview_product_contract()
+    test_aichat_daily_scope_includes_newer_synced_rows()
+    test_annotation_runs_payload_local_source_contract()
     print(f"\n{PASS} passed, {FAIL} failed")
     sys.exit(1 if FAIL else 0)

@@ -1694,3 +1694,27 @@ This clean branch records only Suite v1 backend brics. Historical full-suite arc
   - Full Redis/Kafka/ClickHouse/all-lane E2E remains open.
 - Brick Entries:
   - suite-v1-aichat-child-latest-day-repair | aichats | programmatic | done | suite-trust-gap-aichat-latest-day-20260630 | Child-detail AI-chat daily metadata now matches current rows through 2026-06-30 | wall_id=suite-v1-aichats | parent_wall_id=suite-v1-read-api | evidence_path=agent-ops/generated/2026-06-30-suite-trust-gap-ui-source-proof.md | closeout_state=green | wall_membership=aichats,read-api,metadata
+
+## 2026-07-01T09:15:00+05:30 | Suite trust-gap source/UI fixes after external audit
+- Tags: suite-v1, source-contract, tools, annotation, meetings, finance, proof, agent-ops
+- Summary: Acted on the external audit findings for the current slice: fixed the missing annotation run-history API, removed browser-local tool recency ordering, added Today source labeling, corrected Suite deferred count wording, and repaired sampled Meeting/Finance overflow issues.
+- Changed Paths: frontend/suite.html, backend/api/read_api.py, backend/tests/test_read_source_labels.py, agent-ops/generated/2026-07-01-suite-trust-gap-source-ui-fixes.md, agent-ops/research.md, agent-ops/MISTAKES.md, data/children/media/runtime/media-index.jsonl, data/children/switchboard/source/local/tasks-completed.md, agent-ops/canonical-edits/suite-edit-log.jsonl
+- Read Back:
+  - No, the full trust-gap goal is still not done.
+  - Done in this slice: `/api/annotation/runs` live API, server-only Tools ordering, Today father-source label, Suite deferred counts, sampled Meeting/Finance card containment, proof screenshot media rows 53-57.
+  - Still open: full Redis cache, Kafka/Redpanda consumer executor, ClickHouse analytical mirror, all-lane user-flow E2E, AI-chat pull DDL deadlock risk, and broader card cleanup.
+- Verification:
+  - `runtime/venv/bin/python backend/tests/test_read_source_labels.py` -> 58 passed, 0 failed.
+  - `runtime/venv/bin/python -m py_compile backend/api/read_api.py` passed.
+  - Extracted frontend script `node --check` passed.
+  - Live `/api/annotation/runs?limit=5` returned HTTP 200 with 12 run rows.
+  - Browser proof screenshots: `agent-ops/proof/2026-07-01-suite-trust-gap/53-live-tools-server-only-order.png` through `57-live-finance-overflow-clamp.png`.
+- Scope Check:
+  - No paid annotation started.
+  - No Redis/Kafka/ClickHouse installation.
+  - One live `./start.sh reload` was performed after checking no active annotation run.
+- Brick Entries:
+  - suite-v1-annotation-runs-api | annotation | programmatic | done | suite-trust-gap-source-ui-20260701 | Read-only annotation run history is now API-addressable and source-labeled | wall_id=suite-v1-annotation | parent_wall_id=suite-v1-read-api | evidence_path=backend/api/read_api.py | closeout_state=green | wall_membership=annotation,api,ledger
+  - suite-v1-tools-server-only-ordering | tools | programmatic | done | suite-trust-gap-source-ui-20260701 | Tools submenu no longer uses browser-local click history as product activity | wall_id=suite-v1-tools | parent_wall_id=suite-v1-ui | evidence_path=frontend/suite.html | closeout_state=green | wall_membership=tools,source-contract,ui
+  - suite-v1-ui-card-overflow-sampled-fix | ui | programmatic | done | suite-trust-gap-source-ui-20260701 | Sampled Meeting and Finance overflow/card issues fixed and screenshot-proven | wall_id=suite-v1-ui-polish | parent_wall_id=suite-v1-ui | evidence_path=agent-ops/generated/2026-07-01-suite-trust-gap-source-ui-fixes.md | closeout_state=green | wall_membership=cards,meetings,finance
+  - suite-v1-infra-full-stack-still-open-20260701 | infra | audit | active | suite-trust-gap-source-ui-20260701 | Redis/Kafka/ClickHouse/all-lane E2E remain open and must not be claimed complete | wall_id=suite-v1-runtime-infra | parent_wall_id=suite-v1-backend | evidence_path=agent-ops/MISTAKES.md | closeout_state=amber | wall_membership=redis,kafka,clickhouse,truth-contract
