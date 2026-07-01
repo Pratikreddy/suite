@@ -178,6 +178,59 @@ def test_redis_json_round_trip() -> None:
         check("redis hit returns json object", after == {"ok": True, "count": 2} and after_status["cache_status"] == "hit", str(after_status))
 
 
+def test_read_through_ignores_volatile_params_and_can_bypass() -> None:
+    calls = {"live": 0}
+
+    def live_builder(params):
+        calls["live"] += 1
+        return {
+            "schema_version": "test-v1",
+            "items": [{"title": f"live-{calls['live']}"}],
+            "latency": {"source": "live-test"},
+        }
+
+    with fake_redis() as port, patched_env(
+        {
+            "SUITE_REDIS_HOST": "127.0.0.1",
+            "SUITE_REDIS_PORT": str(port),
+            "SUITE_REDIS_TIMEOUT_SECONDS": "1",
+        }
+    ):
+        runtime_optional._REDIS_BACKOFF_UNTIL = 0.0
+        first = runtime_optional.redis_read_through_json(
+            route="/api/search/newspaper",
+            namespace="read_api.search.newspaper",
+            version="suite-private-newspaper-v1",
+            params={"limit": ["2"], "t": ["100"]},
+            ttl_seconds=15,
+            source="palimpsest father projection",
+            live_builder=live_builder,
+        )
+        second = runtime_optional.redis_read_through_json(
+            route="/api/search/newspaper",
+            namespace="read_api.search.newspaper",
+            version="suite-private-newspaper-v1",
+            params={"limit": ["2"], "t": ["200"]},
+            ttl_seconds=15,
+            source="palimpsest father projection",
+            live_builder=live_builder,
+        )
+        bypass = runtime_optional.redis_read_through_json(
+            route="/api/search/newspaper",
+            namespace="read_api.search.newspaper",
+            version="suite-private-newspaper-v1",
+            params={"limit": ["2"], "cache": ["0"]},
+            ttl_seconds=15,
+            source="palimpsest father projection",
+            live_builder=live_builder,
+        )
+
+    check("read-through first call stores live fallback", first["cache"]["decision"] == "fallback" and first["cache"]["status"] == "miss", str(first.get("cache")))
+    check("read-through ignores volatile t param", second["cache"]["status"] == "hit" and calls["live"] == 2, str(second.get("cache")))
+    check("read-through exposes stable key params", second["cache"]["key_params"] == ["limit"] and "t" in second["cache"]["ignored_params"], str(second.get("cache")))
+    check("read-through cache=0 bypasses Redis", bypass["cache"]["status"] == "bypass" and bypass["items"][0]["title"] == "live-2", str(bypass))
+
+
 def test_clickhouse_status_and_insert() -> None:
     with fake_clickhouse() as (port, handler), patched_env(
         {
@@ -254,6 +307,7 @@ def test_newspaper_cache_unavailable_falls_back_to_live_payload() -> None:
 if __name__ == "__main__":
     test_cache_key_redacts_secret_params()
     test_redis_json_round_trip()
+    test_read_through_ignores_volatile_params_and_can_bypass()
     test_clickhouse_status_and_insert()
     test_clickhouse_disabled_without_probe()
     test_newspaper_cache_unavailable_falls_back_to_live_payload()

@@ -70,6 +70,9 @@ def test_event_schema_defaults() -> None:
     check("event has action id", str(event["action_id"]).startswith("act_"), str(event))
     check("event has lane lock scope", event["lock_scope"] == "lane:x:action:annotation.run:run:r1", str(event))
     check("event carries type alias", event["type"] == "x", str(event))
+    progress = action_queue.action_progress_from_event(event)
+    check("event progress contract labels queue scope", progress["schema_version"] == "suite-action-progress-v1", str(progress))
+    check("event progress carries planned count", progress["counts"]["planned"] == 2, str(progress))
 
 
 def test_produce_idempotency_and_status() -> None:
@@ -152,6 +155,7 @@ def test_mark_event_status_appends_lifecycle_update() -> None:
         check("mark_event_status updates existing action", marked["status"] == "updated", str(marked))
         check("latest event is consumed", latest.get("status") == "consumed", str(latest))
         check("queue status sees consumed not queued", status["counts"]["consumed"] == 1 and status["counts"]["queued"] == 0, str(status))
+        check("queue status exposes action progress rows", status["actions"][0]["action_id"] == queued["action_id"], str(status))
 
 
 if __name__ == "__main__":

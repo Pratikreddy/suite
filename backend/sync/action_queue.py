@@ -349,6 +349,95 @@ def latest_events(path: Path | None = None) -> dict[str, dict[str, Any]]:
     return latest
 
 
+def _intish(value: Any) -> int:
+    try:
+        return int(value or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def action_progress_from_event(event: Mapping[str, Any]) -> dict[str, Any]:
+    """Return a UI-ready progress row for a queue/orchestration event.
+
+    This intentionally reports queue progress only. A consumed event means the
+    local drain/direct launcher accepted the action; it does not prove that a
+    Kafka consumer executed the action or that Palimpsest truth changed.
+    """
+    payload = event.get("payload") if isinstance(event.get("payload"), Mapping) else {}
+    delivery = event.get("delivery") if isinstance(event.get("delivery"), Mapping) else {}
+    kafka = delivery.get("kafka") if isinstance(delivery.get("kafka"), Mapping) else {}
+    local_jsonl = delivery.get("local_jsonl") if isinstance(delivery.get("local_jsonl"), Mapping) else {}
+    status = str(event.get("status") or "")
+    action_type = str(event.get("action_type") or "action")
+    lane = str(event.get("lane") or event.get("type") or payload.get("lane") or payload.get("type") or "")
+    source = str(payload.get("source") or payload.get("web_export_dir") or payload.get("tool_root") or "")
+    failures = _intish(payload.get("failures") or payload.get("failed_items"))
+    error_text = str(event.get("dead_letter_reason") or event.get("error") or "")
+    if error_text and failures == 0:
+        failures = 1
+    if status == "queued":
+        phase = "queued"
+        pct = 0
+    elif status == "produced":
+        phase = "kafka_produced"
+        pct = 10
+    elif status == "consumed":
+        phase = "local_consumer_accepted"
+        pct = 100
+    elif status == "duplicate":
+        phase = "duplicate_suppressed"
+        pct = 100
+    elif status == "dead_letter":
+        phase = "dead_letter"
+        pct = 100
+    else:
+        phase = status or "unknown"
+        pct = None
+    counts = {
+        "planned": _intish(payload.get("limit") or payload.get("planned") or payload.get("row_count")),
+        "row_count": _intish(payload.get("row_count")),
+        "selected": len(payload.get("row_ids") or []) if isinstance(payload.get("row_ids"), list) else 0,
+        "failures": failures,
+    }
+    return {
+        "schema_version": "suite-action-progress-v1",
+        "action_id": str(event.get("action_id") or ""),
+        "action_type": action_type,
+        "lane": lane,
+        "table": lane,
+        "source": source,
+        "status": status,
+        "phase": phase,
+        "stage": phase,
+        "progress_pct": pct,
+        "counts": counts,
+        "failures": {"count": failures, "summary": error_text[:300]},
+        "current_item": str(payload.get("current_item") or payload.get("run_id") or ""),
+        "resource_summary": {
+            "sample_count": 0,
+            "coverage": "none",
+            "note": "Queue ledger events do not sample process resources; direct action rows may include resource samples.",
+        },
+        "queued_at": str(event.get("created_at") or ""),
+        "started_at": str(event.get("updated_at") or "") if status == "consumed" else "",
+        "updated_at": str(event.get("updated_at") or event.get("created_at") or ""),
+        "finished_at": str(event.get("updated_at") or "") if status in TERMINAL_STATUSES else "",
+        "result_summary": "queue event recorded" if status not in {"dead_letter", "duplicate"} else phase,
+        "error_summary": error_text[:500],
+        "orchestration": {
+            "scope": "partial_local_jsonl_outbox_plus_optional_kafka_producer",
+            "queue_status": status,
+            "kafka_status": kafka.get("status"),
+            "kafka_reason": kafka.get("reason"),
+            "local_jsonl_status": local_jsonl.get("status"),
+            "local_jsonl_path": local_jsonl.get("path"),
+            "consumer": event.get("consumer") if isinstance(event.get("consumer"), Mapping) else {},
+            "note": "Kafka/Redpanda delivery is an orchestration/progress ledger; Postgres/Palimpsest remains durable truth.",
+        },
+        "truth_scope": "orchestration_event_only_not_palimpsest_truth",
+    }
+
+
 def _existing_by_idempotency(path: Path | None = None) -> dict[str, dict[str, Any]]:
     out: dict[str, dict[str, Any]] = {}
     for event in iter_events(path):
@@ -456,15 +545,20 @@ def queue_status(path: Path | None = None) -> dict[str, Any]:
     all_events = list(iter_events(target))
     latest = latest_events(target)
     counts = {name: 0 for name in ("produced", "queued", "consumed", "dead_letter", "duplicate")}
+    by_type: dict[str, dict[str, int]] = {}
     latest_consumed: dict[str, Any] | None = None
     latest_dead_letter: dict[str, Any] | None = None
     for event in latest.values():
         status = str(event.get("status") or "")
+        action_type = str(event.get("action_type") or "action")
+        type_counts = by_type.setdefault(action_type, {name: 0 for name in counts})
         kafka = (event.get("delivery") or {}).get("kafka") if isinstance(event.get("delivery"), Mapping) else {}
         if isinstance(kafka, Mapping) and kafka.get("status") == "producer_acknowledged":
             counts["produced"] += 1
+            type_counts["produced"] += 1
         if status in counts and status != "produced":
             counts[status] += 1
+            type_counts[status] += 1
         if status == "consumed" and (
             latest_consumed is None or str(event.get("updated_at") or "") > str(latest_consumed.get("updated_at") or "")
         ):
@@ -492,6 +586,12 @@ def queue_status(path: Path | None = None) -> dict[str, Any]:
         "actions_tracked": len(latest),
         "counts": counts,
         "by_lane": by_lane,
+        "by_action_type": dict(sorted(by_type.items())),
+        "actions": sorted(
+            (action_progress_from_event(event) for event in latest.values()),
+            key=lambda item: str(item.get("updated_at") or ""),
+            reverse=True,
+        )[:50],
         "consumer_progress": {
             "local_drain_consumed_count": counts["consumed"],
             "local_drain_proven": counts["consumed"] > 0,
@@ -507,6 +607,17 @@ def queue_status(path: Path | None = None) -> dict[str, Any]:
             "label": "Kafka-compatible action events",
             "bootstrap_servers": kafka_bootstrap_servers(),
             "note": "A producer acknowledgement is not full Kafka action execution; local drain status is reported separately.",
+        },
+        "orchestration_gate": {
+            "status": "partial",
+            "full_kafka_executor": False,
+            "local_jsonl_outbox": target.exists(),
+            "producer_acknowledged_count": counts["produced"],
+            "missing_for_full_gate": [
+                "external Kafka/Redpanda consumer execution is not proven here",
+                "queue consumption does not mutate Palimpsest truth by itself",
+                "direct process actions may still be launched by the read API while recording queue events",
+            ],
         },
     }
 

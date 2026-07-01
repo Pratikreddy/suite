@@ -16,6 +16,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
 
@@ -26,6 +27,7 @@ CLICKHOUSE_TELEMETRY_SCHEMA_VERSION = "suite-clickhouse-telemetry-v1"
 _SECRET_PARAM_RE = re.compile(r"(api[_-]?key|auth|bearer|credential|key|password|secret|token)", re.IGNORECASE)
 _REDIS_BACKOFF_UNTIL = 0.0
 _CLICKHOUSE_BACKOFF_UNTIL = 0.0
+DEFAULT_CACHE_IGNORED_PARAMS = frozenset({"_", "t", "cache", "cache_bust", "cacheBust", "nocache", "no_cache"})
 
 
 class OptionalRuntimeError(RuntimeError):
@@ -233,6 +235,60 @@ def cache_key(namespace: str, params: dict[str, Any] | None = None, *, version: 
     return f"suite:{version}:{namespace}:{digest}"
 
 
+def cache_key_params(params: dict[str, Any] | None = None, *, ignored_params: set[str] | frozenset[str] | None = None) -> dict[str, Any]:
+    ignored = set(DEFAULT_CACHE_IGNORED_PARAMS)
+    if ignored_params:
+        ignored.update(str(item) for item in ignored_params)
+    return {
+        str(key): value
+        for key, value in (params or {}).items()
+        if str(key) not in ignored and not _SECRET_PARAM_RE.search(str(key))
+    }
+
+
+def _cache_bypass_requested(params: dict[str, Any] | None) -> bool:
+    bypass_values = {"0", "false", "off", "bypass", "no"}
+    truthy_values = {"1", "true", "yes", "on", "bypass"}
+    cache_values = (params or {}).get("cache", [])
+    for value in cache_values if isinstance(cache_values, list) else [cache_values]:
+        if str(value or "").strip().lower() in bypass_values:
+            return True
+    for key in ("nocache", "no_cache"):
+        values = (params or {}).get(key, [])
+        for value in values if isinstance(values, list) else [values]:
+            if str(value or "").strip().lower() in truthy_values:
+                return True
+    return False
+
+
+def _cache_metadata(
+    *,
+    route: str,
+    namespace: str,
+    version: str,
+    source: str,
+    key: str,
+    ttl_seconds: int,
+    params: dict[str, Any] | None,
+    key_params: dict[str, Any],
+) -> dict[str, Any]:
+    ignored = sorted(str(param) for param in set((params or {}).keys()) - set(key_params.keys()) if not _SECRET_PARAM_RE.search(str(param)))
+    return {
+        "component": "redis",
+        "route": route,
+        "namespace": namespace,
+        "version": version,
+        "source": source,
+        "truth_source": "postgres_palimpsest",
+        "derived_cache": True,
+        "key": key,
+        "key_params": sorted(key_params.keys()),
+        "ignored_params": ignored,
+        "ttl_seconds": max(1, min(300, int(ttl_seconds))),
+        "fallback": "postgres_palimpsest",
+    }
+
+
 def redis_get_json(key: str) -> tuple[dict[str, Any] | None, dict[str, Any]]:
     value, status = _redis_command("GET", key)
     if status.get("status") != "ok":
@@ -255,6 +311,81 @@ def redis_set_json(key: str, payload: dict[str, Any], *, ttl_seconds: int) -> di
     value, status = _redis_command("SETEX", key, ttl, body)
     ok = status.get("status") == "ok" and value in {"OK", b"OK"}
     return {**status, "cache_status": "stored" if ok else "not_stored", "ttl_seconds": ttl, "bytes": len(body)}
+
+
+def redis_read_through_json(
+    *,
+    route: str,
+    namespace: str,
+    version: str,
+    params: dict[str, Any],
+    ttl_seconds: int,
+    source: str,
+    live_builder: Callable[[dict[str, Any]], dict[str, Any]],
+    ignored_params: set[str] | frozenset[str] | None = None,
+) -> dict[str, Any]:
+    started = time.perf_counter()
+    key_params = cache_key_params(params, ignored_params=ignored_params)
+    key = cache_key(namespace, key_params, version=version)
+    base_cache = _cache_metadata(
+        route=route,
+        namespace=namespace,
+        version=version,
+        source=source,
+        key=key,
+        ttl_seconds=ttl_seconds,
+        params=params,
+        key_params=key_params,
+    )
+
+    if _cache_bypass_requested(params):
+        payload = live_builder(params)
+        latency = dict(payload.get("latency") or {})
+        latency.update({"cache_hit": False, "cache_status": "bypass", "cache_total_ms": _elapsed_ms(started), "fallback_used": True})
+        payload["latency"] = latency
+        payload["cache"] = {
+            **base_cache,
+            "status": "bypass",
+            "decision": "bypass",
+            "path": "postgres_palimpsest_direct",
+            "fallback_used": True,
+            "fallback_reason": "cache bypass requested",
+        }
+        return payload
+
+    cached_payload, get_status = redis_get_json(key)
+    if cached_payload is not None:
+        payload = dict(cached_payload)
+        latency = dict(payload.get("latency") or {})
+        latency.update({"cache_hit": True, "cache_status": "hit", "cache_total_ms": _elapsed_ms(started), "fallback_used": False})
+        payload["latency"] = latency
+        payload["cache"] = {
+            **base_cache,
+            "status": "hit",
+            "decision": "hit",
+            "path": "redis_hit",
+            "fallback_used": False,
+            "get": get_status,
+        }
+        return payload
+
+    payload = live_builder(params)
+    set_status = redis_set_json(key, payload, ttl_seconds=ttl_seconds)
+    cache_status = str(get_status.get("cache_status") or "miss")
+    latency = dict(payload.get("latency") or {})
+    latency.update({"cache_hit": False, "cache_status": cache_status, "cache_total_ms": _elapsed_ms(started), "fallback_used": True})
+    payload["latency"] = latency
+    payload["cache"] = {
+        **base_cache,
+        "status": cache_status,
+        "decision": "fallback",
+        "path": "postgres_palimpsest_fallback",
+        "fallback_used": True,
+        "fallback_reason": cache_status,
+        "get": get_status,
+        "set": set_status,
+    }
+    return payload
 
 
 def _clickhouse_config() -> dict[str, Any]:

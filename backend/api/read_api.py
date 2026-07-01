@@ -3997,6 +3997,10 @@ def redis_status_payload() -> dict[str, Any]:
             "namespace": "read_api.search.newspaper",
             "fallback": "postgres_palimpsest",
             "ttl_seconds": _newspaper_cache_ttl_seconds(),
+            "version": "suite-private-newspaper-v1",
+            "source": "palimpsest father projection",
+            "ignored_key_params": sorted(runtime_optional.DEFAULT_CACHE_IGNORED_PARAMS),
+            "metadata": "responses include cache.status, cache.decision, cache.path, cache.fallback_used, and latency.cache_status",
         }
     ]
     return {
@@ -7476,23 +7480,50 @@ def action_status_payload(params: dict[str, list[str]] | None = None) -> dict[st
     detail = str((params.get("detail") or [""])[0]).lower() in {"1", "true", "yes", "full"}
     action_id = str((params.get("action_id") or [""])[0]).strip()
     limit = max(1, min(_int_param(params, "limit", 20), 200))
+    queue_progress, queue_rows = _action_progress_index()
     paths = [path for path in ACTIONS_DIR.glob("*.json") if not path.name.endswith(".progress.json")]
     if action_id:
         paths = [path for path in paths if path.stem == action_id]
     all_actions = sorted(
-        (_action_status(path, detail=detail or bool(action_id)) for path in paths),
+        (_action_status(path, detail=detail or bool(action_id), queue_progress=queue_progress) for path in paths),
         key=lambda item: item["updated_at"],
         reverse=True,
     )
+    action_ids = {str(action.get("action_id") or "") for action in all_actions}
+    if action_id:
+        if not all_actions and action_id in queue_progress:
+            all_actions = [row for row in queue_rows if row.get("action_id") == action_id or row.get("queue_subject_action_id") == action_id]
+    else:
+        queue_only = [
+            row for row in queue_rows
+            if str(row.get("queue_subject_action_id") or row.get("action_id") or "") not in action_ids
+            and str(row.get("action_id") or "") not in action_ids
+        ]
+        all_actions.extend(queue_only)
+        all_actions.sort(key=lambda item: str(item.get("live_updated_at") or item.get("updated_at") or ""), reverse=True)
     total_available = len(all_actions)
     summary = _action_health_summary(all_actions)
+    progress_coverage = _action_progress_coverage(all_actions)
     actions = all_actions
     if not action_id:
         actions = actions[:limit]
     return {
         "schema_version": "suite-palimpsest-actions-v1",
+        "progress_contract_schema": "suite-action-progress-v1",
         "actions": actions,
         "summary": summary,
+        "progress_coverage": progress_coverage,
+        "orchestration_gate": {
+            "status": "partial",
+            "full_kafka_executor": False,
+            "queue_rows_visible": len(queue_rows),
+            "source_of_truth": "Postgres/Palimpsest remains durable truth; action JSON and queue JSONL are runtime/progress ledgers.",
+            "missing_for_full_gate": [
+                "not every historical direct action has a matching queue event",
+                "Kafka/Redpanda producer acknowledgement does not prove external consumer execution",
+                "media ingest still runs as a direct synchronous action without an action JSON row",
+            ],
+        },
         "latency": {
             "total_ms": _elapsed_ms(started),
             "row_count": len(actions),
@@ -8312,40 +8343,15 @@ def _newspaper_cache_ttl_seconds() -> int:
 
 
 def newspaper_payload(params: dict[str, list[str]]) -> dict[str, Any]:
-    started = time.perf_counter()
-    ttl_seconds = _newspaper_cache_ttl_seconds()
-    cache_key = runtime_optional.cache_key("read_api.search.newspaper", params, version="suite-private-newspaper-v1")
-    cached_payload, get_status = runtime_optional.redis_get_json(cache_key)
-    if cached_payload is not None:
-        payload = dict(cached_payload)
-        latency = dict(payload.get("latency") or {})
-        latency["cache_hit"] = True
-        latency["cache_total_ms"] = _elapsed_ms(started)
-        payload["latency"] = latency
-        payload["cache"] = {
-            "component": "redis",
-            "status": "hit",
-            "key": cache_key,
-            "ttl_seconds": ttl_seconds,
-            "get": get_status,
-        }
-        return payload
-
-    payload = _newspaper_payload_live(params)
-    set_status = runtime_optional.redis_set_json(cache_key, payload, ttl_seconds=ttl_seconds)
-    latency = dict(payload.get("latency") or {})
-    latency["cache_hit"] = False
-    latency["cache_total_ms"] = _elapsed_ms(started)
-    payload["latency"] = latency
-    payload["cache"] = {
-        "component": "redis",
-        "status": str(get_status.get("cache_status") or "miss"),
-        "key": cache_key,
-        "ttl_seconds": ttl_seconds,
-        "get": get_status,
-        "set": set_status,
-    }
-    return payload
+    return runtime_optional.redis_read_through_json(
+        route="/api/search/newspaper",
+        namespace="read_api.search.newspaper",
+        version="suite-private-newspaper-v1",
+        params=params,
+        ttl_seconds=_newspaper_cache_ttl_seconds(),
+        source="palimpsest father projection",
+        live_builder=_newspaper_payload_live,
+    )
 
 
 def _newspaper_payload_live(params: dict[str, list[str]]) -> dict[str, Any]:
@@ -14648,6 +14654,219 @@ def _compact_queue_delivery(queue_result: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _action_lane_for_type(action_type: str, metadata: dict[str, Any] | None = None) -> str:
+    metadata = metadata or {}
+    source = str(metadata.get("source") or "").lower()
+    if action_type.startswith("meeting"):
+        return "meetings"
+    if action_type in {"x-collect-fresh", "twitter-collect-fresh", "xscrapin-export-existing"} or "twit" in source:
+        return "x"
+    if action_type.startswith("aichat"):
+        return "aichats"
+    if action_type.startswith("finance"):
+        return "finances"
+    if action_type.startswith("media"):
+        return "media"
+    if action_type.startswith("annotation"):
+        return str(metadata.get("type") or metadata.get("lane") or "annotation")
+    return str(metadata.get("lane") or metadata.get("type") or action_type or "unknown")
+
+
+def _action_progress_index() -> tuple[dict[str, dict[str, Any]], list[dict[str, Any]]]:
+    """Queue progress lookup keyed by direct action id and queue event id."""
+    by_subject: dict[str, dict[str, Any]] = {}
+    rows: list[dict[str, Any]] = []
+    try:
+        latest = action_queue.latest_events()
+    except Exception:
+        return by_subject, rows
+    for event in latest.values():
+        try:
+            progress = action_queue.action_progress_from_event(event)
+        except Exception:
+            continue
+        payload = event.get("payload") if isinstance(event.get("payload"), dict) else {}
+        event_id = str(event.get("action_id") or progress.get("action_id") or "")
+        subject_id = str(payload.get("direct_action_id") or payload.get("action_json_id") or event_id)
+        if subject_id:
+            by_subject[subject_id] = progress
+        if event_id:
+            by_subject[event_id] = progress
+        queue_row = {
+            "action_id": event_id,
+            "action_type": progress.get("action_type"),
+            "display_name": _action_display_name(str(progress.get("action_type") or "")),
+            "status": progress.get("status"),
+            "result": "queue_event",
+            "result_detail": progress.get("result_summary") or "",
+            "updated_at": progress.get("updated_at") or "",
+            "live_updated_at": progress.get("updated_at") or "",
+            "created_at": progress.get("queued_at") or "",
+            "action_source": "queue_event_ledger_only" if subject_id == event_id else "queue_event_for_direct_action",
+            "queue_subject_action_id": subject_id,
+            "action_progress": progress,
+        }
+        rows.append(queue_row)
+    return by_subject, rows
+
+
+def _action_counts_from_payload(payload: dict[str, Any], progress: dict[str, Any]) -> dict[str, Any]:
+    action_type = str(payload.get("action_type") or "")
+    counts: dict[str, Any] = {
+        "planned": None,
+        "completed": None,
+        "total": progress.get("total"),
+        "failures": 0,
+    }
+    if progress:
+        counts["completed"] = progress.get("done")
+        counts["total"] = progress.get("total")
+        if progress.get("frame_count") is not None:
+            counts["frame_count"] = progress.get("frame_count")
+        blocked = progress.get("blocked_stages") if isinstance(progress.get("blocked_stages"), list) else []
+        counts["failures"] = len(blocked)
+    if action_type == "x-collect-fresh" and isinstance(payload.get("x_pull_stats"), dict):
+        stats = payload["x_pull_stats"]
+        counts.update({
+            "posts_saved": _intish(stats.get("posts_saved")),
+            "replies_saved": _intish(stats.get("replies_saved")),
+            "duplicates": _intish(stats.get("duplicates")),
+            "sync_inserted": _intish(stats.get("sync_inserted")),
+            "sync_updated": _intish(stats.get("sync_updated")),
+            "sync_skipped": _intish(stats.get("sync_skipped")),
+            "db_rows_after": _intish(stats.get("db_rows_after")),
+            "failures": _intish(stats.get("failures")),
+        })
+    elif action_type == "aichat-local-pull" and isinstance(payload.get("pull_stats"), dict):
+        stats = payload["pull_stats"]
+        counts.update({
+            "row_count": _intish(stats.get("row_count")),
+            "sync_inserted": _intish(stats.get("sync_inserted")),
+            "sync_updated": _intish(stats.get("sync_updated")),
+            "sync_skipped": _intish(stats.get("sync_skipped")),
+            "source_rows_seen": _intish(stats.get("sync_source_rows_seen")),
+            "missing_model_token_rows": _intish(stats.get("missing_model_token_rows")),
+            "failures": 0 if stats.get("ok") else 1,
+        })
+    elif action_type.startswith("finance") and isinstance(payload.get("result"), dict):
+        result = payload["result"]
+        counts.update({
+            "inserted": _intish(result.get("inserted")),
+            "updated": _intish(result.get("updated")),
+            "skipped": _intish(result.get("skipped")),
+            "failures": _intish(result.get("failures")),
+        })
+    metadata = payload.get("metadata") if isinstance(payload.get("metadata"), dict) else {}
+    if metadata.get("limit") is not None:
+        counts["planned"] = _intish(metadata.get("limit"))
+    return counts
+
+
+def _normal_action_progress(payload: dict[str, Any], queue_progress: dict[str, Any] | None = None) -> dict[str, Any]:
+    action_id = str(payload.get("action_id") or "")
+    action_type = str(payload.get("action_type") or "action")
+    metadata = payload.get("metadata") if isinstance(payload.get("metadata"), dict) else {}
+    progress = payload.get("progress") if isinstance(payload.get("progress"), dict) else {}
+    stage = str(progress.get("stage") or progress.get("step") or payload.get("status") or "")
+    status = str(payload.get("status") or "")
+    result = str(payload.get("result") or "")
+    result_detail = str(payload.get("result_detail") or "")
+    blocked = progress.get("blocked_stages") if isinstance(progress.get("blocked_stages"), list) else []
+    failures = _intish((_action_counts_from_payload(payload, progress)).get("failures"))
+    if blocked and failures == 0:
+        failures = len(blocked)
+    error_summary = str(payload.get("error") or "")
+    if result == "failed" and result_detail:
+        error_summary = result_detail
+    pct = progress.get("percent")
+    if pct is None and status == "running":
+        pct = None
+    elif pct is None and status == "finished":
+        pct = 100
+    return {
+        "schema_version": "suite-action-progress-v1",
+        "action_id": action_id,
+        "action_type": action_type,
+        "lane": _action_lane_for_type(action_type, metadata),
+        "table": _action_lane_for_type(action_type, metadata),
+        "source": str(metadata.get("source") or metadata.get("web_export_dir") or metadata.get("tool_root") or ""),
+        "status": status,
+        "phase": stage or status,
+        "stage": stage or status,
+        "progress_pct": pct,
+        "counts": _action_counts_from_payload(payload, progress),
+        "failures": {"count": failures, "items": blocked, "summary": error_summary[:300]},
+        "current_item": str(progress.get("current_item") or progress.get("last_log_line") or ""),
+        "resource_summary": payload.get("resource_summary") if isinstance(payload.get("resource_summary"), dict) else {},
+        "queued_at": str((queue_progress or {}).get("queued_at") or payload.get("created_at") or ""),
+        "started_at": str(payload.get("created_at") or ""),
+        "updated_at": str(payload.get("live_updated_at") or payload.get("updated_at") or payload.get("created_at") or ""),
+        "finished_at": str(payload.get("updated_at") or "") if status == "finished" else "",
+        "result_summary": result or ("running" if status == "running" else ""),
+        "error_summary": error_summary[:500],
+        "orchestration": {
+            "scope": "direct_process_action_with_optional_queue_event" if queue_progress else "direct_process_action_no_queue_event_recorded",
+            "queue": queue_progress or {},
+            "full_kafka_executor": False,
+            "note": "Action JSON/process status is the local progress source; Kafka/Redpanda is only an orchestration ledger unless a consumer is explicitly proven.",
+        },
+        "truth_scope": "action_runtime_status_not_palimpsest_truth",
+    }
+
+
+def _action_progress_coverage(actions: list[dict[str, Any]]) -> dict[str, Any]:
+    by_type: dict[str, dict[str, Any]] = {}
+    for action in actions:
+        action_type = str(action.get("action_type") or "action")
+        progress = action.get("action_progress") if isinstance(action.get("action_progress"), dict) else {}
+        row = by_type.setdefault(
+            action_type,
+            {
+                "actions": 0,
+                "has_progress_contract": 0,
+                "has_stage": 0,
+                "has_counts": 0,
+                "has_resource_summary": 0,
+                "has_queue_event": 0,
+                "source_modes": set(),
+            },
+        )
+        row["actions"] += 1
+        if progress:
+            row["has_progress_contract"] += 1
+        if progress.get("stage") or progress.get("phase"):
+            row["has_stage"] += 1
+        if isinstance(progress.get("counts"), dict) and progress.get("counts"):
+            row["has_counts"] += 1
+        resource = progress.get("resource_summary") if isinstance(progress.get("resource_summary"), dict) else {}
+        if resource and resource.get("coverage") != "none":
+            row["has_resource_summary"] += 1
+        orchestration = progress.get("orchestration") if isinstance(progress.get("orchestration"), dict) else {}
+        queue = orchestration.get("queue") if isinstance(orchestration.get("queue"), dict) else {}
+        if queue or action.get("action_source") == "queue_event_ledger_only":
+            row["has_queue_event"] += 1
+        row["source_modes"].add(str(action.get("action_source") or "action_json"))
+    out: dict[str, dict[str, Any]] = {}
+    for action_type, row in sorted(by_type.items()):
+        out[action_type] = {
+            key: sorted(value) if isinstance(value, set) else value
+            for key, value in row.items()
+        }
+    missing_queue = [
+        action_type for action_type, row in out.items()
+        if int(row.get("has_queue_event") or 0) < int(row.get("actions") or 0)
+    ]
+    return {
+        "by_action_type": out,
+        "all_rows_have_progress_contract": all(
+            int(row.get("has_progress_contract") or 0) == int(row.get("actions") or 0)
+            for row in out.values()
+        ) if out else True,
+        "queue_event_gap_action_types": missing_queue,
+        "note": "Progress fields are normalized for returned rows; queue gaps mean historical direct actions lack an orchestration event, not that their runtime result is hidden.",
+    }
+
+
 def annotation_run_post(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
     type_key = str(body.get("type") or "")
     if type_key not in ann.LANES:
@@ -16289,6 +16508,32 @@ def _start_action(
     out_path = ACTIONS_DIR / f"{action_id}.out.log"
     err_path = ACTIONS_DIR / f"{action_id}.err.log"
     now = datetime.now(UTC).isoformat()
+    lane = _action_lane_for_type(action_type, metadata)
+    queue_summary: dict[str, Any] = {}
+    queue_action_id = ""
+    try:
+        queue_result = action_queue.produce_event(
+            action_type=action_type,
+            lane=lane,
+            payload={
+                "direct_action_id": action_id,
+                "source": metadata.get("source") or metadata.get("web_export_dir") or metadata.get("tool_root") or "",
+                "metadata": metadata,
+                "command_preview": cmd[:4],
+                "cwd": str(cwd),
+                "notes": "Direct process launch records an orchestration event; execution is still performed by read_api._start_action.",
+            },
+            idempotency_key=f"direct-action:{action_id}",
+            lock_scope=action_queue.default_lock_scope(action_type, lane, action_id),
+        )
+        queue_summary = _compact_queue_delivery(queue_result)
+        queue_action_id = str(queue_result.get("action_id") or "")
+    except Exception as exc:  # noqa: BLE001 - action JSON remains the progress fallback.
+        queue_summary = {
+            "status": "queue_write_failed",
+            "error_summary": str(exc)[:500],
+            "note": "Direct action launch continued with action JSON progress only.",
+        }
     process_env = os.environ.copy()
     progress_path = ACTIONS_DIR / f"{action_id}.progress.json"
     resource_path = _action_resource_sample_path(action_id)
@@ -16299,6 +16544,21 @@ def _start_action(
         process_env.update(env)
     with out_path.open("ab") as stdout, err_path.open("ab") as stderr:
         proc = subprocess.Popen(cmd, cwd=str(cwd), env=process_env, stdout=stdout, stderr=stderr, start_new_session=True)
+    if queue_action_id:
+        try:
+            action_queue.mark_event_status(
+                queue_action_id,
+                "consumed",
+                consumer={
+                    "component": "read_api._start_action",
+                    "pid": proc.pid,
+                    "mode": "direct_process_launcher",
+                    "note": "Partial orchestration: queue event recorded and process launched directly; no external Kafka executor is asserted.",
+                },
+                result={"direct_action_id": action_id, "process_started": True},
+            )
+        except Exception as exc:  # noqa: BLE001 - keep the launched action visible even if lifecycle update fails.
+            queue_summary["status_update_error"] = str(exc)[:500]
     payload = {
         "action_id": action_id,
         "action_type": action_type,
@@ -16313,6 +16573,7 @@ def _start_action(
         "progress_path": str(progress_path),
         "resource_samples_path": str(resource_path),
         "metadata": metadata,
+        "queue": queue_summary,
     }
     _append_action_resource_sample(
         action_id=action_id,
@@ -16331,7 +16592,12 @@ def _write_action(payload: dict[str, Any]) -> None:
     (ACTIONS_DIR / f"{payload['action_id']}.json").write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
 
-def _action_status(path: Path, *, detail: bool = False) -> dict[str, Any]:
+def _action_status(
+    path: Path,
+    *,
+    detail: bool = False,
+    queue_progress: dict[str, dict[str, Any]] | None = None,
+) -> dict[str, Any]:
     try:
         payload = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
@@ -16482,6 +16748,8 @@ def _action_status(path: Path, *, detail: bool = False) -> dict[str, Any]:
             for key in ("result", "result_detail", "progress", "meeting_id", "output_video", "pull_stats", "x_pull_stats")
             if key in payload
         })
+    queue_row = (queue_progress or {}).get(str(payload.get("action_id") or path.stem))
+    payload["action_progress"] = _normal_action_progress(payload, queue_row)
     return payload
 
 

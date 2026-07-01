@@ -29813,3 +29813,21 @@ Full proof note: `agent-ops/generated/2026-07-01-suite-trust-gap-source-ui-fixes
 | Browser proof | Live DOM had `21` cards, `13` media thumbs, `8` fallback thumbs, row scrollbar width `none`, and no visible blocked terms. |
 | Proof | `agent-ops/proof/pratikr/2026-07-01-whis-search-animation/11-local-search-page-polished.png`, `12-local-search-dev-totals.png`, `13-live-search-page-polished.png`, `14-live-search-dev-totals.png`, `15-live-verification.json`, `16-live-api-devmode-search.json`. |
 | Open edge | No Palimpsest data refresh was pulled into the public site in this pass; the current public-safe shortlist was filtered only. Full Whis character skeletal/library animation remains a future animation pass. |
+
+## 2026-07-01T19:43:54+05:30 | Suite Redis Read-Through And Kafka Progress Partial Proof
+
+| item | status |
+|---|---|
+| Worker split | Noether handled Redis read-cache only; Cicero handled Kafka/action-progress only. Both were closed after reporting and neither committed/pushed. |
+| Redis truth | Partial only: `/api/search/newspaper` is the only proven Redis read-through route. SQL/Postgres/Palimpsest remains truth and every cache response labels `truth_source=postgres_palimpsest`. |
+| Redis proof | Live route proof after reload: first newspaper request returned `cache.status=miss`, `decision=fallback`, `path=postgres_palimpsest_fallback`; second request with a different `t` returned `cache.status=hit`, `path=redis_hit`; `cache=0` returned `status=bypass`, `path=postgres_palimpsest_direct`. |
+| Redis gaps | `/api/status`, tools, generic search, activity routes, annotation routes, data viewer routes, and source-detail/admin routes are not yet Redis-backed. Do not say all reads are Redis. |
+| Kafka/action truth | Partial only: `/api/palimpsest/actions` now returns `progress_contract_schema=suite-action-progress-v1`, normalized `action_progress` rows, and an `orchestration_gate.status=partial`. |
+| Kafka/action proof | Live route proof after reload: `/api/palimpsest/actions?limit=80&detail=1` returned `all_rows_have_progress_contract=true`, `full_kafka_executor=false`, and queue gaps for historical/direct actions. |
+| Kafka gaps | No full external Kafka/Redpanda consumer executor is proven; historical direct actions lack queue events; media ingest remains direct synchronous proof ingestion. |
+| UI proof | Suite overview screenshot shows Redis `partial cache`, Kafka/Redpanda `not full orchestration`, ClickHouse `telemetry only mirror`, and global ledger partial status. |
+| Screenshot | `agent-ops/proof/2026-07-01-suite-trust-gap/redis-kafka-progress/suite-overview-redis-kafka-progress-suite.png`. |
+| Media ingest | Screenshot ingested as `desktop_screenshot` on `screenshots` lane with provider `suite_redis_kafka_progress_ui_proof`, media id `1788a4c56a0888af`. |
+| GET mutation proof | Repeated live GET/API checks left `palimpsest=21664`, `aichats=428372`, `media=201`, `suite_data_registry=237`, `agentops=226`, and `switchboard=175` unchanged before proof media/doc sync. |
+| Tests | `py_compile` passed for changed Python files. `backend/tests/test_runtime_optional.py` passed `17/17`; `backend/tests/test_action_queue.py` passed `22/22`; `backend/tests/test_annotation_queue_integration.py` passed `8/8`. |
+| Completion | Still not complete. `redis_kafka_clickhouse_truth` and `global_cost_latency_cpu_ledger` must remain denied until full route/action coverage is proven or explicitly deferred. |

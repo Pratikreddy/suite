@@ -2042,6 +2042,31 @@ This clean branch records only Suite v1 backend brics. Historical full-suite arc
   - suite-v1-action-resource-sampling | observability | programmatic | done | suite-action-resource-sampling-20260701 | Future actions record action-level CPU/RSS samples on start/status polling/end and expose summaries through action status and global ledger | wall_id=suite-v1-observability | parent_wall_id=suite-v1-backend | evidence_path=backend/api/read_api.py | closeout_state=green | wall_membership=actions,cpu,telemetry
   - suite-v1-action-resource-sampling-limits | observability | programmatic | active | suite-action-resource-sampling-20260701 | Historical actions, child-process CPU, and unpolled intervals remain incomplete; full global ledger gate remains denied | wall_id=suite-v1-observability | parent_wall_id=suite-v1-backend | evidence_path=backend/tools/suite_confidence_gate.py | closeout_state=amber | wall_membership=ledger,cpu,verification
 
+## 2026-07-01T19:43:54+05:30 | Suite Redis read-through and Kafka progress partial proof
+- Tags: suite-v1, redis, kafka, actions, newspaper, progress, trust-gap
+- Owner: Codex manager with worker agents Noether (Redis) and Cicero (Kafka/action progress).
+- Status: verified partial.
+- Summary: Added a shared Redis read-through wrapper for the newspaper route only, normalized action progress rows for action/pull visibility, and kept both surfaces truth-labeled as partial instead of claiming full Suite cache/orchestration.
+- Changed Paths: backend/api/runtime_optional.py, backend/api/read_api.py, backend/sync/action_queue.py, backend/tests/test_runtime_optional.py, backend/tests/test_action_queue.py, data/children/media/runtime/media-index.jsonl, agent-ops/research.md, agent-ops/MISTAKES.md, data/children/switchboard/source/local/tasks-completed.md
+- Proof:
+  - Redis route proof: first `/api/search/newspaper` request missed Redis and used `postgres_palimpsest_fallback`; second request with different `t` hit Redis; `cache=0` bypassed Redis and still returned the Palimpsest father projection.
+  - Redis scope proof: `/api/infra/status` reports `cached_route_count=1`, `coverage_status=partial`, `full_read_cache=false`, and fallback `postgres_palimpsest`.
+  - Kafka/action proof: `/api/palimpsest/actions?limit=80&detail=1` reports `progress_contract_schema=suite-action-progress-v1`, `all_rows_have_progress_contract=true`, and `orchestration_gate.status=partial`.
+  - Kafka scope proof: `/api/infra/status` still labels Kafka/Redpanda as reachable orchestration log only, not source-of-truth storage.
+  - UI proof: Suite overview screenshot at `agent-ops/proof/2026-07-01-suite-trust-gap/redis-kafka-progress/suite-overview-redis-kafka-progress-suite.png`.
+  - Media proof: screenshot ingested as `desktop_screenshot` on `screenshots` lane, media id `1788a4c56a0888af`.
+  - Repeated GETs did not mutate `palimpsest`, `aichats`, `media`, `suite_data_registry`, `agentops`, or `switchboard` before proof media/doc sync.
+- Scope Check:
+  - No paid annotation started.
+  - No AI-chat pull, X scraper, meeting extractor, or broad sync was run.
+  - Redis is not all reads; only the newspaper route is proven cached.
+  - Kafka is not full orchestration; no external consumer executor is proven.
+  - ClickHouse full Palimpsest mirror remains open.
+- Brick Entries:
+  - suite-v1-newspaper-redis-readthrough | redis | programmatic | done | suite-redis-kafka-progress-20260701 | `/api/search/newspaper` uses Redis read-through cache with Palimpsest/Postgres fallback and cache hit/miss/bypass metadata | wall_id=suite-v1-performance | parent_wall_id=suite-v1-backend | evidence_path=backend/api/runtime_optional.py | closeout_state=green | wall_membership=redis,newspaper,palimpsest
+  - suite-v1-action-progress-contract | kafka | programmatic | done | suite-redis-kafka-progress-20260701 | `/api/palimpsest/actions` exposes normalized `suite-action-progress-v1` fields for action JSON and queue events | wall_id=suite-v1-orchestration | parent_wall_id=suite-v1-backend | evidence_path=backend/sync/action_queue.py | closeout_state=green | wall_membership=actions,kafka,progress
+  - suite-v1-full-redis-kafka-truth | infra | programmatic | active | suite-redis-kafka-progress-20260701 | Full Suite read-cache coverage and full Kafka/Redpanda consumer execution remain unproven and must stay denied | wall_id=suite-v1-trust-gap | parent_wall_id=suite-v1-backend | evidence_path=backend/tools/suite_confidence_gate.py | closeout_state=amber | wall_membership=redis,kafka,truth-gate
+
 ## 2026-07-01T16:11:40+05:30 | pratikr.com Whis search polish and dev mode fix
 - Tags: pratikr, whis, search, dev-mode, vercel, demo-proof
 - Owner: Codex manager.

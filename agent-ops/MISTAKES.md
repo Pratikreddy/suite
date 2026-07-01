@@ -837,3 +837,10 @@ Agent note: "AGENT OPS / mistakes.md" in *Suite Agent Notes*.
 - Mistake caught by proof: The first implementation also let old actions with accidental `*.resource.jsonl` files count as resource-sampled actions. That overcounted the UI source line as `action resource sample 61`.
 - Correction: Only actions whose action JSON explicitly has `resource_samples_path` are counted as resource-sampled. The live ledger now reports `action_resource_sample=5`, from the two explicit harmless proof actions.
 - Guardrail: This is still not full CPU/process extent. It is future-action, poll-based, parent-PID process sampling. Historical actions and unpolled intervals remain incomplete, and the confidence gate must remain `NO PASS`.
+
+## Redis/Kafka Reachability Versus Product Completion - 2026-07-01
+
+- Mistake risk: Treating reachable Redis/Redpanda ports as proof that all reads are cached or all pulls/actions are orchestrated.
+- Correction: Redis is currently proven only for `/api/search/newspaper` read-through cache with Palimpsest/Postgres fallback. The first request can miss and fall back, the second can hit Redis, and `cache=0` bypasses Redis while still returning the Palimpsest father projection.
+- Correction: Kafka/Redpanda action progress is currently a partial queue/progress ledger. `/api/palimpsest/actions` returns `suite-action-progress-v1` rows and `/api/infra/status` exposes queue counts, but direct process launch still performs execution and no full external Kafka consumer/executor is asserted.
+- Guardrail: Do not say "all reads are Redis" or "Kafka is done" until every required product read route and every allowed action/pull type has route-level proof, fallback proof, and UI proof. Completion remains denied for `redis_kafka_clickhouse_truth`.
