@@ -7,11 +7,27 @@ READ_API="$ROOT/backend/api/read_api.py"
 UI_SERVER="$ROOT/backend/api/ui_server.py"
 BOOTSTRAP="$ROOT/backend/api/bootstrap.py"
 PORTCHECKER="$ROOT/backend/api/portchecker.py"
+ACTION_CONSUMER="$ROOT/backend/sync/action_consumer.py"
 PID_DIR="${SUITE_PID_DIR:-$ROOT/runtime/pids}"
 LOG_DIR="${SUITE_LOG_DIR:-$ROOT/runtime/logs}"
 # Switchboard is now served by the read-api at /switchboard (plain HTML, no Streamlit).
-MANAGED_SERVICES=(read-api palimpsest-ui matrix-collector metabase portchecker)
-STATUS_SERVICES=(read-api switchboard palimpsest-ui matrix-collector metabase postgres matrix-synapse redis redpanda clickhouse portchecker)
+MATRIX_ENABLED="${SUITE_MATRIX_ENABLED:-0}"
+METABASE_ENABLED="${SUITE_METABASE_ENABLED:-0}"
+ACTION_CONSUMER_ENABLED="${SUITE_ACTION_CONSUMER_ENABLED:-1}"
+MANAGED_SERVICES=(read-api palimpsest-ui portchecker)
+STATUS_SERVICES=(read-api switchboard palimpsest-ui postgres redis redpanda portchecker)
+if [[ "$ACTION_CONSUMER_ENABLED" == "1" ]]; then
+  MANAGED_SERVICES+=(action-consumer)
+  STATUS_SERVICES+=(action-consumer)
+fi
+if [[ "$MATRIX_ENABLED" == "1" ]]; then
+  MANAGED_SERVICES+=(matrix-collector)
+  STATUS_SERVICES+=(matrix-collector matrix-synapse)
+fi
+if [[ "$METABASE_ENABLED" == "1" ]]; then
+  MANAGED_SERVICES+=(metabase)
+  STATUS_SERVICES+=(metabase)
+fi
 MATRIX_COLLECTOR="$ROOT/backend/children/communications/tools.py"
 MATRIX_COMPOSE_DIR="$ROOT/data/children/communications/matrix"
 MATRIX_COMPOSE="$MATRIX_COMPOSE_DIR/docker-compose.yml"
@@ -24,7 +40,6 @@ POSTGRES_PORT="${SUITE_PG_PORT:-5433}"
 MATRIX_PORT="${SUITE_MATRIX_PORT:-8008}"
 REDIS_PORT="${SUITE_REDIS_PORT:-6379}"
 REDPANDA_PORT="${SUITE_REDPANDA_PORT:-9092}"
-CLICKHOUSE_PORT="${SUITE_CLICKHOUSE_PORT:-8123}"
 
 cd "$ROOT"
 
@@ -72,12 +87,12 @@ service_port() {
     switchboard) printf '%s\n' "$API_PORT" ;;
     palimpsest-ui) printf '%s\n' "$PALIMPSEST_PORT" ;;
     matrix-collector) printf '%s\n' "-" ;;
+    action-consumer) printf '%s\n' "-" ;;
     metabase) printf '%s\n' "$METABASE_PORT" ;;
     postgres) printf '%s\n' "$POSTGRES_PORT" ;;
     matrix-synapse) printf '%s\n' "$MATRIX_PORT" ;;
     redis) printf '%s\n' "$REDIS_PORT" ;;
     kafka|redpanda) printf '%s\n' "$REDPANDA_PORT" ;;
-    clickhouse) printf '%s\n' "$CLICKHOUSE_PORT" ;;
     portchecker) printf '%s\n' "-" ;;
     *) return 1 ;;
   esac
@@ -86,7 +101,7 @@ service_port() {
 service_host() {
   case "$1" in
     matrix-synapse) printf '%s\n' "$MATRIX_HOST" ;;
-    redis|kafka|redpanda|clickhouse) printf '127.0.0.1\n' ;;
+    redis|kafka|redpanda) printf '127.0.0.1\n' ;;
     *) printf '%s\n' "$SERVICE_HOST" ;;
   esac
 }
@@ -97,12 +112,12 @@ service_url() {
     switchboard) printf 'http://%s:%s/switchboard\n' "$SERVICE_HOST" "$API_PORT" ;;
     palimpsest-ui) printf 'http://%s:%s\n' "$SERVICE_HOST" "$PALIMPSEST_PORT" ;;
     matrix-collector) printf '%s/runtime/logs/matrix-collector.log\n' "$ROOT" ;;
+    action-consumer) printf '%s/runtime/logs/action-consumer.log\n' "$ROOT" ;;
     metabase) printf 'http://%s:%s/api/health\n' "$SERVICE_HOST" "$METABASE_PORT" ;;
     postgres) printf 'postgresql://%s:%s/suite\n' "$SERVICE_HOST" "$POSTGRES_PORT" ;;
     matrix-synapse) printf 'http://%s:%s/health\n' "$MATRIX_HOST" "$MATRIX_PORT" ;;
     redis) printf 'redis://%s:%s\n' "127.0.0.1" "$REDIS_PORT" ;;
     kafka|redpanda) printf 'kafka://%s:%s\n' "127.0.0.1" "$REDPANDA_PORT" ;;
-    clickhouse) printf 'http://%s:%s/ping\n' "127.0.0.1" "$CLICKHOUSE_PORT" ;;
     portchecker) printf '%s\n' "$PORTCHECKER_OUTPUT" ;;
     *) return 1 ;;
   esac
@@ -139,6 +154,9 @@ pid_matches_service() {
       ;;
     matrix-collector)
       [[ "$cmd" == *"$MATRIX_COLLECTOR"* && "$cmd" == *" watch "* ]]
+      ;;
+    action-consumer)
+      [[ "$cmd" == *"$ACTION_CONSUMER"* || "$cmd" == *"backend/sync/action_consumer.py"* ]]
       ;;
     metabase)
       [[ "$cmd" == *"metabase.jar"* ]]
@@ -182,6 +200,15 @@ tracked_pid() {
     read-api|switchboard|palimpsest-ui|metabase)
       for listener in $(listening_pids "$(service_port "$service")"); do
         if pid_alive "$listener" && pid_matches_service "$service" "$listener"; then
+          printf '%s\n' "$listener" > "$file"
+          printf '%s\n' "$listener"
+          return 0
+        fi
+      done
+      ;;
+    action-consumer)
+      for listener in $(pgrep -f "$ACTION_CONSUMER" 2>/dev/null || true); do
+        if [[ -n "$listener" && "$listener" != "$$" ]] && pid_alive "$listener" && pid_matches_service "$service" "$listener"; then
           printf '%s\n' "$listener" > "$file"
           printf '%s\n' "$listener"
           return 0
@@ -270,6 +297,14 @@ start_service() {
       stop_orphan_matrix_collectors
       nohup "$PYTHON" "$MATRIX_COLLECTOR" watch --materialize --transcribe --interval "${MATRIX_COLLECT_INTERVAL:-10}" >>"$log" 2>&1 &
       ;;
+    action-consumer)
+      if ! tcp_listening "127.0.0.1" "$REDPANDA_PORT"; then
+        printf 'action-consumer skipped; Redpanda is not listening on 127.0.0.1:%s\n' "$REDPANDA_PORT" >&2
+        rm -f "$pidfile"
+        return 0
+      fi
+      nohup "$PYTHON" "$ACTION_CONSUMER" --group "${SUITE_ACTION_CONSUMER_GROUP:-suite-action-consumer}" >>"$log" 2>&1 &
+      ;;
     metabase)
       if [[ ! -f "$METABASE_JAR" ]]; then
         printf 'Metabase optional service skipped; missing jar: %s\n' "$METABASE_JAR" >&2
@@ -284,7 +319,11 @@ start_service() {
       (cd "$METABASE_ROOT" && MB_JETTY_PORT="$METABASE_PORT" exec "$JAVA_BIN" --add-modules jdk.zipfs -jar "$METABASE_JAR") >>"$log" 2>&1 &
       ;;
     portchecker)
-      nohup "$PYTHON" "$PORTCHECKER" --host "$SERVICE_HOST" --matrix-host "$MATRIX_HOST" --interval 15 --timeout 30 --output "$PORTCHECKER_OUTPUT" >>"$log" 2>&1 &
+      local portchecker_args=("$PORTCHECKER" --host "$SERVICE_HOST" --interval 15 --timeout 30 --output "$PORTCHECKER_OUTPUT")
+      if [[ "$MATRIX_ENABLED" == "1" ]]; then
+        portchecker_args+=(--matrix-host "$MATRIX_HOST")
+      fi
+      nohup "$PYTHON" "${portchecker_args[@]}" >>"$log" 2>&1 &
       ;;
     *)
       return 1
@@ -300,6 +339,9 @@ wait_for_service() {
   for i in {1..240}; do
     pid="$(tracked_pid "$service" || true)"
     if [[ "$service" == "portchecker" && -n "$pid" ]]; then
+      return 0
+    fi
+    if [[ "$service" == "action-consumer" && -n "$pid" ]]; then
       return 0
     fi
     if [[ "$service" == "matrix-collector" && -n "$pid" ]]; then
@@ -323,10 +365,12 @@ wait_for_service() {
 wait_for_all() {
   wait_for_service read-api
   wait_for_service palimpsest-ui
-  wait_for_service matrix-collector
-  if [[ -f "$METABASE_JAR" ]]; then
+  if [[ "$MATRIX_ENABLED" == "1" ]]; then
+    wait_for_service matrix-collector
+  fi
+  if [[ "$METABASE_ENABLED" == "1" && -f "$METABASE_JAR" ]]; then
     wait_for_service metabase
-  else
+  elif [[ "$METABASE_ENABLED" == "1" ]]; then
     printf 'metabase skipped: missing %s\n' "$METABASE_JAR" >&2
   fi
   wait_for_service portchecker
@@ -336,8 +380,14 @@ start_tailscale_serve() {
   [[ "${SUITE_TAILSCALE_SERVE:-1}" == "1" ]] || return 0
   [[ -n "$TAILSCALE_HOST" ]] || return 0
   command -v tailscale >/dev/null 2>&1 || return 0
-  tailscale serve --bg --tcp="$API_PORT" "127.0.0.1:$API_PORT" >/dev/null
-  tailscale serve --bg --tcp="$PALIMPSEST_PORT" "127.0.0.1:$PALIMPSEST_PORT" >/dev/null
+  tailscale serve --bg --tcp="$API_PORT" "127.0.0.1:$API_PORT" >/dev/null 2>&1 || {
+    printf 'tailscale serve skipped: Tailscale is unavailable or stopped.\n' >&2
+    return 0
+  }
+  tailscale serve --bg --tcp="$PALIMPSEST_PORT" "127.0.0.1:$PALIMPSEST_PORT" >/dev/null 2>&1 || {
+    printf 'tailscale serve skipped for palimpsest UI: Tailscale is unavailable or stopped.\n' >&2
+    return 0
+  }
 }
 
 start_matrix_stack() {
@@ -361,7 +411,7 @@ require_docker_for_infra() {
     exit 1
   fi
   if ! command -v docker >/dev/null 2>&1; then
-    printf 'Docker not found; cannot manage Redis/Redpanda/ClickHouse infra.\n' >&2
+    printf 'Docker not found; cannot manage Redis/Redpanda infra.\n' >&2
     exit 1
   fi
 }
@@ -383,12 +433,11 @@ wait_for_infra_service() {
 wait_for_infra_all() {
   wait_for_infra_service redis
   wait_for_infra_service redpanda
-  wait_for_infra_service clickhouse
 }
 
 cmd_infra_start() {
   require_docker_for_infra
-  docker compose -p suite-infra -f "$INFRA_COMPOSE" up -d
+  docker compose -p suite-infra -f "$INFRA_COMPOSE" up -d redis redpanda
   wait_for_infra_all
   cmd_infra_status
 }
@@ -401,7 +450,7 @@ cmd_infra_stop() {
 cmd_infra_reload() {
   require_docker_for_infra
   docker compose -p suite-infra -f "$INFRA_COMPOSE" down
-  docker compose -p suite-infra -f "$INFRA_COMPOSE" up -d
+  docker compose -p suite-infra -f "$INFRA_COMPOSE" up -d redis redpanda
   wait_for_infra_all
   cmd_infra_status
 }
@@ -416,7 +465,6 @@ cmd_infra_status() {
   printf '%-17s %-15s %-6s %-8s %-7s %-10s %s\n' service host port pid alive listening url
   status_row redis
   status_row redpanda
-  status_row clickhouse
 }
 
 cmd_infra_logs() {
@@ -426,11 +474,17 @@ cmd_infra_logs() {
 
 cmd_start() {
   preflight_start
-  start_matrix_stack
+  if [[ "$MATRIX_ENABLED" == "1" ]]; then
+    start_matrix_stack
+  fi
   start_service read-api
   start_service palimpsest-ui
-  start_service matrix-collector
-  start_service metabase
+  if [[ "$MATRIX_ENABLED" == "1" ]]; then
+    start_service matrix-collector
+  fi
+  if [[ "$METABASE_ENABLED" == "1" ]]; then
+    start_service metabase
+  fi
   start_service portchecker
   wait_for_all
   start_tailscale_serve
@@ -484,6 +538,7 @@ cmd_stop() {
   mkdir -p "$PID_DIR"
   stop_service read-api
   stop_service palimpsest-ui
+  stop_service action-consumer
   stop_service matrix-collector
   stop_service metabase
   stop_service portchecker
@@ -493,6 +548,48 @@ cmd_stop() {
 cmd_reload() {
   cmd_stop
   cmd_start
+}
+
+cmd_restart_service() {
+  local service="${1:-}"
+  case "$service" in
+    matrix-collector)
+      if [[ "$MATRIX_ENABLED" != "1" ]]; then
+        printf 'matrix-collector is optional and disabled. Set SUITE_MATRIX_ENABLED=1 to restart it.\n' >&2
+        return 2
+      fi
+      stop_service "$service"
+      start_service "$service"
+      wait_for_service "$service"
+      printf '%-17s %-15s %-6s %-8s %-7s %-10s %s\n' service host port pid alive listening url
+      status_row "$service"
+      ;;
+    metabase)
+      if [[ "$METABASE_ENABLED" != "1" ]]; then
+        printf 'metabase is optional and disabled. Set SUITE_METABASE_ENABLED=1 to restart it.\n' >&2
+        return 2
+      fi
+      stop_service "$service"
+      start_service "$service"
+      wait_for_service "$service"
+      printf '%-17s %-15s %-6s %-8s %-7s %-10s %s\n' service host port pid alive listening url
+      status_row "$service"
+      ;;
+    read-api|palimpsest-ui|portchecker|action-consumer)
+      stop_service "$service"
+      start_service "$service"
+      wait_for_service "$service"
+      printf '%-17s %-15s %-6s %-8s %-7s %-10s %s\n' service host port pid alive listening url
+      status_row "$service"
+      ;;
+    "")
+      cmd_reload
+      ;;
+    *)
+      printf 'Unknown managed service for restart: %s\n' "$service" >&2
+      return 2
+      ;;
+  esac
 }
 
 status_row() {
@@ -507,18 +604,18 @@ status_row() {
     pid="-"
     alive="no"
   fi
-  if [[ "$service" == "portchecker" || "$service" == "matrix-collector" ]]; then
+  if [[ "$service" == "portchecker" || "$service" == "matrix-collector" || "$service" == "action-consumer" ]]; then
     listening="n/a"
   elif [[ "$service" == "matrix-synapse" ]] && tcp_listening "$host" "$port"; then
     listening="yes"
-  elif [[ "$service" == "redis" || "$service" == "kafka" || "$service" == "redpanda" || "$service" == "clickhouse" ]] && tcp_listening "$host" "$port"; then
+  elif [[ "$service" == "redis" || "$service" == "kafka" || "$service" == "redpanda" ]] && tcp_listening "$host" "$port"; then
     listening="yes"
   elif is_port_listening "$port"; then
     listening="yes"
   else
     listening="no"
   fi
-  if [[ "$service" == "postgres" || "$service" == "matrix-synapse" || "$service" == "redis" || "$service" == "kafka" || "$service" == "redpanda" || "$service" == "clickhouse" ]]; then
+  if [[ "$service" == "postgres" || "$service" == "matrix-synapse" || "$service" == "redis" || "$service" == "kafka" || "$service" == "redpanda" ]]; then
     if [[ "$listening" == "yes" ]]; then alive="yes"; else alive="no"; fi
   fi
   printf '%-17s %-15s %-6s %-8s %-7s %-10s %s\n' "$service" "$host" "$port" "$pid" "$alive" "$listening" "$url"
@@ -543,11 +640,13 @@ cmd_logs() {
 }
 
 cmd_tail() {
+  local log_files=()
   mkdir -p "$LOG_DIR"
   for service in "${MANAGED_SERVICES[@]}"; do
     touch "$(log_file "$service")"
+    log_files+=("$(log_file "$service")")
   done
-  tail -F "$(log_file read-api)" "$(log_file palimpsest-ui)" "$(log_file matrix-collector)" "$(log_file metabase)" "$(log_file portchecker)"
+  tail -F "${log_files[@]}"
 }
 
 foreground() {
@@ -561,21 +660,38 @@ foreground() {
     done
   }
   trap cleanup EXIT INT TERM
-  start_matrix_stack
-  stop_orphan_matrix_collectors
+  if [[ "$MATRIX_ENABLED" == "1" ]]; then
+    start_matrix_stack
+    stop_orphan_matrix_collectors
+  fi
   "$PYTHON" "$READ_API" --host "$SERVICE_HOST" --port "$API_PORT" &
   pids+=("$!")
   "$PYTHON" "$UI_SERVER" --host "$SERVICE_HOST" --port "$PALIMPSEST_PORT" &
   pids+=("$!")
-  "$PYTHON" "$MATRIX_COLLECTOR" watch --materialize --transcribe --interval "${MATRIX_COLLECT_INTERVAL:-10}" &
-  pids+=("$!")
-  "$PYTHON" "$PORTCHECKER" --host "$SERVICE_HOST" --matrix-host "$MATRIX_HOST" --interval 15 --timeout 30 --output "$PORTCHECKER_OUTPUT" &
+  if [[ "$MATRIX_ENABLED" == "1" ]]; then
+    "$PYTHON" "$MATRIX_COLLECTOR" watch --materialize --transcribe --interval "${MATRIX_COLLECT_INTERVAL:-10}" &
+    pids+=("$!")
+  fi
+  if [[ "$ACTION_CONSUMER_ENABLED" == "1" ]] && tcp_listening "127.0.0.1" "$REDPANDA_PORT"; then
+    "$PYTHON" "$ACTION_CONSUMER" --group "${SUITE_ACTION_CONSUMER_GROUP:-suite-action-consumer}" &
+    pids+=("$!")
+  fi
+  portchecker_args=("$PORTCHECKER" --host "$SERVICE_HOST" --interval 15 --timeout 30 --output "$PORTCHECKER_OUTPUT")
+  if [[ "$MATRIX_ENABLED" == "1" ]]; then
+    portchecker_args+=(--matrix-host "$MATRIX_HOST")
+  fi
+  "$PYTHON" "${portchecker_args[@]}" &
   pids+=("$!")
   printf 'Suite v%s foreground services requested:\n' "$SUITE_VERSION"
   printf '  read-api:       %s\n' "$(service_url read-api)"
   printf '  switchboard:    http://%s:%s/switchboard\n' "$SERVICE_HOST" "$API_PORT"
   printf '  palimpsest-ui:  %s\n' "$(service_url palimpsest-ui)"
-  printf '  matrix-collector: %s\n' "$(service_url matrix-collector)"
+  if [[ "$MATRIX_ENABLED" == "1" ]]; then
+    printf '  matrix-collector: %s\n' "$(service_url matrix-collector)"
+  fi
+  if [[ "$ACTION_CONSUMER_ENABLED" == "1" ]]; then
+    printf '  action-consumer: %s\n' "$(service_url action-consumer)"
+  fi
   printf '  portchecker:    %s\n' "$(service_url portchecker)"
   wait
 }
@@ -588,7 +704,8 @@ usage() {
 case "${1:-}" in
   start) cmd_start ;;
   stop) cmd_stop ;;
-  reload|restart) cmd_reload ;;
+  reload) cmd_reload ;;
+  restart) cmd_restart_service "${2:-}" ;;
   status) cmd_status ;;
   logs) cmd_logs ;;
   tail) cmd_tail ;;

@@ -46,3 +46,4 @@ agent-ops/.npm-cache/
 # Unreviewed scratch projects (kept on disk; un-ignore when ready to track)
 agent-ops/princess-video/
 agent-ops/resume/
+backend/children/state/

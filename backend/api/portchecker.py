@@ -5,6 +5,7 @@ import argparse
 import json
 import os
 import socket
+import sys
 import time
 from datetime import UTC, datetime
 from pathlib import Path
@@ -13,6 +14,11 @@ from urllib.request import urlopen
 
 
 ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from backend.config import PORTS  # noqa: E402
+
 GATE_PATH = ROOT / "suite-data-gate.json"
 DEFAULT_OUTPUT = ROOT / "runtime" / "logs" / "portchecker.jsonl"
 
@@ -20,15 +26,18 @@ DEFAULT_OUTPUT = ROOT / "runtime" / "logs" / "portchecker.jsonl"
 def gate_ports() -> dict[str, int]:
     payload = json.loads(GATE_PATH.read_text())
     ports = payload.get("ports", {})
-    read_api = int(ports.get("read_api", 8790))
-    return {
+    read_api = int(ports.get("read_api", PORTS["read_api"]))
+    result = {
         "read-api": read_api,
         "switchboard": read_api,
-        "palimpsest-ui": int(ports.get("palimpsest_ui", 8788)),
-        "postgres": int(os.environ.get("SUITE_PG_PORT") or 5433),
-        "metabase": int(os.environ.get("METABASE_PORT") or 3030),
-        "matrix-synapse": int(os.environ.get("SUITE_MATRIX_PORT") or 8008),
+        "palimpsest-ui": int(ports.get("palimpsest_ui", PORTS["palimpsest_ui"])),
+        "postgres": int(os.environ.get("SUITE_PG_PORT") or PORTS["postgres"]),
     }
+    if os.environ.get("SUITE_METABASE_ENABLED") == "1":
+        result["metabase"] = int(os.environ.get("METABASE_PORT") or PORTS["metabase"])
+    if os.environ.get("SUITE_MATRIX_ENABLED") == "1":
+        result["matrix-synapse"] = int(os.environ.get("SUITE_MATRIX_PORT") or PORTS["matrix_synapse"])
+    return result
 
 
 def tcp_listening(host: str, port: int, timeout: float) -> bool:
