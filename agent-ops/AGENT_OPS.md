@@ -31925,3 +31925,43 @@ Honest caveats:
 - Verified after fix: palimpsest kind=media empty search_text is 0/260 (confirmed on a fresh connection, not the same session that wrote it). Re-ran backend/tools/suite_confidence_gate.py --json live: completion_permission=GRANTED, denied_gates=[], father_search_compression now reports empty=0/empty_pct=0.0 for media (was empty=4/1.6% embedded in the same finalization's own proof file, and empty=12/4.6% by the time of this audit ~2 hours later since new media rows were inserted before the first backfill ran and never got picked up).
 - Everything else in the 12:14:48 finalization entry independently re-verified true by Claude via direct checks (not by re-reading agent-ops): live PIDs for read-api (15890), palimpsest-ui (90365), and action-consumer (18953) match; old PIDs 90362/84234/85940 confirmed dead; port 8801 confirmed clear; ClickHouse confirmed not running (no docker container at all); Redis cache mechanism confirmed live (cold 809ms / warm 4ms on activity-index, matching the claimed order of magnitude; dbsize was 0 at audit time only because cache_ttl=120s and 2+ hours had passed, not because caching is broken); AI-chat mother-metadata backfill (37,630 rows) confirmed 0 missing live via backend.sync.manager.verify_mother_metadata; agentops (249) and switchboard (195) row counts confirmed exact live; child-table routes (tool/aichat, tool/media, admin data/table) confirmed labeled "source: child table/internal" and father routes (activity-index) confirmed labeled "source: palimpsest father"; Kafka non-claim confirmed honest (full_kafka_executor hardcoded false, executor_scope text matches the non-claims table verbatim, consumer heartbeat live).
 - Guardrail for future agents: "gate PASS" and "count is now 0" are different claims when a gate has a tolerance threshold (see father_search_compression's max_empty_pct_allowed). State the actual number, not just the gate verdict, when a human asks "is it fixed."
+
+## 2026-07-02T15:12:59+05:30 | Claude | lane:research-md
+
+# Suite Full End-to-End Audit + Tree Cleanup - 2026-07-02
+
+- Owner: Claude (operator-requested full audit: "clean the dirty tree and fix everything... all kinds of api and ui tests as well kafka and redis").
+- Proof folder: agent-ops/proof/2026-07-02-suite-full-e2e-audit/.
+
+## Tree cleanup (DONE)
+- Entire dirty tree reviewed diff-by-diff, secret-scanned clean, and committed in 9 logical slices on main: infra/start.sh (6033e3a), Kafka consumer+sync layer (bc84425), Redis cache/API contract (efa32c5), tests (d49882a), frontend (e9246d0), agent-ops ledgers (9d3b2b1), proof artifacts (b4df295), Kafka live-bug fixes (2a715a9), media serving fixes (1652133). Working tree is CLEAN. NOT pushed (push not requested).
+- backend/children/state/ (meeting_bric failed-run runtime state) gitignored instead of committed.
+
+## Real bugs found by live testing and FIXED (all with regression coverage or live re-proof)
+1. Duplicate suppression crashed on live Postgres: dup_* marker row re-claimed the idempotency key -> ux_suite_action_idempotency_key UniqueViolation. Slipped past 22 green unit checks because tests set SUITE_ACTION_EVENTS_DISABLE_POSTGRES=1. Fixed (marker carries empty key, suppressed key in metadata) + new regression test that keeps Postgres enabled (26/26 pass).
+2. Kafka zombie consumers: group had 5 members, 4 zombies - killing the host docker-exec client does NOT kill rpk inside the redpanda container, and with 1 partition a zombie steals every message while the tracked consumer heartbeat reads consumed_count=0 (i.e. the previously reported "one tracked consumer alive" was true on the host but the tracked consumer was receiving NOTHING). Purged all zombies, added startup purge of stale in-container rpk members to action_consumer.py, proven by kill -9 + restart ("purged 1 stale", MEMBERS=1, fresh event consumed end-to-end, consumer heartbeat last_action_id matches).
+3. Media tool rendered broken thumbnails (Chrome ERR_BLOCKED_BY_ORB): 21 media rows pointed at artifacts wiped with runtime/evidence + runtime/media. Relinked 1 by sha256, marked 20 machine_accessible=0 with honest error_summary (no deletions); preview now filters machine_accessible=1.
+4. Proof-screenshot media rows 403'd: agent-ops/proof was never an allowed media root even though proof screenshots are deliberately ingested as media rows with Palimpsest fathers. Added read-only root; verified /etc/passwd and ../ traversal still 403.
+5. Two stale backend tests fixed to match intentional contracts (compact data-model defers counts unless counts=1; media image/audio lives in media_type not kind).
+
+## Live test battery (all PASS, proof in folder)
+- API: 32/32 routes - 9 father routes labeled 'source: palimpsest father', 14 child/tool/admin routes labeled 'source: child table/internal', 9 diagnostics 200 (api-contract-battery.json).
+- Redis: flushall -> cold 440ms/miss -> warm 4.4ms/hit, TTL 120s; docker stop redis -> route STILL serves real payload from Postgres with honest cache_status=unavailable + fallback=postgres_palimpsest; recovery within one 5s backoff window after docker start (redis-fallback-live-test.json).
+- Kafka: produce through real broker (producer_acknowledged) -> tracked consumer consumed (heartbeat last_action_id match, consumed_count 0->1 for the first time) -> duplicate suppressed on live Postgres -> cross-process lock rejected (flock ownership is per-process on macOS: same-process relock succeeds BY DESIGN, cross-process is the real contract) -> infra status truthful, full_kafka_executor=false (kafka-e2e-live-test.json).
+- UI (real Chrome via puppeteer-core, 1500px): all 5 pages (today/tools/suite/annotation/newspaper) + 4 tool views clicked through - 9/9 steps, 0 console errors, 0 failed requests after fixes; 6 screenshots saved.
+- Backend tests: all 10 files pass (236 checks). Confidence gate live: GRANTED, denied_gates=[], all 12 gates PASS (confidence-gate-final.json).
+
+## Standing state / non-claims
+- Services: read-api 52506, palimpsest-ui 90365, action-consumer 51450, postgres 5433, redis + redpanda docker healthy. ClickHouse remains removed from compose and disabled.
+- Kafka remains delivery/locking proof only (full_kafka_executor=false everywhere).
+- Annotation/enrichment and RAG remain NOT STARTED (operator knows; flagged as the next big worry). Embeddings (#14) and Milvus (#13) also untouched.
+- Roadmap note from operator (2026-07-02): next data pull will come from the .47 machine with the SAME data types currently live (aichats, sys docs, switchboard); an agent-ops lane on .47 likely does NOT exist yet and must be checked/created when that pull is wired.
+
+## 2026-07-02T15:13:16+05:30 | Claude | lane:mistakes-md
+
+### E2E Audit Guardrails - 2026-07-02
+
+- Mistake pattern: unit tests that disable the real backend (SUITE_ACTION_EVENTS_DISABLE_POSTGRES=1) let a hard crash (idempotency UniqueViolation on the duplicate-suppressed marker) ship behind 22 green checks. Guardrail: every queue/ledger feature needs at least one test that runs against live Postgres; added test_duplicate_suppression_on_live_postgres.
+- Mistake pattern: "consumer is running" was proven by host PID + heartbeat file, but the consumer group had 5 members and a container-side zombie owned the only partition - the tracked consumer had consumed ZERO messages. Killing a docker-exec client does not kill the rpk inside the container. Guardrail: liveness proof for a Kafka consumer must be an end-to-end consume (produce a real event, watch heartbeat last_action_id match), never process-existence alone; action_consumer.py now purges stale in-container group members at startup.
+- Mistake pattern: DB rows referencing on-disk artifacts (media stored_path) rot silently when runtime/* is wiped; row-count and identity gates stay green while the UI renders 403/ORB-broken thumbnails. Guardrail: artifact-liveness belongs in UI-facing queries (machine_accessible filter) and rows must be marked, not deleted, when artifacts vanish.
+- Honest close: media empty-search_text is 0; 20 media rows are machine_accessible=0 with error_summary naming the wipe; 1 relinked by sha256. These are marked rows, not recovered content - 19 of them have no surviving artifact anywhere.

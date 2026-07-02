@@ -30316,3 +30316,34 @@ Honest caveats:
 - ClickHouse: disabled by operator and not started.
 - Representative live routes after reload: activity-index `1551.2 ms -> 2.4 ms`, token-stats `73.5 ms -> 2.7 ms`, AI-chat tool `565.4 ms -> 3.4 ms`, Switchboard task-ledger `374.4 ms -> 7.3 ms`, aichats admin table `23467.3 ms -> 7.6 ms`.
 - Honest caveats: child/source-detail/admin table routes remain child-backed by design and labeled as exceptions; Kafka is not a full all-tool executor; broad multi-agent worktree remains dirty and uncommitted.
+
+## 2026-07-02T15:12:59+05:30 | Claude
+
+# Suite Full End-to-End Audit + Tree Cleanup - 2026-07-02
+
+- Owner: Claude (operator-requested full audit: "clean the dirty tree and fix everything... all kinds of api and ui tests as well kafka and redis").
+- Proof folder: agent-ops/proof/2026-07-02-suite-full-e2e-audit/.
+
+## Tree cleanup (DONE)
+- Entire dirty tree reviewed diff-by-diff, secret-scanned clean, and committed in 9 logical slices on main: infra/start.sh (6033e3a), Kafka consumer+sync layer (bc84425), Redis cache/API contract (efa32c5), tests (d49882a), frontend (e9246d0), agent-ops ledgers (9d3b2b1), proof artifacts (b4df295), Kafka live-bug fixes (2a715a9), media serving fixes (1652133). Working tree is CLEAN. NOT pushed (push not requested).
+- backend/children/state/ (meeting_bric failed-run runtime state) gitignored instead of committed.
+
+## Real bugs found by live testing and FIXED (all with regression coverage or live re-proof)
+1. Duplicate suppression crashed on live Postgres: dup_* marker row re-claimed the idempotency key -> ux_suite_action_idempotency_key UniqueViolation. Slipped past 22 green unit checks because tests set SUITE_ACTION_EVENTS_DISABLE_POSTGRES=1. Fixed (marker carries empty key, suppressed key in metadata) + new regression test that keeps Postgres enabled (26/26 pass).
+2. Kafka zombie consumers: group had 5 members, 4 zombies - killing the host docker-exec client does NOT kill rpk inside the redpanda container, and with 1 partition a zombie steals every message while the tracked consumer heartbeat reads consumed_count=0 (i.e. the previously reported "one tracked consumer alive" was true on the host but the tracked consumer was receiving NOTHING). Purged all zombies, added startup purge of stale in-container rpk members to action_consumer.py, proven by kill -9 + restart ("purged 1 stale", MEMBERS=1, fresh event consumed end-to-end, consumer heartbeat last_action_id matches).
+3. Media tool rendered broken thumbnails (Chrome ERR_BLOCKED_BY_ORB): 21 media rows pointed at artifacts wiped with runtime/evidence + runtime/media. Relinked 1 by sha256, marked 20 machine_accessible=0 with honest error_summary (no deletions); preview now filters machine_accessible=1.
+4. Proof-screenshot media rows 403'd: agent-ops/proof was never an allowed media root even though proof screenshots are deliberately ingested as media rows with Palimpsest fathers. Added read-only root; verified /etc/passwd and ../ traversal still 403.
+5. Two stale backend tests fixed to match intentional contracts (compact data-model defers counts unless counts=1; media image/audio lives in media_type not kind).
+
+## Live test battery (all PASS, proof in folder)
+- API: 32/32 routes - 9 father routes labeled 'source: palimpsest father', 14 child/tool/admin routes labeled 'source: child table/internal', 9 diagnostics 200 (api-contract-battery.json).
+- Redis: flushall -> cold 440ms/miss -> warm 4.4ms/hit, TTL 120s; docker stop redis -> route STILL serves real payload from Postgres with honest cache_status=unavailable + fallback=postgres_palimpsest; recovery within one 5s backoff window after docker start (redis-fallback-live-test.json).
+- Kafka: produce through real broker (producer_acknowledged) -> tracked consumer consumed (heartbeat last_action_id match, consumed_count 0->1 for the first time) -> duplicate suppressed on live Postgres -> cross-process lock rejected (flock ownership is per-process on macOS: same-process relock succeeds BY DESIGN, cross-process is the real contract) -> infra status truthful, full_kafka_executor=false (kafka-e2e-live-test.json).
+- UI (real Chrome via puppeteer-core, 1500px): all 5 pages (today/tools/suite/annotation/newspaper) + 4 tool views clicked through - 9/9 steps, 0 console errors, 0 failed requests after fixes; 6 screenshots saved.
+- Backend tests: all 10 files pass (236 checks). Confidence gate live: GRANTED, denied_gates=[], all 12 gates PASS (confidence-gate-final.json).
+
+## Standing state / non-claims
+- Services: read-api 52506, palimpsest-ui 90365, action-consumer 51450, postgres 5433, redis + redpanda docker healthy. ClickHouse remains removed from compose and disabled.
+- Kafka remains delivery/locking proof only (full_kafka_executor=false everywhere).
+- Annotation/enrichment and RAG remain NOT STARTED (operator knows; flagged as the next big worry). Embeddings (#14) and Milvus (#13) also untouched.
+- Roadmap note from operator (2026-07-02): next data pull will come from the .47 machine with the SAME data types currently live (aichats, sys docs, switchboard); an agent-ops lane on .47 likely does NOT exist yet and must be checked/created when that pull is wired.

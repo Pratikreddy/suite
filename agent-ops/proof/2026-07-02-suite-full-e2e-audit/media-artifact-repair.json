@@ -1,0 +1,111 @@
+{
+  "relinked": [
+    {
+      "media_id": "item:c1af2e19ef9e52c3bfe3f8b7c1ebad33",
+      "new_path": "/Users/p/Desktop/suite/data/children/communications/runtime/media/bd9e91173d895299.ogg",
+      "title": "voice-message-recording.ogg"
+    }
+  ],
+  "marked_missing": [
+    {
+      "media_id": "item:481a495ffa69520ab1cd767cccc37cec",
+      "title": "14-data-table-x.png",
+      "original_exists": false
+    },
+    {
+      "media_id": "item:4d81db2628b257ab846adf84ac33977f",
+      "title": "15-data-table-media.png",
+      "original_exists": false
+    },
+    {
+      "media_id": "item:8b5dae5c110d529d84c396c6b81df1cd",
+      "title": "13-data-table-meetings.png",
+      "original_exists": false
+    },
+    {
+      "media_id": "item:b1b9b49a10b45e1cbce4833717203241",
+      "title": "16-data-table-palimpsest.png",
+      "original_exists": false
+    },
+    {
+      "media_id": "item:72886158a86d57ab9fd2d60444989fa6",
+      "title": "Screenshot 2026-06-16 at 6.43.23\u202fAM.png",
+      "original_exists": true
+    },
+    {
+      "media_id": "item:ea1c6a252a0653a1a357f596a3c13765",
+      "title": "01-palimpsest-today-activity.png",
+      "original_exists": false
+    },
+    {
+      "media_id": "item:4dbd900c25ba5645954532730a7aa47d",
+      "title": "02-tool-aichat.png",
+      "original_exists": false
+    },
+    {
+      "media_id": "item:fd110f71203e5ae9820f80c7e1a6381e",
+      "title": "03-tool-meeting.png",
+      "original_exists": false
+    },
+    {
+      "media_id": "item:0876bf8f8c8b5b63b6e71f509580ddb1",
+      "title": "04-tool-x.png",
+      "original_exists": false
+    },
+    {
+      "media_id": "item:d22b245c8d35552eaf5dacc96f581688",
+      "title": "05-tool-media.png",
+      "original_exists": false
+    },
+    {
+      "media_id": "item:c18169a1d6715c8f86b9ca07007f486c",
+      "title": "06-tool-notes.png",
+      "original_exists": false
+    },
+    {
+      "media_id": "item:1944048a641c575db9c1c72be669751f",
+      "title": "07-tool-switchboard.png",
+      "original_exists": false
+    },
+    {
+      "media_id": "item:e94cd253c01c57a58aa492f7b7446a01",
+      "title": "08-tool-agentops.png",
+      "original_exists": false
+    },
+    {
+      "media_id": "item:a32a349049ee588b86e01713713dbf4c",
+      "title": "09-palimpsest-sources.png",
+      "original_exists": false
+    },
+    {
+      "media_id": "item:244293e30bbb5c4abf9a3dedaa1dfb4a",
+      "title": "10-palimpsest-newspaper.png",
+      "original_exists": false
+    },
+    {
+      "media_id": "item:25cd7196f43d5cee94f83a18f525d7ba",
+      "title": "11-switchboard-html-data.png",
+      "original_exists": false
+    },
+    {
+      "media_id": "item:1bf68d1e8ad95e179da1778c3ff32ca6",
+      "title": "12-data-table-aichats.png",
+      "original_exists": false
+    },
+    {
+      "media_id": "item:8561c6d67f06501f8ff55b442fa8e6ec",
+      "title": "01-suite-overview.png",
+      "original_exists": false
+    },
+    {
+      "media_id": "item:ff9bc163565f5c07819e0b227a8fcac0",
+      "title": "02-suite-aichats-lanes.png",
+      "original_exists": false
+    },
+    {
+      "media_id": "item:27413049bea854df8a0af1b20914f191",
+      "title": "03-tools-aichat-thread-reader.png",
+      "original_exists": false
+    }
+  ]
+}

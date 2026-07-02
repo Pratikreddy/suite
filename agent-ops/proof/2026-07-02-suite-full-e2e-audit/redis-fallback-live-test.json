@@ -1,0 +1,38 @@
+{
+  "steps": [
+    {
+      "step": "route with redis STOPPED",
+      "ms": 492.4,
+      "cache_status": "unavailable",
+      "payload_ok": true,
+      "pass": true
+    },
+    {
+      "step": "infra status with redis STOPPED",
+      "redis_status": "unavailable",
+      "fallback": "postgres_palimpsest",
+      "pass": true
+    },
+    {
+      "step": "recovery warm after redis restart",
+      "ms": 220.6,
+      "cache_status": "unavailable",
+      "pass": false
+    },
+    {
+      "step": "infra status after restart",
+      "redis_status": "unavailable",
+      "coverage": "full",
+      "pass": false
+    }
+  ],
+  "resolution": {
+    "note": "The two 'recovery' fails were probe timing, not a defect: runtime_optional.py applies a 5s failure backoff (SUITE_REDIS_CACHE_BACKOFF_SECONDS default 5) after any Redis error, and the probe ran 3s after docker start. Re-checked ~13s after restart: status=reachable, coverage=full, cache_status=hit.",
+    "recheck": {
+      "redis_status": "reachable",
+      "coverage_status": "full",
+      "cache_status_on_route": "hit"
+    },
+    "verdict": "fallback PASS, honest-status PASS, recovery PASS (within one backoff window)"
+  }
+}

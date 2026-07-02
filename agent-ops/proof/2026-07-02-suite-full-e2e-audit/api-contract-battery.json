@@ -1,0 +1,265 @@
+{
+  "generated_at": "2026-07-02T14:44:24+0530",
+  "base": "http://127.0.0.1:8790",
+  "total": 32,
+  "passed": 32,
+  "failed": [],
+  "results": [
+    {
+      "path": "/api/palimpsest/activity-index",
+      "http": 200,
+      "ms": 543.7,
+      "source_label": "source: palimpsest father",
+      "expect": "father",
+      "pass": true
+    },
+    {
+      "path": "/api/palimpsest/activities?limit=5",
+      "http": 200,
+      "ms": 41.2,
+      "source_label": "source: palimpsest father",
+      "expect": "father",
+      "pass": true
+    },
+    {
+      "path": "/api/palimpsest/token-stats",
+      "http": 200,
+      "ms": 63.2,
+      "source_label": "source: palimpsest father",
+      "expect": "father",
+      "pass": true
+    },
+    {
+      "path": "/api/search/newspaper?limit=3",
+      "http": 200,
+      "ms": 709.5,
+      "source_label": "source: palimpsest father",
+      "expect": "father",
+      "pass": true
+    },
+    {
+      "path": "/api/annotation/overview",
+      "http": 200,
+      "ms": 230.8,
+      "source_label": "source: palimpsest father",
+      "expect": "father",
+      "pass": true
+    },
+    {
+      "path": "/api/items?limit=3",
+      "http": 200,
+      "ms": 152.8,
+      "source_label": "source: palimpsest father",
+      "expect": "father",
+      "pass": true
+    },
+    {
+      "path": "/api/search?q=meeting&limit=3",
+      "http": 200,
+      "ms": 423.6,
+      "source_label": "source: palimpsest father",
+      "expect": "father",
+      "pass": true
+    },
+    {
+      "path": "/api/search/items?q=suite&limit=3",
+      "http": 200,
+      "ms": 448.4,
+      "source_label": "source: palimpsest father",
+      "expect": "father",
+      "pass": true
+    },
+    {
+      "path": "/api/switchboard/task-ledger",
+      "http": 200,
+      "ms": 355.4,
+      "source_label": "source: palimpsest father",
+      "expect": "father",
+      "pass": true
+    },
+    {
+      "path": "/api/palimpsest/tool/aichat",
+      "http": 200,
+      "ms": 56.1,
+      "source_label": "source: child table/internal",
+      "expect": "child-exception",
+      "pass": true
+    },
+    {
+      "path": "/api/palimpsest/tool/media",
+      "http": 200,
+      "ms": 30.7,
+      "source_label": "source: child table/internal",
+      "expect": "child-exception",
+      "pass": true
+    },
+    {
+      "path": "/api/palimpsest/tool/meetings",
+      "http": 200,
+      "ms": 27.3,
+      "source_label": "source: child table/internal",
+      "expect": "child-exception",
+      "pass": true
+    },
+    {
+      "path": "/api/palimpsest/tool/x",
+      "http": 200,
+      "ms": 129.3,
+      "source_label": "source: child table/internal",
+      "expect": "child-exception",
+      "pass": true
+    },
+    {
+      "path": "/api/palimpsest/tool/maps",
+      "http": 200,
+      "ms": 6.7,
+      "source_label": "source: child table/internal",
+      "expect": "child-exception",
+      "pass": true
+    },
+    {
+      "path": "/api/palimpsest/tool/charts",
+      "http": 200,
+      "ms": 7.0,
+      "source_label": "source: child table/internal",
+      "expect": "child-exception",
+      "pass": true
+    },
+    {
+      "path": "/api/palimpsest/tool/switchboard",
+      "http": 200,
+      "ms": 6.0,
+      "source_label": "source: child table/internal",
+      "expect": "child-exception",
+      "pass": true
+    },
+    {
+      "path": "/api/palimpsest/tool/agentops",
+      "http": 200,
+      "ms": 6.3,
+      "source_label": "source: child table/internal",
+      "expect": "child-exception",
+      "pass": true
+    },
+    {
+      "path": "/api/palimpsest/tool/articles",
+      "http": 200,
+      "ms": 5.7,
+      "source_label": "source: child table/internal",
+      "expect": "child-exception",
+      "pass": true
+    },
+    {
+      "path": "/api/palimpsest/tool/youtube",
+      "http": 200,
+      "ms": 5.0,
+      "source_label": "source: child table/internal",
+      "expect": "child-exception",
+      "pass": true
+    },
+    {
+      "path": "/api/palimpsest/tool/notes",
+      "http": 200,
+      "ms": 8.4,
+      "source_label": "source: child table/internal",
+      "expect": "child-exception",
+      "pass": true
+    },
+    {
+      "path": "/api/palimpsest/tool/communications",
+      "http": 200,
+      "ms": 6.2,
+      "source_label": "source: child table/internal",
+      "expect": "child-exception",
+      "pass": true
+    },
+    {
+      "path": "/api/palimpsest/tool/finances",
+      "http": 200,
+      "ms": 5.3,
+      "source_label": "source: child table/internal",
+      "expect": "child-exception",
+      "pass": true
+    },
+    {
+      "path": "/api/data/table?table=aichats&limit=1",
+      "http": 200,
+      "ms": 114.9,
+      "source_label": "source: child table/internal",
+      "expect": "child-exception",
+      "pass": true
+    },
+    {
+      "path": "/api/status?counts=1",
+      "http": 200,
+      "ms": 646.1,
+      "source_label": null,
+      "expect": "200",
+      "pass": true
+    },
+    {
+      "path": "/api/infra/status",
+      "http": 200,
+      "ms": 4.3,
+      "source_label": null,
+      "expect": "200",
+      "pass": true
+    },
+    {
+      "path": "/api/health",
+      "http": 200,
+      "ms": 162.4,
+      "source_label": null,
+      "expect": "200",
+      "pass": true
+    },
+    {
+      "path": "/api/data-model?compact=1",
+      "http": 200,
+      "ms": 1.0,
+      "source_label": null,
+      "expect": "200",
+      "pass": true
+    },
+    {
+      "path": "/api/data-model?compact=1&counts=1",
+      "http": 200,
+      "ms": 24.4,
+      "source_label": null,
+      "expect": "200",
+      "pass": true
+    },
+    {
+      "path": "/api/read-contract",
+      "http": 200,
+      "ms": 1.0,
+      "source_label": null,
+      "expect": "200",
+      "pass": true
+    },
+    {
+      "path": "/api/registry",
+      "http": 200,
+      "ms": 236.1,
+      "source_label": null,
+      "expect": "200",
+      "pass": true
+    },
+    {
+      "path": "/api/tools",
+      "http": 200,
+      "ms": 163.2,
+      "source_label": null,
+      "expect": "200",
+      "pass": true
+    },
+    {
+      "path": "/api/telemetry/global-ledger",
+      "http": 200,
+      "ms": 2012.6,
+      "source_label": "source: durable postgres telemetry ledger",
+      "expect": "200",
+      "pass": true
+    }
+  ]
+}
