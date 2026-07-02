@@ -1905,7 +1905,7 @@ function suiteLedgerStrip(ledger){
   const total=Number(summary.event_count||0).toLocaleString();
   const cost=usd(summary.total_cost_usd||0);
   const latency=summary.latency_ms||{};
-  const p95=latency.p95?fmtMs(latency.p95):"n/a";
+  const p95=latency.p95?(Number(latency.p95)>10000?fmtDuration(latency.p95):fmtMs(latency.p95)):"n/a";
   const cpu=Number(summary.cpu_snapshot_events||0).toLocaleString();
   const sources=Object.entries(summary.by_source||{}).slice(0,6).map(([k,v])=>`${k.replace(/_/g," ")} ${Number(v||0).toLocaleString()}`).join(" · ");
   return `<div class="card card-pad" style="margin-top:10px">
@@ -1924,7 +1924,7 @@ function suiteLedgerStrip(ledger){
 async function renderSuite(){
   setTitle("Suite", "palimpsest father · child detail");
   setContent(`<div id="suiteRoot"><div class="empty" style="min-height:140px">Loading suite…</div></div>`);
-  let s, ledger; try{ [s,ledger]=await Promise.all([json(`/api/status?counts=1&t=${Date.now()}`),json(`/api/telemetry/global-ledger?limit=120&t=${Date.now()}`).catch(e=>({error:e.message||"ledger unavailable"}))]); }catch{ const r=$("suiteRoot"); if(r)r.innerHTML=`<div class="empty">Status unavailable.</div>`; return; }
+  let s, ledger, codeLines; try{ [s,ledger,codeLines]=await Promise.all([json(`/api/status?counts=1&t=${Date.now()}`),json(`/api/telemetry/global-ledger?limit=120&t=${Date.now()}`).catch(e=>({error:e.message||"ledger unavailable"})),json(`/api/code-lines?t=${Date.now()}`).catch(()=>null)]); }catch{ const r=$("suiteRoot"); if(r)r.innerHTML=`<div class="empty">Status unavailable.</div>`; return; }
   const tables=(s.data_model||{}).tables||[];
   const parent=tables.find(t=>/parent/i.test(t.role||""))||{};
   const kids=tables.filter(t=>t!==parent);
@@ -1940,16 +1940,35 @@ async function renderSuite(){
   root.querySelectorAll("[data-suite]").forEach(b=>b.onclick=()=>{st.suiteTable=b.dataset.suite;renderSuite();});
   $("suiteMenuToggle").onclick=()=>{st.suiteMenuCollapsed=!st.suiteMenuCollapsed;root.querySelector(".split").classList.toggle("tools-collapsed",st.suiteMenuCollapsed);$("suiteMenuToggle").title=st.suiteMenuCollapsed?"Expand":"Collapse";};
   const sel=kids.find(t=>t.name===st.suiteTable);
-  return sel ? renderSuiteTable(sel) : renderSuiteOverview(s, parent, kids, ledger);
+  return sel ? renderSuiteTable(sel) : renderSuiteOverview(s, parent, kids, ledger, codeLines);
 }
-function renderSuiteOverview(s, parent, kids, ledger){
+function suiteCodeStrip(cl){
+  if(!cl||!cl.global) return `<div class="card card-pad" style="margin-top:10px"><div class="card-head" style="padding:0 0 6px;margin:0"><strong>Codebase</strong><span class="prov">/api/code-lines unavailable</span></div></div>`;
+  const g=cl.global||{};
+  const files=Object.values(cl.products||{}).reduce((a,p)=>a+Number(p.files||0),0);
+  const lanes=Object.entries((cl.lanes_by_product||{}).suite_core||{}).map(([k,v])=>({k,total:Number(v.total||0)})).filter(x=>x.total>0).sort((a,b)=>b.total-a.total);
+  const maxLane=Math.max(1,...lanes.map(x=>x.total));
+  const laneRows=lanes.slice(0,8).map(x=>`<div class="brkrow" style="padding:4px 0"><div class="lab"><b style="font-size:12px">${esc(x.k.replace(/^child_/,"child: ").replace(/_/g," "))}</b></div><div class="track"><div class="fill" style="width:${Math.round(x.total/maxLane*100)}%"></div></div><div class="stat"><b style="font-size:12px">${x.total.toLocaleString()}</b></div></div>`).join("");
+  return `<div class="card card-pad" style="margin-top:10px">
+    <div class="card-head" style="padding:0 0 10px;margin:0"><strong>Codebase (live count)</strong><span class="prov">rescanned per request · nonblank non-comment lines · source: /api/code-lines</span></div>
+    <div class="grid4" style="grid-template-columns:repeat(5,minmax(0,1fr))">
+      <div class="metric"><b>${Number(g.total||0).toLocaleString()}</b><span>code lines · ${files} files</span></div>
+      <div class="metric"><b>${Number(g.backend||0).toLocaleString()}</b><span>backend</span></div>
+      <div class="metric"><b>${Number(g.frontend||0).toLocaleString()}</b><span>frontend (suite.html)</span></div>
+      <div class="metric"><b>${Number(g.tests||0).toLocaleString()}</b><span>tests</span></div>
+      <div class="metric"><b>${Number((g.operations||0)+(g.manager||0)).toLocaleString()}</b><span>ops + manager</span></div>
+    </div>
+    <div style="margin-top:8px">${laneRows}</div>
+  </div>`;
+}
+function renderSuiteOverview(s, parent, kids, ledger, codeLines){
   const svc=s.services||[];
   const upStrip=`<div class="grid4" style="grid-template-columns:repeat(${Math.max(svc.length,1)},minmax(0,1fr))">${svc.map(x=>`<div class="metric"><b class="${x.alive?"green":"yellow"}">${esc(x.uptime||"-")}</b><span>${esc(x.service)} · :${esc(x.port||"-")} · ${x.alive?"live":"down"}${x.uptime_source?` · ${esc(x.uptime_source)}`:""}</span></div>`).join("")||'<div class="metric"><b>-</b><span>no services</span></div>'}</div>`;
   const maxRows=Math.max(1,...kids.map(t=>suiteRowCount(t)||0));
   const parentRows=suiteRowCount(parent);
   const father=`<div class="card card-pad" style="margin-top:14px"><div class="brkrow"><div class="lab"><b style="font-size:16px">${suiteIcon("palimpsest")} ${esc(parent.name||"palimpsest")}</b><div class="prov">${esc(parent.role||"parent spine")} · mother: suite_data_registry · ${suiteColumnDisplay(parent)}</div><div class="row-meta">${sourceBadge(parent.source_label)}${suiteDeltaMeta(parent)}</div></div><div class="track"><div class="fill" style="width:${parentRows===null?0:100}%"></div></div><div class="stat"><b style="font-size:16px">${suiteRowDisplay(parent)}</b><div class="prov">${sbz(parent.size_bytes)} · ${suiteRowSubtext(parent,"spine rows")}</div></div></div></div>`;
   const kidRows=kids.map(t=>{const rel=(t.relations||[]).map(r=>r.from&&r.to?`${r.from} → ${r.to}`:"").filter(Boolean).join(" · ") || t.joins_to || "no live join column";const rows=suiteRowCount(t);return `<button class="brkrow" data-suite="${esc(t.name)}" style="text-align:left;background:none;border:0;border-bottom:1px solid var(--line);width:100%;height:auto;padding:9px 4px;cursor:pointer"><div class="lab"><b>${suiteIcon(t.name)} ${esc(t.name)}</b><div class="prov">${esc(t.role||"child")} · ${suiteColumnDisplay(t)} · ${esc(rel)}</div><div class="row-meta">${sourceBadge(t.source_label)}${suiteDeltaMeta(t)}</div></div><div class="track"><div class="fill" style="width:${rows===null?0:Math.round(rows/maxRows*100)}%"></div></div><div class="stat"><b>${suiteRowDisplay(t)}</b><div class="prov">${sbz(t.size_bytes)}${suiteRowsDeferred(t)?"":" · rows"}</div></div></button>`}).join("");
-  $("suiteBody").innerHTML=`${upStrip}${suiteInfraStrip(s.infra||{})}${suiteLedgerStrip(s.global_telemetry||ledger||{})}${father}<div class="card-head" style="margin:16px 0 10px;padding:12px 14px"><strong>Child tables (${kids.length})</strong><span class="source-badge child">internal/admin detail</span></div><div class="brk">${kidRows}</div>`;
+  $("suiteBody").innerHTML=`${upStrip}${suiteCodeStrip(codeLines)}${suiteInfraStrip(s.infra||{})}${suiteLedgerStrip(s.global_telemetry||ledger||{})}${father}<div class="card-head" style="margin:16px 0 10px;padding:12px 14px"><strong>Child tables (${kids.length})</strong><span class="source-badge child">internal/admin detail</span></div><div class="brk">${kidRows}</div>`;
   $("suiteBody").querySelectorAll("[data-suite]").forEach(b=>b.onclick=()=>{st.suiteTable=b.dataset.suite;renderSuite();});
 }
 async function renderSuiteTable(t){

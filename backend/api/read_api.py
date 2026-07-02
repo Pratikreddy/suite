@@ -415,13 +415,19 @@ LOC_EXCLUDED_PARTS = frozenset(
     }
 )
 LOC_EXCLUDED_PREFIXES = (
-    "data/father/palimpsest/private",
-    "data/archive",
+    # data/ is the data tree, not codebase: stray .html/.py artifacts inside it
+    # (e.g. OCR previews) must not inflate the code counter
+    "data",
     "runtime/exports",
     "runtime/logs",
     "runtime/pids",
-    "data/children/x/runtime",
     "runtime/venv",
+    # proof screenshots/JSON live here; the 3 canonical manager .py files are
+    # directly under agent-ops/ and stay counted
+    "agent-ops/proof",
+    "agent-ops/generated",
+    "agent-ops/resume",
+    "agent-ops/princess-video",
 )
 UPTIME_RETENTION_DAYS = 7
 UPTIME_POLL_SECONDS = 60
@@ -5320,7 +5326,7 @@ def _stream_payloads(stream_counts: dict[str, int]) -> list[dict[str, Any]]:
         for stream, config in PALIMPSEST_ACTIVITY_STREAMS.items()
         if config.get("sidebar")
     ]
-    streams.append({"key": "code", "plain_name": "Palimpsest LOC", "count": 0, "mode": "metric"})
+    streams.append({"key": "code", "plain_name": "Suite code lines", "count": 0, "mode": "metric"})
     return streams
 
 
@@ -9663,17 +9669,18 @@ def _ai_usage_newspaper_count(conn: sqlite3.Connection) -> int:
 
 
 def palimpsest_code_lines(conn: sqlite3.Connection) -> int:
-    count = 0
+    # Must equal /api/code-lines global.total: two visible counters that
+    # disagree (sidebar stream vs Suite-page codebase strip) read as a lie
+    # even when each is defensible alone.
+    # code_metrics exists only on the sqlite runtime; querying it on Postgres
+    # poisons the transaction (InFailedSqlTransaction kills the whole route
+    # even if the exception is caught), so PG always uses the Python scan.
     if not suite_db.is_postgres():
-        row = conn.execute("SELECT COALESCE(SUM(code_lines), 0) FROM code_metrics WHERE product = 'palimpsest'").fetchone()
+        row = conn.execute("SELECT COALESCE(SUM(code_lines), 0) FROM code_metrics").fetchone()
         count = int(row[0] or 0) if row else 0
-    if count:
-        return count
-    rows = iter_code_metric_rows()
-    palimpsest_lines = sum(int(item["code_lines"] or 0) for item in rows if item.get("product") == "palimpsest")
-    if palimpsest_lines:
-        return palimpsest_lines
-    return sum(int(item["code_lines"] or 0) for item in rows if item.get("product") == "suite_core")
+        if count:
+            return count
+    return sum(int(item["code_lines"] or 0) for item in iter_code_metric_rows())
 
 
 def _all_meetings(conn: sqlite3.Connection | None = None) -> list[dict[str, Any]]:
@@ -14168,55 +14175,33 @@ def _switchboard_task_ledger_rows() -> list[dict[str, Any]]:
 
 
 def classify_code_path(path: Path) -> tuple[str, str, str]:
+    """Map a repo-relative path to (product, lane_key, layer) for the current
+    backend/ + frontend/ layout. The pre-refactor branches (top-level
+    switchboard/, palimpsest/, suite_read_api.py) classified everything in the
+    canonical layout as lane 'misc' layer 'backend', which made ui_lines=0 and
+    the lane split meaningless."""
     parts = path.parts
-    if parts[0] == "switchboard":
-        text = path.as_posix()
-        if "task_ledger" not in text and "work_ledger" not in text:
-            return ("support", "retired_switchboard", "manager")
-        if "tests" in parts:
-            return ("switchboard", "task_ledger", "tests")
-        return ("switchboard", "task_ledger", "backend")
-    if parts[0] == "palimpsest":
-        if len(parts) > 1 and parts[1] in {"ui", "html"}:
-            return ("palimpsest", "ui", "frontend")
-        if "tests" in parts:
-            return ("palimpsest", "tests", "tests")
-        return ("palimpsest", _palimpsest_lane(path), "backend")
+    if parts[0] == "frontend":
+        return ("suite_core", "ui", "frontend")
+    if parts[0] == "backend":
+        section = parts[1] if len(parts) > 1 else ""
+        if section == "tests" or "tests" in parts:
+            return ("suite_core", "tests", "tests")
+        if section == "children":
+            # files directly under backend/children/ (e.g. __init__.py) are
+            # shared plumbing, not a child lane
+            child = parts[2] if len(parts) > 3 else "_shared"
+            return ("suite_core", f"child_{child.lstrip('_') or 'shared'}", "backend")
+        if section in {"api", "mother", "father", "sync", "tools"}:
+            return ("suite_core", section, "backend")
+        return ("suite_core", "backend_misc", "backend")
     if parts[0] == "agent-ops":
         return ("agent_ops", "manager_files", "manager")
     if parts[0] in {"sysdocs", "documentation"}:
         return ("support", "docs", "manager")
-    if path.name in {"suite_read_api.py", "suite_bootstrap.py"}:
-        return ("suite_core", path.stem, "backend")
-    if path.name == "start.sh":
+    if path.name == "start.sh" or path.suffix == ".sh":
         return ("suite_core", "runtime_start", "operations")
     return ("suite_core", "misc", "backend")
-
-
-def _switchboard_lane(path: Path) -> str:
-    text = path.as_posix()
-    if "task_ledger" in text or "work_ledger" in text:
-        return "task_ledger"
-    return "retired_switchboard"
-
-
-def _palimpsest_lane(path: Path) -> str:
-    text = path.as_posix()
-    if "timeline" in text:
-        return "dated_timeline"
-    if "x" in path.name or "twit" in text:
-        return "x_scraper"
-    if "meeting" in text:
-        return "meeting_transcriber"
-    if "rag" in text:
-        return "rag_sources"
-    if "ai" in text or "conversation" in text:
-        return "ai_chat_ingest"
-    if "privacy" in text or "lineage" in text:
-        return "lineage_privacy_health"
-    if "tree" in text or "project" in text:
-        return "project_tree"
-    return "palimpsest_core"
 
 
 def count_code_lines(path: Path) -> tuple[int, int]:

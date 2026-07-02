@@ -485,6 +485,11 @@ cmd_start() {
   if [[ "$METABASE_ENABLED" == "1" ]]; then
     start_service metabase
   fi
+  if [[ "$ACTION_CONSUMER_ENABLED" == "1" ]]; then
+    # was missing: stop/reload killed the consumer and start never revived it,
+    # leaving the Kafka group empty until someone noticed the gate flip DENIED
+    start_service action-consumer
+  fi
   start_service portchecker
   wait_for_all
   start_tailscale_serve
