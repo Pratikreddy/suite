@@ -1,0 +1,79 @@
+{
+  "title": "Contact · Pratik",
+  "url": "http://127.0.0.1:3202/contact",
+  "viewport": {
+    "width": 390,
+    "height": 664
+  },
+  "overflowX": false,
+  "resumeNoteCloud": null,
+  "resumePreview": null,
+  "resumeWindow": null,
+  "whis": {
+    "display": "grid",
+    "left": 334,
+    "top": 606,
+    "right": 380,
+    "bottom": 652,
+    "width": 46,
+    "height": 46
+  },
+  "footer": {
+    "display": "block",
+    "left": 0,
+    "top": 545,
+    "right": 390,
+    "bottom": 823,
+    "width": 390,
+    "height": 278
+  },
+  "footerLinks": [
+    {
+      "text": "Home",
+      "left": 16,
+      "top": 614,
+      "right": 62,
+      "bottom": 636,
+      "width": 46,
+      "height": 22
+    },
+    {
+      "text": "Timeline",
+      "left": 74,
+      "top": 614,
+      "right": 141,
+      "bottom": 636,
+      "width": 67,
+      "height": 22
+    },
+    {
+      "text": "Data",
+      "left": 153,
+      "top": 614,
+      "right": 190,
+      "bottom": 636,
+      "width": 37,
+      "height": 22
+    },
+    {
+      "text": "Articles",
+      "left": 202,
+      "top": 614,
+      "right": 263,
+      "bottom": 636,
+      "width": 61,
+      "height": 22
+    },
+    {
+      "text": "Contact",
+      "left": 16,
+      "top": 652,
+      "right": 79,
+      "bottom": 674,
+      "width": 64,
+      "height": 22
+    }
+  ],
+  "whisOverFooterLinks": false,
+  "rows": []
+}

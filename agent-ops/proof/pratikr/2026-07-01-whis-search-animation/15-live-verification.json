@@ -1,0 +1,25 @@
+{
+  "state": {
+    "url": "https://www.pratikr.com/data/search?q=data+on+usa",
+    "cards": 21,
+    "mediaThumbs": 13,
+    "fallbackThumbs": 8,
+    "scrollbarStyle": [
+      "none",
+      "none",
+      "none",
+      "none"
+    ],
+    "badVisibleTermsPresent": false,
+    "headings": [
+      "Top matches",
+      "Charts",
+      "Maps",
+      "X posts"
+    ]
+  },
+  "devTotals": {
+    "display": "flex",
+    "text": "dev totals10 top2 charts6 maps3 x posts7 media"
+  }
+}

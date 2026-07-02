@@ -1,0 +1,55 @@
+{
+  "url": "https://www.pratikr.com/contact",
+  "overflowX": false,
+  "root": {
+    "accent": "#638b70",
+    "crocBase": "#030604"
+  },
+  "whis": {
+    "display": "grid",
+    "left": 334,
+    "top": 606,
+    "right": 380,
+    "bottom": 652,
+    "width": 46,
+    "height": 46
+  },
+  "footerLinks": [
+    {
+      "text": "Home",
+      "left": 16,
+      "top": 614,
+      "right": 62,
+      "bottom": 636
+    },
+    {
+      "text": "Timeline",
+      "left": 74,
+      "top": 614,
+      "right": 141,
+      "bottom": 636
+    },
+    {
+      "text": "Data",
+      "left": 153,
+      "top": 614,
+      "right": 190,
+      "bottom": 636
+    },
+    {
+      "text": "Articles",
+      "left": 202,
+      "top": 614,
+      "right": 263,
+      "bottom": 636
+    },
+    {
+      "text": "Contact",
+      "left": 16,
+      "top": 652,
+      "right": 79,
+      "bottom": 674
+    }
+  ],
+  "whisOverFooterLinks": false
+}

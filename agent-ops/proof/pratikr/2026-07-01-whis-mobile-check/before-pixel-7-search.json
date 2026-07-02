@@ -1,0 +1,43 @@
+{
+  "url": "https://www.pratikr.com/data/search?q=data+on+usa",
+  "viewport": {
+    "width": 412,
+    "height": 915
+  },
+  "scrollWidth": 412,
+  "clientWidth": 412,
+  "overflowX": false,
+  "bodyWidth": 412,
+  "cardCount": 21,
+  "firstCard": {
+    "width": 240,
+    "height": 397,
+    "left": 16,
+    "right": 256
+  },
+  "row": {
+    "width": 388,
+    "left": 12,
+    "right": 400,
+    "top": 320
+  },
+  "h1": {
+    "width": 339,
+    "height": 42,
+    "left": 12,
+    "top": 121
+  },
+  "header": {
+    "height": 69
+  },
+  "nav": null,
+  "whis": {
+    "width": 65,
+    "height": 65,
+    "left": 320,
+    "top": 822,
+    "right": 385,
+    "bottom": 886
+  },
+  "chat": null
+}

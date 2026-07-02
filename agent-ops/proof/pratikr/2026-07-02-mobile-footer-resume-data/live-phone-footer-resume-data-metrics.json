@@ -1,0 +1,48 @@
+{
+  "homeMetrics": {
+    "footerHeight": 51,
+    "footerText": "made by pratik · bengaluruContact© 2026Dev",
+    "footerLinks": [
+      {
+        "text": "Contact",
+        "display": "inline",
+        "visible": false
+      }
+    ],
+    "notes": [
+      {
+        "text": "Latest finalized resume.",
+        "display": "block",
+        "opacity": 1,
+        "width": 125.2359619140625,
+        "height": 40.46636962890625
+      },
+      {
+        "text": "Data, AI systems, ETL, retrieval, and automation.",
+        "display": "block",
+        "opacity": 1,
+        "width": 127.77951049804688,
+        "height": 58.7779541015625
+      },
+      {
+        "text": "Download the full two-page version.",
+        "display": "block",
+        "opacity": 1,
+        "width": 124.49014282226562,
+        "height": 37.6669921875
+      }
+    ],
+    "horizontalOverflow": 0
+  },
+  "dataMetrics": {
+    "railCollapsed": "true",
+    "mobileDiagramVisible": true,
+    "desktopDiagramVisible": false,
+    "diagramWidth": 262,
+    "diagramHeight": 465.765625,
+    "diagramRatio": 1.777731393129771,
+    "openPanels": 0,
+    "panels": [],
+    "horizontalOverflow": 0
+  }
+}

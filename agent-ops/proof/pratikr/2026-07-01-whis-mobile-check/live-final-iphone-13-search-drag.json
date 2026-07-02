@@ -1,0 +1,78 @@
+{
+  "beforeDrag": {
+    "url": "https://www.pratikr.com/data/search?q=data+on+usa",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "overflowX": false,
+    "cardCount": 21,
+    "firstCard": {
+      "width": 218,
+      "height": 325,
+      "left": 14,
+      "right": 232
+    },
+    "row": {
+      "width": 366,
+      "left": 12,
+      "right": 378,
+      "top": 313
+    },
+    "laneControls": {
+      "width": 30,
+      "height": 30
+    },
+    "whis": {
+      "width": 46,
+      "height": 46,
+      "left": 334,
+      "top": 786,
+      "right": 380,
+      "bottom": 832,
+      "dragged": "false"
+    },
+    "chat": null,
+    "storedPosition": null
+  },
+  "afterDrag": {
+    "url": "https://www.pratikr.com/data/search?q=data+on+usa",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "overflowX": false,
+    "cardCount": 21,
+    "firstCard": {
+      "width": 218,
+      "height": 325,
+      "left": 14,
+      "right": 232
+    },
+    "row": {
+      "width": 366,
+      "left": 12,
+      "right": 378,
+      "top": 313
+    },
+    "laneControls": {
+      "width": 30,
+      "height": 30
+    },
+    "whis": {
+      "width": 48,
+      "height": 48,
+      "left": 146,
+      "top": 164,
+      "right": 194,
+      "bottom": 212,
+      "dragged": "true"
+    },
+    "chat": null,
+    "storedPosition": "{\"size\":46,\"x\":147,\"y\":167}"
+  }
+}

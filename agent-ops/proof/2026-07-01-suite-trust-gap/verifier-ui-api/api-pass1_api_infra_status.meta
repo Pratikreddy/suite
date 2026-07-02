@@ -1,0 +1,4 @@
+http_status=200
+time_total=0.039714
+size_download=4593
+url=http://127.0.0.1:8790/api/infra/status

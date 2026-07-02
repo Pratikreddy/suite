@@ -1,0 +1,90 @@
+{
+  "beforeDrag": {
+    "url": "http://localhost:3201/data/search?q=data+on+usa",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "overflowX": false,
+    "cardCount": 21,
+    "firstCard": {
+      "width": 218,
+      "height": 325,
+      "left": 14,
+      "right": 232
+    },
+    "row": {
+      "width": 366,
+      "left": 12,
+      "right": 378,
+      "top": 313
+    },
+    "h1": {
+      "width": 258,
+      "height": 50,
+      "left": 12,
+      "top": 130
+    },
+    "laneControls": {
+      "width": 30,
+      "height": 30
+    },
+    "whis": {
+      "width": 53,
+      "height": 53,
+      "left": 326,
+      "top": 777,
+      "right": 378,
+      "bottom": 830,
+      "dragged": "false"
+    },
+    "chat": null,
+    "storedPosition": null
+  },
+  "afterDrag": {
+    "url": "http://localhost:3201/data/search?q=data+on+usa",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "overflowX": false,
+    "cardCount": 21,
+    "firstCard": {
+      "width": 218,
+      "height": 325,
+      "left": 14,
+      "right": 232
+    },
+    "row": {
+      "width": 366,
+      "left": 12,
+      "right": 378,
+      "top": 313
+    },
+    "h1": {
+      "width": 258,
+      "height": 50,
+      "left": 12,
+      "top": 130
+    },
+    "laneControls": {
+      "width": 30,
+      "height": 30
+    },
+    "whis": {
+      "width": 56,
+      "height": 56,
+      "left": 138,
+      "top": 156,
+      "right": 194,
+      "bottom": 212,
+      "dragged": "true"
+    },
+    "chat": null,
+    "storedPosition": "{\"size\":52.812347412109375,\"x\":143.1068115234375,\"y\":163.0699462890625}"
+  }
+}

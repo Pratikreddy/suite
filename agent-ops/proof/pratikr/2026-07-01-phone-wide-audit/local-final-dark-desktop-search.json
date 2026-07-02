@@ -1,0 +1,68 @@
+{
+  "title": "Public Data Search | Pratik · Pratik",
+  "url": "http://127.0.0.1:3202/data/search?q=data+on+usa",
+  "viewport": {
+    "width": 1920,
+    "height": 1080
+  },
+  "overflowX": false,
+  "root": {
+    "accent": "#638b70",
+    "crocBase": "#030604"
+  },
+  "headerStyle": {
+    "backgroundColor": "rgba(3, 7, 4, 0.97)",
+    "color": "rgb(237, 232, 220)",
+    "borderColor": "rgb(237, 232, 220) rgb(237, 232, 220) rgba(237, 232, 220, 0.1)"
+  },
+  "footerStyle": {
+    "backgroundColor": "rgb(3, 6, 4)",
+    "color": "rgb(237, 232, 220)",
+    "borderColor": "rgba(237, 232, 220, 0.1) rgb(237, 232, 220) rgb(237, 232, 220)"
+  },
+  "resumeNoteCloud": null,
+  "resumePreview": null,
+  "whis": {
+    "display": "grid",
+    "left": 1832,
+    "top": 992,
+    "right": 1904,
+    "bottom": 1064,
+    "width": 72,
+    "height": 72
+  },
+  "rows": [
+    {
+      "cardCount": 10,
+      "fullyVisible": 7,
+      "partlyVisible": 8,
+      "cardWidths": [
+        208
+      ]
+    },
+    {
+      "cardCount": 2,
+      "fullyVisible": 2,
+      "partlyVisible": 2,
+      "cardWidths": [
+        208
+      ]
+    },
+    {
+      "cardCount": 6,
+      "fullyVisible": 6,
+      "partlyVisible": 6,
+      "cardWidths": [
+        208
+      ]
+    },
+    {
+      "cardCount": 3,
+      "fullyVisible": 3,
+      "partlyVisible": 3,
+      "cardWidths": [
+        208
+      ]
+    }
+  ]
+}

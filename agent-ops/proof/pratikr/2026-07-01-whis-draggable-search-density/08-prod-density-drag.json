@@ -1,0 +1,15 @@
+{
+  "before": {
+    "cardWidth": 274,
+    "fullyVisible": 4,
+    "intersecting": 5,
+    "rowWidth": 1416
+  },
+  "after": {
+    "dragged": "true",
+    "left": 1293,
+    "localStoragePosition": "{\"size\":77.4356689453125,\"x\":1292.7225341796875,\"y\":699.2252807617188}",
+    "side": "right",
+    "top": 695
+  }
+}

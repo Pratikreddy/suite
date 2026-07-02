@@ -1,0 +1,218 @@
+{
+  "palimpsest": [
+    {
+      "pass": 1,
+      "http_status": "200",
+      "time_total": "0.360843",
+      "row_count": 21647,
+      "source_label": "source: palimpsest father",
+      "source_kind": null,
+      "surface_kind": "product father table",
+      "keys": [
+        "child_read_exception",
+        "columns",
+        "db",
+        "db_label",
+        "filtered_count",
+        "limit",
+        "offset",
+        "path",
+        "read_contract",
+        "row_count",
+        "rows",
+        "schema_version",
+        "source_label",
+        "surface_kind",
+        "table"
+      ]
+    },
+    {
+      "pass": 2,
+      "http_status": "200",
+      "time_total": "0.077351",
+      "row_count": 21647,
+      "source_label": "source: palimpsest father",
+      "source_kind": null,
+      "surface_kind": "product father table",
+      "keys": [
+        "child_read_exception",
+        "columns",
+        "db",
+        "db_label",
+        "filtered_count",
+        "limit",
+        "offset",
+        "path",
+        "read_contract",
+        "row_count",
+        "rows",
+        "schema_version",
+        "source_label",
+        "surface_kind",
+        "table"
+      ]
+    }
+  ],
+  "aichats": [
+    {
+      "pass": 1,
+      "http_status": "200",
+      "time_total": "0.342732",
+      "row_count": 428372,
+      "source_label": "source: child table/internal",
+      "source_kind": null,
+      "surface_kind": "admin/source-detail table",
+      "keys": [
+        "child_read_exception",
+        "columns",
+        "db",
+        "db_label",
+        "filtered_count",
+        "limit",
+        "offset",
+        "path",
+        "read_contract",
+        "row_count",
+        "rows",
+        "schema_version",
+        "source_label",
+        "surface_kind",
+        "table"
+      ]
+    },
+    {
+      "pass": 2,
+      "http_status": "200",
+      "time_total": "0.207302",
+      "row_count": 428372,
+      "source_label": "source: child table/internal",
+      "source_kind": null,
+      "surface_kind": "admin/source-detail table",
+      "keys": [
+        "child_read_exception",
+        "columns",
+        "db",
+        "db_label",
+        "filtered_count",
+        "limit",
+        "offset",
+        "path",
+        "read_contract",
+        "row_count",
+        "rows",
+        "schema_version",
+        "source_label",
+        "surface_kind",
+        "table"
+      ]
+    }
+  ],
+  "media": [
+    {
+      "pass": 1,
+      "http_status": "200",
+      "time_total": "0.250977",
+      "row_count": 194,
+      "source_label": "source: child table/internal",
+      "source_kind": null,
+      "surface_kind": "admin/source-detail table",
+      "keys": [
+        "child_read_exception",
+        "columns",
+        "db",
+        "db_label",
+        "filtered_count",
+        "limit",
+        "offset",
+        "path",
+        "read_contract",
+        "row_count",
+        "rows",
+        "schema_version",
+        "source_label",
+        "surface_kind",
+        "table"
+      ]
+    },
+    {
+      "pass": 2,
+      "http_status": "200",
+      "time_total": "0.097804",
+      "row_count": 194,
+      "source_label": "source: child table/internal",
+      "source_kind": null,
+      "surface_kind": "admin/source-detail table",
+      "keys": [
+        "child_read_exception",
+        "columns",
+        "db",
+        "db_label",
+        "filtered_count",
+        "limit",
+        "offset",
+        "path",
+        "read_contract",
+        "row_count",
+        "rows",
+        "schema_version",
+        "source_label",
+        "surface_kind",
+        "table"
+      ]
+    }
+  ],
+  "suite_data_registry": [
+    {
+      "pass": 1,
+      "http_status": "200",
+      "time_total": "0.072254",
+      "row_count": 237,
+      "source_label": "source: child table/internal",
+      "source_kind": null,
+      "surface_kind": "admin/source-detail table",
+      "keys": [
+        "child_read_exception",
+        "columns",
+        "db",
+        "db_label",
+        "filtered_count",
+        "limit",
+        "offset",
+        "path",
+        "read_contract",
+        "row_count",
+        "rows",
+        "schema_version",
+        "source_label",
+        "surface_kind",
+        "table"
+      ]
+    },
+    {
+      "pass": 2,
+      "http_status": "200",
+      "time_total": "0.069652",
+      "row_count": 237,
+      "source_label": "source: child table/internal",
+      "source_kind": null,
+      "surface_kind": "admin/source-detail table",
+      "keys": [
+        "child_read_exception",
+        "columns",
+        "db",
+        "db_label",
+        "filtered_count",
+        "limit",
+        "offset",
+        "path",
+        "read_contract",
+        "row_count",
+        "rows",
+        "schema_version",
+        "source_label",
+        "surface_kind",
+        "table"
+      ]
+    }
+  ]
+}

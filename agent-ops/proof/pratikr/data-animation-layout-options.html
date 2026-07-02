@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Data Animation Layout Options</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #070b09;
+      --panel: #101713;
+      --line: rgba(160, 224, 190, 0.28);
+      --text: #eee8dc;
+      --muted: rgba(238, 232, 220, 0.64);
+      --gold: #bfa46f;
+      --green: #6fae85;
+      --signal: #46d889;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    body {
+      margin: 0;
+      background: radial-gradient(ellipse at 30% 0%, rgba(111, 174, 133, 0.14), transparent 34%), var(--bg);
+      color: var(--text);
+    }
+
+    main {
+      width: min(1180px, calc(100vw - 48px));
+      margin: 0 auto;
+      padding: 36px 0 52px;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: 30px;
+      line-height: 1.1;
+    }
+
+    .lede {
+      margin: 0 0 24px;
+      color: var(--muted);
+      font-size: 15px;
+      line-height: 1.5;
+      max-width: 860px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    .card {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: rgba(16, 23, 19, 0.82);
+      overflow: hidden;
+    }
+
+    .card h2 {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      margin: 0;
+      padding: 14px 16px 10px;
+      border-bottom: 1px solid rgba(160, 224, 190, 0.14);
+      font-size: 15px;
+    }
+
+    .card h2 span:last-child {
+      color: var(--gold);
+      font: 11px ui-monospace, SFMono-Regular, Menlo, monospace;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .stage-icons {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 8px;
+      padding: 14px 16px 16px;
+      border-top: 1px solid rgba(160, 224, 190, 0.12);
+    }
+
+    .stage-icons div {
+      display: grid;
+      gap: 4px;
+      min-width: 0;
+      text-align: center;
+    }
+
+    .stage-icons strong {
+      font-size: 20px;
+      line-height: 1;
+    }
+
+    .stage-icons span {
+      color: var(--muted);
+      font-size: 10px;
+      line-height: 1.15;
+    }
+
+    svg {
+      display: block;
+      width: 100%;
+      height: 250px;
+      background:
+        linear-gradient(90deg, rgba(238, 232, 220, 0.06) 1px, transparent 1px),
+        linear-gradient(rgba(238, 232, 220, 0.06) 1px, transparent 1px),
+        linear-gradient(135deg, rgba(4, 12, 8, 0.96), rgba(10, 28, 18, 0.6));
+      background-size: 42px 42px, 42px 42px, auto;
+    }
+
+    .third {
+      fill: rgba(111, 174, 133, 0.05);
+      stroke: rgba(111, 174, 133, 0.18);
+      stroke-dasharray: 7 7;
+    }
+
+    .path {
+      fill: none;
+      stroke: rgba(111, 174, 133, 0.7);
+      stroke-width: 3;
+      stroke-linecap: round;
+    }
+
+    .source-line {
+      fill: none;
+      stroke: rgba(191, 164, 111, 0.46);
+      stroke-width: 1.5;
+      stroke-dasharray: 5 10;
+      stroke-linecap: round;
+    }
+
+    .node {
+      fill: #2f6b46;
+      stroke: rgba(238, 232, 220, 0.58);
+      stroke-width: 1.5;
+    }
+
+    .hub {
+      fill: rgba(70, 216, 137, 0.18);
+      stroke: var(--signal);
+      stroke-width: 2.5;
+    }
+
+    .signal {
+      fill: var(--signal);
+      filter: drop-shadow(0 0 8px rgba(70, 216, 137, 0.86));
+    }
+
+    .label {
+      fill: var(--text);
+      font-size: 12px;
+      font-weight: 700;
+      text-anchor: middle;
+    }
+
+    .tiny {
+      fill: var(--gold);
+      font-size: 20px;
+      text-anchor: middle;
+      dominant-baseline: central;
+    }
+
+    .micro {
+      fill: var(--gold);
+      font-size: 16px;
+      text-anchor: middle;
+      dominant-baseline: central;
+    }
+
+    .note {
+      padding: 10px 16px 14px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    @media (max-width: 860px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Data animation layout options</h1>
+    <p class="lede">All options reserve the first third for Collect/intake. The remaining two thirds are the refinement pipeline. These are mockups only, not shipped UI.</p>
+
+    <section class="grid">
+      <article class="card">
+        <h2>Option A: source web into Collect <span>recommended</span></h2>
+        <svg viewBox="0 0 1000 300" role="img" aria-label="Source web into Collect">
+          <rect class="third" x="38" y="30" width="292" height="220" rx="12" />
+          <text class="label" x="184" y="48">Collect owns first third</text>
+          <path class="path" d="M300,188 C380,188 396,132 470,132 C544,132 560,188 634,188 C708,188 724,132 798,132 C872,132 886,188 950,188" />
+          <g>
+            <text class="tiny" x="88" y="82">📱</text>
+            <text class="tiny" x="166" y="64">💻</text>
+            <text class="tiny" x="110" y="152">📷</text>
+            <text class="tiny" x="238" y="102">🗺️</text>
+            <text class="tiny" x="284" y="70">📊</text>
+            <text class="tiny" x="286" y="170">𝕏</text>
+            <text class="tiny" x="202" y="194">📄</text>
+            <text class="tiny" x="302" y="128">▶</text>
+            <path class="source-line" d="M88,88 C118,128 154,160 184,188" />
+            <path class="source-line" d="M166,72 C168,118 174,154 184,188" />
+            <path class="source-line" d="M110,158 C132,170 156,180 184,188" />
+            <path class="source-line" d="M238,108 C224,140 204,166 184,188" />
+            <path class="source-line" d="M284,78 C250,124 218,160 184,188" />
+            <path class="source-line" d="M286,172 C252,178 218,184 184,188" />
+            <path class="source-line" d="M202,192 C196,192 190,190 184,188" />
+            <path class="source-line" d="M302,132 C258,152 218,174 184,188" />
+          </g>
+          <circle class="hub" cx="184" cy="188" r="16" />
+          <text class="label" x="184" y="226">Collect</text>
+          <circle class="node" cx="300" cy="188" r="8" /><text class="label" x="300" y="226">Clean</text>
+          <circle class="node" cx="470" cy="132" r="8" /><text class="label" x="470" y="170">Label</text>
+          <circle class="node" cx="634" cy="188" r="8" /><text class="label" x="634" y="226">Annotate</text>
+          <circle class="node" cx="798" cy="132" r="8" /><text class="label" x="798" y="170">Join</text>
+          <circle class="signal" cx="950" cy="188" r="12" /><text class="label" x="950" y="226">Signal</text>
+        </svg>
+        <div class="stage-icons">
+          <div><strong>🌐</strong><span>Collect</span></div>
+          <div><strong>🧹</strong><span>Clean</span></div>
+          <div><strong>🏷️</strong><span>Label</span></div>
+          <div><strong>✍️</strong><span>Annotate</span></div>
+          <div><strong>✨</strong><span>Enhance</span></div>
+          <div><strong>🔗</strong><span>Join</span></div>
+          <div><strong>📡</strong><span>Signal</span></div>
+        </div>
+        <p class="note">Best if the source badges are the star, but the pipeline still stays readable.</p>
+      </article>
+
+      <article class="card">
+        <h2>Option B: intake basin, small stage icons <span>cleanest</span></h2>
+        <svg viewBox="0 0 1000 300" role="img" aria-label="Intake basin with stage icons">
+          <rect class="third" x="44" y="70" width="270" height="140" rx="18" />
+          <text class="micro" x="92" y="116">📱</text>
+          <text class="micro" x="144" y="99">💻</text>
+          <text class="micro" x="196" y="128">📷</text>
+          <text class="micro" x="248" y="100">🗺️</text>
+          <text class="micro" x="126" y="166">📊</text>
+          <text class="micro" x="186" y="180">📄</text>
+          <text class="micro" x="252" y="166">▶</text>
+          <path class="source-line" d="M74,140 C116,168 152,182 184,188" />
+          <path class="source-line" d="M282,140 C240,168 208,182 184,188" />
+          <circle class="hub" cx="184" cy="188" r="18" />
+          <text class="label" x="184" y="232">Collect</text>
+          <path class="path" d="M314,188 C408,188 430,132 516,132 C604,132 626,188 714,188 C802,188 824,132 950,132" />
+          <text class="tiny" x="392" y="187">🧽</text>
+          <text class="tiny" x="516" y="130">🏷️</text>
+          <text class="tiny" x="640" y="188">📝</text>
+          <text class="tiny" x="764" y="188">✨</text>
+          <text class="tiny" x="868" y="130">🔗</text>
+          <circle class="signal" cx="950" cy="132" r="12" />
+          <text class="label" x="950" y="170">Signal</text>
+        </svg>
+        <div class="stage-icons">
+          <div><strong>🧺</strong><span>Collect</span></div>
+          <div><strong>🧽</strong><span>Clean</span></div>
+          <div><strong>🏷️</strong><span>Label</span></div>
+          <div><strong>📝</strong><span>Annotate</span></div>
+          <div><strong>✨</strong><span>Enhance</span></div>
+          <div><strong>🧩</strong><span>Join</span></div>
+          <div><strong>💡</strong><span>Signal</span></div>
+        </div>
+        <p class="note">Best if the panel needs to look calmer and less busy.</p>
+      </article>
+
+      <article class="card">
+        <h2>Option C: radial intake + formal pipeline <span>balanced</span></h2>
+        <svg viewBox="0 0 1000 300" role="img" aria-label="Radial intake plus formal pipeline">
+          <circle class="third" cx="180" cy="150" r="116" />
+          <circle class="hub" cx="180" cy="150" r="20" />
+          <text class="label" x="180" y="190">Collect</text>
+          <text class="micro" x="180" y="65">📱</text>
+          <text class="micro" x="258" y="96">💻</text>
+          <text class="micro" x="275" y="170">📷</text>
+          <text class="micro" x="214" y="230">🗺️</text>
+          <text class="micro" x="136" y="230">📊</text>
+          <text class="micro" x="82" y="170">𝕏</text>
+          <text class="micro" x="104" y="94">📄</text>
+          <path class="source-line" d="M180,72 L180,134 M248,100 L194,138 M260,168 L198,154 M210,220 L188,166 M136,220 L172,166 M92,168 L162,154 M110,100 L166,138" />
+          <path class="path" d="M320,150 H930" />
+          <circle class="node" cx="320" cy="150" r="8" /><text class="tiny" x="320" y="116">🧹</text><text class="label" x="320" y="190">Clean</text>
+          <circle class="node" cx="444" cy="150" r="8" /><text class="tiny" x="444" y="116">🏷️</text><text class="label" x="444" y="190">Label</text>
+          <circle class="node" cx="568" cy="150" r="8" /><text class="tiny" x="568" y="116">✍️</text><text class="label" x="568" y="190">Annotate</text>
+          <circle class="node" cx="692" cy="150" r="8" /><text class="tiny" x="692" y="116">✨</text><text class="label" x="692" y="190">Enhance</text>
+          <circle class="node" cx="816" cy="150" r="8" /><text class="tiny" x="816" y="116">🔗</text><text class="label" x="816" y="190">Join</text>
+          <circle class="signal" cx="930" cy="150" r="12" /><text class="label" x="930" y="190">Signal</text>
+        </svg>
+        <div class="stage-icons">
+          <div><strong>🌐</strong><span>Collect</span></div>
+          <div><strong>🧼</strong><span>Clean</span></div>
+          <div><strong>🔖</strong><span>Label</span></div>
+          <div><strong>🖊️</strong><span>Annotate</span></div>
+          <div><strong>⚙️</strong><span>Enhance</span></div>
+          <div><strong>🧬</strong><span>Join</span></div>
+          <div><strong>✅</strong><span>Signal</span></div>
+        </div>
+        <p class="note">Best if the first third should clearly read as a source map/web.</p>
+      </article>
+
+      <article class="card">
+        <h2>Option D: no emoji, simple symbols <span>most mature</span></h2>
+        <svg viewBox="0 0 1000 300" role="img" aria-label="Simple symbols instead of emoji">
+          <rect class="third" x="48" y="50" width="284" height="190" rx="16" />
+          <text class="label" x="190" y="82">source web</text>
+          <circle class="hub" cx="190" cy="170" r="18" />
+          <text class="micro" x="88" y="118">01</text>
+          <text class="micro" x="162" y="104">02</text>
+          <text class="micro" x="250" y="118">03</text>
+          <text class="micro" x="104" y="194">04</text>
+          <text class="micro" x="276" y="194">05</text>
+          <path class="source-line" d="M88,124 L176,160 M162,110 L184,152 M250,124 L202,160 M104,190 L174,174 M276,190 L206,174" />
+          <text class="label" x="190" y="218">Collect</text>
+          <path class="path" d="M340,170 C420,170 444,118 520,118 C596,118 620,170 696,170 C772,170 800,118 932,118" />
+          <circle class="node" cx="340" cy="170" r="8" /><text class="label" x="340" y="208">Clean</text>
+          <circle class="node" cx="520" cy="118" r="8" /><text class="label" x="520" y="156">Label</text>
+          <circle class="node" cx="696" cy="170" r="8" /><text class="label" x="696" y="208">Annotate</text>
+          <circle class="node" cx="820" cy="118" r="8" /><text class="label" x="820" y="156">Join</text>
+          <circle class="signal" cx="932" cy="118" r="12" /><text class="label" x="932" y="156">Signal</text>
+        </svg>
+        <div class="stage-icons">
+          <div><strong>01</strong><span>Collect</span></div>
+          <div><strong>02</strong><span>Clean</span></div>
+          <div><strong>03</strong><span>Label</span></div>
+          <div><strong>04</strong><span>Annotate</span></div>
+          <div><strong>05</strong><span>Enhance</span></div>
+          <div><strong>06</strong><span>Join</span></div>
+          <div><strong>07</strong><span>Signal</span></div>
+        </div>
+        <p class="note">Best if emoji starts feeling toy-like. Mature, but less immediate.</p>
+      </article>
+    </section>
+  </main>
+</body>
+</html>

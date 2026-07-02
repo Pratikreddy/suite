@@ -1,0 +1,300 @@
+{
+  "title": "Public Data Search | Pratik · Pratik",
+  "url": "http://127.0.0.1:3202/data/search?q=data+on+usa",
+  "viewport": {
+    "width": 1920,
+    "height": 1080
+  },
+  "overflowX": false,
+  "resumeNoteCloud": null,
+  "resumePreview": null,
+  "resumeWindow": null,
+  "whis": {
+    "display": "grid",
+    "left": 1832,
+    "top": 992,
+    "right": 1904,
+    "bottom": 1064,
+    "width": 72,
+    "height": 72
+  },
+  "footer": {
+    "display": "block",
+    "left": 0,
+    "top": 1991,
+    "right": 1920,
+    "bottom": 2069,
+    "width": 1920,
+    "height": 78
+  },
+  "footerLinks": [
+    {
+      "text": "Home",
+      "left": 774,
+      "top": 2018,
+      "right": 826,
+      "bottom": 2043,
+      "width": 52,
+      "height": 25
+    },
+    {
+      "text": "Timeline",
+      "left": 842,
+      "top": 2018,
+      "right": 917,
+      "bottom": 2043,
+      "width": 75,
+      "height": 25
+    },
+    {
+      "text": "Data",
+      "left": 933,
+      "top": 2018,
+      "right": 975,
+      "bottom": 2043,
+      "width": 42,
+      "height": 25
+    },
+    {
+      "text": "Articles",
+      "left": 991,
+      "top": 2018,
+      "right": 1059,
+      "bottom": 2043,
+      "width": 68,
+      "height": 25
+    },
+    {
+      "text": "Contact",
+      "left": 1075,
+      "top": 2018,
+      "right": 1146,
+      "bottom": 2043,
+      "width": 71,
+      "height": 25
+    }
+  ],
+  "whisOverFooterLinks": false,
+  "rows": [
+    {
+      "left": 180,
+      "right": 1740,
+      "width": 1560,
+      "cardCount": 10,
+      "fullyVisible": 7,
+      "partlyVisible": 8,
+      "cardWidths": [
+        208
+      ],
+      "cards": [
+        {
+          "title": "America sin3s Vineyard close Utah",
+          "left": 184,
+          "right": 392,
+          "width": 208,
+          "fullyVisible": true,
+          "partlyVisible": true
+        },
+        {
+          "title": "American Territorial Acquisitions",
+          "left": 400,
+          "right": 608,
+          "width": 208,
+          "fullyVisible": true,
+          "partlyVisible": true
+        },
+        {
+          "title": "United States energy mix video frame",
+          "left": 616,
+          "right": 824,
+          "width": 208,
+          "fullyVisible": true,
+          "partlyVisible": true
+        },
+        {
+          "title": "data memory note",
+          "left": 832,
+          "right": 1040,
+          "width": 208,
+          "fullyVisible": true,
+          "partlyVisible": true
+        },
+        {
+          "title": "U.S. Cities With The Highest",
+          "left": 1048,
+          "right": 1256,
+          "width": 208,
+          "fullyVisible": true,
+          "partlyVisible": true
+        },
+        {
+          "title": "WHICH U.S. STATE EXPORTS THE",
+          "left": 1264,
+          "right": 1472,
+          "width": 208,
+          "fullyVisible": true,
+          "partlyVisible": true
+        },
+        {
+          "title": "ai models note",
+          "left": 1480,
+          "right": 1688,
+          "width": 208,
+          "fullyVisible": true,
+          "partlyVisible": true
+        },
+        {
+          "title": "ai models note",
+          "left": 1696,
+          "right": 1904,
+          "width": 208,
+          "fullyVisible": false,
+          "partlyVisible": true
+        },
+        {
+          "title": "Countries with the highest populations",
+          "left": 1912,
+          "right": 2120,
+          "width": 208,
+          "fullyVisible": false,
+          "partlyVisible": false
+        },
+        {
+          "title": "Dollar purchasing power chart",
+          "left": 2128,
+          "right": 2336,
+          "width": 208,
+          "fullyVisible": false,
+          "partlyVisible": false
+        }
+      ]
+    },
+    {
+      "left": 180,
+      "right": 1740,
+      "width": 1560,
+      "cardCount": 2,
+      "fullyVisible": 2,
+      "partlyVisible": 2,
+      "cardWidths": [
+        208
+      ],
+      "cards": [
+        {
+          "title": "United States energy mix video frame",
+          "left": 184,
+          "right": 392,
+          "width": 208,
+          "fullyVisible": true,
+          "partlyVisible": true
+        },
+        {
+          "title": "Dollar purchasing power chart",
+          "left": 400,
+          "right": 608,
+          "width": 208,
+          "fullyVisible": true,
+          "partlyVisible": true
+        }
+      ]
+    },
+    {
+      "left": 180,
+      "right": 1740,
+      "width": 1560,
+      "cardCount": 6,
+      "fullyVisible": 6,
+      "partlyVisible": 6,
+      "cardWidths": [
+        208
+      ],
+      "cards": [
+        {
+          "title": "America sin3s Vineyard close Utah",
+          "left": 184,
+          "right": 392,
+          "width": 208,
+          "fullyVisible": true,
+          "partlyVisible": true
+        },
+        {
+          "title": "American Territorial Acquisitions",
+          "left": 400,
+          "right": 608,
+          "width": 208,
+          "fullyVisible": true,
+          "partlyVisible": true
+        },
+        {
+          "title": "U.S. Cities With The Highest",
+          "left": 616,
+          "right": 824,
+          "width": 208,
+          "fullyVisible": true,
+          "partlyVisible": true
+        },
+        {
+          "title": "WHICH U.S. STATE EXPORTS THE",
+          "left": 832,
+          "right": 1040,
+          "width": 208,
+          "fullyVisible": true,
+          "partlyVisible": true
+        },
+        {
+          "title": "Countries with the highest populations",
+          "left": 1048,
+          "right": 1256,
+          "width": 208,
+          "fullyVisible": true,
+          "partlyVisible": true
+        },
+        {
+          "title": "Most Popular Sport by Country",
+          "left": 1264,
+          "right": 1472,
+          "width": 208,
+          "fullyVisible": true,
+          "partlyVisible": true
+        }
+      ]
+    },
+    {
+      "left": 180,
+      "right": 1740,
+      "width": 1560,
+      "cardCount": 3,
+      "fullyVisible": 3,
+      "partlyVisible": 3,
+      "cardWidths": [
+        208
+      ],
+      "cards": [
+        {
+          "title": "data memory note",
+          "left": 184,
+          "right": 392,
+          "width": 208,
+          "fullyVisible": true,
+          "partlyVisible": true
+        },
+        {
+          "title": "ai models note",
+          "left": 400,
+          "right": 608,
+          "width": 208,
+          "fullyVisible": true,
+          "partlyVisible": true
+        },
+        {
+          "title": "ai models note",
+          "left": 616,
+          "right": 824,
+          "width": 208,
+          "fullyVisible": true,
+          "partlyVisible": true
+        }
+      ]
+    }
+  ]
+}

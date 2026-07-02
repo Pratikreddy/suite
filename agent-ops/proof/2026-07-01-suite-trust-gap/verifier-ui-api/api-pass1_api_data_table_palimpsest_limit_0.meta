@@ -1,0 +1,4 @@
+http_status=200
+time_total=0.360843
+size_download=14177
+url=http://127.0.0.1:8790/api/data/table?db=suite&table=palimpsest&limit=0

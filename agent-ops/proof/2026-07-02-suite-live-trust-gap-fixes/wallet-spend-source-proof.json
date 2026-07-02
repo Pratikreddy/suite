@@ -1,0 +1,18 @@
+{
+  "hasOpenRouter": true,
+  "hasProviderWallet": true,
+  "hasProviderLive": true,
+  "hasLocalSpend": true,
+  "hasLedgerRows": true,
+  "hasSetLocalCap": true,
+  "hasSpendRows": true,
+  "hasNoSpendRowsMessage": false,
+  "overflowCount": 59,
+  "menuRect": {
+    "x": 741.390625,
+    "y": 125.296875,
+    "w": 440,
+    "h": 620
+  },
+  "sample": "OpenRouter live\nOpenRouter provider wallet\nlive provider response\n$16.6021\nprovider balance\n$3.3979\nprovider usage\n$20.00\nprovider credits\nsource /api/openrouter/wallet\nprovider_live_openrouter\nlocal cap separate\nkey sk-or-v1-1af...6aa \u00b7 limit $5.00 \u00b7 remaining $3.7970 \u00b7 usage $3.3979 \u00b7 wallet 2402 ms\nLocal safety cap + spend\nlocal ledger, not wallet balance\n$2.4267\nlocal enrichment spend\n$5.00\nlocal run cap\n$2.5733\nremaining before cap\nSet local cap $\nSave cap\nruntime_config \u00b7 updated 1 Jul 2026, 3:45 pm\nledger rows 1,964 \u00b7 by lane: x $2.1774 \u00b7 maps $0.1517 \u00b7 charts $0.0755 \u00b7 meetings $0.0221\ntime\tlane\tcost\ttokens\tmodel\trun\n1 Jul 2026, 6:50 pm\tcharts\t$0.001960\t7,198\t\ngoogle/gemini-2.5-flash-lite\n\t\nann-charts-mr2f8te1-d90429\n\n1 Jul 2026, 6:49 pm\tcharts\t$0.000595\t4,253\t\ngoogle/gemini-2.5-flash-lite\n\t\nann-charts-mr2f8te1-d90429\n\n1 Jul 2026, 6:49 pm\tcharts\t$0.001566\t6,290\t\ngoogle/gemini-2.5"
+}

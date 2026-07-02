@@ -1,0 +1,28 @@
+{
+  "url": "https://www.pratikr.com/data",
+  "viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "scrollWidth": 390,
+  "clientWidth": 390,
+  "overflowX": false,
+  "bodyWidth": 390,
+  "cardCount": 0,
+  "firstCard": null,
+  "row": null,
+  "h1": null,
+  "header": {
+    "height": 69
+  },
+  "nav": null,
+  "whis": {
+    "width": 63,
+    "height": 63,
+    "left": 299,
+    "top": 751,
+    "right": 362,
+    "bottom": 814
+  },
+  "chat": null
+}

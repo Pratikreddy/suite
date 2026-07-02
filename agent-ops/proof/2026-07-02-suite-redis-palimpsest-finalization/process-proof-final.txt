@@ -1,0 +1,2 @@
+18953     1 /opt/homebrew/Ce /opt/homebrew/Cellar/python@3.13/3.13.0_1/Frameworks/Python.framework/Versions/3.13/Resources/Python.app/Contents/MacOS/Python /Users/p/Desktop/suite/backend/sync/action_consumer.py --group suite-action-consumer
+18972 18953 /usr/local/bin/d /usr/local/bin/docker exec -i suite-infra-redpanda-1 rpk topic consume suite.actions.events -g suite-action-consumer --brokers 127.0.0.1:19092 -o start --format json --pretty-print=false

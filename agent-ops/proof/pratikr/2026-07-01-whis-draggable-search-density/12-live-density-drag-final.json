@@ -1,0 +1,204 @@
+{
+  "before": {
+    "url": "https://www.pratikr.com/data/search?q=data+on+usa",
+    "viewport": {
+      "width": 1440,
+      "height": 820
+    },
+    "row": {
+      "width": 1416,
+      "left": 12,
+      "right": 1428
+    },
+    "cardCount": 10,
+    "cardWidth": 274,
+    "cardHeight": 381,
+    "fullyVisible": 4,
+    "intersecting": 5,
+    "visible": [
+      {
+        "width": 274,
+        "height": 381,
+        "left": 16,
+        "right": 290,
+        "visibleRatio": 1,
+        "fullyVisible": true,
+        "intersecting": true
+      },
+      {
+        "width": 274,
+        "height": 381,
+        "left": 302,
+        "right": 575,
+        "visibleRatio": 1,
+        "fullyVisible": true,
+        "intersecting": true
+      },
+      {
+        "width": 274,
+        "height": 381,
+        "left": 587,
+        "right": 861,
+        "visibleRatio": 1,
+        "fullyVisible": true,
+        "intersecting": true
+      },
+      {
+        "width": 274,
+        "height": 381,
+        "left": 873,
+        "right": 1146,
+        "visibleRatio": 1,
+        "fullyVisible": true,
+        "intersecting": true
+      },
+      {
+        "width": 274,
+        "height": 381,
+        "left": 1158,
+        "right": 1432,
+        "visibleRatio": 0.99,
+        "fullyVisible": false,
+        "intersecting": true
+      },
+      {
+        "width": 274,
+        "height": 381,
+        "left": 1444,
+        "right": 1718,
+        "visibleRatio": 0,
+        "fullyVisible": false,
+        "intersecting": false
+      },
+      {
+        "width": 274,
+        "height": 381,
+        "left": 1730,
+        "right": 2003,
+        "visibleRatio": 0,
+        "fullyVisible": false,
+        "intersecting": false
+      },
+      {
+        "width": 274,
+        "height": 381,
+        "left": 2015,
+        "right": 2289,
+        "visibleRatio": 0,
+        "fullyVisible": false,
+        "intersecting": false
+      }
+    ],
+    "whis": {
+      "left": 1341,
+      "top": 721,
+      "width": 75,
+      "height": 75,
+      "dragged": "false",
+      "dragging": "false",
+      "side": "left"
+    },
+    "storedPosition": null
+  },
+  "after": {
+    "url": "https://www.pratikr.com/data/search?q=data+on+usa",
+    "viewport": {
+      "width": 1440,
+      "height": 820
+    },
+    "row": {
+      "width": 1416,
+      "left": 12,
+      "right": 1428
+    },
+    "cardCount": 10,
+    "cardWidth": 274,
+    "cardHeight": 381,
+    "fullyVisible": 4,
+    "intersecting": 5,
+    "visible": [
+      {
+        "width": 274,
+        "height": 381,
+        "left": 16,
+        "right": 290,
+        "visibleRatio": 1,
+        "fullyVisible": true,
+        "intersecting": true
+      },
+      {
+        "width": 274,
+        "height": 381,
+        "left": 302,
+        "right": 575,
+        "visibleRatio": 1,
+        "fullyVisible": true,
+        "intersecting": true
+      },
+      {
+        "width": 274,
+        "height": 381,
+        "left": 587,
+        "right": 861,
+        "visibleRatio": 1,
+        "fullyVisible": true,
+        "intersecting": true
+      },
+      {
+        "width": 274,
+        "height": 381,
+        "left": 873,
+        "right": 1146,
+        "visibleRatio": 1,
+        "fullyVisible": true,
+        "intersecting": true
+      },
+      {
+        "width": 274,
+        "height": 381,
+        "left": 1158,
+        "right": 1432,
+        "visibleRatio": 0.99,
+        "fullyVisible": false,
+        "intersecting": true
+      },
+      {
+        "width": 274,
+        "height": 381,
+        "left": 1444,
+        "right": 1718,
+        "visibleRatio": 0,
+        "fullyVisible": false,
+        "intersecting": false
+      },
+      {
+        "width": 274,
+        "height": 381,
+        "left": 1730,
+        "right": 2003,
+        "visibleRatio": 0,
+        "fullyVisible": false,
+        "intersecting": false
+      },
+      {
+        "width": 274,
+        "height": 381,
+        "left": 2015,
+        "right": 2289,
+        "visibleRatio": 0,
+        "fullyVisible": false,
+        "intersecting": false
+      }
+    ],
+    "whis": {
+      "left": 980,
+      "top": 191,
+      "width": 77,
+      "height": 77,
+      "dragged": "true",
+      "dragging": "false",
+      "side": "right"
+    },
+    "storedPosition": "{\"size\":75.8785400390625,\"x\":981.327880859375,\"y\":196.28546142578125}"
+  }
+}

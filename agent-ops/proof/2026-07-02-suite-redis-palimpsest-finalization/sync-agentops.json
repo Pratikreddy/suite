@@ -1,0 +1,27 @@
+{
+  "db_rows_after": 249,
+  "db_rows_before": 248,
+  "errors": [],
+  "inserted": 1,
+  "proof": {
+    "duplicate_id_groups": 0,
+    "missing_required": 0,
+    "orphans": 0
+  },
+  "pruned": 0,
+  "skipped": 178,
+  "source_lanes": [
+    "agent_timestamps",
+    "agentops_md",
+    "canonical_editor",
+    "insultbench_md",
+    "mistakes_md",
+    "research_md",
+    "talk_to_agent",
+    "talk_to_chrome"
+  ],
+  "source_rows_seen": 179,
+  "status": "ok",
+  "table": "agentops",
+  "updated": 0
+}

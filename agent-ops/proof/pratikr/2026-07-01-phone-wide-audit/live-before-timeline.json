@@ -1,0 +1,56 @@
+{
+  "url": "https://www.pratikr.com/life",
+  "title": "Timeline · Pratik",
+  "viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "scrollWidth": 390,
+  "clientWidth": 390,
+  "overflowX": false,
+  "bodyWidth": 390,
+  "whis": {
+    "left": 334,
+    "top": 786,
+    "right": 380,
+    "bottom": 832,
+    "width": 46,
+    "height": 46,
+    "text": ""
+  },
+  "header": {
+    "left": 0,
+    "top": 0,
+    "right": 390,
+    "bottom": 69,
+    "width": 390,
+    "height": 69,
+    "text": "PratikTimelineDataArticlesContactMenuTimelineDataArticlesContact"
+  },
+  "menu": {
+    "left": 307,
+    "top": 14,
+    "right": 374,
+    "bottom": 54,
+    "width": 67,
+    "height": 40,
+    "text": "Menu"
+  },
+  "resumePreviewPanel": null,
+  "resumeFrame": null,
+  "resumeNotes": [],
+  "mainCta": [],
+  "headings": [
+    {
+      "tag": "H2",
+      "text": "Timeline",
+      "left": 12,
+      "top": 117,
+      "right": 378,
+      "bottom": 153,
+      "width": 366,
+      "height": 36
+    }
+  ],
+  "visibleTextSample": "Skip to content\nPratik\nMenu\nTimeline\n\nWork, education, projects, and a few public-safe life notes by the year they started.\n\n2026\n4 projects\n2024\nWORK\nAyotta Infotech\n\nData search, matching, retrieval, document extraction, RAG agents, education workflows, vector search, embeddings, and AI compression on clean operational data.\n\n2023\nWORK\nEOX Vantage\n\nETL, RPA, reporting, KPO/back-office automation, task tools, manager dashboards, validation, exception handling, OCR, and API integration.\n\nLIFE\nUX"
+}

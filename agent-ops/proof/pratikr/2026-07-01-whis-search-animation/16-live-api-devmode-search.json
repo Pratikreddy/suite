@@ -1,0 +1,16 @@
+{
+  "capturedAt": "2026-07-01T16:11:40+05:30",
+  "liveDomain": "https://www.pratikr.com",
+  "devMode": {
+    "ok": true
+  },
+  "whisSearch": {
+    "query": "chart on usa",
+    "reply": "I found United States energy mix video frame. Opening the energy chart view; A video frame shows United States energy sources as a changing stacked chart.",
+    "action": {
+      "type": "select_chart_item",
+      "id": "energy-mix-united-states",
+      "domain": "energy"
+    }
+  }
+}

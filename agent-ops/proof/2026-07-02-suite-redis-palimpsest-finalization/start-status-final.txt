@@ -1,0 +1,9 @@
+service           host            port   pid      alive   listening  url
+read-api          127.0.0.1       8790   15890    yes     yes        http://127.0.0.1:8790/api/health
+switchboard       127.0.0.1       8790   15890    yes     yes        http://127.0.0.1:8790/switchboard
+palimpsest-ui     127.0.0.1       8788   90365    yes     yes        http://127.0.0.1:8788
+postgres          127.0.0.1       5433   -        yes     yes        postgresql://127.0.0.1:5433/suite
+redis             127.0.0.1       6379   -        yes     yes        redis://127.0.0.1:6379
+redpanda          127.0.0.1       9092   -        yes     yes        kafka://127.0.0.1:9092
+portchecker       127.0.0.1       -      90368    yes     n/a        /Users/p/Desktop/suite/runtime/logs/portchecker.jsonl
+action-consumer   127.0.0.1       -      18953    yes     n/a        /Users/p/Desktop/suite/runtime/logs/action-consumer.log

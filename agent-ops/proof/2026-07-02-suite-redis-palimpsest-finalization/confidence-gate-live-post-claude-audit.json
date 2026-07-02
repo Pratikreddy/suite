@@ -1,0 +1,1627 @@
+{
+  "completion_permission": "GRANTED",
+  "denied_gates": [],
+  "gates": [
+    {
+      "failed_tables": [],
+      "gate": "child_mother_father_identity",
+      "status": "PASS",
+      "tables": {
+        "agentops": {
+          "child_rows": 249,
+          "distinct_palimpsest_fathers": 179,
+          "duplicate_pk_groups": 0,
+          "missing_required": 0,
+          "orphans": 0,
+          "pass": true,
+          "shape": "compressed_many_to_one"
+        },
+        "aichats": {
+          "child_rows": 461842,
+          "distinct_palimpsest_fathers": 6847,
+          "duplicate_pk_groups": 0,
+          "missing_required": 0,
+          "orphans": 0,
+          "pass": true,
+          "shape": "compressed_many_to_one"
+        },
+        "articles": {
+          "child_rows": 44,
+          "distinct_palimpsest_fathers": 44,
+          "duplicate_pk_groups": 0,
+          "missing_required": 0,
+          "orphans": 0,
+          "pass": true,
+          "shape": "one_to_one"
+        },
+        "charts": {
+          "child_rows": 147,
+          "distinct_palimpsest_fathers": 147,
+          "duplicate_pk_groups": 0,
+          "missing_required": 0,
+          "orphans": 0,
+          "pass": true,
+          "shape": "one_to_one"
+        },
+        "communications": {
+          "child_rows": 24,
+          "distinct_palimpsest_fathers": 24,
+          "duplicate_pk_groups": 0,
+          "missing_required": 0,
+          "orphans": 0,
+          "pass": true,
+          "shape": "one_to_one"
+        },
+        "finances": {
+          "child_rows": 11502,
+          "distinct_palimpsest_fathers": 11502,
+          "duplicate_pk_groups": 0,
+          "missing_required": 0,
+          "orphans": 0,
+          "pass": true,
+          "shape": "one_to_one"
+        },
+        "maps": {
+          "child_rows": 169,
+          "distinct_palimpsest_fathers": 169,
+          "duplicate_pk_groups": 0,
+          "missing_required": 0,
+          "orphans": 0,
+          "pass": true,
+          "shape": "one_to_one"
+        },
+        "media": {
+          "child_rows": 260,
+          "distinct_palimpsest_fathers": 260,
+          "duplicate_pk_groups": 0,
+          "missing_required": 0,
+          "orphans": 0,
+          "pass": true,
+          "shape": "one_to_one"
+        },
+        "meetings": {
+          "child_rows": 15,
+          "distinct_palimpsest_fathers": 15,
+          "duplicate_pk_groups": 0,
+          "missing_required": 0,
+          "orphans": 0,
+          "pass": true,
+          "shape": "one_to_one"
+        },
+        "notes": {
+          "child_rows": 0,
+          "distinct_palimpsest_fathers": 0,
+          "duplicate_pk_groups": 0,
+          "missing_required": 0,
+          "orphans": 0,
+          "pass": true,
+          "shape": "empty"
+        },
+        "switchboard": {
+          "child_rows": 195,
+          "distinct_palimpsest_fathers": 195,
+          "duplicate_pk_groups": 0,
+          "missing_required": 0,
+          "orphans": 0,
+          "pass": true,
+          "shape": "one_to_one"
+        },
+        "x": {
+          "child_rows": 16799,
+          "distinct_palimpsest_fathers": 1523,
+          "duplicate_pk_groups": 0,
+          "missing_required": 0,
+          "orphans": 0,
+          "pass": true,
+          "shape": "compressed_many_to_one"
+        },
+        "youtube": {
+          "child_rows": 8,
+          "distinct_palimpsest_fathers": 8,
+          "duplicate_pk_groups": 0,
+          "missing_required": 0,
+          "orphans": 0,
+          "pass": true,
+          "shape": "one_to_one"
+        }
+      }
+    },
+    {
+      "accounted_total": 21797,
+      "fathers_without_children_total": 0,
+      "gate": "palimpsest_children_tie_out",
+      "kind_mapping_covers_all_child_tables": true,
+      "kinds": {
+        "agent_session": {
+          "child_table": "aichats",
+          "fathers_without_children": 0,
+          "palimpsest_rows": 6847
+        },
+        "agentops_note": {
+          "child_table": "agentops",
+          "fathers_without_children": 0,
+          "palimpsest_rows": 179
+        },
+        "article": {
+          "child_table": "articles",
+          "fathers_without_children": 0,
+          "palimpsest_rows": 44
+        },
+        "chart": {
+          "child_table": "charts",
+          "fathers_without_children": 0,
+          "palimpsest_rows": 147
+        },
+        "communication": {
+          "child_table": "communications",
+          "fathers_without_children": 0,
+          "palimpsest_rows": 24
+        },
+        "finance": {
+          "child_table": "finances",
+          "fathers_without_children": 0,
+          "palimpsest_rows": 11502
+        },
+        "map": {
+          "child_table": "maps",
+          "fathers_without_children": 0,
+          "palimpsest_rows": 169
+        },
+        "media": {
+          "child_table": "media",
+          "fathers_without_children": 0,
+          "palimpsest_rows": 260
+        },
+        "meeting": {
+          "child_table": "meetings",
+          "fathers_without_children": 0,
+          "palimpsest_rows": 15
+        },
+        "note": {
+          "child_table": "notes",
+          "fathers_without_children": 0,
+          "palimpsest_rows": 0
+        },
+        "task": {
+          "child_table": "switchboard",
+          "fathers_without_children": 0,
+          "palimpsest_rows": 195
+        },
+        "tweet": {
+          "child_table": "x",
+          "fathers_without_children": 0,
+          "palimpsest_rows": 1523
+        },
+        "youtube": {
+          "child_table": "youtube",
+          "fathers_without_children": 0,
+          "palimpsest_rows": 8
+        }
+      },
+      "palimpsest_total": 21797,
+      "plain_language": "palimpsest row count == sum of all child-kind rows + system kinds, exactly; zero fathers without child evidence; zero unknown kinds.",
+      "status": "PASS",
+      "system_kinds": {
+        "readiness_note": 36,
+        "timeline_day": 848
+      },
+      "tie_out_exact": true,
+      "unknown_kinds": []
+    },
+    {
+      "failed_kinds": [],
+      "gate": "father_search_compression",
+      "kinds": {
+        "agent_session": {
+          "avg_search_text_len": 3707.6,
+          "empty": 3245,
+          "empty_pct": 47.4,
+          "max_empty_pct_allowed": 55,
+          "min_avg_required": 500,
+          "pass": true,
+          "total": 6847
+        },
+        "agentops_note": {
+          "avg_search_text_len": 644.4,
+          "empty": 4,
+          "empty_pct": 2.2,
+          "max_empty_pct_allowed": 5,
+          "min_avg_required": 300,
+          "pass": true,
+          "total": 179
+        },
+        "article": {
+          "avg_search_text_len": 287.2,
+          "empty": 0,
+          "empty_pct": 0.0,
+          "max_empty_pct_allowed": 5,
+          "min_avg_required": 150,
+          "pass": true,
+          "total": 44
+        },
+        "chart": {
+          "avg_search_text_len": 266.1,
+          "empty": 0,
+          "empty_pct": 0.0,
+          "max_empty_pct_allowed": 5,
+          "min_avg_required": 150,
+          "pass": true,
+          "total": 147
+        },
+        "communication": {
+          "avg_search_text_len": 59.1,
+          "empty": 0,
+          "empty_pct": 0.0,
+          "max_empty_pct_allowed": 5,
+          "min_avg_required": 20,
+          "pass": true,
+          "total": 24
+        },
+        "finance": {
+          "avg_search_text_len": 119.1,
+          "empty": 0,
+          "empty_pct": 0.0,
+          "max_empty_pct_allowed": 2,
+          "min_avg_required": 60,
+          "pass": true,
+          "total": 11502
+        },
+        "map": {
+          "avg_search_text_len": 337.2,
+          "empty": 0,
+          "empty_pct": 0.0,
+          "max_empty_pct_allowed": 5,
+          "min_avg_required": 150,
+          "pass": true,
+          "total": 169
+        },
+        "media": {
+          "avg_search_text_len": 59.1,
+          "empty": 0,
+          "empty_pct": 0.0,
+          "max_empty_pct_allowed": 5,
+          "min_avg_required": 30,
+          "pass": true,
+          "total": 260
+        },
+        "meeting": {
+          "avg_search_text_len": 1498.3,
+          "empty": 2,
+          "empty_pct": 13.3,
+          "max_empty_pct_allowed": 20,
+          "min_avg_required": 800,
+          "pass": true,
+          "total": 15
+        },
+        "task": {
+          "avg_search_text_len": 370.5,
+          "empty": 4,
+          "empty_pct": 2.1,
+          "max_empty_pct_allowed": 5,
+          "min_avg_required": 150,
+          "pass": true,
+          "total": 195
+        },
+        "tweet": {
+          "avg_search_text_len": 841.3,
+          "empty": 164,
+          "empty_pct": 10.8,
+          "max_empty_pct_allowed": 15,
+          "min_avg_required": 400,
+          "pass": true,
+          "total": 1523
+        },
+        "youtube": {
+          "avg_search_text_len": 187.8,
+          "empty": 0,
+          "empty_pct": 0.0,
+          "max_empty_pct_allowed": 5,
+          "min_avg_required": 100,
+          "pass": true,
+          "total": 8
+        }
+      },
+      "plain_language": "search_text on father rows must actually carry child content (avg length + non-empty rate), not just exist as an empty column next to a correct id.",
+      "status": "PASS"
+    },
+    {
+      "annotated_rows_total": 1770,
+      "annotation_version_registry_rows": 0,
+      "annotation_version_write_hook_present": true,
+      "content_type_ids_referenced_live": [
+        "x_type_github_repo",
+        "x_type_image",
+        "x_type_link",
+        "x_type_plain_text",
+        "x_type_self_thread",
+        "x_type_video_presence"
+      ],
+      "content_type_ids_registered": [
+        "x_type_github_repo",
+        "x_type_image",
+        "x_type_link",
+        "x_type_plain_text",
+        "x_type_self_thread",
+        "x_type_video_presence"
+      ],
+      "gate": "mother_id_registrar",
+      "note": "annotation_version_registry_rows starts at 0 and grows only as new annotation passes run -- it is not backfilled for historical annotation_json, since those versions predate this registrar and re-deriving their ids would not change any live behavior.",
+      "plain_language": "every type-level id referenced in live data (content types, annotation versions) resolves to a real row in suite_data_registry; per-row unique ids correctly stay off mother.",
+      "status": "PASS",
+      "unregistered_content_type_ids": []
+    },
+    {
+      "consumption_lane_rows": 38,
+      "gate": "source_and_consumption_lane_registry",
+      "lane_rows_missing_registry_id": 0,
+      "plain_language": "every source lane (ingestion) and consumption lane (read/display/join) is a registered id in suite_data_registry.",
+      "registry_levels": {
+        "cardinality": 13,
+        "consumption_lane": 38,
+        "content_type": 6,
+        "id_rule": 21,
+        "index_rule": 13,
+        "privacy_rule": 13,
+        "row_type": 95,
+        "source_lane": 31,
+        "table": 13
+      },
+      "source_lane_rows": 31,
+      "status": "PASS"
+    },
+    {
+      "bad_tables": [],
+      "gate": "mother_registry_metadata",
+      "status": "PASS",
+      "tables_checked": 13
+    },
+    {
+      "failed_tables": [],
+      "gate": "palimpsest_compressed_projection",
+      "status": "PASS",
+      "summary": {
+        "agentops": {
+          "child_rows": 249,
+          "distinct_palimpsest_fathers": 179,
+          "product_projection_exists": true,
+          "shape": "compressed_many_to_one",
+          "status": "ok"
+        },
+        "aichats": {
+          "child_rows": 461842,
+          "distinct_palimpsest_fathers": 6847,
+          "product_projection_exists": true,
+          "shape": "compressed_many_to_one",
+          "status": "ok"
+        },
+        "articles": {
+          "child_rows": 44,
+          "distinct_palimpsest_fathers": 44,
+          "product_projection_exists": true,
+          "shape": "exact_1_to_1",
+          "status": "ok"
+        },
+        "charts": {
+          "child_rows": 147,
+          "distinct_palimpsest_fathers": 147,
+          "product_projection_exists": true,
+          "shape": "exact_1_to_1",
+          "status": "ok"
+        },
+        "communications": {
+          "child_rows": 24,
+          "distinct_palimpsest_fathers": 24,
+          "product_projection_exists": true,
+          "shape": "exact_1_to_1",
+          "status": "ok"
+        },
+        "finances": {
+          "child_rows": 11502,
+          "distinct_palimpsest_fathers": 11502,
+          "product_projection_exists": true,
+          "shape": "exact_1_to_1",
+          "status": "ok"
+        },
+        "maps": {
+          "child_rows": 169,
+          "distinct_palimpsest_fathers": 169,
+          "product_projection_exists": true,
+          "shape": "exact_1_to_1",
+          "status": "ok"
+        },
+        "media": {
+          "child_rows": 260,
+          "distinct_palimpsest_fathers": 260,
+          "product_projection_exists": true,
+          "shape": "exact_1_to_1",
+          "status": "ok"
+        },
+        "meetings": {
+          "child_rows": 15,
+          "distinct_palimpsest_fathers": 15,
+          "product_projection_exists": true,
+          "shape": "exact_1_to_1",
+          "status": "ok"
+        },
+        "notes": {
+          "child_rows": 0,
+          "distinct_palimpsest_fathers": 0,
+          "product_projection_exists": true,
+          "shape": "empty_or_unclassified",
+          "status": "ok"
+        },
+        "switchboard": {
+          "child_rows": 195,
+          "distinct_palimpsest_fathers": 195,
+          "product_projection_exists": true,
+          "shape": "exact_1_to_1",
+          "status": "ok"
+        },
+        "x": {
+          "child_rows": 16799,
+          "distinct_palimpsest_fathers": 1523,
+          "product_projection_exists": true,
+          "shape": "compressed_many_to_one",
+          "status": "ok"
+        },
+        "youtube": {
+          "child_rows": 8,
+          "distinct_palimpsest_fathers": 8,
+          "product_projection_exists": true,
+          "shape": "exact_1_to_1",
+          "status": "ok"
+        }
+      }
+    },
+    {
+      "child_source_detail_reads": {
+        "agentops": {
+          "error": "",
+          "http": 200,
+          "latency_ms": 7.34,
+          "pass": true,
+          "path": "/api/palimpsest/tool/agentops",
+          "source_label": "source: child table/internal",
+          "surface_kind": "tool/source-detail child exception"
+        },
+        "aichats": {
+          "error": "",
+          "http": 200,
+          "latency_ms": 2.4,
+          "pass": true,
+          "path": "/api/palimpsest/tool/aichat",
+          "source_label": "source: child table/internal",
+          "surface_kind": "tool/source-detail child exception"
+        },
+        "articles": {
+          "error": "",
+          "http": 200,
+          "latency_ms": 5.86,
+          "pass": true,
+          "path": "/api/palimpsest/tool/articles",
+          "source_label": "source: child table/internal",
+          "surface_kind": "tool/source-detail child exception"
+        },
+        "charts": {
+          "error": "",
+          "http": 200,
+          "latency_ms": 8.14,
+          "pass": true,
+          "path": "/api/palimpsest/tool/charts",
+          "source_label": "source: child table/internal",
+          "surface_kind": "tool/source-detail child exception"
+        },
+        "communications": {
+          "error": "",
+          "http": 200,
+          "latency_ms": 9.41,
+          "pass": true,
+          "path": "/api/palimpsest/tool/communications",
+          "source_label": "source: child table/internal",
+          "surface_kind": "tool/source-detail child exception"
+        },
+        "finances": {
+          "error": "",
+          "http": 200,
+          "latency_ms": 141.62,
+          "pass": true,
+          "path": "/api/palimpsest/tool/finance",
+          "source_label": "source: child table/internal",
+          "surface_kind": "tool/source-detail child exception"
+        },
+        "maps": {
+          "error": "",
+          "http": 200,
+          "latency_ms": 6.63,
+          "pass": true,
+          "path": "/api/palimpsest/tool/maps",
+          "source_label": "source: child table/internal",
+          "surface_kind": "tool/source-detail child exception"
+        },
+        "media": {
+          "error": "",
+          "http": 200,
+          "latency_ms": 3.16,
+          "pass": true,
+          "path": "/api/palimpsest/tool/media",
+          "source_label": "source: child table/internal",
+          "surface_kind": "tool/source-detail child exception"
+        },
+        "meetings": {
+          "error": "",
+          "http": 200,
+          "latency_ms": 39.31,
+          "pass": true,
+          "path": "/api/palimpsest/tool/meeting",
+          "source_label": "source: child table/internal",
+          "surface_kind": "tool/source-detail child exception"
+        },
+        "notes": {
+          "error": "",
+          "http": 200,
+          "latency_ms": 16.31,
+          "pass": true,
+          "path": "/api/palimpsest/tool/notes",
+          "source_label": "source: child table/internal",
+          "surface_kind": "tool/source-detail child exception"
+        },
+        "switchboard": {
+          "error": "",
+          "http": 200,
+          "latency_ms": 8.56,
+          "pass": true,
+          "path": "/api/palimpsest/tool/switchboard",
+          "source_label": "source: child table/internal",
+          "surface_kind": "tool/source-detail child exception"
+        },
+        "x": {
+          "error": "",
+          "http": 200,
+          "latency_ms": 130.31,
+          "pass": true,
+          "path": "/api/palimpsest/tool/x",
+          "source_label": "source: child table/internal",
+          "surface_kind": "tool/source-detail child exception"
+        },
+        "youtube": {
+          "error": "",
+          "http": 200,
+          "latency_ms": 5.76,
+          "pass": true,
+          "path": "/api/palimpsest/tool/youtube",
+          "source_label": "source: child table/internal",
+          "surface_kind": "tool/source-detail child exception"
+        }
+      },
+      "failed": [],
+      "father_product_reads": {
+        "activities": {
+          "error": "",
+          "http": 200,
+          "latency_ms": 998.97,
+          "pass": true,
+          "path": "/api/palimpsest/activities?limit=1",
+          "source_label": "source: palimpsest father"
+        },
+        "activity_index": {
+          "error": "",
+          "http": 200,
+          "latency_ms": 6.54,
+          "pass": true,
+          "path": "/api/palimpsest/activity-index",
+          "source_label": "source: palimpsest father"
+        },
+        "annotation_overview": {
+          "error": "",
+          "http": 200,
+          "latency_ms": 223.9,
+          "pass": true,
+          "path": "/api/annotation/overview",
+          "source_label": "source: palimpsest father"
+        },
+        "newspaper": {
+          "error": "",
+          "http": 200,
+          "latency_ms": 1009.13,
+          "pass": true,
+          "path": "/api/search/newspaper?limit=1",
+          "source_label": "source: palimpsest father"
+        }
+      },
+      "gate": "api_source_contract",
+      "status": "PASS"
+    },
+    {
+      "checks": {
+        "no_deadlocks_after_latest_success": true,
+        "normal_pull_command_omits_repair_flags": true,
+        "normal_run_sync_omits_legacy_backfill": true,
+        "normal_run_sync_omits_registry_seed": true,
+        "normal_run_sync_validates_runtime_ready": true,
+        "post_deadlock_success_exists": true,
+        "repair_schema_requires_typed_ready": true,
+        "run_sync_uses_repair_false": true,
+        "schema_helpers_default_to_validation_only": true
+      },
+      "deadlock_failures_seen": [
+        {
+          "created_at": "2026-06-29T02:49:10.811062+00:00",
+          "deadlock_detected": true,
+          "file": "aichat-local-pull-eca7ee26f4.json",
+          "result": "failed",
+          "result_detail": "child_sync_failed",
+          "status": "finished",
+          "updated_at": "2026-06-29T02:49:26.964662+00:00"
+        },
+        {
+          "created_at": "2026-06-29T03:07:25.381317+00:00",
+          "deadlock_detected": true,
+          "file": "aichat-local-pull-c042b92407.json",
+          "result": "failed",
+          "result_detail": "child_sync_failed",
+          "status": "finished",
+          "updated_at": "2026-06-29T03:07:42.230648+00:00"
+        }
+      ],
+      "deadlocks_after_latest_success": [],
+      "gate": "aichat_hot_path_schema_safety",
+      "latest_success": {
+        "created_at": "2026-07-01T07:12:30.539097+00:00",
+        "deadlock_detected": false,
+        "file": "aichat-local-pull-7ae68ca20c.json",
+        "result": "ok",
+        "result_detail": "",
+        "status": "finished",
+        "updated_at": "2026-07-01T07:16:00.168923+00:00"
+      },
+      "note": "Normal AI-chat pull validates schema with repair=False and skips maintenance seeding/backfill; explicit --typed-ready maintenance remains operator-only.",
+      "status": "PASS"
+    },
+    {
+      "clickhouse": {
+        "enabled_for_gate": false,
+        "note": "ClickHouse is intentionally outside the active gate after local resource pressure.",
+        "status": "disabled_by_operator"
+      },
+      "error": "",
+      "gate": "redis_kafka_truth",
+      "infra_http": 200,
+      "kafka_redpanda": {
+        "actions_tracked": 12,
+        "consumer_executor_proven": true,
+        "consumer_progress": {
+          "dead_letter_count": 0,
+          "executor_scope": "local drain records consumption/locking only; it does not execute paid annotation or mutate Palimpsest truth",
+          "latest_consumed_action_id": "act_e7a0a07b3d97a4c14e88b3b694d16ae9",
+          "latest_consumed_at": "2026-07-01T18:41:13Z",
+          "latest_consumer": {
+            "component": "read_api._annotation_run_worker",
+            "lock": {
+              "acquired": true,
+              "backend": "local_fcntl_lock_file",
+              "lock_scope": "lane:charts:action:annotation.run",
+              "path": "runtime/locks/actions/lane:charts:action:annotation.run-55c396b67919.lock",
+              "wait_ms": 2.79
+            },
+            "run_id": "ann-charts-mr2f8te1-d90429"
+          },
+          "latest_dead_letter_action_id": "",
+          "latest_dead_letter_at": "",
+          "local_drain_consumed_count": 6,
+          "local_drain_proven": true
+        },
+        "consumer_status": "running",
+        "counts": {
+          "consumed": 6,
+          "dead_letter": 0,
+          "duplicate": 0,
+          "produced": 12,
+          "queued": 6
+        },
+        "full_kafka_executor": false,
+        "local_drain_proven": true,
+        "missing_for_full_gate": "Long-running Kafka/Redpanda consumer is running, but full action execution remains false; the consumer proves broker delivery/locking and does not execute paid annotation or mutate Palimpsest truth.",
+        "note": "Producer/reachability plus consumer heartbeat is still not full orchestration; existing workers execute actions.",
+        "reachable": true,
+        "status": "reachable"
+      },
+      "latency_ms": 9.04,
+      "redis": {
+        "cached_routes": [
+          {
+            "fallback": "postgres_palimpsest",
+            "ignored_key_params": [
+              "_",
+              "cache",
+              "cacheBust",
+              "cache_bust",
+              "no_cache",
+              "nocache",
+              "t"
+            ],
+            "metadata": "responses include cache.status, cache.decision, cache.path, cache.fallback_used, and latency.cache_status",
+            "namespace": "read_api.search.newspaper",
+            "route": "/api/search/newspaper",
+            "source": "palimpsest father projection",
+            "ttl_seconds": 15,
+            "version": "suite-private-newspaper-v1"
+          },
+          {
+            "fallback": "postgres_palimpsest",
+            "mode": "compact bounded limit",
+            "namespace": "read_api.palimpsest.fast_home",
+            "route": "/api/palimpsest/fast-home",
+            "source": "palimpsest father projection",
+            "ttl_seconds": 20,
+            "version": "suite-palimpsest-fast-home-v1"
+          },
+          {
+            "fallback": "postgres_palimpsest",
+            "mode": "compact counts only; detail status remains direct",
+            "namespace": "read_api.status.compact_counts",
+            "route": "/api/status?counts=1",
+            "source": "compact status/count read model",
+            "ttl_seconds": 10,
+            "version": "suite-status-v1"
+          },
+          {
+            "fallback": "postgres_palimpsest",
+            "mode": "compact only; detail=1 remains direct",
+            "namespace": "read_api.palimpsest.activity_index",
+            "route": "/api/palimpsest/activity-index",
+            "source": "palimpsest father projection",
+            "ttl_seconds": 120,
+            "version": "suite-palimpsest-activity-index-v1"
+          },
+          {
+            "fallback": "postgres_palimpsest",
+            "mode": "bounded father-card params only; child/detail requests remain direct",
+            "namespace": "read_api.palimpsest.activities",
+            "route": "/api/palimpsest/activities",
+            "source": "palimpsest father projection",
+            "ttl_seconds": 20,
+            "version": "suite-palimpsest-activities-v1"
+          },
+          {
+            "fallback": "postgres_palimpsest",
+            "mode": "compact registry list",
+            "namespace": "read_api.tools.registry",
+            "route": "/api/tools",
+            "source": "suite registry/control read model",
+            "ttl_seconds": 45,
+            "version": "suite-tools-registry-v1"
+          },
+          {
+            "fallback": "live_gate_rebuild",
+            "mode": "whole-system gate; ~60s to rebuild, cached so it is not a 60s request",
+            "namespace": "read_api.confidence_gate",
+            "route": "/api/confidence-gate",
+            "source": "live child/mother/father identity + infra + telemetry gate",
+            "ttl_seconds": 120,
+            "version": "suite-live-confidence-gate-v1"
+          },
+          {
+            "fallback": "postgres_palimpsest",
+            "namespace": "read_api.annotation.overview",
+            "route": "/api/annotation/overview",
+            "source": "annotation father overview",
+            "ttl_seconds": 60,
+            "version": "suite-annotation-overview-v1"
+          },
+          {
+            "fallback": "postgres_palimpsest",
+            "mode": "bypassed when run_id is set, so active-run progress is never stale",
+            "namespace": "read_api.annotation.rows",
+            "route": "/api/annotation/rows",
+            "source": "annotation father rows",
+            "ttl_seconds": 60,
+            "version": "suite-annotation-rows-v1"
+          },
+          {
+            "fallback": "postgres_palimpsest",
+            "namespace": "read_api.annotation.telemetry",
+            "route": "/api/annotation/telemetry",
+            "source": "annotation father telemetry",
+            "ttl_seconds": 60,
+            "version": "suite-annotation-telemetry-v1"
+          },
+          {
+            "fallback": "postgres_palimpsest",
+            "namespace": "read_api.search",
+            "route": "/api/search",
+            "source": "palimpsest father search",
+            "ttl_seconds": 20,
+            "version": "suite-search-v1"
+          },
+          {
+            "fallback": "postgres_palimpsest",
+            "namespace": "read_api.items",
+            "route": "/api/items",
+            "source": "palimpsest father items",
+            "ttl_seconds": 20,
+            "version": "suite-items-v1"
+          },
+          {
+            "fallback": "postgres_palimpsest",
+            "namespace": "read_api.search_items",
+            "route": "/api/search/items",
+            "source": "palimpsest father item search",
+            "ttl_seconds": 20,
+            "version": "suite-item-search-v1"
+          },
+          {
+            "fallback": "live_ledger_rebuild",
+            "mode": "bypassed when detail=1 is set",
+            "namespace": "read_api.telemetry.global_ledger",
+            "route": "/api/telemetry/global-ledger",
+            "source": "mixed telemetry ledgers",
+            "ttl_seconds": 10,
+            "version": "suite-global-telemetry-ledger-v1"
+          },
+          {
+            "fallback": "postgres_palimpsest",
+            "namespace": "read_api.palimpsest.streams",
+            "route": "/api/palimpsest/streams",
+            "source": "palimpsest stream registry",
+            "ttl_seconds": 60,
+            "version": "suite-palimpsest-streams-v1"
+          },
+          {
+            "fallback": "postgres_palimpsest",
+            "namespace": "read_api.palimpsest.source_refs",
+            "route": "/api/palimpsest/source-refs",
+            "source": "palimpsest source refs",
+            "ttl_seconds": 60,
+            "version": "suite-palimpsest-source-refs-v1"
+          },
+          {
+            "fallback": "postgres_palimpsest",
+            "namespace": "read_api.palimpsest.calendar",
+            "route": "/api/palimpsest/calendar",
+            "source": "palimpsest father calendar projection",
+            "ttl_seconds": 120,
+            "version": "suite-palimpsest-calendar-v1"
+          },
+          {
+            "fallback": "postgres_palimpsest",
+            "namespace": "read_api.palimpsest.token_stats",
+            "route": "/api/palimpsest/token-stats",
+            "source": "palimpsest father token summary",
+            "ttl_seconds": 120,
+            "version": "suite-palimpsest-token-stats-v1"
+          },
+          {
+            "fallback": "postgres_palimpsest",
+            "namespace": "read_api.palimpsest.ai_usage",
+            "route": "/api/palimpsest/ai-usage",
+            "source": "assistant usage source-detail summary",
+            "ttl_seconds": 120,
+            "version": "suite-palimpsest-ai-usage-v1"
+          },
+          {
+            "fallback": "postgres_palimpsest",
+            "namespace": "read_api.palimpsest.observability",
+            "route": "/api/palimpsest/observability",
+            "source": "observability read model",
+            "ttl_seconds": 120,
+            "version": "suite-palimpsest-observability-v1"
+          },
+          {
+            "fallback": "postgres_palimpsest",
+            "namespace": "read_api.aichat.recent_threads",
+            "route": "/api/palimpsest/aichat/recent-threads",
+            "source": "aichat child source-detail exception",
+            "ttl_seconds": 120,
+            "version": "suite-aichat-recent-threads-v1"
+          },
+          {
+            "fallback": "postgres_palimpsest",
+            "namespace": "read_api.aichat.thread",
+            "route": "/api/palimpsest/aichat/thread",
+            "source": "aichat child source-detail exception",
+            "ttl_seconds": 120,
+            "version": "suite-aichat-thread-v1"
+          },
+          {
+            "fallback": "postgres_palimpsest",
+            "namespace": "read_api.palimpsest.tool",
+            "route": "/api/palimpsest/tool",
+            "source": "tool child source-detail exception",
+            "ttl_seconds": 120,
+            "version": "suite-palimpsest-tool-v1"
+          },
+          {
+            "fallback": "postgres_palimpsest",
+            "namespace": "read_api.palimpsest.meeting",
+            "route": "/api/palimpsest/meeting",
+            "source": "meeting child source-detail exception",
+            "ttl_seconds": 120,
+            "version": "suite-palimpsest-meeting-v1"
+          },
+          {
+            "fallback": "postgres_palimpsest",
+            "namespace": "read_api.registry",
+            "route": "/api/registry",
+            "source": "suite registry/control read model",
+            "ttl_seconds": 30,
+            "version": "suite-registry-v1"
+          },
+          {
+            "fallback": "postgres_palimpsest",
+            "namespace": "read_api.data.tables",
+            "route": "/api/data/tables",
+            "source": "admin/source-detail table list",
+            "ttl_seconds": 120,
+            "version": "suite-data-tables-v1"
+          },
+          {
+            "fallback": "postgres_palimpsest",
+            "namespace": "read_api.data.table",
+            "route": "/api/data/table",
+            "source": "admin/source-detail table browser",
+            "ttl_seconds": 120,
+            "version": "suite-data-table-v1"
+          },
+          {
+            "fallback": "postgres_palimpsest",
+            "namespace": "read_api.annotation.preview",
+            "route": "/api/annotation/preview",
+            "source": "annotation lane profile preview",
+            "ttl_seconds": 60,
+            "version": "suite-annotation-preview-v1"
+          },
+          {
+            "fallback": "postgres_palimpsest",
+            "namespace": "read_api.annotation.packet_preview",
+            "route": "/api/annotation/packet-preview",
+            "source": "annotation packet preview",
+            "ttl_seconds": 30,
+            "version": "suite-annotation-packet-preview-v1"
+          },
+          {
+            "fallback": "postgres_palimpsest",
+            "namespace": "read_api.annotation.runs",
+            "route": "/api/annotation/runs",
+            "source": "local annotation run ledger",
+            "ttl_seconds": 60,
+            "version": "suite-annotation-runs-v1"
+          },
+          {
+            "fallback": "postgres_palimpsest",
+            "namespace": "read_api.annotation.spend",
+            "route": "/api/annotation/spend",
+            "source": "local annotation spend ledger",
+            "ttl_seconds": 60,
+            "version": "suite-annotation-spend-v1"
+          },
+          {
+            "fallback": "postgres_palimpsest",
+            "namespace": "read_api.switchboard.companies",
+            "route": "/api/switchboard/companies",
+            "source": "switchboard project-tree source-detail read model",
+            "ttl_seconds": 120,
+            "version": "suite-switchboard-companies-v1"
+          },
+          {
+            "fallback": "postgres_palimpsest",
+            "namespace": "read_api.switchboard.task_ledger",
+            "route": "/api/switchboard/task-ledger",
+            "source": "palimpsest father switchboard task ledger",
+            "ttl_seconds": 120,
+            "version": "suite-switchboard-task-ledger-v1"
+          },
+          {
+            "fallback": "postgres_palimpsest",
+            "namespace": "read_api.palimpsest.topic",
+            "route": "/api/palimpsest/topic",
+            "source": "palimpsest father topic view",
+            "ttl_seconds": 60,
+            "version": "suite-palimpsest-topic-v1"
+          },
+          {
+            "fallback": "postgres_palimpsest",
+            "namespace": "read_api.palimpsest.related",
+            "route": "/api/palimpsest/related",
+            "source": "palimpsest father relationship view",
+            "ttl_seconds": 60,
+            "version": "suite-palimpsest-related-v1"
+          }
+        ],
+        "coverage_status": "full",
+        "fallback": "postgres_palimpsest",
+        "full_read_cache_proven": true,
+        "missing_for_full_gate": "",
+        "note": "Redis has only route-level read-through proof when cached_routes is present; reachable is not full Suite read cache.",
+        "partial_read_cache_proven": false,
+        "reachable": true,
+        "status": "reachable"
+      },
+      "status": "PASS"
+    },
+    {
+      "available_ledgers": {
+        "annotation_cost_latency_by_run_model": {
+          "by_model": {
+            "google/gemini-2.5-flash-lite": 500
+          },
+          "events": 500,
+          "latency_ms": {
+            "avg": 6846.63,
+            "max": 36965,
+            "p50": 5326,
+            "p95": 13453
+          },
+          "palimpsest_rows": 500
+        },
+        "annotation_spend_ledger": {
+          "row_count": 1,
+          "spend_config": {
+            "cap_usd": 5.0,
+            "note": "Local annotation spend safety cap. This is not the OpenRouter provider balance.",
+            "path": "runtime/annotation/config.json",
+            "schema_version": "suite-annotation-spend-config-v1",
+            "source": "runtime_config",
+            "updated_at": "2026-07-01T15:45:02",
+            "updated_by": "suite-ui"
+          },
+          "total_usd": 2.426668
+        },
+        "api_request_latency_by_endpoint": {
+          "endpoint_count": 27,
+          "request_latency_latest_at": "2026-07-02T08:57:22.046108+00:00",
+          "request_latency_log": "runtime/logs/read-api.log",
+          "request_latency_samples": 50
+        },
+        "durable_postgres_ledger": {
+          "checked": true,
+          "cost_events_with_all_dimensions": 200,
+          "cpu_action_sample_rows": 70,
+          "latency_source_kinds": [
+            "action_json_history",
+            "annotation_palimpsest_event",
+            "read_api_request_latency"
+          ],
+          "table": "suite_telemetry_ledger",
+          "table_rows": 2266
+        },
+        "global_telemetry_ledger_endpoint": {
+          "by_source": {
+            "action_json_history": 62,
+            "action_resource_sample": 70,
+            "aichat_model_usage": 100,
+            "annotation_palimpsest_event": 100,
+            "read_api_request_latency": 100,
+            "runtime_process_snapshot": 4
+          },
+          "coverage_status": "full",
+          "durable_ledger": {
+            "by_source": {
+              "action_json_history": 62,
+              "action_resource_sample": 70,
+              "aichat_model_usage": 232,
+              "annotation_palimpsest_event": 200,
+              "read_api_request_latency": 1626,
+              "runtime_process_snapshot": 76
+            },
+            "cost_events_with_all_dimensions": 200,
+            "cpu_action_sample_rows": 70,
+            "cpu_sample_rows": 146,
+            "durable": true,
+            "global_cost_by_feature_page_workflow_model_user": true,
+            "global_cpu_process_extent_by_action": true,
+            "global_latency_by_endpoint_workflow_model": true,
+            "latency_source_kinds": [
+              "action_json_history",
+              "annotation_palimpsest_event",
+              "read_api_request_latency"
+            ],
+            "latest_event_time": "2026-07-02T08:57:24.603117+00:00",
+            "schema_version": "suite-global-telemetry-event-v1",
+            "scope_note": "CPU extent covers actions since resource sampling shipped (start/poll/end samples) plus service snapshots; actions that finished before sampling existed cannot retroactively grow CPU data.",
+            "storage": "postgres",
+            "table": "suite_telemetry_ledger",
+            "table_rows": 2266
+          },
+          "event_count": 436,
+          "global_cost_by_feature_page_workflow_model_user": true,
+          "global_cpu_process_extent_by_action": true,
+          "global_latency_by_endpoint_workflow_model": true,
+          "missing_for_full_gate": {},
+          "returned_events": 100
+        }
+      },
+      "checks": {
+        "annotation_spend_history": {
+          "error": "",
+          "http": 200,
+          "latency_ms": 14.24,
+          "pass": true,
+          "path": "/api/annotation/spend-history?limit=1",
+          "proof": {
+            "row_count": 1,
+            "spend_config": {
+              "cap_usd": 5.0,
+              "note": "Local annotation spend safety cap. This is not the OpenRouter provider balance.",
+              "path": "runtime/annotation/config.json",
+              "schema_version": "suite-annotation-spend-config-v1",
+              "source": "runtime_config",
+              "updated_at": "2026-07-01T15:45:02",
+              "updated_by": "suite-ui"
+            },
+            "total_usd": 2.426668
+          },
+          "source_label": "source: local annotation ledger"
+        },
+        "annotation_telemetry": {
+          "error": "",
+          "http": 200,
+          "latency_ms": 339.13,
+          "pass": true,
+          "path": "/api/annotation/telemetry",
+          "proof": {
+            "by_model": {
+              "google/gemini-2.5-flash-lite": 500
+            },
+            "events": 500,
+            "latency_ms": {
+              "avg": 6846.63,
+              "max": 36965,
+              "p50": 5326,
+              "p95": 13453
+            },
+            "palimpsest_rows": 500
+          },
+          "source_label": "source: palimpsest father"
+        },
+        "global_telemetry_ledger": {
+          "error": "",
+          "http": 200,
+          "latency_ms": 2437.14,
+          "pass": true,
+          "path": "/api/telemetry/global-ledger?limit=100",
+          "proof": {
+            "by_source": {
+              "action_json_history": 62,
+              "action_resource_sample": 70,
+              "aichat_model_usage": 100,
+              "annotation_palimpsest_event": 100,
+              "read_api_request_latency": 100,
+              "runtime_process_snapshot": 4
+            },
+            "coverage_status": "full",
+            "durable_ledger": {
+              "by_source": {
+                "action_json_history": 62,
+                "action_resource_sample": 70,
+                "aichat_model_usage": 232,
+                "annotation_palimpsest_event": 200,
+                "read_api_request_latency": 1626,
+                "runtime_process_snapshot": 76
+              },
+              "cost_events_with_all_dimensions": 200,
+              "cpu_action_sample_rows": 70,
+              "cpu_sample_rows": 146,
+              "durable": true,
+              "global_cost_by_feature_page_workflow_model_user": true,
+              "global_cpu_process_extent_by_action": true,
+              "global_latency_by_endpoint_workflow_model": true,
+              "latency_source_kinds": [
+                "action_json_history",
+                "annotation_palimpsest_event",
+                "read_api_request_latency"
+              ],
+              "latest_event_time": "2026-07-02T08:57:24.603117+00:00",
+              "schema_version": "suite-global-telemetry-event-v1",
+              "scope_note": "CPU extent covers actions since resource sampling shipped (start/poll/end samples) plus service snapshots; actions that finished before sampling existed cannot retroactively grow CPU data.",
+              "storage": "postgres",
+              "table": "suite_telemetry_ledger",
+              "table_rows": 2266
+            },
+            "event_count": 436,
+            "global_cost_by_feature_page_workflow_model_user": true,
+            "global_cpu_process_extent_by_action": true,
+            "global_latency_by_endpoint_workflow_model": true,
+            "missing_for_full_gate": {},
+            "returned_events": 100
+          },
+          "source_label": "source: durable postgres telemetry ledger"
+        },
+        "status": {
+          "error": "",
+          "http": 200,
+          "latency_ms": 359.18,
+          "pass": true,
+          "path": "/api/status",
+          "proof": {
+            "endpoint_count": 27,
+            "request_latency_latest_at": "2026-07-02T08:57:22.046108+00:00",
+            "request_latency_log": "runtime/logs/read-api.log",
+            "request_latency_samples": 50
+          },
+          "source_label": null
+        }
+      },
+      "gate": "global_cost_latency_cpu_ledger",
+      "global_cost_by_feature_page_workflow_model_user": true,
+      "global_cpu_process_extent_by_action": true,
+      "global_latency_by_endpoint_workflow_model": true,
+      "missing_for_full_gate": {},
+      "note": "Durable Postgres ledger (suite_telemetry_ledger) verified by both the live endpoint and an independent SQL read.",
+      "scope_note": "CPU extent covers actions since resource sampling shipped; pre-sampling historical actions cannot retroactively grow CPU data.",
+      "status": "PASS"
+    },
+    {
+      "checks": {
+        "all_annotation_lanes_present": true,
+        "overview_http_ok": true,
+        "overview_reads_palimpsest_father": true,
+        "packet_has_v1_fields": true,
+        "packet_is_one_canonical_row": true,
+        "packet_preview_http_ok": true,
+        "packet_preview_ready": true,
+        "packet_quality_gate_present": true,
+        "rows_api_http_ok": true,
+        "rows_read_palimpsest_father": true,
+        "runs_api_http_ok": true,
+        "runs_ledger_labeled": true,
+        "save_as_version_code_path_present": true,
+        "telemetry_has_cost_latency": true,
+        "telemetry_http_ok": true,
+        "telemetry_reads_palimpsest_father": true,
+        "versioned_rows_visible": true,
+        "x_label_vocab_registered": true,
+        "x_v1_required_fields_registered": true,
+        "x_v1_row_visible": true,
+        "x_viewer_columns_registered": true
+      },
+      "coverage": {
+        "agentops": {
+          "annotated": 0,
+          "fields": [
+            "note_summary",
+            "decision",
+            "broken_edges",
+            "tasks",
+            "affected_files",
+            "evidence_refs",
+            "follow_up"
+          ],
+          "label_field": "ops_type",
+          "label_vocab_count": 7,
+          "unannotated": 179,
+          "viewer_columns": [
+            "gist",
+            "type",
+            "tags",
+            "entities",
+            "confidence"
+          ]
+        },
+        "aichats": {
+          "annotated": 0,
+          "fields": [
+            "key_points",
+            "intent",
+            "decisions",
+            "action_items",
+            "tools_mentioned",
+            "files_mentioned",
+            "cost_summary",
+            "open_questions"
+          ],
+          "label_field": "intent",
+          "label_vocab_count": 5,
+          "unannotated": 6847,
+          "viewer_columns": [
+            "gist",
+            "type",
+            "tags",
+            "confidence"
+          ]
+        },
+        "articles": {
+          "annotated": 0,
+          "fields": [
+            "title",
+            "source_text",
+            "claims",
+            "entities_mentioned",
+            "topic",
+            "summary",
+            "links",
+            "stance"
+          ],
+          "label_field": "article_type",
+          "label_vocab_count": 7,
+          "unannotated": 44,
+          "viewer_columns": [
+            "gist",
+            "type",
+            "tags",
+            "entities",
+            "confidence"
+          ]
+        },
+        "charts": {
+          "annotated": 89,
+          "fields": [
+            "chart_type",
+            "visible_text",
+            "visual_description",
+            "axes",
+            "legend",
+            "units",
+            "data_points",
+            "key_finding",
+            "signal",
+            "trend",
+            "source_text"
+          ],
+          "label_field": "chart_type",
+          "label_vocab_count": 9,
+          "unannotated": 58,
+          "viewer_columns": [
+            "gist",
+            "type",
+            "tags",
+            "confidence"
+          ]
+        },
+        "communications": {
+          "annotated": 0,
+          "fields": [
+            "conversation_summary",
+            "user_requests",
+            "response_needed",
+            "attachments",
+            "referenced_items",
+            "action_items",
+            "sentiment"
+          ],
+          "label_field": "communication_type",
+          "label_vocab_count": 6,
+          "unannotated": 24,
+          "viewer_columns": [
+            "gist",
+            "type",
+            "tags",
+            "entities",
+            "confidence"
+          ]
+        },
+        "finances": {
+          "annotated": 0,
+          "fields": [
+            "merchant",
+            "category",
+            "cashflow",
+            "manual_tags",
+            "recurring_signal",
+            "notes",
+            "anomaly",
+            "related_people_orgs"
+          ],
+          "label_field": "transaction_type",
+          "label_vocab_count": 10,
+          "unannotated": 11502,
+          "viewer_columns": [
+            "gist",
+            "type",
+            "tags",
+            "entities",
+            "confidence"
+          ]
+        },
+        "maps": {
+          "annotated": 169,
+          "fields": [
+            "visible_text",
+            "visual_description",
+            "legend",
+            "regions",
+            "symbols",
+            "inferred_place",
+            "map_form",
+            "subject",
+            "features"
+          ],
+          "label_field": "map_form",
+          "label_vocab_count": 6,
+          "unannotated": 0,
+          "viewer_columns": [
+            "gist",
+            "type",
+            "tags",
+            "entities",
+            "confidence"
+          ]
+        },
+        "media": {
+          "annotated": 0,
+          "fields": [
+            "visible_text",
+            "visual_description",
+            "media_type",
+            "subjects",
+            "objects",
+            "location_hints",
+            "source_context",
+            "quality_flags"
+          ],
+          "label_field": "media_type",
+          "label_vocab_count": 9,
+          "unannotated": 260,
+          "viewer_columns": [
+            "gist",
+            "type",
+            "tags",
+            "entities",
+            "confidence"
+          ]
+        },
+        "meetings": {
+          "annotated": 15,
+          "fields": [
+            "transcript_summary",
+            "topics",
+            "decisions",
+            "action_items",
+            "participants",
+            "notable_quotes",
+            "artifacts",
+            "risks"
+          ],
+          "label_field": "meeting_type",
+          "label_vocab_count": 6,
+          "unannotated": 0,
+          "viewer_columns": [
+            "gist",
+            "type",
+            "tags",
+            "entities",
+            "confidence"
+          ]
+        },
+        "notes": {
+          "annotated": 0,
+          "fields": [
+            "visible_text",
+            "handwriting_confidence",
+            "visual_description",
+            "topics",
+            "action_items",
+            "source_context"
+          ],
+          "label_field": "note_type",
+          "label_vocab_count": 5,
+          "unannotated": 0,
+          "viewer_columns": [
+            "gist",
+            "type",
+            "tags",
+            "entities",
+            "confidence"
+          ]
+        },
+        "switchboard": {
+          "annotated": 0,
+          "fields": [
+            "task_summary",
+            "status",
+            "decisions",
+            "blockers",
+            "dependencies",
+            "next_steps",
+            "owner_context"
+          ],
+          "label_field": "task_type",
+          "label_vocab_count": 6,
+          "unannotated": 195,
+          "viewer_columns": [
+            "gist",
+            "type",
+            "tags",
+            "entities",
+            "confidence"
+          ]
+        },
+        "x": {
+          "annotated": 1497,
+          "fields": [
+            "annotation_version",
+            "key_points",
+            "content_type",
+            "extracted_text",
+            "media_descriptions",
+            "media_ocr",
+            "visual_data",
+            "repos",
+            "domains",
+            "claim",
+            "evidence_summary",
+            "visual_detail_score",
+            "ocr_present",
+            "packet_coverage_score",
+            "quality_flags",
+            "needs_retry",
+            "retry_reason"
+          ],
+          "label_field": "content_type",
+          "label_vocab_count": 6,
+          "unannotated": 26,
+          "viewer_columns": [
+            "gist",
+            "type",
+            "fields.evidence_summary",
+            "fields.media_descriptions",
+            "fields.media_ocr",
+            "fields.extracted_text",
+            "fields.visual_detail_score",
+            "confidence"
+          ]
+        },
+        "youtube": {
+          "annotated": 0,
+          "fields": [
+            "transcript_summary",
+            "key_points",
+            "topics",
+            "people_orgs",
+            "links",
+            "visual_context",
+            "action_items"
+          ],
+          "label_field": "video_type",
+          "label_vocab_count": 6,
+          "unannotated": 8,
+          "viewer_columns": [
+            "gist",
+            "type",
+            "tags",
+            "entities",
+            "confidence"
+          ]
+        }
+      },
+      "gate": "annotation_metadata_labeling_versioning",
+      "missing_for_full_gate": [],
+      "note": "Dense annotation/version registry is proven only when overview, packet preview, rows, run ledger, and Palimpsest telemetry all expose the v1 contract.",
+      "overview": {
+        "error": "",
+        "http": 200,
+        "latency_ms": 4.67,
+        "source_label": "source: palimpsest father"
+      },
+      "packet_preview": {
+        "error": "",
+        "http": 200,
+        "latency_ms": 337.47,
+        "logical_item_count": 1,
+        "quality_gate": "x-v1 media rows must include annotation_version, extracted_text, media_descriptions, media_ocr, evidence_summary, visual_detail_score, packet_coverage_score; shallow outputs are rejected before write",
+        "ready": true
+      },
+      "rows_api": {
+        "error": "",
+        "http": 200,
+        "latency_ms": 243.88,
+        "source_label": "source: palimpsest father"
+      },
+      "runs_api": {
+        "error": "",
+        "http": 200,
+        "latency_ms": 386.57,
+        "row_count": 17,
+        "source_label": "source: local annotation ledger"
+      },
+      "status": "PASS",
+      "telemetry": {
+        "error": "",
+        "http": 200,
+        "latency_ms": 200.28,
+        "source_label": "source: palimpsest father"
+      }
+    }
+  ],
+  "generated_at": "2026-07-02T08:57:26Z",
+  "schema_version": "suite-live-confidence-gate-v1"
+}
