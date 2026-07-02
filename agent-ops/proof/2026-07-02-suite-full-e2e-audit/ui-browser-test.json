@@ -2,55 +2,55 @@
   "steps": [
     {
       "step": "today page loads",
-      "body_chars": 968,
+      "body_chars": 970,
       "pass": true
     },
     {
       "step": "nav to tools",
       "clicked": true,
-      "body_chars": 2610,
+      "body_chars": 2612,
       "pass": true
     },
     {
       "step": "nav to suite",
       "clicked": true,
-      "body_chars": 3327,
+      "body_chars": 3632,
       "pass": true
     },
     {
       "step": "nav to annotation",
       "clicked": true,
-      "body_chars": 3212,
+      "body_chars": 3214,
       "pass": true
     },
     {
       "step": "nav to newspaper",
       "clicked": true,
-      "body_chars": 3150,
+      "body_chars": 3152,
       "pass": true
     },
     {
       "step": "tool aichat",
       "clicked": true,
-      "body_chars": 2610,
+      "body_chars": 2612,
       "pass": true
     },
     {
       "step": "tool media",
       "clicked": true,
-      "body_chars": 14565,
+      "body_chars": 14567,
       "pass": true
     },
     {
       "step": "tool switchboard",
       "clicked": true,
-      "body_chars": 689,
+      "body_chars": 691,
       "pass": true
     },
     {
       "step": "tool agentops",
       "clicked": true,
-      "body_chars": 751,
+      "body_chars": 753,
       "pass": true
     }
   ],
