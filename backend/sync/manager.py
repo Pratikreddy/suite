@@ -2038,6 +2038,7 @@ def adapter_meetings() -> list[dict[str, Any]]:
         manifest_path = Path(str(record.get("manifest") or R.MEETING_EXTRACTOR_ROOT / "library" / meeting_id / "manifest.json"))
         manifest = load_json(manifest_path, {}) if manifest_path.exists() else {}
         counts = manifest.get("counts") or manifest.get("manifest_summary", {}).get("counts") or {} if isinstance(manifest, dict) else {}
+        counts = _meeting_counts_from_artifacts(meeting_id, manifest, counts)
         transcript_chars = int(counts.get("transcript_chars") or 0)
         screenshots = int(counts.get("screenshots") or 0)
         frames = int(counts.get("frames_10s") or counts.get("frames") or 0)
@@ -2066,6 +2067,47 @@ def adapter_meetings() -> list[dict[str, Any]]:
                 content_hash=short_hash({"meeting_id": meeting_id, "counts": counts, "status": record.get("status", "")}),
             )
         )
+    return out
+
+
+def _meeting_counts_from_artifacts(meeting_id: str, manifest: Mapping[str, Any], counts: Mapping[str, Any]) -> dict[str, int]:
+    out = {
+        "transcript_chars": int(counts.get("transcript_chars") or 0),
+        "screenshots": int(counts.get("screenshots") or 0),
+        "frames_10s": int(counts.get("frames_10s") or counts.get("frames") or 0),
+    }
+    artifacts = manifest.get("artifacts") if isinstance(manifest, Mapping) else {}
+    if not isinstance(artifacts, Mapping):
+        artifacts = {}
+    base = R.MEETING_EXTRACTOR_ROOT / "library" / meeting_id
+
+    def path_for(value: Any, fallback: Path) -> Path:
+        raw = str(value or "")
+        return Path(raw).expanduser() if raw else fallback
+
+    if not out["transcript_chars"]:
+        transcript_path = path_for(artifacts.get("speaker_transcript_text") or artifacts.get("transcript_text"), base / "transcripts_whisper" / f"{meeting_id}.audio.txt")
+        try:
+            out["transcript_chars"] = len(transcript_path.read_text(encoding="utf-8", errors="ignore"))
+        except OSError:
+            pass
+    if not out["screenshots"]:
+        index_path = path_for(artifacts.get("screenshots_index"), base / "screenshots_index_mlx.json")
+        try:
+            payload = json.loads(index_path.read_text(encoding="utf-8"))
+            if isinstance(payload, list):
+                out["screenshots"] = len(payload)
+            elif isinstance(payload, Mapping):
+                rows = payload.get("screenshots") or payload.get("items") or payload.get("rows") or []
+                out["screenshots"] = len(rows) if isinstance(rows, list) else 0
+        except (OSError, json.JSONDecodeError):
+            pass
+    if not out["frames_10s"]:
+        frames_dir = path_for(artifacts.get("frames_10s"), base / "frames_10s")
+        try:
+            out["frames_10s"] = sum(1 for item in frames_dir.iterdir() if item.is_file())
+        except OSError:
+            pass
     return out
 
 
@@ -4242,6 +4284,64 @@ ADAPTERS: dict[str, Callable[[], list[dict[str, Any]]]] = {
 }
 
 
+def _aichat_int(value: Any) -> int:
+    try:
+        return int(value or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def _aichat_failure_line(text: str) -> str:
+    for line in reversed([ln.strip() for ln in text.splitlines() if ln.strip()]):
+        if line.startswith(("RuntimeError:", "ValueError:", "ERROR:", "Error:")):
+            return line[:500]
+    return ""
+
+
+def _aichat_legacy_backfill_required(text: str) -> int:
+    match = re.search(r"(\d+)\s+existing aichats rows still need broad legacy backfill", text)
+    return int(match.group(1)) if match else 0
+
+
+def _aichat_child_progress(child_payload: Mapping[str, Any], *, stderr_tail: str = "", returncode: int = 0) -> dict[str, Any]:
+    write_counts = child_payload.get("write_counts") if isinstance(child_payload.get("write_counts"), Mapping) else {}
+    runtime_ready = child_payload.get("runtime_ready") if isinstance(child_payload.get("runtime_ready"), Mapping) else {}
+    before = child_payload.get("before") if isinstance(child_payload.get("before"), Mapping) else {}
+    after = child_payload.get("after") if isinstance(child_payload.get("after"), Mapping) else {}
+    inserted = _aichat_int(child_payload.get("inserted") or write_counts.get("insert_candidates"))
+    updated = _aichat_int(child_payload.get("updated") or write_counts.get("update_candidates"))
+    skipped = _aichat_int(child_payload.get("skipped") or write_counts.get("skipped_unchanged"))
+    source_rows_seen = _aichat_int(child_payload.get("source_rows_seen") or write_counts.get("deduped_rows_seen"))
+    legacy_backfill_required = (
+        _aichat_int(runtime_ready.get("legacy_backfill_required_rows"))
+        or _aichat_legacy_backfill_required(stderr_tail)
+    )
+    done = inserted + updated + skipped if source_rows_seen else 0
+    total = source_rows_seen or legacy_backfill_required or 0
+    out: dict[str, Any] = {
+        "child_returncode": returncode,
+        "sync_inserted": inserted,
+        "sync_updated": updated,
+        "sync_skipped": skipped,
+        "sync_source_rows_seen": source_rows_seen,
+        "sync_db_rows_before": _aichat_int(before.get("aichats")),
+        "sync_db_rows_after": _aichat_int(after.get("aichats")),
+        "legacy_backfill_required_rows": legacy_backfill_required,
+        "done": done,
+        "total": total,
+    }
+    error_summary = _aichat_failure_line(stderr_tail)
+    if error_summary:
+        out["error_summary"] = error_summary
+        out["failed"] = 1
+    elif returncode:
+        out["error_summary"] = f"child sync exited {returncode}"
+        out["failed"] = 1
+    if isinstance(child_payload.get("parsed_counts"), Mapping):
+        out["parsed_counts"] = dict(child_payload["parsed_counts"])
+    return out
+
+
 def aichat_pull_sync(web_export_dir: str, index_root: str) -> dict[str, Any]:
     started = time.perf_counter()
     python = ROOT / "runtime" / "venv" / "bin" / "python"
@@ -4272,11 +4372,17 @@ def aichat_pull_sync(web_export_dir: str, index_root: str) -> dict[str, Any]:
         child_payload = json.loads(child_proc.stdout or "{}")
     except json.JSONDecodeError:
         child_payload = {"stdout_tail": child_proc.stdout[-2000:]}
+    child_progress = _aichat_child_progress(
+        child_payload if isinstance(child_payload, Mapping) else {},
+        stderr_tail=child_proc.stderr[-4000:],
+        returncode=child_proc.returncode,
+    )
     result = {
         "status": "ok" if child_proc.returncode == 0 else "child_sync_failed",
         "child_command": child_cmd,
         "child_returncode": child_proc.returncode,
         "child_sync": child_payload,
+        "child_sync_summary": child_progress,
         "latency": {
             "child_sync_seconds": child_seconds,
             "index_append_seconds": 0,
@@ -4287,10 +4393,11 @@ def aichat_pull_sync(web_export_dir: str, index_root: str) -> dict[str, Any]:
     }
     if child_proc.returncode != 0:
         result["latency"]["total_seconds"] = round(time.perf_counter() - started, 3)
-        action_progress("child sync failed", 35, lane="aichats", tool="aichats_pull", **result["latency"])
+        result.update({key: value for key, value in child_progress.items() if key not in {"done", "total"}})
+        action_progress("child sync failed", 35, lane="aichats", tool="aichats_pull", **child_progress, **result["latency"])
         return result
 
-    action_progress("index append", 65, lane="aichats", tool="aichats_pull", child_sync_seconds=child_seconds)
+    action_progress("index append", 65, lane="aichats", tool="aichats_pull", **child_progress, child_sync_seconds=child_seconds)
     index_started = time.perf_counter()
     proc = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True)
     index_seconds = round(time.perf_counter() - index_started, 3)
@@ -4318,8 +4425,12 @@ def aichat_pull_sync(web_export_dir: str, index_root: str) -> dict[str, Any]:
         "stderr_tail": proc.stderr[-2000:],
     })
     result["latency"]["index_append_seconds"] = index_seconds
+    index_progress = {
+        "index_row_count": _aichat_int(index_payload.get("row_count")) if isinstance(index_payload, Mapping) else 0,
+        "index_raw_payload_field_count": _aichat_int(index_payload.get("raw_payload_field_count")) if isinstance(index_payload, Mapping) else 0,
+    }
     if proc.returncode == 0:
-        action_progress("cost refresh", 88, lane="aichats", tool="aichats_pull", child_sync_seconds=child_seconds, index_append_seconds=index_seconds)
+        action_progress("cost refresh", 88, lane="aichats", tool="aichats_pull", **child_progress, **index_progress, child_sync_seconds=child_seconds, index_append_seconds=index_seconds)
         cost_started = time.perf_counter()
         try:
             result["cost_refresh"] = refresh_aichat_costs(fetch=True)
@@ -4327,7 +4438,7 @@ def aichat_pull_sync(web_export_dir: str, index_root: str) -> dict[str, Any]:
             result["cost_refresh"] = {"status": "error", "error_summary": str(exc)[:500]}
         result["latency"]["cost_refresh_seconds"] = round(time.perf_counter() - cost_started, 3)
     result["latency"]["total_seconds"] = round(time.perf_counter() - started, 3)
-    action_progress("complete" if proc.returncode == 0 else "index failed", 100 if proc.returncode == 0 else 35, lane="aichats", tool="aichats_pull", **result["latency"])
+    action_progress("complete" if proc.returncode == 0 else "index failed", 100 if proc.returncode == 0 else 35, lane="aichats", tool="aichats_pull", **child_progress, **index_progress, **result["latency"])
     return result
 
 

@@ -18,6 +18,7 @@ import importlib.util
 import json
 import os
 import re
+import shlex
 import shutil
 import signal
 import socket
@@ -354,13 +355,14 @@ ACTION_RESOURCE_SAMPLE_MIN_SECONDS = 5
 MEDIA_ROOT = DATA_ROOT / "children" / "media" / "runtime"
 MEDIA_ROOT = _existing_or_live(MEDIA_ROOT)
 MEDIA_INDEX = MEDIA_ROOT / "media-index.jsonl"
+READ_MODEL_MUTATION_MARKER = ROOT / "runtime" / "read-model-mutated-at.json"
 COMMUNICATIONS_ROOT = DATA_ROOT / "children" / "communications" / "runtime"
 COMMUNICATIONS_ROOT = _existing_or_live(COMMUNICATIONS_ROOT)
 MATRIX_EVENTS_INDEX = COMMUNICATIONS_ROOT / "matrix-events.jsonl"
 FINANCE_PROVIDER_ROOT = Path("/Users/p/Desktop/main/statements/unionbank_service")
 FINANCE_PROVIDER_DB = FINANCE_PROVIDER_ROOT / "data" / "app.db"
 FINANCE_TOOLS = ROOT / "backend" / "children" / "finances" / "tools.py"
-MEDIA_INGEST = ROOT / "backend" / "children" / "media" / "tools.py"
+MEDIA_INGEST = ROOT / "backend" / "children" / "media" / "media_ingest.py"
 MEETING_BRIC = ROOT / "backend" / "children" / "meetings" / "tools.py"
 RAG_RETRIEVAL_BUILD = ROOT / "backend" / "father" / "rag_retrieval_build.py"
 ASSISTANT_USAGE_BUILD = ROOT / "backend" / "children" / "aichats" / "tools.py"
@@ -6956,25 +6958,33 @@ def token_summary(activities: list[dict[str, Any]]) -> dict[str, int]:
     }
 
 
-def _whisperx_tool_metrics() -> list[dict[str, str]]:
-    try:
-        module_ready = importlib.util.find_spec("whisperx") is not None
-    except ModuleNotFoundError:
-        module_ready = False
-    cli_path = shutil.which("whisperx") or ""
-    installed = module_ready or bool(cli_path)
+def _meeting_speaker_engine_metrics() -> list[dict[str, str]]:
+    def module_available(name: str) -> bool:
+        try:
+            return importlib.util.find_spec(name) is not None
+        except ModuleNotFoundError:
+            return False
+
+    whisperx_installed = module_available("whisperx") or bool(shutil.which("whisperx"))
+    pyannote_installed = module_available("pyannote.audio")
+    hf_ready = bool(os.environ.get("HUGGINGFACE_TOKEN") or os.environ.get("HF_TOKEN"))
+    pyannote_key_ready = bool(os.environ.get("PYANNOTEAI_API_KEY"))
     return [
-        {"label": "WhisperX", "value": "installed" if installed else "registered, not installed"},
+        {"label": "Current speaker engine", "value": "whisper.cpp tinydiarize fallback"},
+        {"label": "Recommended engine", "value": "pyannote community-1 local; precision-2 when API key is allowed"},
+        {"label": "pyannote.audio", "value": "installed" if pyannote_installed else "not installed"},
+        {"label": "pyannote token", "value": "ready" if (hf_ready or pyannote_key_ready) else "missing"},
+        {"label": "WhisperX", "value": "installed" if whisperx_installed else "registered, not installed"},
         {"label": "Runtime mode", "value": "on-demand action, no daemon"},
         {"label": "Storage source", "value": "palimpsest father + meeting index"},
-        {"label": "Speaker data", "value": "artifact-level, no speaker table"},
+        {"label": "Speaker data", "value": "artifact-level sidecars; no speaker table"},
     ]
 
 
 def _whisperx_tool_payload() -> dict[str, Any]:
     return {
-        "plain_what": "WhisperX speaker-aware transcription is registered as a meeting tool. It is not running as a separate service yet.",
-        "metrics": _whisperx_tool_metrics(),
+        "plain_what": "Speaker-aware meeting transcription is registered as an on-demand meeting tool. Current local fallback is tinydiarize; the recommended upgrade target is pyannote community-1 locally, or precision-2 when API use is allowed.",
+        "metrics": _meeting_speaker_engine_metrics(),
         "actions": [],
     }
 
@@ -6993,12 +7003,12 @@ def _meeting_tool_payload(conn: sqlite3.Connection) -> dict[str, Any]:
     return {
         "plain_what": "Meeting source-detail/admin viewer. Product surfaces should use Palimpsest father rows; index-only rows are shown here only so fresh extractions are visible before projection.",
         "metrics": [
-            {"label": "Father projected", "value": father_count},
-            {"label": "Index visible", "value": len(meetings)},
+            {"label": "Father rows", "value": father_count},
+            {"label": "Visible here", "value": len(meetings)},
             {"label": "Index-only", "value": unprojected},
             *_meeting_metrics(conn),
             {"label": "Each", "value": "audio / transcript / shots"},
-            *_whisperx_tool_metrics(),
+            *_meeting_speaker_engine_metrics(),
         ],
         "meeting_counts": {
             "palimpsest_father": father_count,
@@ -7830,15 +7840,19 @@ def action_status_payload(params: dict[str, list[str]] | None = None) -> dict[st
     if action_id:
         paths = [path for path in paths if path.stem == action_id]
     canonical_subjects = {str(key) for key in canonical_progress if str(key)}
+    all_legacy_actions = sorted(
+        (_action_status(path, detail=detail or bool(action_id), queue_progress={**queue_progress, **canonical_progress}) for path in paths),
+        key=lambda item: item["updated_at"],
+        reverse=True,
+    )
+    legacy_by_id = {str(action.get("action_id") or ""): action for action in all_legacy_actions if str(action.get("action_id") or "")}
+    canonical_rows = [_stale_canonical_action_row(_reconcile_action_row_with_legacy(row, legacy_by_id)) for row in canonical_rows]
     legacy_paths = [
         path for path in paths
         if not canonical_subjects or path.stem not in canonical_subjects
     ]
-    all_actions = sorted(
-        (_action_status(path, detail=detail or bool(action_id), queue_progress={**queue_progress, **canonical_progress}) for path in legacy_paths),
-        key=lambda item: item["updated_at"],
-        reverse=True,
-    )
+    legacy_path_ids = {path.stem for path in legacy_paths}
+    all_actions = [action for action in all_legacy_actions if str(action.get("action_id") or "") in legacy_path_ids]
     action_ids = {str(action.get("action_id") or "") for action in all_actions}
     if action_id:
         if canonical_rows:
@@ -7880,7 +7894,7 @@ def action_status_payload(params: dict[str, list[str]] | None = None) -> dict[st
             "missing_for_full_gate": [
                 "not every historical direct action has a matching queue event",
                 "Kafka/Redpanda producer acknowledgement does not prove external consumer execution",
-                "media ingest still runs as a direct synchronous action without an action JSON row",
+                "media ingest is still a direct synchronous action; it records action JSON/progress but is not executed by a full Kafka worker",
             ],
         },
         "latency": {
@@ -8057,6 +8071,7 @@ def finance_tags_post(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
                 (json.dumps(parent_tags, sort_keys=True), now, row["palimpsest_id"]),
             )
         conn.commit()
+        _touch_read_model_mutation_marker("finance_tags_saved", lane="finances", action_id=str(row["finance_id"] or ""))
         return 200, {
             "status": "saved",
             "finance_id": row["finance_id"],
@@ -8064,6 +8079,400 @@ def finance_tags_post(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
             "source_record_id": row["source_record_id"],
             "tags": tags,
         }
+
+
+def _request_path_value(value: Any) -> str:
+    text = str(value or "").strip()
+    if len(text) >= 2 and text[0] == text[-1] and text[0] in {"'", '"'}:
+        text = text[1:-1].strip()
+    if text.startswith("file://"):
+        parsed = urlparse(text)
+        text = unquote(parsed.path or "")
+    elif "\\" in text or any(quote_char in text for quote_char in ("'", '"')):
+        try:
+            parts = shlex.split(text)
+            if len(parts) == 1 and parts[0]:
+                text = parts[0]
+        except ValueError:
+            pass
+    return text
+
+
+def _request_path_values(value: Any) -> list[str]:
+    text = str(value or "").strip()
+    if not text:
+        return []
+    parts = [item.strip() for item in text.splitlines() if item.strip()]
+    if len(parts) == 1:
+        parts = [
+            item.strip()
+            for item in re.split(r"\s+(?=(?:/Users/|/Volumes/|/private/|file:///|~/))", parts[0])
+            if item.strip()
+        ]
+    if len(parts) == 1 and any(ch in parts[0] for ch in ("'", '"')):
+        try:
+            shell_parts = [item.strip() for item in shlex.split(parts[0]) if item.strip()]
+            if len(shell_parts) > 1:
+                parts = shell_parts
+        except ValueError:
+            pass
+    return [_request_path_value(item) for item in parts if _request_path_value(item)]
+
+
+def _media_ingest_source_defaults(path: Path, body: dict[str, Any]) -> tuple[str, str, str, list[str]]:
+    explicit_row_type = str(body.get("row_type") or "").strip()
+    explicit_lane = str(body.get("source_lane_id") or "").strip()
+    explicit_provider = str(body.get("source_provider") or "").strip()
+    name = path.name.lower()
+    path_text = str(path).lower()
+    proofish = (
+        name.startswith("screenshot")
+        or "screenshot" in name
+        or "/agent-ops/proof/" in path_text
+        or "/desktop/proof" in path_text
+    )
+    row_type = explicit_row_type or ("desktop_screenshot" if proofish else "media")
+    source_lane_id = explicit_lane or ("screenshots" if row_type == "desktop_screenshot" else "media_library")
+    source_provider = explicit_provider or "media_ingest"
+    tags = [str(tag).strip() for tag in (body.get("tags") if isinstance(body.get("tags"), list) else []) if str(tag).strip()]
+    if row_type == "desktop_screenshot":
+        for tag in ("desktop", "screenshot"):
+            if tag not in tags:
+                tags.append(tag)
+    return row_type, source_lane_id, source_provider, tags
+
+
+def _write_media_action_progress(
+    payload: dict[str, Any],
+    *,
+    stage: str,
+    percent: int,
+    progress_status: str,
+    current_item: str = "",
+    completed: int = 0,
+    total: int = 3,
+    failed: int = 0,
+    result: str = "",
+    result_detail: str = "",
+    media_result: dict[str, Any] | None = None,
+    sync_result: dict[str, Any] | None = None,
+    terminal: bool = False,
+) -> None:
+    now = datetime.now(UTC).isoformat()
+    progress = {
+        "schema_version": "suite-action-progress-v1",
+        "action_id": payload["action_id"],
+        "action_type": payload["action_type"],
+        "lane": "media",
+        "table": "media",
+        "stage": stage,
+        "phase": stage,
+        "status": progress_status,
+        "percent": max(0, min(100, int(percent))),
+        "progress_pct": max(0, min(100, int(percent))),
+        "done": int(completed),
+        "total": int(total),
+        "counts": {"completed": int(completed), "total": int(total), "failed": int(failed)},
+        "current_item": current_item,
+        "updated_at": now,
+    }
+    if failed:
+        progress["failures"] = {"count": int(failed), "summary": result_detail[:500]}
+    payload["progress"] = progress
+    payload["updated_at"] = now
+    if terminal:
+        payload["status"] = "finished"
+    if result:
+        payload["result"] = result
+    if result_detail:
+        payload["result_detail"] = result_detail
+    if media_result is not None:
+        payload["media_result"] = media_result
+    if sync_result is not None:
+        payload["sync_result"] = sync_result
+    progress_path_text = str(payload.get("progress_path") or "")
+    if progress_path_text:
+        progress_path = Path(progress_path_text)
+        try:
+            progress_path.write_text(json.dumps(progress, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        except OSError:
+            pass
+    _write_action(payload)
+
+
+def _append_action_log(path: Path, text: str) -> None:
+    if not text:
+        return
+    with path.open("a", encoding="utf-8") as handle:
+        handle.write(text)
+        if not text.endswith("\n"):
+            handle.write("\n")
+
+
+def _media_action_result_detail(media: dict[str, Any], sync_result: dict[str, Any]) -> str:
+    title = str(media.get("title") or media.get("id") or "media")
+    width = int(media.get("image_width") or 0)
+    height = int(media.get("image_height") or 0)
+    original = int(media.get("original_size_bytes") or 0)
+    stored = int(media.get("stored_size_bytes") or 0)
+    saved_pct = media.get("saved_pct")
+    size_part = f"{width}x{height}, {original} -> {stored} bytes"
+    if saved_pct is not None:
+        size_part += f", {saved_pct}% smaller"
+    sync_part = (
+        f"sync inserted {int(sync_result.get('inserted') or 0)}, "
+        f"updated {int(sync_result.get('updated') or 0)}, "
+        f"skipped {int(sync_result.get('skipped') or 0)}"
+    )
+    errors = sync_result.get("errors") if isinstance(sync_result.get("errors"), list) else []
+    warning = f"; warnings: {'; '.join(str(item) for item in errors[:2])[:240]}" if errors else ""
+    return f"stored {title}; {size_part}; {sync_part}{warning}"
+
+
+def _media_sync_failed(sync_result: dict[str, Any], proc: subprocess.CompletedProcess[str]) -> str:
+    if not sync_result:
+        return (proc.stderr or proc.stdout or "media sync returned unreadable output")[-500:]
+    status = str(sync_result.get("status") or "").lower()
+    if proc.returncode != 0:
+        return (str(sync_result.get("error_summary") or "") or (proc.stderr or proc.stdout or "media sync failed"))[-500:]
+    if status in {"error", "blocked", "failed"}:
+        return str(sync_result.get("error_summary") or sync_result.get("blocker") or status)[:500]
+    return ""
+
+
+def _media_ingest_paths_from_body(body: dict[str, Any]) -> list[str]:
+    raw_values: list[Any] = []
+    for key in ("paths", "list"):
+        value = body.get(key)
+        if isinstance(value, list):
+            for item in value:
+                raw_values.extend(_request_path_values(item))
+        elif isinstance(value, str) and value.strip():
+            raw_values.extend(_request_path_values(value))
+    text_value = body.get("text")
+    if isinstance(text_value, str) and text_value.strip():
+        raw_values.extend(_request_path_values(text_value))
+    if not raw_values:
+        path_value = body.get("path")
+        if isinstance(path_value, list):
+            for item in path_value:
+                raw_values.extend(_request_path_values(item))
+        elif isinstance(path_value, str):
+            raw_values.extend(_request_path_values(path_value))
+        else:
+            raw_values.append(path_value or "")
+    paths: list[str] = []
+    for value in raw_values:
+        text = _request_path_value(value)
+        if text and text not in paths:
+            paths.append(text)
+    return paths
+
+
+def _media_ingest_single_action(body: dict[str, Any], source_text: str) -> tuple[int, dict[str, Any]]:
+    source_text = _request_path_value(body.get("path") or "")
+    if not source_text:
+        return 400, {"error": "path is required"}
+    raw = Path(source_text).expanduser()
+    row_type, source_lane_id, source_provider, tags = _media_ingest_source_defaults(raw, body)
+    description = str(body.get("description") or body.get("reason") or "").strip()
+    quality = body.get("quality", 92)
+    try:
+        quality = max(1, min(100, int(quality)))
+    except (TypeError, ValueError):
+        quality = 92
+    lossless_value = body.get("lossless")
+    lossless = lossless_value if isinstance(lossless_value, bool) else str(lossless_value or "").strip().lower() in {"1", "true", "yes", "on"}
+    action_id = f"media-ingest-{uuid.uuid4().hex[:10]}"
+    ACTIONS_DIR.mkdir(parents=True, exist_ok=True)
+    out_path = ACTIONS_DIR / f"{action_id}.out.log"
+    err_path = ACTIONS_DIR / f"{action_id}.err.log"
+    progress_path = ACTIONS_DIR / f"{action_id}.progress.json"
+    suite_python = str(SUITE_PYTHON if SUITE_PYTHON.exists() else "python3")
+    cmd = [suite_python, str(MEDIA_INGEST), "--path", str(raw)]
+    if description:
+        cmd.extend(["--description", description])
+    for tag in tags:
+        cmd.extend(["--tag", tag])
+    cmd.extend([
+        "--row-type", row_type,
+        "--source-lane-id", source_lane_id,
+        "--source-provider", source_provider,
+        "--quality", str(quality),
+    ])
+    if lossless:
+        cmd.append("--lossless")
+    now = datetime.now(UTC).isoformat()
+    payload: dict[str, Any] = {
+        "action_id": action_id,
+        "action_type": "media-ingest",
+        "status": "running",
+        "pid": os.getpid(),
+        "command": cmd,
+        "cwd": str(ROOT),
+        "created_at": now,
+        "updated_at": now,
+        "stdout": str(out_path),
+        "stderr": str(err_path),
+        "progress_path": str(progress_path),
+        "metadata": {
+            "source": str(raw),
+            "requested_path": source_text,
+            "row_type": row_type,
+            "source_lane_id": source_lane_id,
+            "source_provider": source_provider,
+            "quality": quality,
+            "lossless": lossless,
+            "tags": tags,
+            "process_scope": "read_api_synchronous_request",
+        },
+    }
+    _write_media_action_progress(
+        payload,
+        stage="validate source",
+        percent=5,
+        progress_status="running",
+        current_item=str(raw),
+        completed=0,
+    )
+    if not raw.exists() or not raw.is_file():
+        detail = f"path does not exist: {raw}"
+        _append_action_log(err_path, json.dumps({"status": "error", "error": detail, "path": str(raw)}, sort_keys=True))
+        _write_media_action_progress(
+            payload,
+            stage="failed",
+            percent=100,
+            progress_status="failed",
+            current_item=str(raw),
+            completed=0,
+            failed=1,
+            result="failed",
+            result_detail=detail,
+            terminal=True,
+        )
+        return 400, {"error": detail, "path": str(raw), "action_id": action_id, "action": payload}
+    _write_media_action_progress(
+        payload,
+        stage="compress source",
+        percent=35,
+        progress_status="running",
+        current_item=str(raw),
+        completed=1,
+    )
+    proc = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True)
+    _append_action_log(out_path, proc.stdout or "")
+    _append_action_log(err_path, proc.stderr or "")
+    media = _json_tail_object(proc.stdout)
+    if proc.returncode != 0 or not media or media.get("error"):
+        detail = str(media.get("error") or (proc.stderr or proc.stdout or "media ingest failed"))[-500:]
+        _write_media_action_progress(
+            payload,
+            stage="failed",
+            percent=100,
+            progress_status="failed",
+            current_item=str(raw),
+            completed=1,
+            failed=1,
+            result="failed",
+            result_detail=detail,
+            media_result=media if media else None,
+            terminal=True,
+        )
+        return 500, {"error": "media ingest failed", "detail": detail, "path": str(raw), "action_id": action_id, "media": media}
+    _write_media_action_progress(
+        payload,
+        stage="sync media table",
+        percent=70,
+        progress_status="running",
+        current_item=str(media.get("id") or raw),
+        completed=2,
+        media_result=media,
+    )
+    sync_cmd = [suite_python, str(SUITE_DATA_SYNC), "sync", "--table", "media", "--json"]
+    sync_proc = subprocess.run(sync_cmd, cwd=str(ROOT), capture_output=True, text=True)
+    _append_action_log(out_path, sync_proc.stdout or "")
+    _append_action_log(err_path, sync_proc.stderr or "")
+    sync_result = _json_tail_object(sync_proc.stdout)
+    sync_error = _media_sync_failed(sync_result, sync_proc)
+    result_status = "failed" if sync_error else ("completed_with_warnings" if str(sync_result.get("status") or "") == "ok_with_errors" else "ok")
+    result_detail = sync_error or _media_action_result_detail(media, sync_result)
+    _write_media_action_progress(
+        payload,
+        stage="failed" if sync_error else "complete",
+        percent=100,
+        progress_status="failed" if sync_error else "completed",
+        current_item=str(media.get("id") or raw),
+        completed=2 if sync_error else 3,
+        failed=1 if sync_error else 0,
+        result=result_status,
+        result_detail=result_detail,
+        media_result=media,
+        sync_result=sync_result,
+        terminal=True,
+    )
+    _touch_read_model_mutation_marker("media_ingest_finished", lane="media", action_id=action_id)
+    response_status = 500 if sync_error else 200
+    response = {
+        "status": "ingested" if not sync_error else "sync_failed",
+        "action_id": action_id,
+        "media": media,
+        "sync": sync_result,
+        "action": {
+            "action_id": action_id,
+            "action_type": payload["action_type"],
+            "status": payload["status"],
+            "result": payload.get("result"),
+            "result_detail": payload.get("result_detail"),
+            "progress": payload.get("progress"),
+            "stdout": str(out_path),
+            "stderr": str(err_path),
+        },
+    }
+    if sync_error:
+        response["error"] = "media sync failed"
+        response["detail"] = sync_error
+    return response_status, response
+
+
+def _media_ingest_action(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+    paths = _media_ingest_paths_from_body(body)
+    if not paths:
+        return 400, {"error": "path is required"}
+    if len(paths) == 1:
+        single_body = {**body, "path": paths[0]}
+        return _media_ingest_single_action(single_body, paths[0])
+    results = []
+    ok_count = 0
+    failed_count = 0
+    for path_text in paths:
+        single_body = {**body, "path": path_text}
+        code, payload = _media_ingest_single_action(single_body, path_text)
+        if 200 <= code < 300:
+            ok_count += 1
+        else:
+            failed_count += 1
+        results.append({
+            "path": path_text,
+            "status_code": code,
+            "status": payload.get("status") or ("failed" if code >= 400 else "ok"),
+            "action_id": payload.get("action_id"),
+            "media": payload.get("media"),
+            "sync": payload.get("sync"),
+            "action": payload.get("action"),
+            "error": payload.get("error") or "",
+            "detail": payload.get("detail") or "",
+        })
+    status_code = 207 if ok_count and failed_count else (200 if ok_count else 400)
+    if failed_count and not ok_count and any(int(item.get("status_code") or 0) >= 500 for item in results):
+        status_code = 500
+    return status_code, {
+        "status": "ingested" if not failed_count else ("partial" if ok_count else "failed"),
+        "count": len(results),
+        "ok": ok_count,
+        "failed": failed_count,
+        "results": results,
+        "action_ids": [str(item.get("action_id") or "") for item in results if item.get("action_id")],
+    }
 
 
 def action_post_payload(path: str, body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
@@ -8190,38 +8599,7 @@ def action_post_payload(path: str, body: dict[str, Any]) -> tuple[int, dict[str,
     if path == "/api/palimpsest/actions/aichat/dot47-pull":
         return 403, {"status": "blocked", "reason": ".47 pull is human-gated; local pull is open."}
     if path == "/api/palimpsest/actions/media/ingest":
-        raw = Path(str(body.get("path") or "")).expanduser()
-        if not str(raw) or not raw.exists():
-            return 400, {"error": "path does not exist", "path": str(raw)}
-        description = str(body.get("description") or body.get("reason") or "").strip()
-        tags = [str(tag).strip() for tag in (body.get("tags") if isinstance(body.get("tags"), list) else []) if str(tag).strip()]
-        row_type = str(body.get("row_type") or "media").strip() or "media"
-        source_lane_id = str(body.get("source_lane_id") or "media_library").strip() or "media_library"
-        source_provider = str(body.get("source_provider") or "media_ingest").strip() or "media_ingest"
-        quality = body.get("quality", 92)
-        try:
-            quality = max(1, min(100, int(quality)))
-        except (TypeError, ValueError):
-            quality = 92
-        lossless = bool(body.get("lossless"))
-        cmd = [sys.executable, str(MEDIA_INGEST), "--path", str(raw)]
-        if description:
-            cmd.extend(["--description", description])
-        for tag in tags:
-            cmd.extend(["--tag", tag])
-        cmd.extend(["--row-type", row_type, "--source-lane-id", source_lane_id, "--source-provider", source_provider, "--quality", str(quality)])
-        if lossless:
-            cmd.append("--lossless")
-        proc = subprocess.run(
-            cmd,
-            capture_output=True, text=True,
-        )
-        try:
-            result = json.loads(proc.stdout)
-        except (ValueError, json.JSONDecodeError):
-            return 500, {"error": "media ingest failed", "stderr": (proc.stderr or "")[-500:]}
-        DB_FRESHNESS_CACHE["checked_at"] = 0.0  # force the spine to re-materialize the new media row
-        return 200, {"status": "ingested", "media": result}
+        return _media_ingest_action(body)
     return 404, {"error": "not found", "path": path}
 
 
@@ -8489,7 +8867,7 @@ def cached_search_payload(params: dict[str, list[str]]) -> dict[str, Any]:
         ttl_seconds=_redis_route_cache_ttl_seconds("SEARCH", 20, maximum=60),
         source="palimpsest father search",
         source_label=PRODUCT_SOURCE_LABEL,
-        freshness_token=lambda _params: _redis_freshness_token("search"),
+        freshness_token=lambda _params: _redis_freshness_token("search", *_cache_freshness_paths("/api/search", _params)),
         live_builder=search_payload,
     )
 
@@ -8706,7 +9084,7 @@ def cached_items_payload(params: dict[str, list[str]]) -> dict[str, Any]:
         ttl_seconds=_redis_route_cache_ttl_seconds("ITEMS", 20, maximum=60),
         source="palimpsest father items",
         source_label=PRODUCT_SOURCE_LABEL,
-        freshness_token=lambda _params: _redis_freshness_token("items"),
+        freshness_token=lambda _params: _redis_freshness_token("items", *_cache_freshness_paths("/api/items", _params)),
         live_builder=items_payload,
     )
 
@@ -8757,7 +9135,7 @@ def cached_item_search_payload(params: dict[str, list[str]]) -> dict[str, Any]:
         ttl_seconds=_redis_route_cache_ttl_seconds("SEARCH_ITEMS", 20, maximum=60),
         source="palimpsest father item search",
         source_label=PRODUCT_SOURCE_LABEL,
-        freshness_token=lambda _params: _redis_freshness_token("search-items"),
+        freshness_token=lambda _params: _redis_freshness_token("search-items", *_cache_freshness_paths("/api/search/items", _params)),
         live_builder=item_search_payload,
     )
 
@@ -11331,6 +11709,33 @@ def _redis_route_cache_ttl_seconds(name: str, default: int, *, maximum: int = 30
         return default
 
 
+def _touch_read_model_mutation_marker(reason: str, *, lane: str = "", action_id: str = "") -> None:
+    DB_FRESHNESS_CACHE["checked_at"] = 0.0
+    payload = {
+        "schema_version": "suite-read-model-mutation-marker-v1",
+        "updated_at": datetime.now(UTC).isoformat(),
+        "reason": str(reason or "mutation")[:120],
+        "lane": str(lane or "")[:80],
+        "action_id": str(action_id or "")[:120],
+    }
+    try:
+        READ_MODEL_MUTATION_MARKER.parent.mkdir(parents=True, exist_ok=True)
+        READ_MODEL_MUTATION_MARKER.write_text(json.dumps(payload, sort_keys=True) + "\n", encoding="utf-8")
+    except OSError:
+        pass
+
+
+def _action_mutates_read_models(action_type: str) -> bool:
+    action_type = str(action_type or "")
+    return (
+        action_type.startswith("meeting")
+        or action_type.startswith("aichat")
+        or action_type.startswith("finance")
+        or action_type.startswith("media")
+        or action_type in {"x-collect-fresh", "twitter-collect-fresh", "xscrapin-export-existing"}
+    )
+
+
 def _redis_freshness_token(label: str, *paths: Path) -> str:
     parts = [label, "postgres_palimpsest"]
     for path in paths:
@@ -11340,6 +11745,41 @@ def _redis_freshness_token(label: str, *paths: Path) -> str:
         except OSError:
             parts.append(f"{_relative(path)}:missing")
     return "|".join(parts)
+
+
+def _cache_freshness_paths(route: str, params: dict[str, list[str]]) -> tuple[Path, ...]:
+    paths: list[Path] = [READ_MODEL_MUTATION_MARKER, GATE_PATH, PG_BUILD_MARKER]
+    table = _single_param(params, "table")
+    if route == "/api/data/table":
+        if table == "media":
+            paths.append(MEDIA_INDEX)
+        elif table == "aichats":
+            paths.append(ASSISTANT_TIMELINE_RECORDS)
+        elif table == "meetings":
+            paths.append(MEETING_INDEX_PATH)
+        elif table == "finances":
+            paths.append(FINANCE_PROVIDER_DB)
+    if route in {
+        "/api/palimpsest/fast-home",
+        "/api/palimpsest/activities",
+        "/api/palimpsest/activity-index",
+        "/api/palimpsest/calendar",
+        "/api/palimpsest/token-stats",
+        "/api/palimpsest/tool",
+        "/api/tools",
+        "/api/status",
+        "/api/search",
+        "/api/items",
+        "/api/search/items",
+    }:
+        paths.extend([MEDIA_INDEX, ASSISTANT_TIMELINE_RECORDS, MEETING_INDEX_PATH, FINANCE_PROVIDER_DB, TWIT_DB])
+    if route in {"/api/annotation/overview", "/api/annotation/rows"}:
+        paths.extend([MEDIA_INDEX, ASSISTANT_TIMELINE_RECORDS, MEETING_INDEX_PATH, FINANCE_PROVIDER_DB, TWIT_DB, ann.RUN_LEDGER_PATH, ann.LEDGER_PATH])
+    if route in {"/api/palimpsest/ai-usage", "/api/palimpsest/aichat/recent-threads", "/api/palimpsest/aichat/thread"}:
+        paths.append(ASSISTANT_TIMELINE_RECORDS)
+    if route == "/api/palimpsest/meeting":
+        paths.append(MEETING_INDEX_PATH)
+    return tuple(dict.fromkeys(paths))
 
 
 def _single_param(params: dict[str, list[str]], key: str) -> str:
@@ -11361,7 +11801,7 @@ def cached_palimpsest_fast_home_payload(params: dict[str, list[str]]) -> dict[st
         ttl_seconds=_redis_route_cache_ttl_seconds("FAST_HOME", 20, maximum=60),
         source="palimpsest father projection",
         source_label=PRODUCT_SOURCE_LABEL,
-        freshness_token=lambda _params: _redis_freshness_token("fast-home", GATE_PATH),
+        freshness_token=lambda _params: _redis_freshness_token("fast-home", *_cache_freshness_paths("/api/palimpsest/fast-home", _params)),
         live_builder=palimpsest_fast_home_payload,
     )
 
@@ -11383,7 +11823,7 @@ def cached_status_payload(params: dict[str, list[str]]) -> dict[str, Any]:
         ttl_seconds=_redis_route_cache_ttl_seconds("STATUS_COUNTS", 10, maximum=30),
         source="compact status/count read model",
         source_label="source: suite status read model",
-        freshness_token=lambda _params: _redis_freshness_token("status-counts", GATE_PATH),
+        freshness_token=lambda _params: _redis_freshness_token("status-counts", *_cache_freshness_paths("/api/status", _params)),
         live_builder=status_payload,
     )
 
@@ -11401,7 +11841,7 @@ def cached_activity_index_payload(params: dict[str, list[str]] | None = None) ->
         ttl_seconds=_redis_route_cache_ttl_seconds("ACTIVITY_INDEX", 120, maximum=300),
         source="palimpsest father projection",
         source_label=PRODUCT_SOURCE_LABEL,
-        freshness_token=lambda _params: _redis_freshness_token("activity-index", GATE_PATH),
+        freshness_token=lambda _params: _redis_freshness_token("activity-index", *_cache_freshness_paths("/api/palimpsest/activity-index", _params)),
         live_builder=activity_index_payload,
     )
 
@@ -11453,7 +11893,7 @@ def cached_activities_payload(params: dict[str, list[str]]) -> dict[str, Any]:
         ttl_seconds=_redis_route_cache_ttl_seconds("ACTIVITIES", 20, maximum=60),
         source="palimpsest father projection",
         source_label=PRODUCT_SOURCE_LABEL,
-        freshness_token=lambda _params: _redis_freshness_token("activities", GATE_PATH),
+        freshness_token=lambda _params: _redis_freshness_token("activities", *_cache_freshness_paths("/api/palimpsest/activities", _params)),
         live_builder=activities_payload,
     )
 
@@ -11469,7 +11909,7 @@ def cached_tools_registry_api_payload(params: dict[str, list[str]] | None = None
         ttl_seconds=_redis_route_cache_ttl_seconds("TOOLS", 45, maximum=120),
         source="suite registry/control read model",
         source_label="source: suite registry/control",
-        freshness_token=lambda _params: _redis_freshness_token("tools-registry", GATE_PATH, SOURCE_REFS_PATH),
+        freshness_token=lambda _params: _redis_freshness_token("tools-registry", SOURCE_REFS_PATH, *_cache_freshness_paths("/api/tools", _params)),
         live_builder=lambda _params: tools_registry_api_payload(),
     )
 
@@ -12405,7 +12845,7 @@ def _global_runtime_process_events() -> list[dict[str, Any]]:
 
 def _pid_resource_snapshot(pid: int) -> dict[str, Any]:
     try:
-        raw = subprocess.check_output(["ps", "-o", "%cpu=,%mem=,rss=", "-p", str(pid)], text=True, timeout=0.5).strip()
+        raw = subprocess.check_output(["ps", "-o", "%cpu=,%mem=,rss=", "-p", str(pid)], text=True, timeout=0.5, stderr=subprocess.DEVNULL).strip()
         parts = raw.split()
         return {
             "cpu_percent": float(parts[0]) if len(parts) > 0 else None,
@@ -12414,6 +12854,122 @@ def _pid_resource_snapshot(pid: int) -> dict[str, Any]:
         }
     except (OSError, subprocess.SubprocessError, ValueError):
         return {}
+
+
+def _pid_command_line(pid: int | None) -> str:
+    if not pid:
+        return ""
+    try:
+        return subprocess.check_output(["ps", "-p", str(int(pid)), "-o", "command="], text=True, timeout=0.5, stderr=subprocess.DEVNULL).strip()
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return ""
+
+
+def _pid_matches_action_command(pid: int | None, payload: dict[str, Any]) -> bool:
+    command_line = _pid_command_line(pid)
+    if not command_line:
+        return False
+    command = payload.get("command") if isinstance(payload.get("command"), list) else []
+    expected_parts = [Path(str(part)).name for part in command[:3] if str(part or "").strip()]
+    expected_parts = [part for part in expected_parts if part not in {"python", "python3", "env"}]
+    if not expected_parts:
+        return True
+    return any(part and part in command_line for part in expected_parts)
+
+
+def _path_mtime_utc(path_value: Any) -> datetime | None:
+    text = str(path_value or "")
+    if not text:
+        return None
+    path = Path(text)
+    try:
+        return datetime.fromtimestamp(path.stat().st_mtime, UTC)
+    except OSError:
+        return None
+
+
+def _action_heartbeat_at(payload: dict[str, Any]) -> datetime | None:
+    times = [
+        _parse_datetime(payload.get("updated_at")),
+        _path_mtime_utc(payload.get("progress_path")),
+        _path_mtime_utc(payload.get("stdout")),
+        _path_mtime_utc(payload.get("stderr")),
+    ]
+    return max((item for item in times if item), default=None)
+
+
+def _stale_running_action_update(payload: dict[str, Any]) -> dict[str, Any]:
+    if payload.get("status") != "running":
+        return {}
+    now = datetime.now(UTC)
+    pid = int(payload.get("pid") or 0)
+    pid_alive = _pid_alive(pid) if pid else False
+    pid_matches = _pid_matches_action_command(pid, payload) if pid_alive else False
+    heartbeat = _action_heartbeat_at(payload)
+    created = _parse_datetime(payload.get("created_at"))
+    heartbeat_age = int((now - heartbeat).total_seconds()) if heartbeat else None
+    action_age = int((now - created).total_seconds()) if created else None
+    def env_seconds(name: str, default: int) -> int:
+        try:
+            return max(1, int(os.environ.get(name, str(default)) or default))
+        except (TypeError, ValueError):
+            return default
+
+    stale_after = env_seconds("SUITE_ACTION_STALE_HEARTBEAT_SECONDS", 1800)
+    missing_pid_after = env_seconds("SUITE_ACTION_MISSING_PID_STALE_SECONDS", 300)
+    mismatch_after = env_seconds("SUITE_ACTION_PID_MISMATCH_STALE_SECONDS", 300)
+    stale = bool(heartbeat_age is None or heartbeat_age >= stale_after)
+    if pid_alive and pid_matches:
+        if stale:
+            return {
+                "stale_running": True,
+                "auto_refresh": True,
+                "stale_reason": "progress heartbeat is stale but the action process is still alive",
+                "heartbeat_age_seconds": heartbeat_age,
+                "pid_alive": True,
+                "pid_matches_action_command": True,
+            }
+        return {}
+    if not pid and (action_age is None or action_age < missing_pid_after):
+        return {}
+    if pid_alive and not pid_matches and (heartbeat_age is None or heartbeat_age < mismatch_after):
+        return {
+            "stale_running": True,
+            "auto_refresh": True,
+            "stale_reason": "pid is alive but does not match action command; waiting for heartbeat threshold",
+            "heartbeat_age_seconds": heartbeat_age,
+            "pid_alive": True,
+            "pid_matches_action_command": False,
+        }
+    if not stale and pid_alive:
+        return {}
+    reason = "pid_missing" if not pid else ("pid_dead" if not pid_alive else "pid_mismatch")
+    detail = f"stale running action marked blocked: {reason}; heartbeat_age_seconds={heartbeat_age}; pid={pid or ''}"
+    return {
+        "status": "finished",
+        "result": "blocked",
+        "result_detail": detail,
+        "stale_running": True,
+        "auto_refresh": False,
+        "stale_reason": reason,
+        "heartbeat_age_seconds": heartbeat_age,
+        "pid_alive": pid_alive,
+        "pid_matches_action_command": pid_matches,
+        "updated_at": now.isoformat(),
+        "progress": {
+            "schema_version": "suite-action-progress-v1",
+            "action_id": str(payload.get("action_id") or ""),
+            "action_type": str(payload.get("action_type") or "action"),
+            "stage": "stale/blocked",
+            "phase": "stale/blocked",
+            "status": "blocked",
+            "percent": 100,
+            "progress_pct": 100,
+            "updated_at": now.isoformat(),
+            "current_item": reason,
+            "failures": {"count": 1, "summary": detail},
+        },
+    }
 
 
 def _action_resource_sample_path(action_id: str) -> Path:
@@ -13808,6 +14364,18 @@ def _intish(value: Any) -> int:
         return 0
 
 
+def _ai_chat_legacy_backfill_required(text: str) -> int:
+    match = re.search(r"(\d+)\s+existing aichats rows still need broad legacy backfill", text)
+    return int(match.group(1)) if match else 0
+
+
+def _ai_chat_failure_line(text: str) -> str:
+    for line in reversed([ln.strip() for ln in text.splitlines() if ln.strip()]):
+        if line.startswith(("RuntimeError:", "ValueError:", "ERROR:", "Error:")):
+            return line[:500]
+    return ""
+
+
 def _detect_action_failure(stderr_tail: str, stdout_tail: str) -> str:
     """Best-effort failure reason for any finished action (terminal state)."""
     for payload in (_json_tail_object(stderr_tail), _json_tail_object(stdout_tail)):
@@ -13817,10 +14385,11 @@ def _detect_action_failure(stderr_tail: str, stdout_tail: str) -> str:
         status = str(payload.get("status") or collect.get("status") or "").lower()
         failures = _intish(collect.get("failures") or collect.get("failed_items") or payload.get("failed_items"))
         error = str(payload.get("error") or collect.get("error") or "").strip()
+        child_error = _ai_chat_failure_line(str(payload.get("child_stderr_tail") or ""))
         if status in {"ok", "completed", "complete", "success", "done"} and not failures and not error:
             return ""
         if status in {"failed", "error", "collect_failed", "index_failed", "child_sync_failed", "failed_before_run"} or failures or error:
-            return (error or str(collect.get("message") or status or "action failed"))[:200]
+            return (error or child_error or str(collect.get("message") or status or "action failed"))[:500]
     blob = f"{stderr_tail}\n{stdout_tail}".lower()
     markers = ("traceback (most recent call", "error:", "exception", "failed",
                "fatal", "exit code 1", "no such file", "not found", "refused")
@@ -14002,7 +14571,7 @@ def _pid_alive(pid: int | None) -> bool:
     if not pid:
         return False
     try:
-        stat = subprocess.check_output(["ps", "-o", "stat=", "-p", str(pid)], text=True, timeout=0.5).strip()
+        stat = subprocess.check_output(["ps", "-o", "stat=", "-p", str(pid)], text=True, timeout=0.5, stderr=subprocess.DEVNULL).strip()
         if not stat or stat.startswith("Z"):
             return False
         return True
@@ -14688,7 +15257,7 @@ def cached_annotation_overview_payload(params: dict[str, list[str]]) -> dict[str
         ttl_seconds=_redis_route_cache_ttl_seconds("ANNOTATION_OVERVIEW", 60, maximum=300),
         source="annotation father overview",
         source_label=PRODUCT_SOURCE_LABEL,
-        freshness_token=lambda _params: _redis_freshness_token("annotation-overview"),
+        freshness_token=lambda _params: _redis_freshness_token("annotation-overview", *_cache_freshness_paths("/api/annotation/overview", _params)),
         live_builder=annotation_overview_payload,
     )
 
@@ -14777,6 +15346,11 @@ def annotation_packet_preview_payload(params: dict[str, list[str]]) -> tuple[int
         }
     row_dict, packet, media_refs = chosen
     ev = packet.get("evidence_counts") if isinstance(packet.get("evidence_counts"), dict) else {}
+    source_packet = packet.get("source_packet") if isinstance(packet.get("source_packet"), dict) else {}
+    source_provenance = source_packet.get("provenance") if isinstance(source_packet.get("provenance"), dict) else {}
+    source_identity = source_packet.get("identity") if isinstance(source_packet.get("identity"), dict) else {}
+    source_hashes = source_packet.get("hashes") if isinstance(source_packet.get("hashes"), dict) else {}
+    source_artifacts = source_packet.get("artifacts") if isinstance(source_packet.get("artifacts"), dict) else {}
     raw_refs = packet.get("raw_evidence_refs") if isinstance(packet.get("raw_evidence_refs"), list) else []
     refs_with_mother = sum(1 for r in raw_refs if isinstance(r, dict) and str(r.get("mother_registry_id") or "").strip())
     mother_ok = bool(str(packet.get("mother_registry_id") or "").strip()) and (not raw_refs or refs_with_mother == len(raw_refs))
@@ -14798,6 +15372,7 @@ def annotation_packet_preview_payload(params: dict[str, list[str]]) -> tuple[int
     fields_ok = set(lane_fields).issubset(set(L["fields"]))
     identity_ok = all(str(packet.get(f) or "").strip() for f in
                       ("row_id", "row_type", "source_type", "data_id", "mother_registry_id", "father_id"))
+    source_packet_ok = bool(source_packet) and bool(source_provenance.get("source_record_id") or source_identity.get("data_id")) and bool(source_identity.get("father_id"))
     one_row = int(ev.get("logical_item_count") or 0) == 1
     media_ok = bool(media_refs) if image_first else True
     media_detail = (f"{len(media_refs)} image(s) resolved" if media_ok
@@ -14808,6 +15383,8 @@ def annotation_packet_preview_payload(params: dict[str, list[str]]) -> tuple[int
         {"check": "father_row_exists", "ok": bool(packet.get("father_id")), "detail": str(packet.get("father_id") or "")},
         {"check": "canonical_identity_complete", "ok": identity_ok,
          "detail": f"type={packet.get('row_type')} · source={packet.get('source_type')} · data_id={packet.get('data_id')} · mother={packet.get('mother_registry_id')}"},
+        {"check": "dense_source_packet", "ok": source_packet_ok,
+         "detail": f"lanes={', '.join(source_provenance.get('source_lane_ids') or []) or '-'} · providers={', '.join(source_provenance.get('source_providers') or []) or '-'} · hashes={len(source_hashes.get('child_content_hashes') or [])}"},
         {"check": "evidence_refs_have_mother_ids", "ok": mother_ok,
          "detail": f"{refs_with_mother}/{len(raw_refs)} nested evidence refs carry mother registry ids"},
         {"check": "media_resolves", "ok": media_ok, "detail": media_detail},
@@ -14837,9 +15414,11 @@ def annotation_packet_preview_payload(params: dict[str, list[str]]) -> tuple[int
             "label_policy": _annotation_label_policy(type_key),
             "tag_policy": f"dense, evidence-grounded tags capped at {ann.ENVELOPE_LIMITS['tags_max']}",
             "entity_policy": "{kind,value} pairs grounded in the canonical row",
+            "common_enrichment_fields": list(ann.COMMON_ENRICHMENT_FIELDS),
             "lane_fields": lane_fields,
             "relationship_policy": "not built in annotation; blocked until review",
             "row_contract": "one logical item = one canonical row; comments/links/metrics nested",
+            "source_packet_policy": "source_packet carries provenance, lane/provider, ids, timestamps, hashes, artifacts, and lane-specific detail for meeting/aichat rows",
             "quality_gate": (
                 "x-v1 media rows must include annotation_version, extracted_text, "
                 "media_descriptions, media_ocr, evidence_summary, visual_detail_score, "
@@ -14852,6 +15431,10 @@ def annotation_packet_preview_payload(params: dict[str, list[str]]) -> tuple[int
             "row_type": packet.get("row_type"),
             "source_type": packet.get("source_type"),
             "kind": packet.get("source_type"),  # back-compat alias
+            "source_lane_id": ", ".join((source_provenance.get("source_lane_ids") or [])[:3]),
+            "source_provider": ", ".join((source_provenance.get("source_providers") or [])[:3]),
+            "content_hash": ", ".join((source_hashes.get("child_content_hashes") or source_hashes.get("parent_content_hashes") or [])[:2]),
+            "artifact_path_count": len(source_artifacts.get("artifact_paths") or []) if isinstance(source_artifacts.get("artifact_paths"), list) else 0,
             "logical_item_count": int(ev.get("logical_item_count") or 1),
             "evidence_ref_count": int(ev.get("raw_evidence_ref_count") or len(raw_refs)),
             "child_evidence_rows": int(ev.get("child_evidence_rows") or len(raw_refs)),
@@ -14890,7 +15473,7 @@ def _compact_annotation_packet(packet: dict[str, Any]) -> dict[str, Any]:
     out: dict[str, Any] = {}
     for key in ("row_id", "row_type", "source_type", "source_id", "source_uri", "data_id",
                 "mother_registry_id", "father_id", "title_or_entity", "source_created_at",
-                "text_body", "metadata_json", "media_refs", "external_refs",
+                "source_packet", "text_body", "metadata_json", "media_refs", "external_refs",
                 "evidence_counts", "token_estimate"):
         if key in packet:
             out[key] = _truncate_packet_value(packet[key])
@@ -14940,21 +15523,43 @@ def _annotation_version_metadata(annotation: dict[str, Any], palimpsest_id: str)
         {
             "palimpsest_id": palimpsest_id,
             "annotation_version": annotation_version,
-            "at": annotation.get("at"),
+            "at": annotation.get("versioned_at") or annotation.get("at"),
             "by": annotation.get("by"),
             "model": annotation.get("model"),
             "gist": annotation.get("gist"),
+            "run_id": annotation.get("run_id") or "",
         },
         sort_keys=True,
         default=str,
     )
+    current_version_id = str(annotation.get("version_id") or annotation.get("current_version_id") or "")
+    if not current_version_id:
+        current_version_id = "annver_" + hashlib.sha1(basis.encode("utf-8")).hexdigest()[:20]
+    current_versioned_at = str(annotation.get("versioned_at") or annotation.get("at") or "")
+    current_run_id = str(annotation.get("run_id") or "")
     history_summary = []
     for index, item in enumerate(history[-20:]):
         old_fields = item.get("fields") if isinstance(item.get("fields"), dict) else {}
+        old_version = str(old_fields.get("annotation_version") or item.get("annotation_version") or item.get("version") or item.get("v") or "unknown")
+        old_basis = json.dumps(
+            {
+                "palimpsest_id": palimpsest_id,
+                "annotation_version": old_version,
+                "at": item.get("versioned_at") or item.get("at"),
+                "by": item.get("by"),
+                "model": item.get("model"),
+                "gist": item.get("gist"),
+                "run_id": item.get("run_id") or "",
+            },
+            sort_keys=True,
+            default=str,
+        )
         history_summary.append({
             "index": index + 1,
-            "annotation_version": str(old_fields.get("annotation_version") or item.get("annotation_version") or item.get("version") or item.get("v") or "unknown"),
-            "at": item.get("at") or "",
+            "version_id": str(item.get("version_id") or "annver_" + hashlib.sha1(old_basis.encode("utf-8")).hexdigest()[:20]),
+            "annotation_version": old_version,
+            "at": item.get("versioned_at") or item.get("at") or "",
+            "run_id": item.get("run_id") or "",
             "by": item.get("by") or "",
             "model": item.get("model") or "",
             "gist": item.get("gist") or "",
@@ -14963,7 +15568,9 @@ def _annotation_version_metadata(annotation: dict[str, Any], palimpsest_id: str)
     return {
         "schema_version": "suite-annotation-version-metadata-v1",
         "annotation_version": annotation_version,
-        "current_version_id": "annver_" + hashlib.sha1(basis.encode("utf-8")).hexdigest()[:20],
+        "current_version_id": current_version_id,
+        "current_run_id": current_run_id,
+        "current_versioned_at": current_versioned_at,
         "version_count": version_count,
         "history_count": len(history),
         "has_history": bool(history),
@@ -14986,7 +15593,7 @@ def cached_annotation_rows_payload(params: dict[str, list[str]]) -> tuple[int, d
         ttl_seconds=_redis_route_cache_ttl_seconds("ANNOTATION_ROWS", 60, maximum=300),
         source="annotation father rows",
         source_label=PRODUCT_SOURCE_LABEL,
-        freshness_token=lambda _params: _redis_freshness_token("annotation-rows"),
+        freshness_token=lambda _params: _redis_freshness_token("annotation-rows", *_cache_freshness_paths("/api/annotation/rows", _params)),
         live_builder=lambda p: annotation_rows_payload(p)[1],
     )
     return 200, payload
@@ -15055,6 +15662,9 @@ def annotation_rows_payload(params: dict[str, list[str]]) -> tuple[int, dict[str
             if isinstance(annobj, dict):
                 annobj.setdefault("annotation_version", versioning["annotation_version"])
                 annobj.setdefault("current_version_id", versioning["current_version_id"])
+                annobj.setdefault("version_id", versioning["current_version_id"])
+                annobj.setdefault("run_id", versioning.get("current_run_id") or "")
+                annobj.setdefault("versioned_at", versioning.get("current_versioned_at") or "")
                 annobj.setdefault("version_count", versioning["version_count"])
                 annobj.setdefault("versions", versioning["versions"])
             meta = _json_payload(d.get("metadata_json"), {})
@@ -15691,6 +16301,74 @@ def _canonical_action_progress_index(
     return by_subject, rows, meta
 
 
+def _stale_canonical_action_row(canonical_row: dict[str, Any]) -> dict[str, Any]:
+    if str(canonical_row.get("status") or "") != "running":
+        return canonical_row
+    progress = canonical_row.get("action_progress") if isinstance(canonical_row.get("action_progress"), dict) else {}
+    updated = _parse_datetime(canonical_row.get("live_updated_at") or canonical_row.get("updated_at") or progress.get("updated_at"))
+    if not updated:
+        return canonical_row
+    try:
+        stale_after = max(60, int(os.environ.get("SUITE_CANONICAL_ACTION_STALE_SECONDS", "1800") or "1800"))
+    except (TypeError, ValueError):
+        stale_after = 1800
+    age = int((datetime.now(UTC) - updated).total_seconds())
+    if age < stale_after:
+        return canonical_row
+    detail = f"stale canonical running action marked blocked: no live worker heartbeat for {age}s"
+    stale_progress = dict(progress)
+    stale_progress.update({
+        "status": "blocked",
+        "result_summary": "blocked",
+        "auto_refresh": False,
+        "stale_running": True,
+        "stale_reason": "canonical_running_stale",
+        "stale_age_seconds": age,
+        "error_summary": detail,
+        "current_item": stale_progress.get("current_item") or str(canonical_row.get("action_id") or ""),
+        "truth_scope": "canonical_action_event_presented_as_stale_not_live",
+    })
+    failures = stale_progress.get("failures") if isinstance(stale_progress.get("failures"), dict) else {}
+    stale_progress["failures"] = {**failures, "count": max(1, _intish(failures.get("count"))), "summary": detail}
+    out = dict(canonical_row)
+    out.update({
+        "status": "finished",
+        "result": "blocked",
+        "result_detail": detail,
+        "stale_running": True,
+        "stale_reason": "canonical_running_stale",
+        "stale_age_seconds": age,
+        "auto_refresh": False,
+        "canonical_status_before_stale": "running",
+        "action_progress": stale_progress,
+    })
+    return out
+
+
+def _reconcile_action_row_with_legacy(canonical_row: dict[str, Any], legacy_by_id: dict[str, dict[str, Any]]) -> dict[str, Any]:
+    """Canonical queue rows prove orchestration, but the direct JSON row proves
+    direct-process completion until the full executor exists. If the direct row
+    has reached a terminal state, surface that terminal truth in the UI row.
+    """
+    subject_id = str(canonical_row.get("queue_subject_action_id") or canonical_row.get("action_id") or "")
+    legacy = legacy_by_id.get(subject_id)
+    if not legacy:
+        return canonical_row
+    legacy_status = str(legacy.get("status") or "")
+    legacy_result = str(legacy.get("result") or "")
+    terminal = legacy_status and legacy_status != "running"
+    terminal = terminal or legacy_result in {"ok", "failed", "blocked", "completed_with_warnings"}
+    if not terminal:
+        return canonical_row
+    merged = dict(legacy)
+    merged["canonical_action_id"] = canonical_row.get("canonical_action_id") or ""
+    merged["queue_subject_action_id"] = subject_id
+    merged["canonical_status_before_reconcile"] = canonical_row.get("status") or ""
+    merged["canonical_action_progress"] = canonical_row.get("action_progress") if isinstance(canonical_row.get("action_progress"), dict) else {}
+    merged["action_source"] = "postgres_action_event_reconciled_with_action_json"
+    return merged
+
+
 def _action_counts_from_payload(payload: dict[str, Any], progress: dict[str, Any]) -> dict[str, Any]:
     action_type = str(payload.get("action_type") or "")
     counts: dict[str, Any] = {
@@ -15726,9 +16404,23 @@ def _action_counts_from_payload(payload: dict[str, Any], progress: dict[str, Any
             "sync_updated": _intish(stats.get("sync_updated")),
             "sync_skipped": _intish(stats.get("sync_skipped")),
             "source_rows_seen": _intish(stats.get("sync_source_rows_seen")),
+            "legacy_backfill_required_rows": _intish(stats.get("legacy_backfill_required_rows")),
             "missing_model_token_rows": _intish(stats.get("missing_model_token_rows")),
             "failures": 0 if stats.get("ok") else 1,
         })
+        if counts["total"] is None:
+            counts["total"] = (
+                counts["source_rows_seen"]
+                or counts["row_count"]
+                or counts["legacy_backfill_required_rows"]
+                or None
+            )
+        if counts["completed"] is None:
+            counts["completed"] = (
+                counts["sync_inserted"] + counts["sync_updated"] + counts["sync_skipped"]
+                if counts["source_rows_seen"]
+                else 0
+            )
     elif action_type.startswith("finance") and isinstance(payload.get("result"), dict):
         result = payload["result"]
         counts.update({
@@ -15785,6 +16477,9 @@ def _normal_action_progress(payload: dict[str, Any], queue_progress: dict[str, A
         "finished_at": str(payload.get("updated_at") or "") if status == "finished" else "",
         "result_summary": result or ("running" if status == "running" else ""),
         "error_summary": error_summary[:500],
+        "auto_refresh": bool(payload.get("auto_refresh", status == "running")),
+        "stale_running": bool(payload.get("stale_running")),
+        "stale_reason": str(payload.get("stale_reason") or ""),
         "orchestration": {
             "scope": "direct_process_action_with_optional_queue_event" if queue_progress else "direct_process_action_no_queue_event_recorded",
             "queue": queue_progress or {},
@@ -16313,6 +17008,7 @@ REDIS_LIVE_BY_DESIGN: dict[str, str] = {
 def cached_ui_read(route: str, params: dict[str, list[str]], builder: Any, *, key_path: str = "") -> tuple[int, dict[str, Any]]:
     spec = REDIS_UI_READ_CACHE_SPECS[route]
     ttl_name, ttl_default, ttl_max = spec["ttl"]
+    freshness_paths = _cache_freshness_paths(route, params)
 
     def live(p: dict[str, list[str]]) -> dict[str, Any]:
         result = builder(p)
@@ -16333,7 +17029,7 @@ def cached_ui_read(route: str, params: dict[str, list[str]], builder: Any, *, ke
             ttl_seconds=_redis_route_cache_ttl_seconds(ttl_name, ttl_default, maximum=ttl_max),
             source=spec["source"],
             source_label=spec.get("source_label"),
-            freshness_token=lambda _params: _redis_freshness_token(spec["namespace"]),
+            freshness_token=lambda _params: _redis_freshness_token(spec["namespace"], *freshness_paths),
             live_builder=live,
         )
     except _CacheBypass as bypass:
@@ -17566,6 +18262,18 @@ def _parse_ai_chat_pull_output(text: str) -> dict[str, Any]:
     write_counts = child_sync.get("write_counts") if isinstance(child_sync.get("write_counts"), dict) else {}
     latency_payload = payload.get("latency") if isinstance(payload.get("latency"), dict) else {}
     quality = index_payload.get("quality") if isinstance(index_payload.get("quality"), dict) else {}
+    runtime_ready = child_sync.get("runtime_ready") if isinstance(child_sync.get("runtime_ready"), dict) else {}
+    child_stderr_tail = str(payload.get("child_stderr_tail") or "")
+    stderr_tail = str(payload.get("stderr_tail") or "")
+    failure_text = "\n".join(part for part in (child_stderr_tail, stderr_tail) if part)
+    legacy_backfill_required = (
+        _intish(runtime_ready.get("legacy_backfill_required_rows"))
+        or _ai_chat_legacy_backfill_required(failure_text)
+    )
+    error_summary = (
+        str(payload.get("error_summary") or child_sync.get("error_summary") or "")
+        or _ai_chat_failure_line(failure_text)
+    )
     source_counts = (
         quality.get("source_counts")
         or index_payload.get("source_counts")
@@ -17593,6 +18301,12 @@ def _parse_ai_chat_pull_output(text: str) -> dict[str, Any]:
         "sync_db_rows_before": int(sync_payload.get("db_rows_before") or (child_sync.get("before") or {}).get("aichats") or 0),
         "sync_db_rows_after": int(sync_payload.get("db_rows_after") or (child_sync.get("after") or {}).get("aichats") or 0),
         "sync_status": str(sync_payload.get("status") or ""),
+        "child_returncode": _intish(payload.get("child_returncode")),
+        "index_returncode": _intish(payload.get("index_returncode")),
+        "legacy_backfill_required_rows": legacy_backfill_required,
+        "error_summary": error_summary[:500],
+        "failure_detail": error_summary[:500],
+        "child_stderr_tail": child_stderr_tail,
         "child_sync": child_sync,
         "write_counts": write_counts,
         "latency": latency_payload,
@@ -17602,6 +18316,10 @@ def _parse_ai_chat_pull_output(text: str) -> dict[str, Any]:
 def _ai_chat_pull_failure_detail(stats: dict[str, Any]) -> str:
     child_sync = stats.get("child_sync") if isinstance(stats.get("child_sync"), dict) else {}
     child_status = str(child_sync.get("status") or stats.get("sync_status") or "")
+    if stats.get("error_summary"):
+        return str(stats.get("error_summary"))[:500]
+    if int(stats.get("legacy_backfill_required_rows") or 0):
+        return f"{int(stats.get('legacy_backfill_required_rows') or 0)} existing aichats rows need legacy backfill before normal pull"
     if child_status and child_status not in {"ok", "completed", "success"}:
         return f"child sync failed: {child_status}"
     if int(stats.get("sync_db_rows_after") or 0) < int(stats.get("sync_db_rows_before") or 0):
@@ -17739,7 +18457,52 @@ def _start_action(
         force=True,
     )
     _write_action(payload)
+    if _action_mutates_read_models(action_type):
+        _touch_read_model_mutation_marker("action_started", lane=lane, action_id=action_id)
     return 202, payload
+
+
+def _record_sync_action(
+    action_type: str,
+    cmd: list[str],
+    cwd: Path,
+    metadata: dict[str, Any],
+    *,
+    stdout_text: str = "",
+    stderr_text: str = "",
+    ok: bool,
+    result_detail: str = "",
+    progress: dict[str, Any] | None = None,
+    extra: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    ACTIONS_DIR.mkdir(parents=True, exist_ok=True)
+    action_id = f"{action_type}-{uuid.uuid4().hex[:10]}"
+    out_path = ACTIONS_DIR / f"{action_id}.out.log"
+    err_path = ACTIONS_DIR / f"{action_id}.err.log"
+    out_path.write_text(stdout_text or "", encoding="utf-8")
+    err_path.write_text(stderr_text or "", encoding="utf-8")
+    now = datetime.now(UTC).isoformat()
+    payload = {
+        "action_id": action_id,
+        "action_type": action_type,
+        "status": "finished",
+        "result": "ok" if ok else "failed",
+        "result_detail": result_detail,
+        "command": cmd,
+        "cwd": str(cwd),
+        "created_at": now,
+        "updated_at": now,
+        "stdout": str(out_path),
+        "stderr": str(err_path),
+        "metadata": metadata,
+        "progress": progress or {"stage": "complete" if ok else "failed", "percent": 100 if ok else 0},
+    }
+    if extra:
+        payload.update(extra)
+    _write_action(payload)
+    if _action_mutates_read_models(action_type):
+        _touch_read_model_mutation_marker("sync_action_recorded", lane=_action_lane_for_type(action_type, metadata), action_id=action_id)
+    return payload
 
 
 def _write_action(payload: dict[str, Any]) -> None:
@@ -17758,9 +18521,9 @@ def _action_status(
     except (OSError, json.JSONDecodeError):
         return {"action_id": path.stem, "status": "unreadable", "updated_at": ""}
     pid = payload.get("pid")
-    if payload.get("status") == "running" and not _pid_alive(int(pid) if pid else None):
-        payload["status"] = "finished"
-        payload["updated_at"] = datetime.now(UTC).isoformat()
+    stale_update = _stale_running_action_update(payload)
+    if stale_update:
+        payload.update(stale_update)
         _write_action(payload)
     created = _parse_datetime(payload.get("created_at"))
     updated = _parse_datetime(payload.get("updated_at"))
@@ -17898,9 +18661,12 @@ def _action_status(
     # Durability: persist terminal result/progress back into the action file so the
     # history is correct even without read-time enrichment (one-time, only on change).
     if payload.get("status") == "finished":
+        if _action_mutates_read_models(action_type) and not payload.get("cache_invalidated_at"):
+            payload["cache_invalidated_at"] = datetime.now(UTC).isoformat()
+            _touch_read_model_mutation_marker("action_finished", lane=_action_lane_for_type(action_type, payload.get("metadata") if isinstance(payload.get("metadata"), dict) else {}), action_id=str(payload.get("action_id") or path.stem))
         _persist_action_durable(str(payload.get("action_id") or path.stem), {
             key: payload[key]
-            for key in ("result", "result_detail", "progress", "meeting_id", "output_video", "pull_stats", "x_pull_stats")
+            for key in ("result", "result_detail", "progress", "meeting_id", "output_video", "pull_stats", "x_pull_stats", "cache_invalidated_at", "stale_running", "auto_refresh", "stale_reason")
             if key in payload
         })
         queue_summary = payload.get("queue") if isinstance(payload.get("queue"), dict) else {}
@@ -17908,17 +18674,40 @@ def _action_status(
         if queue_action_id:
             result = str(payload.get("result") or "")
             failed = result == "failed"
-            action_queue.record_progress_event(
-                queue_action_id,
-                "action.failed" if failed else "action.completed",
-                status="failed" if failed else "completed",
-                metadata={
-                    "component": "read_api._action_status",
-                    "direct_action_id": str(payload.get("action_id") or path.stem),
-                    "result": result or "ok",
-                },
-                error_summary=str(payload.get("result_detail") or "") if failed else "",
-            )
+            direct_action_id = str(payload.get("action_id") or path.stem)
+            action_metadata = payload.get("metadata") if isinstance(payload.get("metadata"), dict) else {}
+            terminal_progress = _normal_action_progress(payload, None)
+            terminal_counts = terminal_progress.get("counts") if isinstance(terminal_progress.get("counts"), dict) else {}
+            progress_payload = payload.get("progress") if isinstance(payload.get("progress"), dict) else {}
+            try:
+                action_events.record_action_event(
+                    action_id=queue_action_id,
+                    action_type=action_type or str(payload.get("action_type") or "action"),
+                    lane=_action_lane_for_type(action_type or str(payload.get("action_type") or ""), action_metadata),
+                    event_name="action.failed" if failed else "action.completed",
+                    status="failed" if failed else "completed",
+                    payload={
+                        "direct_action_id": direct_action_id,
+                        "completed_count": _intish(terminal_counts.get("completed")),
+                        "total_count": _intish(terminal_counts.get("total")),
+                        "failed_count": _intish(terminal_counts.get("failures") or terminal_counts.get("failed")),
+                    },
+                    stage_key=str(progress_payload.get("stage") or ("failed" if failed else "complete")),
+                    current_item=str(progress_payload.get("current_item") or direct_action_id),
+                    completed_count=_intish(terminal_counts.get("completed")),
+                    total_count=_intish(terminal_counts.get("total")),
+                    failed_count=_intish(terminal_counts.get("failures") or terminal_counts.get("failed")),
+                    latency_ms=(_duration_seconds(payload.get("created_at"), payload.get("updated_at")) or 0) * 1000,
+                    error_summary=str(payload.get("result_detail") or "") if failed else "",
+                    metadata={
+                        "component": "read_api._action_status",
+                        "direct_action_id": direct_action_id,
+                        "result": result or "ok",
+                        "count_source": "direct_action_json",
+                    },
+                )
+            except Exception as exc:  # noqa: BLE001 - read endpoints must not fail while reconciling historical action rows.
+                payload["queue_terminal_record_error"] = str(exc)[:500]
     queue_row = (queue_progress or {}).get(str(payload.get("action_id") or path.stem))
     payload["action_progress"] = _normal_action_progress(payload, queue_row)
     return payload
@@ -17988,6 +18777,7 @@ def _meeting_progress(meeting_id: str) -> dict[str, Any]:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return {}
+    speaker = _meeting_speaker_summary(meeting_id, manifest.get("artifacts", {}) if isinstance(manifest.get("artifacts"), dict) else {})
     stages = manifest.get("stages", {}) or {}
     stage_order = [
         ("ffprobe_source", "Probe source"),
@@ -17998,6 +18788,7 @@ def _meeting_progress(meeting_id: str) -> dict[str, Any]:
         ("frame_extract_10s", "Extract frames"),
         ("mlx_transcription", "Transcribe (MLX)"),
         ("whisper_transcription", "Transcribe (Whisper)"),
+        ("speaker_diarization", "Speaker turns"),
         ("artifact_validation", "Validate artifacts"),
         ("raw_source_delete", "Delete raw source"),
     ]
@@ -18027,6 +18818,11 @@ def _meeting_progress(meeting_id: str) -> dict[str, Any]:
         "steps": steps,
         "blocked_stages": blocked,
         "frame_count": frame_count,
+        "speaker_engine": speaker.get("engine") or "",
+        "speaker_turn_count": speaker.get("turn_count"),
+        "speaker_count": speaker.get("speaker_count"),
+        "speaker_model": str((stages.get("speaker_diarization") or {}).get("model") or ""),
+        "speaker_label_policy": speaker.get("speaker_label_policy") or "",
         "updated_at": manifest.get("updated_at_utc") or "",
     }
 
@@ -18080,6 +18876,7 @@ def _action_display_name(action_type: str) -> str:
         "finance-sync": "Finance sync",
         "finance-validate-liteparse": "Finance validation",
         "finance-extract": "Finance extract",
+        "media-ingest": "Media ingest",
     }.get(action_type, action_type.replace("-", " ").title())
 
 

@@ -707,15 +707,15 @@ def validate_aichat_runtime_ready(conn: Any) -> dict[str, Any]:
             "aichats registry metadata is incomplete for normal pull: "
             f"{', '.join(missing_registry)}; run `backend/children/aichats/sync.py --typed-ready --json` while writers are idle"
         )
-    if legacy_missing:
-        raise RuntimeError(
-            f"{legacy_missing} existing aichats rows still need broad legacy backfill; "
-            "run `backend/children/aichats/sync.py --typed-ready --backfill-existing --json` while writers are idle"
-        )
     return {
         "registry_counts": registry_counts,
         "legacy_backfill_required_rows": legacy_missing,
         "maintenance_writes_in_normal_pull": False,
+        "legacy_backfill_warning": (
+            f"{legacy_missing} existing aichats rows still need broad legacy backfill; "
+            "normal pull will still ingest new rows, run --typed-ready --backfill-existing while writers are idle"
+            if legacy_missing else ""
+        ),
     }
 
 

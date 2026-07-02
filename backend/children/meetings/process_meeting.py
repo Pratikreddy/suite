@@ -58,7 +58,7 @@ WHISPER_CLI_CANDIDATES = [
 ]
 WHISPER_MODEL = "base"
 WHISPER_MODEL_DIR = Path("/Users/p/.cache/whisper")
-TINYDIARIZE_MODEL = ROOT / "models" / "ggml-small.en-tdrz.bin"
+TINYDIARIZE_MODEL_NAME = "ggml-small.en-tdrz.bin"
 STOPWORDS = {
     "about",
     "again",
@@ -406,6 +406,59 @@ def mark_stage(
     }
     manifest["updated_at_utc"] = now_utc()
     write_json(manifest_path, manifest)
+    write_action_progress_from_manifest(manifest, stage, status, details)
+
+
+STAGE_PROGRESS = {
+    "ffprobe_source": 5,
+    "smoke_compression": 10,
+    "full_compression": 24,
+    "ffprobe_proxy": 30,
+    "audio_extract": 38,
+    "frame_extract_10s": 50,
+    "mlx_transcription": 64,
+    "whisper_transcription": 72,
+    "speaker_diarization": 84,
+    "artifact_validation": 92,
+    "raw_source_delete": 98,
+}
+
+
+def write_action_progress_from_manifest(
+    manifest: dict[str, Any],
+    stage: str,
+    status: str,
+    details: dict[str, Any],
+) -> None:
+    progress_path = os.environ.get("SUITE_ACTION_PROGRESS")
+    if not progress_path:
+        return
+    stage_label = stage.replace("_", " ")
+    if stage == "speaker_diarization":
+        stage_label = "speaker turns"
+    payload = {
+        "schema_version": "suite-action-progress-v1",
+        "action_id": os.environ.get("SUITE_ACTION_ID", ""),
+        "meeting_id": manifest.get("meeting_id", ""),
+        "lane": "meetings",
+        "tool": "meeting_extractor",
+        "stage": stage_label,
+        "stage_key": stage,
+        "status": status,
+        "percent": STAGE_PROGRESS.get(stage),
+        "updated_at": manifest.get("updated_at_utc") or now_utc(),
+        "engine": details.get("engine") or details.get("speaker_engine") or details.get("model") or "",
+        "model": details.get("model") or "",
+        "blocked_reason": details.get("reason") or details.get("error") or "",
+        "counts": {
+            "turn_count": details.get("turn_count"),
+            "speaker_count": len(details.get("speaker_labels") or []) if isinstance(details.get("speaker_labels"), list) else None,
+        },
+    }
+    try:
+        Path(progress_path).write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    except OSError:
+        pass
 
 
 def replace_path_prefix(value: Any, old_prefix: Path, new_prefix: Path) -> Any:
@@ -1259,7 +1312,8 @@ def diarize_existing_meeting(
     speaker_summary = diarize_dir / f"{meeting_id}.speaker_summary.json"
     speaker_identity_notes = diarize_dir / f"{meeting_id}.speaker_identity_notes.json"
     log_path = meeting_dir / "logs" / "speaker_diarization.log"
-    model = model_path or Path(os.environ.get("MEETING_DIARIZE_MODEL", str(TINYDIARIZE_MODEL))).expanduser()
+    default_model = root / "models" / TINYDIARIZE_MODEL_NAME
+    model = model_path or Path(os.environ.get("MEETING_DIARIZE_MODEL", str(default_model))).expanduser()
 
     if not audio_path.exists():
         result = {"available": False, "reason": f"missing audio: {audio_path}"}
@@ -1276,6 +1330,8 @@ def diarize_existing_meeting(
             "available": False,
             "reason": f"missing tinydiarize model: {model}",
             "model_hint": "download ggml-small.en-tdrz.bin into data/children/meetings/models/",
+            "engine": "whisper.cpp tinydiarize fallback",
+            "recommended_engine": "pyannote/speaker-diarization-community-1 local, or pyannote precision-2 when API use is allowed",
         }
         mark_stage(manifest, "speaker_diarization", "blocked", result, manifest_path)
         write_status_markdown(meeting_dir, manifest)
@@ -1345,6 +1401,7 @@ def diarize_existing_meeting(
         "meeting_id": meeting_id,
         "engine": "whisper.cpp tinydiarize",
         "model": str(model),
+        "recommended_engine": "pyannote/speaker-diarization-community-1 local, or pyannote precision-2 when API use is allowed",
         "source_audio": str(audio_path),
         "source_transcript_json": str(transcript_json),
         "speaker_label_policy": "provisional: tinydiarize marks speaker turns, labels alternate as Speaker 1 / Speaker 2",

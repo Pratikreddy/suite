@@ -38,6 +38,15 @@ ENVELOPE_LIMITS = {
     "entities_max": 48,
     "field_value_chars": 4000,
 }
+COMMON_ENRICHMENT_FIELDS = (
+    "sentiment",
+    "evidence",
+    "source_anchors",
+    "quality_notes",
+    "eli15_explanation",
+    "knowledge_gaps",
+    "teaching_notes",
+)
 ANNOTATION_CONTRACT = {
     "stage_order": ["inserted", "metadata_checked", "annotated", "relationships_later"],
     "writes": [
@@ -70,9 +79,11 @@ OPENROUTER_PRICE_SNAPSHOT = ROOT / "data" / "children" / "aichats" / "runtime" /
 MAX_MODEL_TEXT_CHARS = 180_000
 MAX_MODEL_IMAGES = 3
 MAX_IMAGE_BYTES = 2_500_000
-MAX_OUTPUT_TOKENS = 2200
+MAX_OUTPUT_TOKENS = 3200
 MAX_OUTPUT_TOKENS_BY_TYPE = {
     "x": 5000,
+    "aichats": 4600,
+    "meetings": 4600,
     "charts": 4200,
     "maps": 3600,
     "media": 3600,
@@ -89,7 +100,18 @@ PROMPT_ENVELOPE = (
     "\"entities\":[{\"kind\":\"\",\"value\":\"\"}],"
     "\"safety\":{\"privacy\":\"\",\"nsfw\":false,\"flags\":[]},\"fields\":{}}. "
     "Use dense but relevant tags, capped at 32. Keep fields to the lane schema. "
-    "Never invent facts; if unknown, leave empty. Base every value on the supplied data. "
+    "The `type` value is the controlled label. Every lane also supports common fields "
+    "`sentiment`, `evidence`, `source_anchors`, `quality_notes`, `eli15_explanation`, "
+    "`knowledge_gaps`, and `teaching_notes`; fill them from source_packet provenance, "
+    "identity, timestamps, hashes, artifacts, lane_detail, raw evidence, and prior versions. "
+    "Use source anchors such as palimpsest_id, child_id, source_record_id, timestamp, "
+    "or artifact path so a reviewer can trace each important claim. "
+    "`eli15_explanation` should explain the item in simple terms a 15-year-old can follow. "
+    "`teaching_notes` should explain useful concepts, terms, workflows, and why the item matters. "
+    "`knowledge_gaps` should name missing context, uncertain claims, and specific extra source data "
+    "that would improve the annotation. You may add brief background context only when clearly marked "
+    "as general context or inference; never present it as sourced fact unless the packet supports it. "
+    "Never invent source facts; if unknown, leave empty. Base every value on the supplied data. "
     "Extract visible/OCR text and structured data whenever the source is visual; do not stop "
     "at a generic gist."
 )
@@ -171,23 +193,32 @@ PROMPTS = {
             "choropleth, pins)}.\n"
             "Describe only what is visible; infer place only when supported by labels/context.",
     # AI chats (later, text-only) — topic threading + intent + action tags (arXiv 2308.15022 / 2511.17813).
-    "aichats": "Summarise this conversation.\n"
+    "aichats": "Annotate ONE AI chat/entity from the complete source_packet, not just a title. "
+               "Use every supplied message sample, role, timestamp, model, tool call, token receipt, "
+               "source lane/provider, source ids, file/path mentions, and prior annotation/version data. "
+               "Treat the packet as private evidence; do not expose secrets beyond concise labels.\n"
                "LABEL: set `type` to the conversation intent, exactly one of: "
                "planning, debugging, research, decision, rant.\n"
-               "TAGS: dense topic / tool / outcome tags grounded in the messages.\n"
+               "TAGS: dense topic / tool / outcome / project tags grounded in the messages and source metadata.\n"
                "ENTITIES: {kind,value} for tools, people, projects, files.\n"
                "FIELDS = {key_points[], intent (= the label), decisions[], action_items[], "
-               "tools_mentioned[], files_mentioned[], cost_summary, open_questions[]}.",
+               "tools_mentioned[], files_mentioned[], cost_summary, open_questions[], "
+               "source_timeline[], message_evidence[], tool_events[], model_token_usage, confidence_notes[]}. "
+               "Every important claim must have a source_anchors entry with row/message id or timestamp.",
     "meetings": "Annotate ONE meeting from its transcript/artifacts. Do NOT ask for raw video; "
                 "use the Whisper/speaker transcript, meeting breakdown, screenshots and artifact "
-                "metadata supplied in the canonical row.\n"
+                "metadata supplied in the canonical row. Use source_packet.lane_detail: transcript snippet, "
+                "speaker engine/status, speaker turn samples with timestamps, screenshot timestamps/captions, "
+                "manifest status/counts, artifact paths, and source ids. The transcription may be poor; "
+                "lower confidence and quote evidence precisely instead of inventing certainty.\n"
                 "LABEL: set `type` to exactly one of: planning, review, debugging, decision, "
                 "demo, operations.\n"
                 "TAGS: project, topic, system, person, and workflow tags grounded in transcript text.\n"
                 "ENTITIES: {kind,value} for people, projects, repos, files, systems.\n"
                 "FIELDS = {transcript_summary, topics[], decisions[], action_items[], "
-                "participants[], notable_quotes[], artifacts[], risks[]}.\n"
-                "Use transcript evidence; never pretend to inspect full video.",
+                "participants[], notable_quotes[], artifacts[], risks[], timestamped_summary[], "
+                "speaker_turns[], screenshot_observations[], source_artifacts[], confidence_notes[]}. "
+                "Use transcript/speaker/screenshot evidence and source_anchors; never pretend to inspect full video.",
     "communications": "Annotate ONE communications message/thread unit from Matrix. Include "
                       "message text, sender/time, room context and attachments/media refs.\n"
                       "LABEL: set `type` to exactly one of: request, update, question, command, "
@@ -280,11 +311,20 @@ def _lane(
         "multimodal": multimodal,
         "grain": grain,
         "status": status,
-        "fields": fields,
+        "fields": _with_common_fields(fields),
         "label_field": label_field,
         "label_vocab": label_vocab,
         "viewer_columns": viewer_columns or ["gist", "type", "tags", "entities", "confidence"],
     }
+
+
+def _with_common_fields(fields: list[str] | tuple[str, ...]) -> list[str]:
+    out: list[str] = []
+    for field in [*list(fields or []), *COMMON_ENRICHMENT_FIELDS]:
+        text = str(field or "").strip()
+        if text and text not in out:
+            out.append(text)
+    return out
 
 
 TEXT_MODEL = "deepseek/deepseek-v4-flash"
@@ -335,7 +375,8 @@ LANES: dict[str, dict[str, Any]] = {
         "model": TEXT_MODEL, "fallback_model": "deepseek/deepseek-v3.2",
         "multimodal": False, "grain": "chat", "status": "ready",
         "fields": ["key_points", "intent", "decisions", "action_items", "tools_mentioned",
-                   "files_mentioned", "cost_summary", "open_questions"],
+                   "files_mentioned", "cost_summary", "open_questions", "source_timeline",
+                   "message_evidence", "tool_events", "model_token_usage", "confidence_notes"],
         "label_field": "intent",
         "label_vocab": ["planning", "debugging", "research", "decision", "rant"],
         "viewer_columns": ["gist", "type", "tags", "confidence"],
@@ -344,7 +385,9 @@ LANES: dict[str, dict[str, Any]] = {
         label="Meetings", icon="🎬", kind="meeting", child_table="meetings",
         model=TEXT_MODEL, grain="meeting",
         fields=["transcript_summary", "topics", "decisions", "action_items",
-                "participants", "notable_quotes", "artifacts", "risks"],
+                "participants", "notable_quotes", "artifacts", "risks",
+                "timestamped_summary", "speaker_turns", "screenshot_observations",
+                "source_artifacts", "confidence_notes"],
         label_field="meeting_type",
         label_vocab=["planning", "review", "debugging", "decision", "demo", "operations"],
     ),
@@ -417,6 +460,9 @@ LANES: dict[str, dict[str, Any]] = {
     ),
 }
 
+for _lane_cfg in LANES.values():
+    _lane_cfg["fields"] = _with_common_fields(_lane_cfg.get("fields", []))
+
 
 # ----------------------------------------------------------------------------- profiles
 def _registry_override(conn, child_table: str) -> dict[str, Any]:
@@ -442,9 +488,10 @@ def effective_profile(conn, type_key: str) -> dict[str, Any]:
     base = dict(LANES[type_key])
     base["prompt"] = PROMPTS.get(type_key, "")
     base.update(_registry_override(conn, base["child_table"]))
+    base["fields"] = _with_common_fields(base.get("fields", []))
     if type_key == "x" and X_PROMPT_VERSION not in str(base.get("prompt") or ""):
         base["prompt"] = PROMPTS["x"]
-        base["fields"] = list(LANES["x"]["fields"])
+        base["fields"] = _with_common_fields(LANES["x"]["fields"])
     return base
 
 
@@ -604,8 +651,13 @@ def _sample_field_value(field: str) -> Any:
         "manual_tags", "related_people_orgs", "subjects", "objects", "location_hints",
         "quality_flags", "claims", "entities_mentioned", "links", "people_orgs",
         "blockers", "dependencies", "next_steps", "broken_edges", "tasks",
-        "affected_files", "evidence_refs", "follow_up",
+        "affected_files", "evidence_refs", "follow_up", "evidence", "source_anchors",
+        "quality_notes", "knowledge_gaps", "teaching_notes", "source_timeline", "message_evidence", "tool_events",
+        "confidence_notes", "timestamped_summary", "speaker_turns",
+        "screenshot_observations", "source_artifacts",
     }
+    if field == "sentiment":
+        return "neutral"
     if field in array_names or field.endswith("s"):
         return [f"<{field} item>"]
     if field in {"cost_summary", "legend", "axes"}:
@@ -639,7 +691,7 @@ def preview(type_key: str) -> dict[str, Any]:
         },
         "input_format": {
             "packet_keys": ["row_id", "row_type", "source_type", "data_id", "mother_registry_id",
-                            "father_id", "text_body", "metadata_json", "media_refs",
+                            "father_id", "source_packet", "text_body", "metadata_json", "media_refs",
                             "external_refs", "raw_evidence_refs", "prior_annotation", "token_estimate"],
             "identity_keys": list(CANONICAL_IDENTITY_FIELDS),
             "media": f"up to {MAX_MODEL_IMAGES} local image refs sent in the same OpenRouter message as the text packet",
@@ -647,6 +699,7 @@ def preview(type_key: str) -> dict[str, Any]:
         },
         "output_format": {
             "fixed_envelope_keys": list(ENVELOPE_KEYS),
+            "common_enrichment_fields": list(COMMON_ENRICHMENT_FIELDS),
             "lane_owned_fields": list(L["fields"]),
             "limits": ENVELOPE_LIMITS,
         },
@@ -664,6 +717,19 @@ def preview(type_key: str) -> dict[str, Any]:
 CANONICAL_IDENTITY_FIELDS = (
     "row_id", "row_type", "source_type", "source_id", "source_uri", "data_id",
     "mother_registry_id", "father_id",
+)
+
+SOURCE_PACKET_SCHEMA_VERSION = "suite-annotation-source-packet-v1"
+SOURCE_REF_COLUMNS = (
+    "palimpsest_id", "row_type", "source_lane_id", "source_family", "source_provider",
+    "source_record_id", "source_event_id", "source_artifact_id", "source_artifact_path",
+    "source_artifact_sha256", "source_artifact_size_bytes", "source_artifact_mtime",
+    "event_at", "happened_at", "captured_at", "content_hash", "parent_content_hash",
+    "consumption_lane_id", "sync_status", "parse_status", "machine_accessible",
+)
+ARTIFACT_PATH_KEYS = (
+    "source_artifact_path", "source_path", "stored_path", "original_path", "image_path",
+    "path", "poster_path", "transcript_path", "transcript_json_path", "manifest",
 )
 
 
@@ -718,6 +784,16 @@ def build_packet(conn, palimpsest_id: str, type_key: str) -> dict[str, Any]:
     nested = _nested_evidence(type_key, child_rows)           # comments/thread/link_enrichment/metrics
     external_refs = _external_refs(child_rows)
     raw_evidence_refs = _raw_evidence_refs(child_rows, limit=64)
+    source_packet = _source_packet(
+        type_key=type_key,
+        spine=s,
+        child_rows=child_rows,
+        meta=meta,
+        text_body=body,
+        media_refs=media_refs,
+        external_refs=external_refs,
+        raw_evidence_refs=raw_evidence_refs,
+    )
     metadata_json = {k: v for k, v in meta.items() if k not in {"refs", "local_paths"}}
     metadata_json.update(_parent_context(s))
     metadata_json.update(nested)                              # nest evidence INTO the one canonical row
@@ -732,6 +808,7 @@ def build_packet(conn, palimpsest_id: str, type_key: str) -> dict[str, Any]:
         "father_id": palimpsest_id,
         "title_or_entity": s.get("title"),
         "source_created_at": s.get("happened_at"),
+        "source_packet": source_packet,
         "text_body": body,
         "metadata_json": metadata_json,
         "media_refs": media_refs,
@@ -749,6 +826,438 @@ def build_packet(conn, palimpsest_id: str, type_key: str) -> dict[str, Any]:
     }
     canonical["token_estimate"] = _rough_tokens(json.dumps(canonical, default=str, ensure_ascii=False))
     return canonical
+
+
+def _source_packet(
+    *,
+    type_key: str,
+    spine: dict[str, Any],
+    child_rows: list[dict[str, Any]],
+    meta: dict[str, Any],
+    text_body: str,
+    media_refs: list[str],
+    external_refs: list[dict[str, Any]],
+    raw_evidence_refs: list[dict[str, Any]],
+) -> dict[str, Any]:
+    child_refs = [_child_source_ref(row) for row in child_rows[:64]]
+    artifact_paths = _unique_truthy([
+        *_metadata_artifact_paths(meta),
+        *media_refs,
+        *[
+            str(row.get(key) or "")
+            for row in child_rows
+            for key in ARTIFACT_PATH_KEYS
+            if str(row.get(key) or "").strip()
+        ],
+    ])[:48]
+    child_event_times = _unique_truthy([
+        str(row.get("event_at") or row.get("happened_at") or row.get("captured_at") or "")
+        for row in child_rows
+    ])
+    source_lane_ids = _unique_truthy([
+        str(meta.get("source_lane_id") or ""),
+        *[str(row.get("source_lane_id") or "") for row in child_rows],
+    ])
+    source_providers = _unique_truthy([
+        str(meta.get("source_provider") or spine.get("source_system") or ""),
+        *[str(row.get("source_provider") or "") for row in child_rows],
+    ])
+    source_families = _unique_truthy([
+        *[str(row.get("source_family") or "") for row in child_rows],
+    ])
+    parent_hashes = _unique_truthy([str(row.get("parent_content_hash") or "") for row in child_rows])
+    child_hashes = _unique_truthy([str(row.get("content_hash") or "") for row in child_rows])
+    artifact_hashes = _unique_truthy([
+        str(row.get("source_artifact_sha256") or row.get("image_sha256") or "")
+        for row in child_rows
+    ])
+    source_packet = {
+        "schema_version": SOURCE_PACKET_SCHEMA_VERSION,
+        "provenance": {
+            "source_system": spine.get("source_system") or "",
+            "source_table": spine.get("source_table") or LANES[type_key]["child_table"],
+            "source_record_id": spine.get("source_record_id") or "",
+            "source_path": spine.get("source_path") or "",
+            "source_lane_ids": source_lane_ids,
+            "source_families": source_families,
+            "source_providers": source_providers,
+            "source_id": _source_id(meta, spine),
+            "source_uri": _source_uri(meta, spine),
+        },
+        "identity": {
+            "row_id": spine.get("palimpsest_id") or "",
+            "palimpsest_id": spine.get("palimpsest_id") or "",
+            "father_id": spine.get("palimpsest_id") or "",
+            "mother_registry_id": _item_mother_id(child_rows),
+            "child_table": LANES[type_key]["child_table"],
+            "row_type": type_key,
+            "source_type": spine.get("kind") or "",
+            "data_id": _data_id(meta, spine, str(spine.get("palimpsest_id") or "")),
+            "child_ids": _unique_truthy([str(ref.get("child_id") or "") for ref in child_refs])[:64],
+            "source_record_ids": _unique_truthy([str(ref.get("source_record_id") or "") for ref in child_refs])[:64],
+        },
+        "timestamps": {
+            "source_created_at": spine.get("happened_at") or "",
+            "happened_at": spine.get("happened_at") or "",
+            "captured_at": spine.get("captured_at") or "",
+            "child_event_at_min": min(child_event_times) if child_event_times else "",
+            "child_event_at_max": max(child_event_times) if child_event_times else "",
+            "source_artifact_mtimes": _unique_truthy([str(row.get("source_artifact_mtime") or "") for row in child_rows])[:24],
+        },
+        "hashes": {
+            "text_body_sha256": _sha256_text(text_body),
+            "parent_content_hashes": parent_hashes[:24],
+            "child_content_hashes": child_hashes[:64],
+            "source_artifact_sha256s": artifact_hashes[:24],
+        },
+        "artifacts": {
+            "media_refs": media_refs[:12],
+            "artifact_paths": artifact_paths,
+            "artifact_ids": _unique_truthy([str(row.get("source_artifact_id") or "") for row in child_rows])[:48],
+            "external_refs": external_refs[:24],
+        },
+        "child_rows": child_refs,
+        "raw_evidence_refs": raw_evidence_refs[:64],
+        "lane_detail": _lane_source_detail(type_key, spine, child_rows, meta, media_refs),
+    }
+    return _truncate_source_packet(source_packet)
+
+
+def _child_source_ref(row: dict[str, Any]) -> dict[str, Any]:
+    meta = _safe_json(row.get("metadata_json"))
+    if not isinstance(meta, dict):
+        meta = {}
+    mother = meta.get("mother_registry") if isinstance(meta.get("mother_registry"), dict) else {}
+    ref = {key: row.get(key) for key in SOURCE_REF_COLUMNS if row.get(key) not in (None, "")}
+    ref.update({
+        "child_id": row.get("x_id") or row.get("aichat_id") or row.get("meeting_id") or row.get("media_id")
+        or row.get("child_id") or row.get("source_record_id") or "",
+        "row_type_registry_id": meta.get("row_type_registry_id") or "",
+        "mother_registry_id": mother.get("registry_id") or "",
+        "parent_palimpsest_id": meta.get("parent_palimpsest_id") or "",
+        "source_fact_id": meta.get("source_fact_id") or "",
+    })
+    return {key: value for key, value in ref.items() if value not in (None, "", [], {})}
+
+
+def _lane_source_detail(
+    type_key: str,
+    spine: dict[str, Any],
+    child_rows: list[dict[str, Any]],
+    meta: dict[str, Any],
+    media_refs: list[str],
+) -> dict[str, Any]:
+    if type_key == "meetings":
+        return _meeting_source_detail(spine, child_rows, meta, media_refs)
+    if type_key == "aichats":
+        return _aichat_source_detail(child_rows)
+    return {
+        "child_row_type_counts": dict(sorted(_count_by(child_rows, "row_type").items())),
+        "source_lane_ids": _unique_truthy([str(row.get("source_lane_id") or "") for row in child_rows]),
+        "source_providers": _unique_truthy([str(row.get("source_provider") or "") for row in child_rows]),
+    }
+
+
+def _meeting_source_detail(
+    spine: dict[str, Any],
+    child_rows: list[dict[str, Any]],
+    meta: dict[str, Any],
+    media_refs: list[str],
+) -> dict[str, Any]:
+    meeting_id = str(meta.get("meeting_id") or spine.get("source_record_id") or "").strip()
+    manifest_path = _first_existing_path(meta.get("manifest"), spine.get("source_path"))
+    manifest_payload = _read_json_file(manifest_path)
+    manifest = manifest_payload if isinstance(manifest_payload, dict) else {}
+    artifacts = manifest.get("artifacts") if isinstance(manifest.get("artifacts"), dict) else {}
+    counts = manifest.get("counts") if isinstance(manifest.get("counts"), dict) else {}
+    if not counts and isinstance(manifest.get("manifest_summary"), dict):
+        counts = manifest["manifest_summary"].get("counts") if isinstance(manifest["manifest_summary"].get("counts"), dict) else {}
+    transcript_path = _first_existing_path(
+        artifacts.get("speaker_transcript_text"),
+        artifacts.get("transcript_text"),
+        artifacts.get("transcript_mlx_text"),
+    )
+    transcript_json_path = _first_existing_path(
+        artifacts.get("speaker_source_json"),
+        artifacts.get("transcript_json"),
+        artifacts.get("transcript_mlx_json"),
+    )
+    turns_path = _first_existing_path(artifacts.get("speaker_turns_jsonl"))
+    speaker_summary_path = _first_existing_path(artifacts.get("speaker_summary_json"))
+    speaker_summary_payload = _read_json_file(speaker_summary_path)
+    speaker_summary = speaker_summary_payload if isinstance(speaker_summary_payload, dict) else {}
+    speaker_turns = _read_jsonl_sample(turns_path, limit=10)
+    screenshots = _meeting_screenshots(artifacts)
+    return {
+        "meeting_id": meeting_id,
+        "manifest_path": str(manifest_path) if manifest_path else "",
+        "manifest_status": manifest.get("status") or meta.get("status") or "",
+        "counts": counts or meta.get("counts") or {},
+        "artifacts": _artifact_summary(artifacts),
+        "transcript": {
+            "path": str(transcript_path) if transcript_path else "",
+            "json_path": str(transcript_json_path) if transcript_json_path else "",
+            "snippet": _read_text_snippet(transcript_path, 5000),
+        },
+        "speaker": {
+            "summary_path": str(speaker_summary_path) if speaker_summary_path else "",
+            "turns_path": str(turns_path) if turns_path else "",
+            "engine": speaker_summary.get("engine") or "",
+            "status": speaker_summary.get("status") or ("ok" if speaker_turns else ""),
+            "speaker_labels": speaker_summary.get("speaker_labels") if isinstance(speaker_summary.get("speaker_labels"), list) else [],
+            "speaker_count": speaker_summary.get("speaker_count") or len(speaker_summary.get("speaker_labels") or []),
+            "turn_count": speaker_summary.get("turn_count") or len(speaker_turns),
+            "speaker_label_policy": speaker_summary.get("speaker_label_policy") or "",
+            "turns_sample": speaker_turns,
+        },
+        "screenshots": screenshots,
+        "media_refs": media_refs[:12],
+        "child_row_type_counts": dict(sorted(_count_by(child_rows, "row_type").items())),
+    }
+
+
+def _aichat_source_detail(child_rows: list[dict[str, Any]]) -> dict[str, Any]:
+    ordered = sorted(
+        child_rows,
+        key=lambda row: (
+            str(row.get("event_at") or row.get("happened_at") or row.get("created_at") or ""),
+            _int_value(row.get("source_row_number")),
+        ),
+    )
+    messages: list[dict[str, Any]] = []
+    token_totals = {
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "reasoning_tokens": 0,
+        "cached_input_tokens": 0,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "tool_tokens": 0,
+        "total_tokens": 0,
+    }
+    for row in ordered:
+        for key in token_totals:
+            token_totals[key] += _int_value(row.get(key))
+        if len(messages) >= 40:
+            continue
+        meta = _safe_json(row.get("content_json") or row.get("metadata_json"))
+        text = str(row.get("content_text") or row.get("conversation_text") or row.get("summary") or row.get("title") or "")
+        messages.append({
+            "row_type": row.get("row_type") or "",
+            "role": row.get("role") or "",
+            "model": row.get("model") or "",
+            "event_at": row.get("event_at") or row.get("happened_at") or "",
+            "source_lane_id": row.get("source_lane_id") or "",
+            "source_provider": row.get("source_provider") or "",
+            "source_thread_id": row.get("source_thread_id") or row.get("source_chat_id") or "",
+            "source_message_id": row.get("source_message_id") or "",
+            "source_turn_id": row.get("source_turn_id") or "",
+            "source_row_number": row.get("source_row_number") or "",
+            "tool_name": row.get("tool_name") or "",
+            "tool_provider": row.get("tool_provider") or "",
+            "tokens": {
+                "input": _int_value(row.get("input_tokens")),
+                "output": _int_value(row.get("output_tokens")),
+                "reasoning": _int_value(row.get("reasoning_tokens")),
+                "cached_input": _int_value(row.get("cached_input_tokens")),
+                "tool": _int_value(row.get("tool_tokens")),
+                "total": _int_value(row.get("total_tokens")),
+            },
+            "text": _compact_text(text)[:1000],
+            "source_metadata": _shallow_metadata(meta),
+        })
+    return {
+        "thread_ids": _unique_truthy([
+            str(row.get("source_thread_id") or row.get("source_chat_id") or row.get("aichat_chat_id") or "")
+            for row in child_rows
+        ]),
+        "source_conversation_ids": _unique_truthy([
+            str(row.get("source_conversation_id") or row.get("source_session_id") or "")
+            for row in child_rows
+        ]),
+        "source_lanes": _unique_truthy([str(row.get("source_lane_id") or "") for row in child_rows]),
+        "providers": _unique_truthy([str(row.get("source_provider") or "") for row in child_rows]),
+        "models": _unique_truthy([str(row.get("model") or "") for row in child_rows]),
+        "tools": _unique_truthy([
+            " / ".join(part for part in (str(row.get("tool_provider") or ""), str(row.get("tool_name") or "")) if part)
+            for row in child_rows
+        ]),
+        "token_totals": token_totals,
+        "message_sample": messages,
+        "message_count": sum(1 for row in child_rows if str(row.get("row_type") or "") == "message"),
+        "token_receipt_count": sum(1 for row in child_rows if str(row.get("row_type") or "") in {"token_receipt", "model_usage"}),
+        "child_row_type_counts": dict(sorted(_count_by(child_rows, "row_type").items())),
+    }
+
+
+def _artifact_summary(artifacts: Any) -> dict[str, Any]:
+    if not isinstance(artifacts, dict):
+        return {}
+    keep: dict[str, Any] = {}
+    for key, value in artifacts.items():
+        if key in {
+            "compressed_proxy", "smoke_proxy", "audio_wav", "frames_10s",
+            "transcript_text", "transcript_json", "transcript_mlx_text",
+            "transcript_mlx_json", "speaker_transcript_text", "speaker_turns_jsonl",
+            "speaker_summary_json", "screenshots_index", "screenshots_mlx",
+        }:
+            keep[key] = value
+    return keep
+
+
+def _meeting_screenshots(artifacts: Any) -> list[dict[str, Any]]:
+    if not isinstance(artifacts, dict):
+        return []
+    index_path = _first_existing_path(artifacts.get("screenshots_index"))
+    rows: list[Any] = []
+    payload = _read_json_file(index_path)
+    if isinstance(payload, list):
+        rows = payload
+    elif isinstance(payload, dict):
+        for key in ("screenshots", "items", "rows"):
+            if isinstance(payload.get(key), list):
+                rows = payload[key]
+                break
+    out: list[dict[str, Any]] = []
+    for item in rows[:12]:
+        if not isinstance(item, dict):
+            continue
+        out.append({
+            "path": item.get("path") or item.get("image_path") or item.get("stored_path") or "",
+            "timestamp": item.get("timestamp") or item.get("time") or item.get("at") or "",
+            "second": item.get("second") or item.get("t") or item.get("offset_seconds") or "",
+            "caption": item.get("caption") or item.get("summary") or "",
+        })
+    if out:
+        return out
+    screenshots_dir = _first_existing_path(artifacts.get("screenshots_mlx"))
+    if screenshots_dir and screenshots_dir.is_dir():
+        for path in sorted(screenshots_dir.iterdir())[:12]:
+            if path.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp"}:
+                out.append({"path": str(path), "timestamp": "", "second": "", "caption": ""})
+    return out
+
+
+def _metadata_artifact_paths(meta: Any) -> list[str]:
+    if not isinstance(meta, dict):
+        return []
+    out: list[str] = []
+    for key in ARTIFACT_PATH_KEYS:
+        value = str(meta.get(key) or "").strip()
+        if value:
+            out.append(value)
+    artifacts = meta.get("artifacts")
+    if isinstance(artifacts, dict):
+        for value in artifacts.values():
+            if isinstance(value, str) and value.strip():
+                out.append(value)
+    return out
+
+
+def _first_existing_path(*values: Any) -> Path | None:
+    for value in values:
+        text = str(value or "").strip()
+        if not text:
+            continue
+        path = Path(text).expanduser()
+        if path.exists():
+            return path
+        if not path.is_absolute():
+            rooted = (ROOT / path).expanduser()
+            if rooted.exists():
+                return rooted
+    return None
+
+
+def _read_json_file(path: Path | None) -> Any:
+    if not path or not path.is_file():
+        return {}
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8", errors="ignore"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    return payload
+
+
+def _read_text_snippet(path: Path | None, limit: int) -> str:
+    if not path or not path.is_file():
+        return ""
+    try:
+        text = path.read_text(encoding="utf-8", errors="ignore")
+    except OSError:
+        return ""
+    text = re.sub(r"\s+", " ", text).strip()
+    return text[:limit] + ("...[truncated]" if len(text) > limit else "")
+
+
+def _read_jsonl_sample(path: Path | None, *, limit: int) -> list[dict[str, Any]]:
+    if not path or not path.is_file():
+        return []
+    out: list[dict[str, Any]] = []
+    try:
+        lines = path.read_text(encoding="utf-8", errors="ignore").splitlines()
+    except OSError:
+        return out
+    for line in lines:
+        if len(out) >= limit:
+            break
+        try:
+            item = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(item, dict):
+            continue
+        out.append({
+            "speaker": item.get("speaker") or item.get("label") or "",
+            "start": item.get("start") or item.get("start_s") or item.get("start_seconds") or "",
+            "end": item.get("end") or item.get("end_s") or item.get("end_seconds") or "",
+            "text": _compact_text(item.get("text") or item.get("utterance") or "")[:500],
+        })
+    return out
+
+
+def _truncate_source_packet(value: Any, *, depth: int = 0) -> Any:
+    if isinstance(value, str):
+        limit = 5000 if depth <= 2 else 1200
+        return value[:limit] + ("...[truncated]" if len(value) > limit else "")
+    if isinstance(value, list):
+        max_items = 64 if depth <= 1 else 20
+        return [_truncate_source_packet(item, depth=depth + 1) for item in value[:max_items]]
+    if isinstance(value, dict):
+        max_items = 80 if depth <= 1 else 40
+        return {str(k): _truncate_source_packet(v, depth=depth + 1) for k, v in list(value.items())[:max_items]}
+    return value
+
+
+def _unique_truthy(values: list[Any]) -> list[str]:
+    out: list[str] = []
+    seen: set[str] = set()
+    for value in values:
+        text = str(value or "").strip()
+        if text and text not in seen:
+            seen.add(text)
+            out.append(text)
+    return out
+
+
+def _count_by(rows: list[dict[str, Any]], key: str) -> dict[str, int]:
+    out: dict[str, int] = {}
+    for row in rows:
+        value = str(row.get(key) or "unknown")
+        out[value] = out.get(value, 0) + 1
+    return out
+
+
+def _sha256_text(text: Any) -> str:
+    value = str(text or "")
+    return hashlib.sha256(value.encode("utf-8")).hexdigest() if value else ""
+
+
+def _int_value(value: Any) -> int:
+    try:
+        return int(value or 0)
+    except (TypeError, ValueError):
+        return 0
 
 
 def _collect_media(child_rows: list[dict]) -> list[str]:
@@ -1009,6 +1518,13 @@ def _raw_evidence_refs(child_rows: list[dict], *, limit: int = 64) -> list[dict[
         out.append({
             "child_id": row.get("x_id") or row.get("child_id") or row.get("source_record_id") or "",
             "row_type": row.get("row_type") or "",
+            "source_record_id": row.get("source_record_id") or "",
+            "source_lane_id": row.get("source_lane_id") or "",
+            "source_provider": row.get("source_provider") or "",
+            "source_event_id": row.get("source_event_id") or "",
+            "event_at": row.get("event_at") or row.get("happened_at") or "",
+            "content_hash": row.get("content_hash") or "",
+            "source_artifact_path": row.get("source_artifact_path") or "",
             "mother_registry_id": str(mother.get("registry_id") or ""),
         })
     return out
@@ -1162,7 +1678,58 @@ def _select_annotation_targets(
     return [{"palimpsest_id": rid} for rid in limited]
 
 
-def _versioned_annotation_payload(existing: Any, current: dict[str, Any]) -> dict[str, Any]:
+def _annotation_version_name(annotation: dict[str, Any]) -> str:
+    fields = annotation.get("fields") if isinstance(annotation.get("fields"), dict) else {}
+    return str(
+        fields.get("annotation_version")
+        or annotation.get("annotation_version")
+        or annotation.get("version")
+        or annotation.get("v")
+        or "unversioned"
+    )
+
+
+def _annotation_version_id(palimpsest_id: str, annotation: dict[str, Any], run_id: str = "") -> str:
+    basis = json.dumps(
+        {
+            "palimpsest_id": palimpsest_id,
+            "annotation_version": _annotation_version_name(annotation),
+            "at": annotation.get("versioned_at") or annotation.get("at"),
+            "by": annotation.get("by"),
+            "model": annotation.get("model"),
+            "gist": annotation.get("gist"),
+            "run_id": annotation.get("run_id") or run_id or "",
+        },
+        sort_keys=True,
+        default=str,
+    )
+    return "annver_" + hashlib.sha1(basis.encode("utf-8")).hexdigest()[:20]
+
+
+def _with_annotation_version_metadata(
+    annotation: dict[str, Any],
+    *,
+    palimpsest_id: str,
+    run_id: str,
+    version_sequence: int,
+) -> dict[str, Any]:
+    out = dict(annotation)
+    timestamp = str(out.get("versioned_at") or out.get("at") or _now())
+    out["versioned_at"] = timestamp
+    out["run_id"] = str(out.get("run_id") or run_id or "")
+    out["version_id"] = str(out.get("version_id") or _annotation_version_id(palimpsest_id, out, run_id))
+    out["version_sequence"] = int(version_sequence)
+    out["annotation_version"] = _annotation_version_name(out)
+    return out
+
+
+def _versioned_annotation_payload(
+    existing: Any,
+    current: dict[str, Any],
+    *,
+    palimpsest_id: str = "",
+    run_id: str = "",
+) -> dict[str, Any]:
     """Return current annotation while preserving older annotations as versions.
 
     `palimpsest.annotation_json` remains the read surface for the latest/current
@@ -1171,22 +1738,50 @@ def _versioned_annotation_payload(existing: Any, current: dict[str, Any]) -> dic
     """
     prior = existing if isinstance(existing, dict) else _safe_json(existing)
     if not isinstance(prior, dict) or not prior:
-        return current
+        return _with_annotation_version_metadata(
+            current,
+            palimpsest_id=palimpsest_id,
+            run_id=run_id,
+            version_sequence=1,
+        )
     if str(prior.get("v") or "") == "" and not prior.get("gist") and not prior.get("fields"):
-        return current
+        return _with_annotation_version_metadata(
+            current,
+            palimpsest_id=palimpsest_id,
+            run_id=run_id,
+            version_sequence=1,
+        )
 
     history: list[dict[str, Any]] = []
     for old in prior.get("versions") or []:
         if isinstance(old, dict):
-            history.append(old)
+            history.append(
+                _with_annotation_version_metadata(
+                    old,
+                    palimpsest_id=palimpsest_id,
+                    run_id=str(old.get("run_id") or ""),
+                    version_sequence=int(old.get("version_sequence") or len(history) + 1),
+                )
+            )
 
     prior_copy = {k: v for k, v in prior.items() if k != "versions"}
     prior_version = str(((prior_copy.get("fields") or {}) if isinstance(prior_copy.get("fields"), dict) else {}).get("annotation_version") or prior_copy.get("version") or "v0")
     prior_copy.setdefault("annotation_version", prior_version)
+    prior_copy = _with_annotation_version_metadata(
+        prior_copy,
+        palimpsest_id=palimpsest_id,
+        run_id=str(prior_copy.get("run_id") or ""),
+        version_sequence=int(prior_copy.get("version_sequence") or len(history) + 1),
+    )
     if prior_copy not in history:
         history.append(prior_copy)
 
-    out = dict(current)
+    out = _with_annotation_version_metadata(
+        current,
+        palimpsest_id=palimpsest_id,
+        run_id=run_id,
+        version_sequence=len(history) + 1,
+    )
     out["versions"] = history[-20:]
     out["version_count"] = len(out["versions"]) + 1
     return out
@@ -1556,6 +2151,7 @@ def annotate(
             raw["at"] = _now()
             env = normalize_envelope(type_key, raw)
             env = _normalize_v1_fields(type_key, env, packet)
+            env = _normalize_common_enrichment_fields(type_key, env, packet)
             _validate_v1_envelope(type_key, env, packet)
         except Exception as exc:  # noqa: BLE001 - row-level ledger must capture exact failure.
             failed += 1
@@ -1583,7 +2179,7 @@ def annotate(
                 break
             continue
         existing_annotation = packet.get("prior_annotation")
-        stored_env = _versioned_annotation_payload(existing_annotation, env)
+        stored_env = _versioned_annotation_payload(existing_annotation, env, palimpsest_id=pid, run_id=run_id)
         conn.execute(
             "UPDATE palimpsest SET annotation_json=?, updated_at=? WHERE palimpsest_id=?",
             (json.dumps(stored_env), _now(), pid),
@@ -1592,26 +2188,11 @@ def annotate(
             # No id should exist outside the mother registry -- annotation versions
             # are ids too. Deferred import (manager.py imports this module) and
             # best-effort: a registry hiccup must never block a paid annotation write.
-            import hashlib as _hashlib
-
             from backend.sync import manager as _manager
 
             _fields = stored_env.get("fields") if isinstance(stored_env.get("fields"), dict) else {}
             _ann_version = str(_fields.get("annotation_version") or stored_env.get("annotation_version") or "unversioned")
-            # Must match read_api.py's _annotation_version_metadata() basis exactly,
-            # field for field, or the id minted here and the id shown in the UI diverge.
-            _basis = json.dumps(
-                {
-                    "palimpsest_id": pid,
-                    "annotation_version": _ann_version,
-                    "at": stored_env.get("at"),
-                    "by": stored_env.get("by"),
-                    "model": stored_env.get("model"),
-                    "gist": stored_env.get("gist"),
-                },
-                sort_keys=True, default=str,
-            )
-            _version_id = "annver_" + _hashlib.sha1(_basis.encode("utf-8")).hexdigest()[:20]
+            _version_id = str(stored_env.get("version_id") or _annotation_version_id(pid, stored_env, run_id))
             _manager.ensure_annotation_version_registry(
                 conn, type_key=type_key, palimpsest_id=pid, version_id=_version_id, annotation_version=_ann_version,
             )
@@ -1640,6 +2221,7 @@ def annotate(
                         "total_tokens": int(usage.get("total_tokens") or 0),
                         "images": int(usage.get("image_count") or 0),
                         "usd": round(cost, 8), "run_id": run_id,
+                        "version_id": stored_env.get("version_id") or "",
                         "cost_source": usage.get("cost_source", "openrouter_catalog_estimate")})
         _append_run_log({"ts": _now(), "event": "row_written", "run_id": run_id, "type": type_key,
                          "row_id": pid, "tokens_in": int(usage.get("input_tokens") or 0),
@@ -1652,6 +2234,8 @@ def annotate(
                          "data_id": str(packet.get("data_id") or "")[:180],
                          "source_type": str(packet.get("source_type") or "")[:80],
                          "token_estimate": int(packet.get("token_estimate") or 0),
+                         "version_id": stored_env.get("version_id") or "",
+                         "version_count": int(stored_env.get("version_count") or 1),
                          "packet_summary": live_packet})
         try:
             conn.commit()
@@ -1679,6 +2263,10 @@ def annotate(
 def _run_packet_summary(packet: dict[str, Any]) -> dict[str, Any]:
     """Small live packet snapshot for run-status UI; exact packet can be rebuilt by row_id."""
     ev = packet.get("evidence_counts") if isinstance(packet.get("evidence_counts"), dict) else {}
+    sp = packet.get("source_packet") if isinstance(packet.get("source_packet"), dict) else {}
+    provenance = sp.get("provenance") if isinstance(sp.get("provenance"), dict) else {}
+    hashes = sp.get("hashes") if isinstance(sp.get("hashes"), dict) else {}
+    artifacts = sp.get("artifacts") if isinstance(sp.get("artifacts"), dict) else {}
     raw_refs = packet.get("raw_evidence_refs") if isinstance(packet.get("raw_evidence_refs"), list) else []
     child_counts: dict[str, int] = {}
     for ref in raw_refs:
@@ -1693,6 +2281,10 @@ def _run_packet_summary(packet: dict[str, Any]) -> dict[str, Any]:
         "source_type": packet.get("source_type"),
         "data_id": packet.get("data_id"),
         "mother_registry_id": packet.get("mother_registry_id"),
+        "source_lane_id": ", ".join((provenance.get("source_lane_ids") or [])[:3]) if isinstance(provenance.get("source_lane_ids"), list) else "",
+        "source_provider": ", ".join((provenance.get("source_providers") or [])[:3]) if isinstance(provenance.get("source_providers"), list) else "",
+        "content_hash": ", ".join((hashes.get("child_content_hashes") or hashes.get("parent_content_hashes") or [])[:2]) if isinstance(hashes.get("child_content_hashes") or hashes.get("parent_content_hashes"), list) else "",
+        "artifact_path_count": len(artifacts.get("artifact_paths") or []) if isinstance(artifacts.get("artifact_paths"), list) else 0,
         "token_estimate": int(packet.get("token_estimate") or 0),
         "media_refs": [str(path) for path in (packet.get("media_refs") or [])[:MAX_MODEL_IMAGES]],
         "media_ref_count": int(ev.get("media_ref_count") or len(packet.get("media_refs") or [])),
@@ -1733,6 +2325,89 @@ def _validate_v1_envelope(type_key: str, env: dict[str, Any], packet: dict[str, 
             descriptions = " ".join(str(x) for x in _as_list(fields.get("media_descriptions"))).strip()
             if len(descriptions) < 40 or not ocr_text:
                 raise ValueError("x-v1 validation failed: confidence too high for weak media extraction")
+
+
+def _normalize_common_enrichment_fields(type_key: str, env: dict[str, Any], packet: dict[str, Any]) -> dict[str, Any]:
+    fields = env.get("fields") if isinstance(env.get("fields"), dict) else {}
+    out = dict(env)
+    normalized = dict(fields)
+    if "sentiment" in LANES[type_key]["fields"]:
+        sentiment = str(normalized.get("sentiment") or "").strip()
+        normalized["sentiment"] = sentiment or "neutral"
+    if "evidence" in LANES[type_key]["fields"]:
+        evidence = [str(item).strip() for item in _as_list(normalized.get("evidence")) if str(item).strip()]
+        if not evidence:
+            summary = normalized.get("evidence_summary") or out.get("gist") or packet.get("title_or_entity") or ""
+            if str(summary or "").strip():
+                evidence = [str(summary).strip()[:500]]
+        normalized["evidence"] = evidence[:16]
+    if "source_anchors" in LANES[type_key]["fields"]:
+        anchors = [str(item).strip() for item in _as_list(normalized.get("source_anchors")) if str(item).strip()]
+        if not anchors:
+            source_packet = packet.get("source_packet") if isinstance(packet.get("source_packet"), dict) else {}
+            provenance = source_packet.get("provenance") if isinstance(source_packet.get("provenance"), dict) else {}
+            identity = source_packet.get("identity") if isinstance(source_packet.get("identity"), dict) else {}
+            timestamps = source_packet.get("timestamps") if isinstance(source_packet.get("timestamps"), dict) else {}
+            hashes = source_packet.get("hashes") if isinstance(source_packet.get("hashes"), dict) else {}
+            for value in (
+                identity.get("father_id"),
+                identity.get("mother_registry_id"),
+                identity.get("data_id"),
+                provenance.get("source_record_id"),
+                timestamps.get("happened_at"),
+                (hashes.get("child_content_hashes") or [""])[0] if isinstance(hashes.get("child_content_hashes"), list) else "",
+            ):
+                text = str(value or "").strip()
+                if text and text not in anchors:
+                    anchors.append(text)
+        normalized["source_anchors"] = anchors[:16]
+    if "quality_notes" in LANES[type_key]["fields"]:
+        notes = [str(item).strip() for item in _as_list(normalized.get("quality_notes")) if str(item).strip()]
+        if not notes and packet.get("source_packet"):
+            notes.append("grounded in dense source_packet provenance")
+        normalized["quality_notes"] = notes[:16]
+    if "eli15_explanation" in LANES[type_key]["fields"]:
+        explanation = str(normalized.get("eli15_explanation") or "").strip()
+        if not explanation:
+            source_packet = packet.get("source_packet") if isinstance(packet.get("source_packet"), dict) else {}
+            lane_detail = source_packet.get("lane_detail") if isinstance(source_packet.get("lane_detail"), dict) else {}
+            fallback = out.get("gist") or normalized.get("summary") or normalized.get("transcript_summary") or normalized.get("visual_description")
+            if not fallback and lane_detail:
+                fallback = "This item needs review with its source packet because the model did not produce a simple explanation."
+            explanation = str(fallback or "").strip()
+        normalized["eli15_explanation"] = explanation[: ENVELOPE_LIMITS["field_value_chars"]]
+    if "knowledge_gaps" in LANES[type_key]["fields"]:
+        gaps = [str(item).strip() for item in _as_list(normalized.get("knowledge_gaps")) if str(item).strip()]
+        source_packet = packet.get("source_packet") if isinstance(packet.get("source_packet"), dict) else {}
+        lane_detail = source_packet.get("lane_detail") if isinstance(source_packet.get("lane_detail"), dict) else {}
+        if not gaps:
+            if type_key == "meetings":
+                speaker = lane_detail.get("speaker") if isinstance(lane_detail.get("speaker"), dict) else {}
+                transcript = lane_detail.get("transcript") if isinstance(lane_detail.get("transcript"), dict) else {}
+                if speaker and "pyannote" not in str(speaker.get("engine") or "").lower():
+                    gaps.append("higher quality diarization would improve speaker-specific labels")
+                if transcript and not str(transcript.get("snippet") or "").strip():
+                    gaps.append("longer transcript evidence would improve meeting summary confidence")
+            elif type_key == "aichats":
+                if not lane_detail.get("message_sample"):
+                    gaps.append("more message samples would improve intent and action extraction")
+                if not lane_detail.get("token_totals"):
+                    gaps.append("token receipts are missing or incomplete")
+            if not gaps and packet.get("source_packet"):
+                gaps.append("review raw source evidence for any context not present in the packet")
+        normalized["knowledge_gaps"] = gaps[:16]
+    if "teaching_notes" in LANES[type_key]["fields"]:
+        teaching = [str(item).strip() for item in _as_list(normalized.get("teaching_notes")) if str(item).strip()]
+        if not teaching:
+            if type_key == "meetings":
+                teaching.append("read timestamps and speaker turns as evidence trails, not perfect truth")
+            elif type_key == "aichats":
+                teaching.append("use source ids, message samples, tools, and token receipts together to understand the chat")
+            elif type_key == "media":
+                teaching.append("separate visible/OCR facts from inferred context when reviewing media")
+        normalized["teaching_notes"] = teaching[:16]
+    out["fields"] = normalized
+    return out
 
 
 def _normalize_v1_fields(type_key: str, env: dict[str, Any], packet: dict[str, Any]) -> dict[str, Any]:
@@ -2149,10 +2824,14 @@ def _annotation_field_schema(type_key: str, field: str) -> dict[str, Any]:
         "user_requests", "attachments", "referenced_items", "manual_tags", "subjects",
         "objects", "location_hints", "claims", "entities_mentioned", "links", "people_orgs",
         "blockers", "dependencies", "next_steps", "broken_edges", "tasks", "affected_files",
-        "evidence_refs", "follow_up",
+        "evidence_refs", "follow_up", "evidence", "source_anchors", "quality_notes",
+        "knowledge_gaps", "teaching_notes",
+        "source_timeline", "message_evidence", "tool_events", "confidence_notes",
+        "timestamped_summary", "speaker_turns", "screenshot_observations",
+        "source_artifacts",
     }:
         return {"type": "array", "items": {"type": "string"}}
-    if field in {"visual_data", "axes", "legend", "units"}:
+    if field in {"visual_data", "axes", "legend", "units", "model_token_usage"}:
         return _json_value_schema()
     if field in {"visual_detail_score", "packet_coverage_score", "handwriting_confidence"}:
         return {"type": "number", "minimum": 0, "maximum": 1}
@@ -2219,7 +2898,10 @@ def _packet_text(type_key: str, packet: dict[str, Any], prompt: str) -> str:
         f"Lane: {type_key}\n"
         f"Lane prompt: {prompt}\n\n"
         "Annotate the SINGLE canonical data row below. Comments, thread, links and metrics "
-        "are nested inside it (one logical item = one row). Return the fixed JSON envelope only.\n"
+        "are nested inside it (one logical item = one row). Use source_packet for provenance, "
+        "source lane/provider, mother/father/child ids, timestamps, hashes, artifacts, meeting "
+        "speaker/transcript/screenshot context, and AI chat token/tool/source details. "
+        "Return the fixed JSON envelope only.\n"
         "All lane fields are required. If a value is unknown, use an empty string, empty array, "
         "empty object, false, 0, or the literal media_ocr value 'no legible text visible' as appropriate; "
         "do not omit keys.\n\n"
