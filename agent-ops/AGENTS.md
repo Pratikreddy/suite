@@ -21,22 +21,24 @@
 
 ## Palimpsest Verification Notes
 
-- Streamlit UI checks should use `streamlit.testing.v1.AppTest` when localhost browser navigation is blocked.
+- UI checks drive the real HTML UI on :8788 with puppeteer-core + installed
+  Chrome (the old Streamlit switchboard was deleted 2026-06-16; switchboard is
+  plain HTML served by the read-api at /switchboard).
 - Token displays must treat provider `total_tokens` as the reported total. Cached, reasoning, tool, and other details are component/detail fields and must not be added again on top of the provider total.
 - Meeting extraction rows must resolve from action status to the meeting id, manifest, compressed proxy video, transcript, screenshots, and artifact validation state.
 
 ## Suite Runtime Contract
 
-- Postgres/Palimpsest is the durable source of truth. Redis, if introduced, is
+- Postgres/Palimpsest is the durable source of truth. Redis is live and is
   only a derived read-model cache for speed/status/time-series/card payloads.
-- The fast path may be `Postgres/Palimpsest -> Redis cache -> API -> UI`, but
-  the fallback path must always be `Redis miss/down/stale -> Postgres/Palimpsest
-  direct read`.
+- The fast path is `Postgres/Palimpsest -> Redis cache -> API -> UI`; the
+  fallback path must always be `Redis miss/down/stale -> Postgres/Palimpsest
+  direct read` (proven live 2026-07-02 by stopping Redis mid-flight).
 - Never store business truth, annotation truth, finance truth, meeting truth, or
   system IDs only in Redis.
-- Kafka-compatible orchestration / local Redpanda is a future action-event
-  sequencing layer, not a UI-rendering shortcut. Do not install Redis, Kafka, or
-  Redpanda without explicit approval.
+- Redpanda is live for action-event sequencing (topic `suite.actions.events`,
+  one tracked consumer via `./start.sh action-consumer`), not a UI-rendering
+  shortcut. It proves delivery/locking only; workers still execute actions.
 - ClickHouse is disabled in the current Suite runtime. Do not start, probe,
   schedule, or mark ClickHouse work done without explicit user approval. If
   approved later, it can only be an analytical mirror populated from

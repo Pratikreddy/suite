@@ -16,8 +16,9 @@
 ## Redis / Cache Contract
 
 - SQL/Postgres remains the source of truth.
-- Redis, if added, is a derived read-model cache only.
-- The expected fast path is:
+- Redis is LIVE (docker `suite-infra-redis-1`, port 6379, managed by
+  `./start.sh infra-start`) and is a derived read-model cache only.
+- The fast path is:
 
 ```text
 source/action -> Postgres/Palimpsest truth -> derived Redis cache -> API -> UI
@@ -41,11 +42,25 @@ Redis miss/down/stale -> API reads Postgres/Palimpsest directly
 
 ## Kafka / Orchestration Contract
 
-- Kafka-compatible infrastructure, likely local Redpanda if approved later, is
-  for ordered action orchestration and event replay.
-- Do not install Kafka, Redpanda, or Redis without explicit approval.
+- Redpanda is LIVE (docker `suite-infra-redpanda-1`, kafka port 9092/19092,
+  managed by `./start.sh infra-start`) for ordered action orchestration and
+  event replay on topic `suite.actions.events`.
+- Exactly ONE tracked consumer runs (`backend/sync/action_consumer.py`, group
+  `suite-action-consumer`, managed by `./start.sh` as `action-consumer`). It
+  proves broker delivery/locking only; it does NOT execute actions
+  (`full_kafka_executor=false` everywhere). Do not start ad-hoc consumers in
+  the same group: with one partition a second member steals the partition and
+  the tracked heartbeat silently reads consumed_count=0 (live incident
+  2026-07-02, 4 zombie members). The consumer purges stale in-container rpk
+  members for its group at startup.
+- Killing a host-side `docker exec` client does NOT kill the rpk process
+  inside the container - never "clean up" consumers that way.
 - Parallel heavy writers need idempotency keys, lock scope, retries,
   dead-letter behavior, and Palimpsest event packets before bulk use.
+  Duplicate idempotency keys are suppressed with a `dup_*` marker event that
+  must never re-claim the original key (Postgres partial unique index).
+- Lock scope uses `fcntl.flock`: ownership is per-process (same-process
+  relock succeeds by design); the contract protects cross-process conflicts.
 
 ## ClickHouse / Analytics Mirror Contract
 

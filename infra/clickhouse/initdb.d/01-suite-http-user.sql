@@ -1,3 +1,0 @@
-CREATE DATABASE IF NOT EXISTS suite;
-CREATE USER IF NOT EXISTS suite IDENTIFIED WITH plaintext_password BY '';
-GRANT ALL ON suite.* TO suite;

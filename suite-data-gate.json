@@ -5,11 +5,31 @@
   "node_type": "manager",
   "node_id_template": "suite-v{suite_version}-local-manager",
   "privacy_default": "private",
-  "allowed_privacy_modes": ["private", "internal", "public_safe"],
-  "allowed_exposure_states": ["private", "hold", "public"],
-  "allowed_lane_states": ["live", "partial", "hold"],
-  "enabled_suite_items": ["switchboard", "palimpsest", "agent_ops"],
-  "root_item_order": ["switchboard", "palimpsest", "agent_ops"],
+  "allowed_privacy_modes": [
+    "private",
+    "internal",
+    "public_safe"
+  ],
+  "allowed_exposure_states": [
+    "private",
+    "hold",
+    "public"
+  ],
+  "allowed_lane_states": [
+    "live",
+    "partial",
+    "hold"
+  ],
+  "enabled_suite_items": [
+    "switchboard",
+    "palimpsest",
+    "agent_ops"
+  ],
+  "root_item_order": [
+    "switchboard",
+    "palimpsest",
+    "agent_ops"
+  ],
   "storage": {
     "engine": "postgres",
     "path_template": "postgres://suite",
@@ -17,7 +37,12 @@
     "sqlite_fallback_path": "runtime/suite-v{suite_version}.sqlite3"
   },
   "install_layout": {
-    "auto_create_dirs": ["agent-ops", "documentation", "documentation", "runtime/logs", "runtime"],
+    "auto_create_dirs": [
+      "agent-ops",
+      "documentation",
+      "runtime/logs",
+      "runtime"
+    ],
     "agent_ops_content_files": "lazy_on_canonical_editor_first_write",
     "agent_ops_required_file_keys": [
       "agentops_md",
@@ -56,11 +81,22 @@
   "node_profiles": {
     "manager": {
       "ui_density": "dense_cross_suite",
-      "surfaces": ["switchboard", "palimpsest", "agent_ops"]
+      "surfaces": [
+        "switchboard",
+        "palimpsest",
+        "agent_ops"
+      ]
     },
     "server": {
       "ui_density": "slim_node",
-      "surfaces": ["identity", "health", "ports", "docs_pack", "latest_snapshot", "pull_import_status"]
+      "surfaces": [
+        "identity",
+        "health",
+        "ports",
+        "docs_pack",
+        "latest_snapshot",
+        "pull_import_status"
+      ]
     }
   },
   "rules": {
@@ -102,8 +138,15 @@
           "ui_visible": true,
           "blocker": "",
           "make_running_action": "Keep serving read-only completed task lineage rows from Postgres through /switchboard on the read API.",
-          "materialized_files": ["runtime/suite-db.json"],
-          "actions": [{"action_id": "view_task_ledger", "state": "live"}]
+          "materialized_files": [
+            "runtime/suite-db.json"
+          ],
+          "actions": [
+            {
+              "action_id": "view_task_ledger",
+              "state": "live"
+            }
+          ]
         }
       }
     },
@@ -131,8 +174,16 @@
           "ui_visible": true,
           "blocker": "",
           "make_running_action": "Keep serving redacted dated rows for promoted source streams.",
-          "materialized_files": ["documentation/2026-06-01-suite-v1-meeting-library-full-sweep.json", "documentation/imports/2026-06-01-palimpsest-timeline-project-tree-import.json"],
-          "actions": [{"action_id": "timeline_promote", "state": "live"}]
+          "materialized_files": [
+            "documentation/2026-06-01-suite-v1-meeting-library-full-sweep.json",
+            "documentation/imports/2026-06-01-palimpsest-timeline-project-tree-import.json"
+          ],
+          "actions": [
+            {
+              "action_id": "timeline_promote",
+              "state": "live"
+            }
+          ]
         },
         "project_tree": {
           "label": "Palimpsest Project Tree",
@@ -143,8 +194,15 @@
           "ui_visible": true,
           "blocker": "",
           "make_running_action": "Keep serving catalog/map count projection through live storage.",
-          "materialized_files": ["documentation/imports/2026-06-01-palimpsest-timeline-project-tree-import.json"],
-          "actions": [{"action_id": "project_tree_promote", "state": "live"}]
+          "materialized_files": [
+            "documentation/imports/2026-06-01-palimpsest-timeline-project-tree-import.json"
+          ],
+          "actions": [
+            {
+              "action_id": "project_tree_promote",
+              "state": "live"
+            }
+          ]
         },
         "x_scraper": {
           "label": "Palimpsest X Scraper",
@@ -155,8 +213,16 @@
           "ui_visible": true,
           "blocker": "",
           "make_running_action": "Keep serving dated redacted X/reservoir rows with raw text held.",
-          "materialized_files": ["documentation/imports/2026-06-01-palimpsest-x-scraper-import.json", "documentation/2026-06-01-suite-v1-local-source-ref-index.json"],
-          "actions": [{"action_id": "scrape_sync_x", "state": "live"}]
+          "materialized_files": [
+            "documentation/imports/2026-06-01-palimpsest-x-scraper-import.json",
+            "documentation/2026-06-01-suite-v1-local-source-ref-index.json"
+          ],
+          "actions": [
+            {
+              "action_id": "scrape_sync_x",
+              "state": "live"
+            }
+          ]
         },
         "meeting_transcriber": {
           "label": "Palimpsest Meeting Transcriber",
@@ -167,8 +233,15 @@
           "ui_visible": true,
           "blocker": "",
           "make_running_action": "Keep serving stable metadata projection and private artifact access.",
-          "materialized_files": ["documentation/2026-06-01-suite-v1-meeting-library-full-sweep.json"],
-          "actions": [{"action_id": "scan_desktop", "state": "live"}]
+          "materialized_files": [
+            "documentation/2026-06-01-suite-v1-meeting-library-full-sweep.json"
+          ],
+          "actions": [
+            {
+              "action_id": "scan_desktop",
+              "state": "live"
+            }
+          ]
         },
         "lineage_privacy_health": {
           "label": "Palimpsest Lineage / Privacy / Data Health",
@@ -179,8 +252,15 @@
           "ui_visible": true,
           "blocker": "",
           "make_running_action": "Keep serving lineage, freshness, privacy, and data-health metadata across Palimpsest features.",
-          "materialized_files": ["documentation/imports/2026-06-01-palimpsest-lineage-privacy-health-import.json"],
-          "actions": [{"action_id": "privacy_health_promote", "state": "live"}]
+          "materialized_files": [
+            "documentation/imports/2026-06-01-palimpsest-lineage-privacy-health-import.json"
+          ],
+          "actions": [
+            {
+              "action_id": "privacy_health_promote",
+              "state": "live"
+            }
+          ]
         },
         "rag_sources": {
           "label": "Palimpsest RAG",
@@ -191,8 +271,16 @@
           "ui_visible": true,
           "blocker": "",
           "make_running_action": "Keep serving source/readiness projection without embedding or raw chat payloads.",
-          "materialized_files": ["documentation/imports/2026-06-01-palimpsest-rag-ai-chat-import.json", "documentation/2026-06-01-suite-v1-local-source-ref-index.json"],
-          "actions": [{"action_id": "rag_index_refresh", "state": "live"}]
+          "materialized_files": [
+            "documentation/imports/2026-06-01-palimpsest-rag-ai-chat-import.json",
+            "documentation/2026-06-01-suite-v1-local-source-ref-index.json"
+          ],
+          "actions": [
+            {
+              "action_id": "rag_index_refresh",
+              "state": "live"
+            }
+          ]
         },
         "ai_chat_ingest": {
           "label": "Palimpsest AI Chat Ingest",
@@ -203,8 +291,15 @@
           "ui_visible": true,
           "blocker": "",
           "make_running_action": "Keep serving provider counts, dated coverage, and source refs with raw payloads excluded.",
-          "materialized_files": ["documentation/imports/2026-06-01-palimpsest-rag-ai-chat-import.json"],
-          "actions": [{"action_id": "ai_chat_local_pull", "state": "live"}]
+          "materialized_files": [
+            "documentation/imports/2026-06-01-palimpsest-rag-ai-chat-import.json"
+          ],
+          "actions": [
+            {
+              "action_id": "ai_chat_local_pull",
+              "state": "live"
+            }
+          ]
         },
         "communications": {
           "label": "Palimpsest Communications",
@@ -215,8 +310,15 @@
           "ui_visible": true,
           "blocker": "Matrix/Element source is registered; collector/export into data/children/communications/runtime/matrix-events.jsonl is next.",
           "make_running_action": "Append Matrix/Element message events to the Suite communications source, then materialize into palimpsest -> communications/media child tables.",
-          "materialized_files": ["data/children/communications/runtime/matrix-events.jsonl"],
-          "actions": [{"action_id": "matrix_element_collect", "state": "partial"}]
+          "materialized_files": [
+            "data/children/communications/runtime/matrix-events.jsonl"
+          ],
+          "actions": [
+            {
+              "action_id": "matrix_element_collect",
+              "state": "partial"
+            }
+          ]
         },
         "newspaper": {
           "label": "Palimpsest Newspaper",
@@ -227,8 +329,15 @@
           "ui_visible": true,
           "blocker": "",
           "make_running_action": "Keep serving the private dynamic newspaper view from indexed and annotated Palimpsest/Agent Ops records.",
-          "materialized_files": ["runtime/suite-db.json"],
-          "actions": [{"action_id": "newspaper_render", "state": "live"}]
+          "materialized_files": [
+            "runtime/suite-db.json"
+          ],
+          "actions": [
+            {
+              "action_id": "newspaper_render",
+              "state": "live"
+            }
+          ]
         }
       }
     },
@@ -265,7 +374,12 @@
             "agent-ops/AGENT_OPS.md",
             "documentation/imports/2026-06-01-agent-ops-manager-files-import.json"
           ],
-          "actions": [{"action_id": "agentops_projection_refresh", "state": "live"}]
+          "actions": [
+            {
+              "action_id": "agentops_projection_refresh",
+              "state": "live"
+            }
+          ]
         },
         "research_md": {
           "label": "Agent Ops research.md",
@@ -280,7 +394,12 @@
             "agent-ops/research.md",
             "documentation/imports/2026-06-01-agent-ops-manager-files-import.json"
           ],
-          "actions": [{"action_id": "research_index_promote", "state": "live"}]
+          "actions": [
+            {
+              "action_id": "research_index_promote",
+              "state": "live"
+            }
+          ]
         },
         "mistakes_md": {
           "label": "Agent Ops mistakes.md",
@@ -295,7 +414,12 @@
             "agent-ops/MISTAKES.md",
             "documentation/imports/2026-06-01-agent-ops-manager-files-import.json"
           ],
-          "actions": [{"action_id": "mistakes_index_promote", "state": "live"}]
+          "actions": [
+            {
+              "action_id": "mistakes_index_promote",
+              "state": "live"
+            }
+          ]
         },
         "insultbench_md": {
           "label": "Agent Ops insultbench.md",
@@ -310,7 +434,12 @@
             "agent-ops/insultbench.md",
             "documentation/imports/2026-06-01-agent-ops-manager-files-import.json"
           ],
-          "actions": [{"action_id": "insultbench_import", "state": "live"}]
+          "actions": [
+            {
+              "action_id": "insultbench_import",
+              "state": "live"
+            }
+          ]
         },
         "canonical_editor": {
           "label": "Agent Ops Canonical Editor",
@@ -325,7 +454,12 @@
             "agent-ops/canonical-edits/suite-edit-log.jsonl",
             "documentation/imports/2026-06-01-agent-ops-canonical-agent-chrome-import.json"
           ],
-          "actions": [{"action_id": "agentops_canonical_apply", "state": "live"}]
+          "actions": [
+            {
+              "action_id": "agentops_canonical_apply",
+              "state": "live"
+            }
+          ]
         },
         "talk_to_agent": {
           "label": "Agent Ops Talk to Agent",
@@ -340,7 +474,12 @@
             "agent-ops/proof/talk-to-agent.jsonl",
             "documentation/imports/2026-06-01-agent-ops-canonical-agent-chrome-import.json"
           ],
-          "actions": [{"action_id": "talk_to_agent", "state": "live"}]
+          "actions": [
+            {
+              "action_id": "talk_to_agent",
+              "state": "live"
+            }
+          ]
         },
         "talk_to_chrome": {
           "label": "Agent Ops Talk to Chrome",
@@ -355,7 +494,12 @@
             "agent-ops/proof/talk-to-chrome.jsonl",
             "documentation/imports/2026-06-01-agent-ops-canonical-agent-chrome-import.json"
           ],
-          "actions": [{"action_id": "talk_to_chrome", "state": "live"}]
+          "actions": [
+            {
+              "action_id": "talk_to_chrome",
+              "state": "live"
+            }
+          ]
         },
         "agent_timestamps": {
           "label": "Agent Ops Agent names + timestamps",
@@ -370,7 +514,12 @@
             "agent-ops/generated/agent-timestamps.jsonl",
             "documentation/imports/2026-06-01-agent-ops-canonical-agent-chrome-import.json"
           ],
-          "actions": [{"action_id": "agent_timestamp_refresh", "state": "live"}]
+          "actions": [
+            {
+              "action_id": "agent_timestamp_refresh",
+              "state": "live"
+            }
+          ]
         },
         "start_md": {
           "label": "Agent Ops start.md",
@@ -385,7 +534,12 @@
             "agent-ops/start.md",
             "documentation/imports/2026-06-01-agent-ops-canonical-agent-chrome-import.json"
           ],
-          "actions": [{"action_id": "start_md_promote", "state": "live"}]
+          "actions": [
+            {
+              "action_id": "start_md_promote",
+              "state": "live"
+            }
+          ]
         }
       }
     }
