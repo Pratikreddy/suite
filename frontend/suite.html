@@ -883,28 +883,44 @@ function annotationSpendPanel(spend,a){
   </div>`;
 }
 function aiChatBreakdown(b){
-  const t=b.totals; if(!t) return `<div class="empty">Breakdown unavailable.</div>`;
+  const hasCompact=["chats","count","responses","tokens","latest_day"].some(k=>Object.prototype.hasOwnProperty.call(b,k));
+  const t=b.totals||(hasCompact?{
+    conversations:b.chats??b.count,
+    responses:b.responses,
+    provider_tokens:b.tokens,
+    estimated_cost_usd:b.estimated_cost_usd,
+    insult_messages:b.insult_messages,
+    tool_calls:b.tool_calls,
+    models:b.model_count??(Array.isArray(b.by_model)?b.by_model.length:undefined),
+  }:null);
+  if(!t) return `<div class="empty">Breakdown unavailable.</div>`;
   const deltas=(b.last_pull&&b.last_pull.source_deltas)||b.source_deltas||{}, modelDeltas=(b.last_pull&&b.last_pull.model_deltas)||{}, tbl=esc(b.table||"aichats"), parent=esc(b.parent_table||"palimpsest");
-  const srcs=b.by_source||[], maxI=Math.max(1,...srcs.map(s=>Number(s.count||0)));
-	  const models=b.by_model||[], maxT=Math.max(1,...models.map(m=>Number(m.tokens||0)));
+  const srcs=Array.isArray(b.by_source)?b.by_source:[], maxI=Math.max(1,...srcs.map(s=>Number(s.count||s.chats||0)));
+	  const models=Array.isArray(b.by_model)?b.by_model:(Array.isArray(b.models)?b.models:[]), maxT=Math.max(1,...models.map(m=>Number(m.tokens||0)));
 	  const insult=b.insultbench||{};
+	  const detailDeferred=b.detail_deferred||insult.deferred;
+	  const detailEndpoint=esc(b.detail_endpoint||insult.detail_endpoint||"/api/palimpsest/tool/aichat?detail=1");
+	  const detailNote=detailDeferred?`<div class="meta-strip"><span class="mini-badge live">compact first paint</span><span class="mini-badge">detail deferred</span><span class="prov">${esc(b.source_note||"Source/model detail loads from the aichats child scan on detail=1.")}</span></div>`:"";
+	  const deferredRows=`<div class="muted">Detail scan deferred. ${detailEndpoint}</div>`;
+	  const detailValue=value=>value===undefined||value===null||value===""?(detailDeferred?"detail":0):value;
 	  const head=[
-	    ["Conversations",Number(t.conversations||0).toLocaleString()],
-	    ["Responses",Number(t.responses||0).toLocaleString()],
-	    ["Provider tokens",kmTok(t.provider_tokens)],
-	    ["Estimated catalog cost",usd(t.estimated_cost_usd)],
-	    ["Insult messages",Number(t.insult_messages||insult.matched_messages||0).toLocaleString()],
-	    ["Tool calls",Number(t.tool_calls||0).toLocaleString()],
-	    ["Models",Number(t.models||0)],
+	    ["Conversations",Number(detailValue(t.conversations)).toLocaleString()],
+	    ["Responses",Number(detailValue(t.responses)).toLocaleString()],
+	    ["Provider tokens",kmTok(detailValue(t.provider_tokens))],
+	    ["Estimated catalog cost",detailValue(t.estimated_cost_usd)==="detail"?"detail":usd(t.estimated_cost_usd)],
+	    ["Insult messages",detailValue(t.insult_messages||insult.matched_messages)==="detail"?"detail":Number(t.insult_messages||insult.matched_messages||0).toLocaleString()],
+	    ["Tool calls",detailValue(t.tool_calls)==="detail"?"detail":Number(t.tool_calls||0).toLocaleString()],
+	    ["Models",detailValue(t.models)==="detail"?"detail":Number(t.models||0)],
 	  ];
   const srcRows=srcs.map(s=>{
-    const w=Math.round((Number(s.count||0)/maxI)*100), d=Number(deltas[s.family]||0);
+    const rowCount=Number(s.count||s.chats||0), d=Number(deltas[s.family]||0);
+    const w=Math.round((rowCount/maxI)*100);
     const tip=`${s.family} · ${s.company||""}\n${s.captures||""}\nsource: ${s.provider||""} → ${s.table||"aichats"} (${s.editable?"editable web folder":"fixed local path"})`;
     const edit=s.editable?`<input class="web-path" data-lane="${esc(s.lane)}" value="${esc(s.default_path||"")}" placeholder="export folder" title="Web export folder for ${esc(s.family)} — edit, then Local pull">`:"";
     return `<div class="brkrow">
       <div class="lab"><b title="${esc(tip)}">${esc(s.family)}</b><div class="prov">${esc(s.provider||"")} · ${esc(s.table||tbl)}${s.company?" · "+esc(s.company):""}</div>${edit}</div>
       <div class="track"><div class="fill" style="width:${w}%"></div></div>
-      <div class="stat"><b>${Number(s.count||0).toLocaleString()}</b>${d>0?` <span class="delta">+${Number(d).toLocaleString()} new</span>`:""}<div class="prov">${Number(s.responses||0).toLocaleString()} resp · ${kmTok(s.tokens)} tok · est ${usd(s.cost_usd)}</div></div>
+      <div class="stat"><b>${rowCount.toLocaleString()}</b>${d>0?` <span class="delta">+${Number(d).toLocaleString()} new</span>`:""}<div class="prov">${Number(s.responses||0).toLocaleString()} resp · ${kmTok(s.tokens)} tok · est ${usd(s.cost_usd)}</div></div>
     </div>`;
   }).join("");
   const modelRows=models.map(m=>{
@@ -921,18 +937,19 @@ function aiChatBreakdown(b){
     </div>`;
   }).join("");
 	  return `<div class="grid4" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr))">${head.map(x=>`<div class="metric"><b>${x[1]}</b><span>${x[0]}</span></div>`).join("")}</div>
+      ${detailNote}
 	    <section class="collsec card${st.aiBreakdownCollapsed?" collapsed":""}" style="margin-top:16px">
-	      <div class="card-head" data-collapse="allai"><strong><span class="caret">▾</span> Pull + source/model breakdown</strong><span class="prov">${tbl} ← ${parent} · ${Number(insult.scanned_user_messages||0).toLocaleString()} user rows scanned</span></div>
+	      <div class="card-head" data-collapse="allai"><strong><span class="caret">▾</span> Pull + source/model breakdown</strong><span class="prov">${tbl} ← ${parent}${detailDeferred?` · ${detailEndpoint}`:` · ${Number(insult.scanned_user_messages||0).toLocaleString()} user rows scanned`}</span></div>
       <div class="secbody card-pad">
         ${aiPullStats(b.last_pull)}
         <div class="grid2" style="margin-top:16px;align-items:start">
           <section class="collsec card${st.aiSrcCollapsed?" collapsed":""}">
             <div class="card-head" data-collapse="src"><strong><span class="caret">▾</span> Per source</strong><span class="prov">${tbl} ← ${parent}</span></div>
-            <div class="secbody card-pad"><div class="brk">${srcRows||`<div class="muted">No sources.</div>`}</div></div>
+            <div class="secbody card-pad"><div class="brk">${srcRows||(detailDeferred?deferredRows:`<div class="muted">No sources.</div>`)}</div></div>
           </section>
           <section class="collsec card${st.aiModelCollapsed?" collapsed":""}">
             <div class="card-head" data-collapse="model"><strong><span class="caret">▾</span> Per model</strong><span class="prov">${tbl} · model_usage</span></div>
-            <div class="secbody card-pad"><div class="brk">${modelRows||`<div class="muted">No model token data.</div>`}</div></div>
+            <div class="secbody card-pad"><div class="brk">${modelRows||(detailDeferred?deferredRows:`<div class="muted">No model token data.</div>`)}</div></div>
           </section>
         </div>
       </div>
