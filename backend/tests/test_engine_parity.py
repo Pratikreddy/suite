@@ -83,8 +83,11 @@ def test_count_parity() -> None:
             check(f"internal child table absent {tbl}", tbl not in existing)
         chat_kinds = {row["kind"] for row in pconn.execute("SELECT DISTINCT kind FROM aichats")}
         media_kinds = {row["kind"] for row in pconn.execute("SELECT DISTINCT kind FROM media")}
+        media_types = {row["media_type"] for row in pconn.execute("SELECT DISTINCT media_type FROM media")}
         check("aichats child kinds are source-specific", "agent_session" not in chat_kinds and bool(chat_kinds), str(sorted(chat_kinds))[:240])
-        check("media child kinds include image/audio", {"image", "audio"}.issubset(media_kinds), str(sorted(media_kinds)))
+        # image/audio moved from kind to media_type; kind now carries the media lane
+        check("media child kinds are media-specific", bool(media_kinds) and not media_kinds & {"", None}, str(sorted(k for k in media_kinds if k)))
+        check("media types include image/audio", {"image", "audio"}.issubset(media_types), str(sorted(t for t in media_types if t)))
     finally:
         pconn.close()
 

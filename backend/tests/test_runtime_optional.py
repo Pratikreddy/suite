@@ -1,4 +1,4 @@
-"""Smoke tests for optional Redis cache and ClickHouse telemetry helpers.
+"""Smoke tests for optional Redis cache and disabled-by-default telemetry helpers.
 
 Run:  python3 backend/tests/test_runtime_optional.py
 """
@@ -353,9 +353,11 @@ def test_clickhouse_disabled_without_probe() -> None:
             "CLICKHOUSE_PORT": None,
             "SUITE_CLICKHOUSE_TELEMETRY_ENABLED": None,
         }
-    ):
+        ):
         status = runtime_optional.clickhouse_status(probe_default=False)
+        insert = runtime_optional.record_api_request("GET", "/api/health", duration_ms=1, engine="postgres")
         check("clickhouse can report disabled without probing", status["status"] == "disabled", str(status))
+        check("clickhouse request telemetry is disabled by default", insert["status"] == "disabled", str(insert))
 
 
 def test_newspaper_cache_unavailable_falls_back_to_live_payload() -> None:

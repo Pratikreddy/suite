@@ -33,12 +33,17 @@ def check(name: str, cond: bool, detail: Any = "") -> None:
 
 
 def test_compact_live_counts_data_model() -> None:
-    status, payload = read_api.build_response("/api/data-model", {"compact": ["1"]})
+    # Bare compact mode is contract-only (counts deferred so a diagnostic
+    # browser tab cannot perturb child tables); counts=1 opts back in.
+    status, payload = read_api.build_response("/api/data-model", {"compact": ["1"], "counts": ["1"]})
     tables = {str(row.get("name") or ""): row for row in payload.get("tables", []) if isinstance(row, dict)}
     pal = tables.get("palimpsest") or {}
     check("data-model route ok", status == 200, status)
     check("compact data-model keeps all tables", len(tables) >= 14, sorted(tables))
     check("palimpsest has live row count", isinstance(pal.get("row_count"), int) and pal.get("row_count") > 0, pal)
+    bare_status, bare_payload = read_api.build_response("/api/data-model", {"compact": ["1"]})
+    bare_pal = {str(r.get("name") or ""): r for r in bare_payload.get("tables", []) if isinstance(r, dict)}.get("palimpsest") or {}
+    check("bare compact defers counts", bare_status == 200 and bare_pal.get("row_count") is None, bare_pal.get("row_count"))
     check("palimpsest source is father", pal.get("source_label") == read_api.PRODUCT_SOURCE_LABEL, pal.get("source_label"))
     check("child table has internal source", (tables.get("aichats") or {}).get("source_label") == read_api.CHILD_SOURCE_LABEL, (tables.get("aichats") or {}).get("source_label"))
 
