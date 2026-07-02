@@ -164,11 +164,39 @@ def test_mark_event_status_appends_lifecycle_update() -> None:
         check("queue status exposes action progress rows", status["actions"][0]["action_id"] == queued["action_id"], str(status))
 
 
+def test_duplicate_suppression_on_live_postgres() -> None:
+    """Regression: the dup_* marker row must not re-claim the idempotency key.
+
+    The other tests here set SUITE_ACTION_EVENTS_DISABLE_POSTGRES=1, which is
+    exactly how the live crash (ux_suite_action_idempotency_key violation on
+    the duplicate-suppressed marker) slipped past 22 green checks. This one
+    keeps Postgres enabled and uses a unique key so reruns stay idempotent.
+    """
+    import uuid as _uuid
+
+    key = f"unit:dup-pg:{_uuid.uuid4().hex[:12]}"
+    with patched_kafka("skipped"):
+        first = action_queue.produce_event(
+            action_type="proof.noop", lane="suite_system",
+            payload={"run_id": key}, idempotency_key=key,
+        )
+        second = action_queue.produce_event(
+            action_type="proof.noop", lane="suite_system",
+            payload={"run_id": key}, idempotency_key=key,
+        )
+    check("pg first produce queues", first["status"] == "queued", str(first["status"]))
+    check("pg duplicate is suppressed not crashed", second["status"] == "duplicate", str(second["status"]))
+    check("pg duplicate points at original", second["action_id"] == first["action_id"], str(second["action_id"]))
+    marker = second.get("event", {})
+    check("pg marker does not claim idempotency key", marker.get("idempotency_key") == "", str(marker.get("idempotency_key")))
+
+
 if __name__ == "__main__":
     test_event_schema_defaults()
     test_produce_idempotency_and_status()
     test_drain_consumes_without_executor()
     test_lock_conflict_leaves_action_queued()
     test_mark_event_status_appends_lifecycle_update()
+    test_duplicate_suppression_on_live_postgres()
     print(f"\n{PASS} passed, {FAIL} failed")
     sys.exit(1 if FAIL else 0)

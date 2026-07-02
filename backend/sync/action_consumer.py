@@ -65,6 +65,38 @@ def _redpanda_container_name() -> str:
     return ""
 
 
+def _purge_stale_container_consumers(topic: str, group: str) -> int:
+    """Kill leftover rpk consumers for our topic+group inside the container.
+
+    Killing the host-side `docker exec` client does NOT kill the rpk process
+    inside the container; those orphans stay in the consumer group and (with a
+    single partition) steal every message from the tracked consumer while its
+    heartbeat sits at consumed_count=0. Found live on 2026-07-02: 5 group
+    members, 4 of them zombies. The design is exactly one tracked consumer
+    (managed by start.sh), so at our startup any in-container match is stale.
+    """
+    docker = shutil.which("docker")
+    container = _redpanda_container_name() if docker else ""
+    if not (docker and container):
+        return 0
+    # $$ exclusion: this sh -c's own cmdline contains the grep pattern text,
+    # so without it the script would match and kill itself before reporting.
+    script = (
+        'n=0; for d in /proc/[0-9]*; do p=${d#/proc/}; '
+        '[ "$p" = "$$" ] && continue; '
+        f'if grep -qa "rpk" "$d/cmdline" 2>/dev/null && grep -qa "topic.consume.{topic}" "$d/cmdline" 2>/dev/null && grep -qa "{group}" "$d/cmdline" 2>/dev/null; '
+        'then kill "$p" 2>/dev/null && n=$((n+1)); fi; done; echo "$n"'
+    )
+    try:
+        proc = subprocess.run(
+            [docker, "exec", container, "sh", "-c", script],
+            capture_output=True, text=True, timeout=15,
+        )
+        return int(proc.stdout.strip() or 0)
+    except Exception:
+        return 0
+
+
 def _consume_command(topic: str, group: str, brokers: str) -> tuple[list[str], str]:
     override = os.environ.get("SUITE_KAFKA_CONSUMER_CMD", "").strip()
     if override:
@@ -220,6 +252,11 @@ def run(*, group: str, topic: str, brokers: str) -> int:
     if not cmd:
         sys.stderr.write("no consumer tool available (install rpk or use the docker-compose redpanda service)\n")
         return 1
+
+    if producer == "docker-exec-rpk":
+        purged = _purge_stale_container_consumers(topic, group)
+        if purged:
+            sys.stderr.write(f"purged {purged} stale in-container rpk consumer(s) for group {group}\n")
 
     hb = Heartbeat(group=group, topic=topic, brokers=brokers, producer=producer)
     hb.write(force=True)

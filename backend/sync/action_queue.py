@@ -532,6 +532,10 @@ def produce_event(
         duplicate = {
             **event,
             "action_id": f"dup_{uuid.uuid4().hex}",
+            # The marker row must NOT claim the idempotency key: the original
+            # queued action already holds it under ux_suite_action_idempotency_key
+            # (partial unique, ignores ''), so re-claiming it crashes on Postgres.
+            "idempotency_key": "",
             "status": "duplicate",
             "duplicate_of": str(existing.get("action_id") or ""),
             "updated_at": utc_now(),
@@ -544,7 +548,10 @@ def produce_event(
             duplicate,
             event_name="action.duplicate_suppressed",
             status="duplicate",
-            metadata={"duplicate_of": str(existing.get("action_id") or "")},
+            metadata={
+                "duplicate_of": str(existing.get("action_id") or ""),
+                "suppressed_idempotency_key": str(event.get("idempotency_key") or ""),
+            },
         )
         duplicate["delivery"]["local_jsonl"] = _append_jsonl(duplicate, path)
         return {
