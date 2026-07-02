@@ -1,8 +1,8 @@
 """Optional runtime cache and telemetry helpers.
 
-Redis and ClickHouse are derived runtime accelerators only. Every helper in this
-module is dependency-free and returns status dictionaries instead of raising into
-request handlers.
+Redis is a derived runtime accelerator. ClickHouse helpers remain dormant and
+disabled by default; every helper returns status dictionaries instead of raising
+into request handlers.
 """
 from __future__ import annotations
 
@@ -524,7 +524,7 @@ def _clickhouse_config() -> dict[str, Any]:
     url = urllib.parse.urlunparse((parsed.scheme or "http", parsed.netloc or parsed.path, "", "", "", "")).rstrip("/")
     telemetry_enabled = os.environ.get("SUITE_CLICKHOUSE_TELEMETRY_ENABLED")
     if telemetry_enabled is None:
-        telemetry_enabled_bool = True
+        telemetry_enabled_bool = False
     else:
         telemetry_enabled_bool = _truthy(telemetry_enabled)
     return {

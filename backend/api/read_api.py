@@ -42,6 +42,7 @@ if str(ROOT) not in sys.path:
 from backend.api import db as suite_db
 from backend.api import runtime_optional
 from backend.api.bootstrap import agent_ops_file_status, ensure_install_layout
+from backend.config import PORTS
 from backend.mother.schema import (
     AICHATS_TYPED_COLUMNS,
     CHILD_TYPED_COLUMNS,
@@ -474,6 +475,87 @@ PALIMPSEST_ACTIVITY_STREAMS = {
         "mode": "dated",
         "sidebar": False,
     },
+    "switchboard": {
+        "kind": "task",
+        "root_key": "palimpsest",
+        "lane_key": "task_ledger",
+        "record_kind": "switchboard_activity",
+        "plain_name": "Switchboard",
+        "mode": "dated",
+        "sidebar": True,
+    },
+    "agentops": {
+        "kind": "agentops_note",
+        "root_key": "palimpsest",
+        "lane_key": "agent_ops_documents",
+        "record_kind": "agentops_activity",
+        "plain_name": "Agent Ops",
+        "mode": "dated",
+        "sidebar": True,
+    },
+    "maps": {
+        "kind": "map",
+        "root_key": "palimpsest",
+        "lane_key": "maps",
+        "record_kind": "map_activity",
+        "plain_name": "Maps",
+        "mode": "dated",
+        "sidebar": True,
+    },
+    "charts": {
+        "kind": "chart",
+        "root_key": "palimpsest",
+        "lane_key": "charts",
+        "record_kind": "chart_activity",
+        "plain_name": "Charts",
+        "mode": "dated",
+        "sidebar": True,
+    },
+    "communications": {
+        "kind": "communication",
+        "root_key": "palimpsest",
+        "lane_key": "communications",
+        "record_kind": "communication_activity",
+        "plain_name": "Communications",
+        "mode": "dated",
+        "sidebar": True,
+    },
+    "articles": {
+        "kind": "article",
+        "root_key": "palimpsest",
+        "lane_key": "articles",
+        "record_kind": "article_activity",
+        "plain_name": "Articles",
+        "mode": "dated",
+        "sidebar": True,
+    },
+    "youtube": {
+        "kind": "youtube",
+        "root_key": "palimpsest",
+        "lane_key": "youtube",
+        "record_kind": "youtube_activity",
+        "plain_name": "YouTube",
+        "mode": "dated",
+        "sidebar": True,
+    },
+    "notes": {
+        "kind": "note",
+        "root_key": "palimpsest",
+        "lane_key": "notes_scanner",
+        "record_kind": "note_activity",
+        "plain_name": "Notes",
+        "mode": "dated",
+        "sidebar": True,
+    },
+    "media": {
+        "kind": "media",
+        "root_key": "palimpsest",
+        "lane_key": "media_library",
+        "record_kind": "media_activity",
+        "plain_name": "Media",
+        "mode": "dated",
+        "sidebar": True,
+    },
 }
 PALIMPSEST_ACTIVITY_KIND_TO_STREAM = {
     str(config["kind"]): stream for stream, config in PALIMPSEST_ACTIVITY_STREAMS.items()
@@ -482,14 +564,9 @@ PALIMPSEST_ACTIVITY_VISIBLE_KINDS = tuple(str(config["kind"]) for config in PALI
 PALIMPSEST_STREAM_LANES = {
     stream: str(config["lane_key"]) for stream, config in PALIMPSEST_ACTIVITY_STREAMS.items()
 }
-PALIMPSEST_STREAM_LANES["communications"] = "communications"
 PALIMPSEST_SEARCH_KINDS = (
     *PALIMPSEST_ACTIVITY_VISIBLE_KINDS,
     "readiness_note",
-    "article",
-    "map",
-    "chart",
-    "youtube",
 )
 PALIMPSEST_NEWSPAPER_SECTIONS = ("finance", "sports", "global_news", "meetings", "stats_maps", "agent_ops")
 AGENT_OPS_FEATURE_LANES = {
@@ -4025,7 +4102,7 @@ def redis_status_payload() -> dict[str, Any]:
             "route": "/api/palimpsest/activity-index",
             "namespace": "read_api.palimpsest.activity_index",
             "fallback": "postgres_palimpsest",
-            "ttl_seconds": _redis_route_cache_ttl_seconds("ACTIVITY_INDEX", 30, maximum=120),
+            "ttl_seconds": _redis_route_cache_ttl_seconds("ACTIVITY_INDEX", 120, maximum=300),
             "version": "suite-palimpsest-activity-index-v1",
             "source": "palimpsest father projection",
             "mode": "compact only; detail=1 remains direct",
@@ -4048,6 +4125,73 @@ def redis_status_payload() -> dict[str, Any]:
             "source": "suite registry/control read model",
             "mode": "compact registry list",
         },
+        {
+            "route": "/api/confidence-gate",
+            "namespace": "read_api.confidence_gate",
+            "fallback": "live_gate_rebuild",
+            "ttl_seconds": _redis_route_cache_ttl_seconds("CONFIDENCE_GATE", 120, maximum=300),
+            "version": "suite-live-confidence-gate-v1",
+            "source": "live child/mother/father identity + infra + telemetry gate",
+            "mode": "whole-system gate; ~60s to rebuild, cached so it is not a 60s request",
+        },
+        {
+            "route": "/api/annotation/overview",
+            "namespace": "read_api.annotation.overview",
+            "fallback": "postgres_palimpsest",
+            "ttl_seconds": _redis_route_cache_ttl_seconds("ANNOTATION_OVERVIEW", 60, maximum=300),
+            "version": "suite-annotation-overview-v1",
+            "source": "annotation father overview",
+        },
+        {
+            "route": "/api/annotation/rows",
+            "namespace": "read_api.annotation.rows",
+            "fallback": "postgres_palimpsest",
+            "ttl_seconds": _redis_route_cache_ttl_seconds("ANNOTATION_ROWS", 60, maximum=300),
+            "version": "suite-annotation-rows-v1",
+            "source": "annotation father rows",
+            "mode": "bypassed when run_id is set, so active-run progress is never stale",
+        },
+        {
+            "route": "/api/annotation/telemetry",
+            "namespace": "read_api.annotation.telemetry",
+            "fallback": "postgres_palimpsest",
+            "ttl_seconds": _redis_route_cache_ttl_seconds("ANNOTATION_TELEMETRY", 60, maximum=300),
+            "version": "suite-annotation-telemetry-v1",
+            "source": "annotation father telemetry",
+        },
+        {
+            "route": "/api/search",
+            "namespace": "read_api.search",
+            "fallback": "postgres_palimpsest",
+            "ttl_seconds": _redis_route_cache_ttl_seconds("SEARCH", 20, maximum=60),
+            "version": "suite-search-v1",
+            "source": "palimpsest father search",
+        },
+        {
+            "route": "/api/items",
+            "namespace": "read_api.items",
+            "fallback": "postgres_palimpsest",
+            "ttl_seconds": _redis_route_cache_ttl_seconds("ITEMS", 20, maximum=60),
+            "version": "suite-items-v1",
+            "source": "palimpsest father items",
+        },
+        {
+            "route": "/api/search/items",
+            "namespace": "read_api.search_items",
+            "fallback": "postgres_palimpsest",
+            "ttl_seconds": _redis_route_cache_ttl_seconds("SEARCH_ITEMS", 20, maximum=60),
+            "version": "suite-item-search-v1",
+            "source": "palimpsest father item search",
+        },
+        {
+            "route": "/api/telemetry/global-ledger",
+            "namespace": "read_api.telemetry.global_ledger",
+            "fallback": "live_ledger_rebuild",
+            "ttl_seconds": _redis_route_cache_ttl_seconds("GLOBAL_LEDGER", 10, maximum=30),
+            "version": "suite-global-telemetry-ledger-v1",
+            "source": "mixed telemetry ledgers",
+            "mode": "bypassed when detail=1 is set",
+        },
     ]
     return {
         "component": "redis",
@@ -4062,25 +4206,65 @@ def redis_status_payload() -> dict[str, Any]:
         "detail": probe.get("detail", ""),
         "latency_ms": probe.get("latency_ms"),
         "cache_schema_version": runtime_optional.REDIS_CACHE_SCHEMA_VERSION,
-        "coverage_status": "partial",
+        **_redis_coverage_accounting(cached_routes),
+        "next_config": "Run ./start.sh infra-start for the local optional Redis/Redpanda stack; override with SUITE_REDIS_URL if needed.",
+    }
+
+
+def _redis_coverage_accounting(hand_listed_routes: list[dict[str, Any]]) -> dict[str, Any]:
+    """Coverage computed from the same tables that wire the caching, so the
+    report can never drift from reality. Intended surface = every GET the UI
+    actually fetches, minus documented live-by-design exceptions."""
+    spec_routes = [
+        {
+            "route": route,
+            "namespace": spec["namespace"],
+            "fallback": "postgres_palimpsest",
+            "ttl_seconds": _redis_route_cache_ttl_seconds(spec["ttl"][0], spec["ttl"][1], maximum=spec["ttl"][2]),
+            "version": spec["version"],
+            "source": spec["source"],
+        }
+        for route, spec in REDIS_UI_READ_CACHE_SPECS.items()
+    ]
+    cached_routes = [*hand_listed_routes, *spec_routes]
+    cached_route_names = {str(item["route"]).split("?", 1)[0] for item in cached_routes}
+    # Every GET route the UI fetches (grep of frontend/suite.html), path-param routes
+    # collapsed to their prefix. POST/action routes are not reads and are out of scope.
+    ui_get_reads = {
+        "/api/annotation/overview", "/api/annotation/packet-preview", "/api/annotation/preview",
+        "/api/annotation/rows", "/api/annotation/runs", "/api/annotation/spend",
+        "/api/data/table", "/api/data/tables", "/api/health", "/api/openrouter/config", "/api/openrouter/wallet",
+        "/api/palimpsest/actions", "/api/palimpsest/activities", "/api/palimpsest/ai-usage",
+        "/api/palimpsest/aichat/recent-threads", "/api/palimpsest/calendar",
+        "/api/palimpsest/aichat/thread", "/api/palimpsest/fast-home", "/api/palimpsest/meeting",
+        "/api/palimpsest/observability", "/api/palimpsest/source-refs", "/api/palimpsest/streams",
+        "/api/palimpsest/token-stats", "/api/palimpsest/tool",
+        "/api/registry", "/api/search/newspaper", "/api/status", "/api/telemetry/global-ledger",
+        "/api/tools", "/api/switchboard/companies", "/api/switchboard/task-ledger",
+        "/api/annotation/run-status", "/api/infra/status",
+    }
+    intended = ui_get_reads - set(REDIS_LIVE_BY_DESIGN)
+    missing = sorted(intended - cached_route_names)
+    full = not missing
+    return {
+        "coverage_status": "full" if full else "partial",
+        "coverage_basis": "every UI GET read is either Redis-cached with SQL/Palimpsest fallback or a documented live-by-design exception",
         "cached_routes": cached_routes,
         "cached_route_count": len(cached_routes),
         "fallback": "postgres_palimpsest",
         "fallback_configured_for_routes": [item["route"] for item in cached_routes],
         "fallback_proven_for_routes": ["/api/search/newspaper", "/api/palimpsest/activity-index"],
-        "full_read_cache": False,
-        "not_cached_routes": [
-            {
-                "route": "/api/palimpsest/tool/<tool>",
-                "reason": "tool pages are labeled child/source-detail exceptions with actions/operator controls; normal product reads should use Palimpsest father projections",
-            },
-            {
-                "route": "/api/palimpsest/activities?detail=1 or source=child",
-                "reason": "detail/child mode can expose assistant child rows and large payloads",
-            },
+        "full_read_cache": full,
+        "intended_ui_read_routes": sorted(intended),
+        "missing_from_cache": missing,
+        "live_by_design": [{"route": route, "reason": reason} for route, reason in sorted(REDIS_LIVE_BY_DESIGN.items())],
+        "bypass_modes": [
+            {"route": "/api/palimpsest/activities", "mode": "detail=1/source=child requests stay direct (large child payloads)"},
+            {"route": "/api/annotation/rows", "mode": "run_id-scoped requests stay direct (active-run progress must not be stale)"},
+            {"route": "/api/status", "mode": "detail=1 stays direct (explicitly-requested fresh scans)"},
+            {"route": "/api/telemetry/global-ledger", "mode": "detail=1 stays direct (uncapped event dump)"},
         ],
-        "missing_for_full_gate": "Redis coverage is still partial and limited to bounded read-model routes; child/detail, action, wallet/provider, annotation, finance truth, meeting artifacts, raw chat, and table-detail routes remain direct.",
-        "next_config": "Run ./start.sh infra-start for the local optional Redis/Redpanda/ClickHouse stack; override with SUITE_REDIS_URL if needed.",
+        "missing_for_full_gate": "" if full else f"UI read routes not yet cached: {', '.join(missing)}",
     }
 
 
@@ -4097,11 +4281,14 @@ def kafka_status_payload() -> dict[str, Any]:
     host, port = _split_host_port(effective_brokers, 9092)
     probe = _tcp_probe(host, port)
     source = "env" if configured else "suite-local-default"
+    consumer = action_queue.read_consumer_status()
     return {
         "component": "kafka_redpanda",
         "configured": configured or bool(probe.get("reachable")),
         "config_source": source,
         "role": "event orchestration log for concurrent Suite actions; not a source-of-truth store",
+        "full_kafka_executor": False,
+        "executor_scope": "consumer proves broker delivery and locking only; existing workers still execute the actual action logic",
         "bootstrap_servers": effective_brokers,
         "probe_host": host,
         "probe_port": port,
@@ -4109,35 +4296,42 @@ def kafka_status_payload() -> dict[str, Any]:
         "status": "reachable" if probe.get("reachable") else "unavailable",
         "detail": probe.get("detail", ""),
         "latency_ms": probe.get("latency_ms"),
-        "next_config": "Run ./start.sh infra-start for the local optional Redis/Redpanda/ClickHouse stack; override with SUITE_KAFKA_BOOTSTRAP_SERVERS if needed.",
+        "consumer_status": consumer.get("consumer_status", "not_running"),
+        "consumer_group": consumer.get("group"),
+        "consumer_pid": consumer.get("pid"),
+        "consumer_last_heartbeat_at": consumer.get("last_heartbeat_at"),
+        "consumer_heartbeat_age_seconds": consumer.get("heartbeat_age_seconds"),
+        "consumer_counts": {
+            "consumed": consumer.get("consumed_count"),
+            "dead_letter": consumer.get("dead_letter_count"),
+            "skipped": consumer.get("skipped_count"),
+            "lock_conflict": consumer.get("lock_conflict_count"),
+        },
+        "next_config": "Run ./start.sh infra-start for the local optional Redis/Redpanda stack; override with SUITE_KAFKA_BOOTSTRAP_SERVERS if needed. Consumer is managed by ./start.sh action-consumer.",
     }
 
 
 def clickhouse_status_payload() -> dict[str, Any]:
-    probe = runtime_optional.clickhouse_status()
-    telemetry = runtime_optional.clickhouse_telemetry_summary() if probe.get("reachable") else {
-        "status": "unavailable",
-        "detail": "ClickHouse is not reachable; high-water mark was not probed.",
-    }
     return {
         "component": "clickhouse",
-        "configured": bool(probe.get("configured")),
-        "config_source": probe.get("config_source", "env"),
-        "role": "analytical/time-series mirror candidate for observability; Postgres/Palimpsest remains durable truth until mirror jobs are added",
-        "url": probe.get("url"),
-        "reachable": bool(probe.get("reachable")),
-        "status": "reachable" if probe.get("reachable") else "unavailable",
-        "detail": probe.get("detail", ""),
-        "latency_ms": probe.get("latency_ms"),
-        "telemetry_enabled": bool(probe.get("telemetry_enabled")),
-        "telemetry_table": probe.get("table"),
+        "configured": False,
+        "config_source": "operator_disabled",
+        "role": "disabled by operator; Postgres/Palimpsest remains durable truth and Redis/Redpanda remain the active optional infra",
+        "url": "",
+        "reachable": False,
+        "status": "disabled_by_operator",
+        "detail": "ClickHouse is disabled for the current Suite runtime because it was consuming excessive local resources.",
+        "latency_ms": 0,
+        "telemetry_enabled": False,
+        "telemetry_table": "",
         "telemetry_schema_version": runtime_optional.CLICKHOUSE_TELEMETRY_SCHEMA_VERSION,
-        "telemetry": telemetry,
-        "telemetry_high_water_mark": telemetry.get("high_water_mark") if isinstance(telemetry, dict) else "",
-        "mirror_status": "telemetry_only" if (isinstance(telemetry, dict) and telemetry.get("high_water_mark")) else "not_proven",
-        "full_palimpsest_mirror": False,
-        "missing_for_full_gate": "Only API request telemetry can be written to ClickHouse here; no Palimpsest analytical mirror job/high-water mark is present.",
-        "next_config": "Run ./start.sh infra-start for the local optional Redis/Redpanda/ClickHouse stack; analytical mirror jobs are a separate explicit step.",
+        "telemetry": {"status": "disabled_by_operator"},
+        "telemetry_high_water_mark": "",
+        "palimpsest_mirror": {"status": "disabled_by_operator"},
+        "mirror_status": "disabled_by_operator",
+        "full_palimpsest_mirror_proven": False,
+        "missing_for_full_gate": "ClickHouse intentionally excluded from the active confidence gate.",
+        "next_config": "No ClickHouse in the current Suite runtime.",
     }
 
 
@@ -4146,7 +4340,7 @@ def infra_status_payload() -> dict[str, Any]:
     return {
         "schema_version": "suite-infra-status-v1",
         "generated_at": datetime.now(UTC).isoformat(),
-        "truth_contract": "Postgres/Palimpsest is durable truth. Redis is cache, Kafka/Redpanda is event orchestration, ClickHouse is an optional analytical mirror.",
+        "truth_contract": "Postgres/Palimpsest is durable truth. Redis is cache, Kafka/Redpanda is event orchestration. ClickHouse is disabled in the current runtime.",
         "redis": redis_status_payload(),
         "kafka_redpanda": kafka_status_payload(),
         "action_queue": queue,
@@ -5033,7 +5227,12 @@ def switchboard_companies_payload() -> dict[str, Any]:
     with db_connect() as conn:
         row = payload_row(conn, "project_tree")
         payload = row["payload"] or {"companies": [], "summary": {}, "task_activity": {}}
-        return _with_node_meta(conn, payload, row)
+        return with_child_source_metadata(
+            _with_node_meta(conn, payload, row),
+            "switchboard project-tree source-detail read model",
+            "Switchboard companies/projects are a source-detail read model; product task cards should use Palimpsest father task rows.",
+            product_fallback="/api/switchboard/task-ledger",
+        )
 
 
 def bric_board_payload() -> dict[str, Any]:
@@ -5058,7 +5257,7 @@ def switchboard_task_ledger_payload() -> dict[str, Any]:
         ]
         source_counts = Counter(row["source_path"] for row in rows)
         unique_count = len({row["source_id"] for row in rows if row["source_id"]})
-        return {
+        return with_product_source_metadata({
             "schema_version": "switchboard-task-ledger-projection-v1",
             "mode": "read_only_lineage_projection",
             "row_count": len(rows),
@@ -5089,7 +5288,7 @@ def switchboard_task_ledger_payload() -> dict[str, Any]:
                 }
                 for row in rows
             ],
-        }
+        }, "switchboard task ledger father projection", source_detail="Switchboard task ledger rows are selected from Palimpsest father task rows.")
 
 
 def canonical_stream_counts(conn: sqlite3.Connection) -> dict[str, int]:
@@ -5780,6 +5979,62 @@ def _aichat_daily_usage_from_db(conn: sqlite3.Connection, limit_days: int = 120)
     return [dict(row) for row in rows]
 
 
+def _ai_chat_father_compact_stats(conn: sqlite3.Connection) -> dict[str, Any]:
+    """First-paint AI stats from Palimpsest father rows only.
+
+    Detailed token receipts remain available as an explicitly labeled aichats
+    source-detail view. The compact product surface must not scan the child
+    table or claim child-derived values are father-only.
+    """
+    rows = conn.execute(
+        """
+        SELECT happened_at, metadata_json
+        FROM palimpsest
+        WHERE kind='agent_session'
+          AND status='active'
+        """
+    ).fetchall()
+    messages = 0
+    provider_tokens = 0
+    token_receipts = 0
+    models: set[str] = set()
+    latest_day = ""
+    for raw in rows:
+        row = dict(raw)
+        happened_at = str(row.get("happened_at") or "")
+        if happened_at:
+            latest_day = max(latest_day, happened_at[:10])
+        metadata = _json_payload(row.get("metadata_json"), {})
+        if not isinstance(metadata, dict):
+            continue
+        ai_meta = metadata.get("ai_chat") if isinstance(metadata.get("ai_chat"), dict) else {}
+        token_totals = ai_meta.get("token_totals") if isinstance(ai_meta.get("token_totals"), dict) else {}
+        messages += int(metadata.get("message_count") or ai_meta.get("message_count") or 0)
+        provider_tokens += int(
+            metadata.get("provider_total_tokens")
+            or metadata.get("token_count")
+            or token_totals.get("provider_total_tokens")
+            or 0
+        )
+        if token_totals or metadata.get("token_count") or metadata.get("provider_total_tokens"):
+            token_receipts += 1
+        model = str(metadata.get("model") or ai_meta.get("model") or "").strip()
+        if model:
+            models.add(model)
+    return {
+        "rows": len(rows),
+        "messages": messages,
+        "provider_tokens": provider_tokens,
+        "token_receipts": token_receipts,
+        "tool_calls": 0,
+        "model_usage": len(models),
+        "source_sessions": len(rows),
+        "latest_day": latest_day,
+        "row_types": {"agent_session": len(rows)},
+        "source": "palimpsest father metadata",
+    }
+
+
 def _aichat_activities_from_db(conn: sqlite3.Connection, params: dict[str, list[str]], limit: int) -> list[dict[str, Any]]:
     event_expr = "COALESCE(NULLIF(event_at,''), NULLIF(happened_at,''), NULLIF(created_at,''))"
     range_expr = "event_at"
@@ -6409,7 +6664,7 @@ def activity_index_payload(params: dict[str, list[str]] | None = None) -> dict[s
             "detail_endpoint": "/api/palimpsest/activity-index?detail=1",
         }
         if suite_db.is_postgres():
-            compact_ai = _ai_chat_compact_stats(conn) if not detail else {}
+            compact_ai = _ai_chat_father_compact_stats(conn) if not detail else {}
             db_daily = [] if not detail else _aichat_daily_usage_from_db(conn, limit_days=5000)
             db_days = sorted({str(row.get("day") or "") for row in db_daily if row.get("day")})
             if db_days:
@@ -6419,7 +6674,7 @@ def activity_index_payload(params: dict[str, list[str]] | None = None) -> dict[s
                 payload["years"] = sorted(set(payload["years"]) | {int(day[:4]) for day in db_days if day[:4].isdigit()})
                 payload["source_counts"]["ai_chat"] = sum(int(row.get("message_rows") or 0) for row in db_daily)
             elif compact_ai:
-                payload["source_counts"]["ai_chat"] = int(compact_ai.get("messages") or 0)
+                payload["source_counts"]["ai_chat"] = int(compact_ai.get("rows") or 0)
                 if compact_ai.get("latest_day"):
                     payload["max_date"] = max([value for value in (payload["max_date"], str(compact_ai.get("latest_day"))) if value])
             payload["db_daily_usage"] = db_daily if detail else []
@@ -6449,7 +6704,11 @@ def calendar_payload(params: dict[str, list[str]]) -> dict[str, Any]:
             if stream_counts:
                 day_counts[key] = dict(stream_counts)
         row = payload_row(conn, "meetings")
-        return {**_node_meta(conn, row), "year": year, "month": month, "day_counts": day_counts, "freshness": row["freshness"]}
+        return with_product_source_metadata(
+            {**_node_meta(conn, row), "year": year, "month": month, "day_counts": day_counts, "freshness": row["freshness"]},
+            "palimpsest father calendar projection",
+            source_detail="Calendar counts are computed from Palimpsest father activity rows.",
+        )
 
 
 def token_stats_payload(params: dict[str, list[str]] | None = None) -> dict[str, Any]:
@@ -6459,8 +6718,8 @@ def token_stats_payload(params: dict[str, list[str]] | None = None) -> dict[str,
     if suite_db.is_postgres():
         with suite_db.connect_postgres() as conn:
             if not detail:
-                stats = _ai_chat_compact_stats(conn)
-                return {
+                stats = _ai_chat_father_compact_stats(conn)
+                return with_product_source_metadata({
                     **postgres_node_meta(),
                     "daily": [],
                     "monthly": [],
@@ -6473,13 +6732,15 @@ def token_stats_payload(params: dict[str, list[str]] | None = None) -> dict[str,
                         "source_sessions": stats["source_sessions"],
                     },
                     "db_daily_usage": [],
-                    "db_latest_day": "",
+                    "db_latest_day": stats.get("latest_day") or "",
                     "fallback_used": False,
                     "fallback_reason": "",
                     "detail_deferred": True,
                     "detail_endpoint": "/api/palimpsest/token-stats?detail=1",
+                    "detail_source_label": CHILD_SOURCE_LABEL,
+                    "compact_source": stats.get("source"),
                     "latency": {"total_ms": _elapsed_ms(started), "detail": False, "source": "read_api.token_stats_payload"},
-                }
+                }, "palimpsest father token summary", source_detail="Compact token summary reads Palimpsest father metadata; detail=1 drills into aichats child token receipts.")
             usage_rows = _aichat_daily_usage_from_db(conn, limit_days=5000)
         by_day: dict[str, dict[str, Any]] = {}
         for row in usage_rows:
@@ -6538,7 +6799,7 @@ def token_stats_payload(params: dict[str, list[str]] | None = None) -> dict[str,
                     target[metric] += int(item.get(metric) or 0)
         monthly = [{"month": key[0], "stream": key[1], **value} for key, value in sorted(monthly_counter.items())]
         yearly = [{"year": key[0], "stream": key[1], **value} for key, value in sorted(yearly_counter.items())]
-        return {
+        return with_child_source_metadata({
             **postgres_node_meta(),
             "daily": daily,
             "monthly": monthly,
@@ -6548,11 +6809,11 @@ def token_stats_payload(params: dict[str, list[str]] | None = None) -> dict[str,
             "fallback_used": not bool(usage_rows),
             "fallback_reason": "" if usage_rows else "no DB-backed aichat token rows",
             "latency": {"total_ms": _elapsed_ms(started), "detail": True, "source": "read_api.token_stats_payload"},
-        }
+        }, "assistant token receipt source-detail", AI_USAGE_SOURCE_EXCEPTION)
     if not detail:
         with db_connect() as conn:
             count = int(conn.execute("SELECT COUNT(*) FROM palimpsest WHERE kind='agent_session'").fetchone()[0] or 0)
-        return {
+        return with_product_source_metadata({
             "daily": [],
             "monthly": [],
             "yearly": [],
@@ -6560,7 +6821,7 @@ def token_stats_payload(params: dict[str, list[str]] | None = None) -> dict[str,
             "detail_deferred": True,
             "detail_endpoint": "/api/palimpsest/token-stats?detail=1",
             "latency": {"total_ms": _elapsed_ms(started), "detail": False, "source": "read_api.token_stats_payload"},
-        }
+        }, "palimpsest father token summary", source_detail="Compact token summary reads Palimpsest father rows.")
     with db_connect() as conn:
         rows = []
         for row in conn.execute(
@@ -6630,8 +6891,8 @@ def token_stats_payload(params: dict[str, list[str]] | None = None) -> dict[str,
                     target[metric] += item[metric]
         monthly = [{"month": key[0], "stream": key[1], **value} for key, value in sorted(monthly_counter.items())]
         yearly = [{"year": key[0], "stream": key[1], **value} for key, value in sorted(yearly_counter.items())]
-        return {**_node_meta(conn, payload_row(conn, "meetings")), "daily": daily, "monthly": monthly, "yearly": yearly,
-                "latency": {"total_ms": _elapsed_ms(started), "detail": True, "source": "read_api.token_stats_payload"}}
+        return with_product_source_metadata({**_node_meta(conn, payload_row(conn, "meetings")), "daily": daily, "monthly": monthly, "yearly": yearly,
+                "latency": {"total_ms": _elapsed_ms(started), "detail": True, "source": "read_api.token_stats_payload"}}, "palimpsest father token summary", source_detail="SQLite fallback token stats read Palimpsest father rows.")
 
 
 def stream_summary(activities: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -6698,9 +6959,9 @@ def _whisperx_tool_metrics() -> list[dict[str, str]]:
     installed = module_ready or bool(cli_path)
     return [
         {"label": "WhisperX", "value": "installed" if installed else "registered, not installed"},
-        {"label": "Service", "value": "not started"},
-        {"label": "Storage", "value": "existing meeting row metadata"},
-        {"label": "Speakers", "value": "enroll/match later, no speaker table"},
+        {"label": "Runtime mode", "value": "on-demand action, no daemon"},
+        {"label": "Storage source", "value": "palimpsest father + meeting index"},
+        {"label": "Speaker data", "value": "artifact-level, no speaker table"},
     ]
 
 
@@ -6709,6 +6970,38 @@ def _whisperx_tool_payload() -> dict[str, Any]:
         "plain_what": "WhisperX speaker-aware transcription is registered as a meeting tool. It is not running as a separate service yet.",
         "metrics": _whisperx_tool_metrics(),
         "actions": [],
+    }
+
+
+def _meeting_tool_payload(conn: sqlite3.Connection) -> dict[str, Any]:
+    father_count = 0
+    try:
+        father_count = int(
+            conn.execute("SELECT COUNT(*) FROM palimpsest WHERE kind = 'meeting' AND status = 'active'").fetchone()[0] or 0
+        )
+    except suite_db.db_errors():
+        father_count = 0
+    meetings = _all_meetings(conn)
+    index_count = sum(1 for row in meetings if str(row.get("source_scope") or "") == "meeting index")
+    unprojected = max(0, index_count)
+    return {
+        "plain_what": "Meeting source-detail/admin viewer. Product surfaces should use Palimpsest father rows; index-only rows are shown here only so fresh extractions are visible before projection.",
+        "metrics": [
+            {"label": "Father projected", "value": father_count},
+            {"label": "Index visible", "value": len(meetings)},
+            {"label": "Index-only", "value": unprojected},
+            *_meeting_metrics(conn),
+            {"label": "Each", "value": "audio / transcript / shots"},
+            *_whisperx_tool_metrics(),
+        ],
+        "meeting_counts": {
+            "palimpsest_father": father_count,
+            "meeting_index_visible": len(meetings),
+            "meeting_index_only": unprojected,
+            "contract": "tool/source-detail may show index-only rows; product UI should consume father projections",
+        },
+        "meetings": meetings,
+        "actions": _actions(["scan_desktop", "start_extraction", "add_path"]),
     }
 
 
@@ -7106,15 +7399,7 @@ def tool_payload(tool: str, params: dict[str, list[str]] | None = None) -> dict[
         activities = meeting_activities_from_db(conn)
         tools = {
             "meeting": {
-                "plain_what": "Screen-recorded meetings converted into redacted metadata, transcript refs, and artifact counts.",
-                "metrics": [
-                    {"label": "Recordings", "value": len(activities)},
-                    *_meeting_metrics(conn),
-                    {"label": "Each", "value": "audio / transcript / shots"},
-                    *_whisperx_tool_metrics(),
-                ],
-                "meetings": _all_meetings(conn),
-                "actions": _actions(["scan_desktop", "start_extraction", "add_path"]),
+                **_meeting_tool_payload(conn),
             },
             "whisperx": _whisperx_tool_payload(),
             "x": lambda: {
@@ -7190,15 +7475,7 @@ def _tool_payload_postgres(
     with suite_db.connect_postgres() as conn:
         tools = {
             "meeting": lambda: {
-                "plain_what": "Screen-recorded meetings converted into redacted metadata, transcript refs, and artifact counts.",
-                "metrics": [
-                    {"label": "Recordings", "value": int(conn.execute("SELECT COUNT(*) FROM palimpsest WHERE kind = 'meeting' AND status = 'active'").fetchone()[0] or 0)},
-                    *_meeting_metrics(conn),
-                    {"label": "Each", "value": "audio / transcript / shots"},
-                    *_whisperx_tool_metrics(),
-                ],
-                "meetings": _all_meetings(conn),
-                "actions": _actions(["scan_desktop", "start_extraction", "add_path"]),
+                **_meeting_tool_payload(conn),
             },
             "whisperx": _whisperx_tool_payload(),
             "x": lambda: {
@@ -8184,6 +8461,193 @@ def _status_lane_for_data_row(row: dict[str, Any]) -> tuple[str, str] | None:
     return None
 
 
+def cached_search_payload(params: dict[str, list[str]]) -> dict[str, Any]:
+    return runtime_optional.redis_read_through_json(
+        route="/api/search",
+        namespace="read_api.search",
+        version="suite-search-v1",
+        params=params,
+        ttl_seconds=_redis_route_cache_ttl_seconds("SEARCH", 20, maximum=60),
+        source="palimpsest father search",
+        source_label=PRODUCT_SOURCE_LABEL,
+        freshness_token=lambda _params: _redis_freshness_token("search"),
+        live_builder=search_payload,
+    )
+
+
+def _annotation_terms(annotation: Any) -> tuple[list[str], list[str]]:
+    """Pull entity values and tags out of a row's enrichment payload."""
+    entities: list[str] = []
+    tags: list[str] = []
+    if not isinstance(annotation, dict):
+        return entities, tags
+    for entity in annotation.get("entities") or []:
+        value = str(entity.get("value") or "").strip() if isinstance(entity, dict) else str(entity or "").strip()
+        if len(value) >= 3:
+            entities.append(value)
+    for tag in annotation.get("tags") or []:
+        value = str(tag or "").strip()
+        if len(value) >= 3:
+            tags.append(value)
+    return entities[:12], tags[:12]
+
+
+def topic_payload(params: dict[str, list[str]]) -> dict[str, Any]:
+    """Everything about one topic, across every data type and lane, in one payload.
+
+    This is the v1 of Pratik's topic system ('everything related to Opus 4.6 in
+    one MD file'; geography from continent down to street name). It reads what
+    ingestion + enrichment already produced -- title, source text, and the
+    annotation layer -- and groups matches by kind. format=md returns the
+    ready-to-save markdown document alongside the structured payload.
+    """
+    term = (params.get("q") or [""])[0].strip()
+    if not term or len(term) < 2:
+        return {"error": "q parameter required (min 2 chars)", "example": "/api/palimpsest/topic?q=Opus 4.6"}
+    limit = max(10, min(_int_param(params, "limit", 200), 500))
+    want_md = str((params.get("format") or [""])[0]).lower() == "md"
+    needle = f"%{term}%"
+    with db_connect() as conn:
+        rows = conn.execute(
+            f"""
+            SELECT {PALIMPSEST_API_COLUMNS}, i.body_preview, i.annotation_json
+            FROM palimpsest i
+            WHERE i.status = 'active'
+              AND (i.title LIKE ? OR i.summary LIKE ? OR i.search_text LIKE ? OR COALESCE(i.annotation_json,'') LIKE ?)
+            ORDER BY CASE WHEN i.happened_at = '' THEN 1 ELSE 0 END, i.happened_at DESC, i.palimpsest_id
+            LIMIT ?
+            """,
+            (needle, needle, needle, needle, limit),
+        ).fetchall()
+        node = _node_meta(conn, payload_row(conn, "suite_data_gate"))
+    by_kind: dict[str, list[dict[str, Any]]] = {}
+    tag_counts: Counter = Counter()
+    entity_counts: Counter = Counter()
+    dates: list[str] = []
+    for raw in rows:
+        row = dict(raw)
+        annotation = _json_payload(row.get("annotation_json"), {})
+        entities, tags = _annotation_terms(annotation)
+        entity_counts.update(entities)
+        tag_counts.update(tags)
+        day = str(row.get("happened_at") or "")[:10]
+        if day:
+            dates.append(day)
+        by_kind.setdefault(str(row.get("item_type") or "unknown"), []).append({
+            "palimpsest_id": row.get("item_id"),
+            "title": row.get("item_title"),
+            "date": day,
+            "summary": str(row.get("item_summary") or "")[:280],
+            "gist": str(annotation.get("gist") or "")[:280] if isinstance(annotation, dict) else "",
+            "tags": tags[:6],
+            "source_table": row.get("source_table"),
+        })
+    markdown = ""
+    if want_md:
+        lines = [f"# Topic: {term}", "", f"Generated {datetime.now(UTC).isoformat()} from Palimpsest father rows.", ""]
+        for kind in sorted(by_kind):
+            lines.append(f"## {kind} ({len(by_kind[kind])})")
+            lines.append("")
+            for item in by_kind[kind]:
+                gist = item["gist"] or item["summary"]
+                lines.append(f"- **{item['date'] or 'undated'}** — {item['title']}" + (f" — {gist}" if gist else ""))
+            lines.append("")
+        markdown = "\n".join(lines)
+    return with_product_source_metadata({
+        **node,
+        "schema_version": "suite-palimpsest-topic-v1",
+        "topic": term,
+        "match_count": len(rows),
+        "date_range": {"first": min(dates) if dates else "", "last": max(dates) if dates else ""},
+        "kinds": {kind: len(items) for kind, items in sorted(by_kind.items())},
+        "top_tags": [{"tag": tag, "count": count} for tag, count in tag_counts.most_common(15)],
+        "top_entities": [{"entity": value, "count": count} for value, count in entity_counts.most_common(15)],
+        "sections": by_kind,
+        "markdown": markdown,
+        "enrichment_note": "Match quality grows with enrichment coverage; unenriched rows only match on title/summary/source text.",
+    }, "palimpsest father topic view", source_detail="Topic matches are selected across every kind from Palimpsest father rows, including the enrichment layer.")
+
+
+def related_payload(params: dict[str, list[str]]) -> dict[str, Any]:
+    """Cross-lane relationship discovery for one item.
+
+    v1 heuristics, in Pratik's own framing: a bank debit of 650 and a mail
+    saying 'thanks for paying for Hinge' should find each other. Links are
+    scored from shared enrichment entities/tags, shared money amounts within a
+    +/-5 day window, and same-day activity. Read-only; ingestion untouched.
+    """
+    pid = (params.get("id") or [""])[0].strip()
+    if not pid:
+        return {"error": "id parameter required", "example": "/api/palimpsest/related?id=item:abc123"}
+    limit = max(5, min(_int_param(params, "limit", 40), 100))
+    with db_connect() as conn:
+        row = conn.execute(
+            f"SELECT {PALIMPSEST_API_COLUMNS}, i.search_text, i.annotation_json FROM palimpsest i WHERE i.palimpsest_id = ?",
+            (pid,),
+        ).fetchone()
+        if row is None:
+            return {"error": "unknown palimpsest_id", "id": pid}
+        base = dict(row)
+        annotation = _json_payload(base.get("annotation_json"), {})
+        entities, tags = _annotation_terms(annotation)
+        base_day = str(base.get("happened_at") or "")[:10]
+        text_blob = " ".join(str(base.get(field) or "") for field in ("item_title", "item_summary", "search_text"))
+        # Money extraction, not number extraction: strip dates and long reference
+        # numbers first, prefer currency-adjacent values, and never treat a bare
+        # year as an amount (a 2026-06-01 transaction is not "amount 2026").
+        cleaned = re.sub(r"\d{4}-\d{2}-\d{2}|\d{2}:\d{2}(?::\d{2})?|\b\d{8,}\b", " ", text_blob)
+        currency_amounts = re.findall(r"(?:INR|USD|EUR|Rs\.?|₹|\$)\s*(\d{2,7}(?:\.\d{1,2})?)|(\d{2,7}(?:\.\d{1,2})?)\s*(?:INR|USD|EUR)", cleaned)
+        amounts = [a or b for a, b in currency_amounts]
+        if not amounts:
+            amounts = [m for m in re.findall(r"\b\d{3,6}(?:\.\d{1,2})?\b", cleaned) if not (m.isdigit() and 1900 <= int(m) <= 2100)]
+        amounts = list(dict.fromkeys(m.lstrip("0") or m for m in amounts))[:6]
+        candidates: dict[str, dict[str, Any]] = {}
+
+        def consider(sql_needle: str, reason: str, score: int, *, windowed: bool) -> None:
+            filters = ["i.status='active'", "i.palimpsest_id != ?", "(i.title LIKE ? OR i.summary LIKE ? OR i.search_text LIKE ? OR COALESCE(i.annotation_json,'') LIKE ?)"]
+            values: list[Any] = [pid, sql_needle, sql_needle, sql_needle, sql_needle]
+            if windowed and base_day:
+                filters.append("substr(i.happened_at,1,10) BETWEEN ? AND ?")
+                base_date = date.fromisoformat(base_day)
+                values.extend([(base_date - timedelta(days=5)).isoformat(), (base_date + timedelta(days=5)).isoformat()])
+            for cand in conn.execute(
+                f"SELECT i.palimpsest_id, i.kind, i.title, i.happened_at, i.source_table FROM palimpsest i WHERE {' AND '.join(filters)} LIMIT 25",
+                values,
+            ).fetchall():
+                c = dict(cand)
+                cid = str(c["palimpsest_id"])
+                entry = candidates.setdefault(cid, {
+                    "palimpsest_id": cid, "kind": c["kind"], "title": c["title"],
+                    "date": str(c["happened_at"] or "")[:10], "source_table": c["source_table"],
+                    "score": 0, "reasons": [],
+                })
+                entry["score"] += score
+                if reason not in entry["reasons"]:
+                    entry["reasons"].append(reason)
+                if base_day and entry["date"] == base_day and "same day" not in entry["reasons"]:
+                    entry["score"] += 1
+                    entry["reasons"].append("same day")
+
+        for value in entities[:8]:
+            consider(f"%{value}%", f"shared entity: {value}", 2, windowed=False)
+        for value in tags[:6]:
+            consider(f"%{value}%", f"shared tag: {value}", 1, windowed=False)
+        for amount in amounts:
+            consider(f"%{amount}%", f"amount {amount} within 5 days", 3, windowed=True)
+    ranked = sorted(candidates.values(), key=lambda item: (-item["score"], item["date"]), reverse=False)[:limit]
+    return with_product_source_metadata({
+        "schema_version": "suite-palimpsest-related-v1",
+        "id": pid,
+        "kind": base.get("item_type"),
+        "title": base.get("item_title"),
+        "date": base_day,
+        "signals_used": {"entities": entities[:8], "tags": tags[:6], "amounts": amounts},
+        "related_count": len(ranked),
+        "related": ranked,
+        "enrichment_note": "Relationship quality grows with enrichment coverage; unenriched items only link via amounts/dates and raw text.",
+    }, "palimpsest father relationship view", source_detail="Related items are discovered across all kinds from Palimpsest father rows using enrichment entities/tags, shared amounts, and date proximity.")
+
+
 def search_payload(params: dict[str, list[str]]) -> dict[str, Any]:
     query = (params.get("q") or [""])[0].strip()
     root = (params.get("root") or [""])[0].strip()
@@ -8212,6 +8676,20 @@ def search_payload(params: dict[str, list[str]]) -> dict[str, Any]:
             "results": [_search_result_from_row(row, query) for row in rows],
             "freshness": aggregate_freshness(conn),
         }, "palimpsest father search", source_detail="Search results are selected from Palimpsest father rows.")
+
+
+def cached_items_payload(params: dict[str, list[str]]) -> dict[str, Any]:
+    return runtime_optional.redis_read_through_json(
+        route="/api/items",
+        namespace="read_api.items",
+        version="suite-items-v1",
+        params=params,
+        ttl_seconds=_redis_route_cache_ttl_seconds("ITEMS", 20, maximum=60),
+        source="palimpsest father items",
+        source_label=PRODUCT_SOURCE_LABEL,
+        freshness_token=lambda _params: _redis_freshness_token("items"),
+        live_builder=items_payload,
+    )
 
 
 def items_payload(params: dict[str, list[str]]) -> dict[str, Any]:
@@ -8251,6 +8729,20 @@ def items_payload(params: dict[str, list[str]]) -> dict[str, Any]:
         }, "palimpsest father items", source_detail="Item list is selected from Palimpsest father rows.")
 
 
+def cached_item_search_payload(params: dict[str, list[str]]) -> dict[str, Any]:
+    return runtime_optional.redis_read_through_json(
+        route="/api/search/items",
+        namespace="read_api.search_items",
+        version="suite-item-search-v1",
+        params=params,
+        ttl_seconds=_redis_route_cache_ttl_seconds("SEARCH_ITEMS", 20, maximum=60),
+        source="palimpsest father item search",
+        source_label=PRODUCT_SOURCE_LABEL,
+        freshness_token=lambda _params: _redis_freshness_token("search-items"),
+        live_builder=item_search_payload,
+    )
+
+
 def item_search_payload(params: dict[str, list[str]]) -> dict[str, Any]:
     query = (params.get("q") or [""])[0].strip()
     item_type = (params.get("item_type") or [""])[0].strip()
@@ -8279,9 +8771,12 @@ def _item_search_rows(conn: sqlite3.Connection, query: str, *, item_type: str, l
         if not terms:
             return []
         for term in terms:
-            filters.append("(i.title LIKE ? OR i.summary LIKE ? OR i.search_text LIKE ?)")
+            # annotation_json holds the enrichment layer (gist, tags, entities,
+            # extracted_text, media OCR) so enriched data is findable by what
+            # the enrichment said about it, not just its original title/text.
+            filters.append("(i.title LIKE ? OR i.summary LIKE ? OR i.search_text LIKE ? OR COALESCE(i.annotation_json,'') LIKE ?)")
             needle = f"%{term}%"
-            values.extend([needle, needle, needle])
+            values.extend([needle, needle, needle, needle])
     sql = f"""
         SELECT {PALIMPSEST_API_COLUMNS}, i.body_preview, i.text_policy, i.word_count,
                i.links_json, i.tags_json, i.checks_json, i.exports_json, 0.0 AS rank
@@ -8446,6 +8941,8 @@ def _newspaper_payload_live(params: dict[str, list[str]]) -> dict[str, Any]:
     limit = max(1, min(requested_limit, 200 if detail else 50))
     with db_connect() as conn:
         row = payload_row(conn, "suite_data_gate")
+        node_meta = _node_meta(conn, row)
+        payload_generated_at = datetime.now(UTC).isoformat()
         x_sections = _categorized_x_newspaper_sections(conn, limit, compact=not detail, detail=detail)
         meeting_cards = [_newspaper_card(item, compact=not detail) for item in _latest_search_docs(conn, "palimpsest", "meeting_transcriber", limit)]
         timeline_cards = [_newspaper_card(item, compact=not detail) for item in _latest_search_docs(conn, "palimpsest", "dated_timeline", max(2, limit // 2))]
@@ -8492,8 +8989,11 @@ def _newspaper_payload_live(params: dict[str, list[str]]) -> dict[str, Any]:
         items_shown = sum(len(section.get("cards") or []) for section in sections)
         items_total_available = sum(int(section.get("total_available") or 0) for section in sections)
         return {
-            **_node_meta(conn, row),
+            **node_meta,
             "schema_version": "suite-private-newspaper-v1",
+            "generated_at": payload_generated_at,
+            "payload_generated_at": payload_generated_at,
+            "node_generated_at": node_meta.get("generated_at") or "",
             "edition_title": "Palimpsest Daily Prophet",
             "edition_date": _newspaper_edition_date(sections),
             "privacy": "private_metadata_only",
@@ -8624,9 +9124,12 @@ def _search_rows(
         if not terms:
             return []
         for term in terms:
-            filters.append("(i.title LIKE ? OR i.summary LIKE ? OR i.search_text LIKE ?)")
+            # annotation_json holds the enrichment layer (gist, tags, entities,
+            # extracted_text, media OCR) so enriched data is findable by what
+            # the enrichment said about it, not just its original title/text.
+            filters.append("(i.title LIKE ? OR i.summary LIKE ? OR i.search_text LIKE ? OR COALESCE(i.annotation_json,'') LIKE ?)")
             needle = f"%{term}%"
-            values.extend([needle, needle, needle])
+            values.extend([needle, needle, needle, needle])
     sql = f"""
         SELECT {PALIMPSEST_API_COLUMNS}, i.body_preview, i.search_text, i.text_policy, i.word_count,
                i.links_json, i.tags_json, i.checks_json, i.exports_json, 0.0 AS rank
@@ -9187,8 +9690,10 @@ def _all_meetings(conn: sqlite3.Connection | None = None) -> list[dict[str, Any]
             "WHERE kind = 'meeting' AND status = 'active' ORDER BY happened_at DESC"
         ).fetchall()
         meetings = []
+        seen_ids: set[str] = set()
         for row in rows:
             meeting_id = str(row["source_record_id"] or "")
+            seen_ids.add(meeting_id)
             manifest_path = _resolve_meeting_path(row["source_path"], meeting_id)
             if not manifest_path.is_file() and meeting_id:
                 manifest_path = MEETING_EXTRACTOR_ROOT / "library" / meeting_id / "manifest.json"
@@ -9219,9 +9724,48 @@ def _all_meetings(conn: sqlite3.Connection | None = None) -> list[dict[str, Any]
                     "source_path": str(manifest_path) if manifest_path else "",
                     "open_target": str(proxy_path) if proxy_path.is_file() else str(manifest_path),
                     "duration_sec": metadata.get("duration_sec") if isinstance(metadata, dict) else None,
+                    "source_scope": "palimpsest father",
                 }
             )
-        return meetings
+        live_index = load_json(MEETING_INDEX_PATH, {"meetings": []})
+        live_meetings = live_index.get("meetings", []) if isinstance(live_index, dict) else []
+        for record in live_meetings:
+            meeting_id = str(record.get("meeting_id") or "")
+            if not meeting_id or meeting_id in seen_ids:
+                continue
+            manifest_path = Path(str(record.get("manifest") or MEETING_EXTRACTOR_ROOT / "library" / meeting_id / "manifest.json"))
+            manifest = load_json(manifest_path, {}) if manifest_path.is_file() else {}
+            artifacts = _resolve_meeting_artifacts(meeting_id, manifest.get("artifacts", {}) if isinstance(manifest, dict) else {})
+            source = manifest.get("source", {}) if isinstance(manifest, dict) else {}
+            metadata = source.get("metadata", {}) if isinstance(source, dict) else {}
+            transcript_chars = len(_read_text_limited(_resolve_meeting_path(artifacts.get("speaker_transcript_text") or artifacts.get("transcript_text"), meeting_id), 10_000_000))
+            selected_screenshots = int(artifacts.get("selected_screenshots") or 0)
+            frame_count = int(artifacts.get("bucket_count") or 0)
+            proxy_path = _resolve_meeting_path(artifacts.get("compressed_proxy"), meeting_id)
+            detail_bits = []
+            if proxy_path.is_file():
+                detail_bits.append(f"video {_human_size(proxy_path.stat().st_size)}")
+            if transcript_chars:
+                detail_bits.append(f"transcript {transcript_chars:,} chars")
+            if selected_screenshots:
+                detail_bits.append(f"{selected_screenshots:,} screenshots")
+            if frame_count:
+                detail_bits.append(f"{frame_count:,} frames")
+            meetings.append(
+                {
+                    "source_record_id": meeting_id,
+                    "title": _clean_title(meeting_id[11:]),
+                    "date": _meeting_recorded_at(meeting_id)[:10] or meeting_id[:10],
+                    "detail": " · ".join(detail_bits) or str(record.get("status") or "indexed meeting"),
+                    "stream": "meeting",
+                    "source_path": str(manifest_path) if manifest_path else "",
+                    "open_target": str(proxy_path) if proxy_path.is_file() else str(manifest_path),
+                    "duration_sec": metadata.get("duration_sec") if isinstance(metadata, dict) else None,
+                    "source_scope": "meeting index",
+                }
+            )
+            seen_ids.add(meeting_id)
+        return sorted(meetings, key=lambda item: str(item.get("date") or ""), reverse=True)
     except Exception:
         return []
     finally:
@@ -10802,19 +11346,20 @@ def cached_palimpsest_fast_home_payload(params: dict[str, list[str]]) -> dict[st
     )
 
 
-def _status_counts_cacheable(params: dict[str, list[str]]) -> bool:
-    return not _truthy_param(params, "detail") and (_truthy_param(params, "counts") or _truthy_param(params, "live_counts"))
+def _status_cacheable(params: dict[str, list[str]]) -> bool:
+    # Plain and counts-mode status reads are cache-safe; detail mode stays live
+    # because it runs expensive scans callers explicitly asked to be fresh.
+    return not _truthy_param(params, "detail")
 
 
 def cached_status_payload(params: dict[str, list[str]]) -> dict[str, Any]:
-    if not _status_counts_cacheable(params):
+    if not _status_cacheable(params):
         return status_payload(params)
     return runtime_optional.redis_read_through_json(
         route="/api/status",
-        namespace="read_api.status.compact_counts",
+        namespace="read_api.status.compact",
         version="suite-status-v1",
         params=params,
-        key_params={"counts": ["1"]},
         ttl_seconds=_redis_route_cache_ttl_seconds("STATUS_COUNTS", 10, maximum=30),
         source="compact status/count read model",
         source_label="source: suite status read model",
@@ -10833,7 +11378,7 @@ def cached_activity_index_payload(params: dict[str, list[str]] | None = None) ->
         version="suite-palimpsest-activity-index-v1",
         params=params,
         key_params={},
-        ttl_seconds=_redis_route_cache_ttl_seconds("ACTIVITY_INDEX", 30, maximum=120),
+        ttl_seconds=_redis_route_cache_ttl_seconds("ACTIVITY_INDEX", 120, maximum=300),
         source="palimpsest father projection",
         source_label=PRODUCT_SOURCE_LABEL,
         freshness_token=lambda _params: _redis_freshness_token("activity-index", GATE_PATH),
@@ -11500,6 +12045,9 @@ def observability_payload(params: dict[str, list[str]] | None = None) -> dict[st
     with db_connect() as conn:
         return {
             "schema_version": "suite-observability-v1",
+            "source_label": "source: observability read model",
+            "source_kind": "observability_read_model",
+            "surface_kind": "runtime observability",
             "generated_at": datetime.now(UTC).isoformat(),
             "storage": active_storage_info(),
             "request_latency": _request_latency_summary(limit),
@@ -11513,6 +12061,22 @@ def observability_payload(params: dict[str, list[str]] | None = None) -> dict[st
             ],
             "latency": {"total_ms": _elapsed_ms(started), "detail": detail, "source": "read_api.observability_payload"},
         }
+
+
+def cached_global_telemetry_ledger_payload(params: dict[str, list[str]]) -> dict[str, Any]:
+    if _truthy_param(params, "detail"):
+        return global_telemetry_ledger_payload(params)  # uncapped detail dumps are not cache-worthy
+    return runtime_optional.redis_read_through_json(
+        route="/api/telemetry/global-ledger",
+        namespace="read_api.telemetry.global_ledger",
+        version="suite-global-telemetry-ledger-v1",
+        params=params,
+        ttl_seconds=_redis_route_cache_ttl_seconds("GLOBAL_LEDGER", 10, maximum=30),
+        source="mixed telemetry ledgers",
+        source_label="source: mixed telemetry ledgers",
+        freshness_token=lambda _params: _redis_freshness_token("global-ledger"),
+        live_builder=global_telemetry_ledger_payload,
+    )
 
 
 def global_telemetry_ledger_payload(params: dict[str, list[str]] | None = None) -> dict[str, Any]:
@@ -11549,39 +12113,66 @@ def global_telemetry_ledger_payload(params: dict[str, list[str]] | None = None) 
     events.sort(key=lambda item: str(item.get("event_time") or ""), reverse=True)
     summary = _global_telemetry_summary(events)
     returned_events = events if detail else events[:limit]
+    # Durable materialization: persist this build's normalized events into the
+    # Postgres ledger table (idempotent on event_id), then read dimension proof
+    # back from the table itself -- not from what happens to be in memory. Same
+    # materialize-on-read pattern the rest of Suite uses; write frequency is
+    # bounded by the route's Redis TTL since only cache misses reach this code.
+    try:
+        from backend.sync import telemetry_ledger  # deferred: sync modules import read_api at module load
+
+        ingest = telemetry_ledger.ingest_events(events)
+        durable = telemetry_ledger.dimension_coverage()
+    except Exception as exc:  # noqa: BLE001 - a broken ledger table must degrade to partial, never 500
+        ingest = {"status": "error", "detail": str(exc)[:300]}
+        durable = {
+            "durable": False,
+            "global_cost_by_feature_page_workflow_model_user": False,
+            "global_latency_by_endpoint_workflow_model": False,
+            "global_cpu_process_extent_by_action": False,
+            "error": str(exc)[:300],
+        }
+    cost_ok = bool(durable.get("global_cost_by_feature_page_workflow_model_user"))
+    latency_ok = bool(durable.get("global_latency_by_endpoint_workflow_model"))
+    cpu_ok = bool(durable.get("global_cpu_process_extent_by_action"))
+    ledger_full = cost_ok and latency_ok and cpu_ok
     coverage = {
-        "status": "partial",
-        "global_cost_by_feature_page_workflow_model_user": False,
-        "global_latency_by_endpoint_workflow_model": False,
-        "global_cpu_process_extent_by_action": False,
+        "status": "full" if ledger_full else "partial",
+        "global_cost_by_feature_page_workflow_model_user": cost_ok,
+        "global_latency_by_endpoint_workflow_model": latency_ok,
+        "global_cpu_process_extent_by_action": cpu_ok,
+        "durable_ledger": durable,
+        "durable_ingest_last_run": ingest,
         "implemented_now": [
+            "durable Postgres ledger table (suite_telemetry_ledger) fed idempotently from every source below",
             "annotation cost/latency/model/run events from Palimpsest father rows",
             "AI-chat model usage/cost estimates from typed rows joined back to Palimpsest labels",
             "read API endpoint latency from append-only request log",
             "action status/duration from action JSON files",
-            "future action CPU/RSS samples from action resource JSONL files",
-            "current process CPU/RSS snapshots from pid files",
+            "action CPU/RSS samples from action resource JSONL files",
+            "current service process CPU/RSS snapshots from pid files",
         ],
-        "missing_for_full_gate": {
-            "cost": "No single durable event schema yet captures cost by feature, page, workflow, model, and actor/user for every Suite AI request.",
-            "latency": "Endpoint latency exists and annotation model latency exists, but workflow/model/user latency is not global across all actions.",
-            "cpu": "Future action CPU/RSS samples are recorded on start/status polling/end; historical actions and unpolled intervals do not have full process extent.",
+        "missing_for_full_gate": {} if ledger_full else {
+            "cost": "" if cost_ok else "Durable ledger has no cost event carrying all of feature/surface/workflow/model/actor yet.",
+            "latency": "" if latency_ok else "Durable ledger is missing latency events from one of: api requests, annotation model calls, actions.",
+            "cpu": "" if cpu_ok else "Durable ledger has no per-action CPU/RSS samples yet.",
         },
-        "sql_truth": "Postgres/Palimpsest remains truth; this endpoint reads existing SQL rows, local ledgers, and logs.",
-        "clickhouse_truth": "ClickHouse is not treated as truth here; it remains an optional telemetry mirror.",
+        "sql_truth": "Postgres/Palimpsest remains truth; the durable ledger is a Postgres table fed from existing SQL rows, local ledgers, and logs.",
+        "clickhouse_truth": "ClickHouse is intentionally out of Suite entirely per operator decision; the durable ledger lives in Postgres.",
         "redis_truth": "Redis is not used for correctness here; cached views must fall back to SQL/Palimpsest.",
         "kafka_truth": "Kafka-compatible queue proof is action orchestration only, not a source-of-truth ledger.",
     }
     return {
-        "schema_version": "suite-global-telemetry-ledger-v0",
+        "schema_version": "suite-global-telemetry-ledger-v1",
         "generated_at": datetime.now(UTC).isoformat(),
-        "source_label": "source: mixed telemetry ledgers",
-        "source_kind": "observability_partial_ledger",
+        "source_label": "source: durable postgres telemetry ledger",
+        "source_kind": "observability_durable_ledger" if ledger_full else "observability_partial_ledger",
         "source_contract": {
-            "classification": "read-only observability projection",
+            "classification": "observability materialization (idempotent, event_id-keyed)",
             "father_table": "palimpsest",
             "mother_table": "suite_data_registry",
-            "rule": "This endpoint normalizes existing telemetry without writing rows; missing dimensions are explicit, not silently filled.",
+            "ledger_table": "suite_telemetry_ledger",
+            "rule": "This endpoint normalizes existing telemetry and materializes it durably; missing dimensions are explicit, not silently filled.",
         },
         "coverage": coverage,
         "sources": source_status,
@@ -13312,13 +13903,13 @@ def _matrix_host_value() -> str:
 
 def _service_definitions() -> list[dict[str, Any]]:
     ports = gate_source().get("ports", {}) or {}
-    read_api_port = int(ports.get("read_api", 8790))
-    palimpsest_port = int(ports.get("palimpsest_ui", 8788))
-    metabase_port = int(os.environ.get("METABASE_PORT") or 3030)
-    postgres_port = int(os.environ.get("SUITE_PG_PORT") or 5433)
-    matrix_port = int(os.environ.get("SUITE_MATRIX_PORT") or 8008)
+    read_api_port = int(ports.get("read_api", PORTS["read_api"]))
+    palimpsest_port = int(ports.get("palimpsest_ui", PORTS["palimpsest_ui"]))
+    metabase_port = int(os.environ.get("METABASE_PORT") or PORTS["metabase"])
+    postgres_port = int(os.environ.get("SUITE_PG_PORT") or PORTS["postgres"])
+    matrix_port = int(os.environ.get("SUITE_MATRIX_PORT") or PORTS["matrix_synapse"])
     matrix_host = _matrix_host_value()
-    return [
+    services = [
         {
             "service": "read-api",
             "host": "127.0.0.1",
@@ -13344,33 +13935,10 @@ def _service_definitions() -> list[dict[str, Any]]:
             "managed": True,
         },
         {
-            "service": "matrix-collector",
-            "host": "127.0.0.1",
-            "port": 0,
-            "url": str(ROOT / "runtime" / "logs" / "matrix-collector.log"),
-            "pid_service": "matrix-collector",
-            "managed": True,
-        },
-        {
-            "service": "metabase",
-            "host": "127.0.0.1",
-            "port": metabase_port,
-            "url": f"http://127.0.0.1:{metabase_port}/api/health",
-            "pid_service": "metabase",
-            "managed": True,
-        },
-        {
             "service": "postgres",
             "host": "127.0.0.1",
             "port": postgres_port,
             "url": f"postgresql://127.0.0.1:{postgres_port}/suite",
-            "managed": False,
-        },
-        {
-            "service": "matrix-synapse",
-            "host": matrix_host,
-            "port": matrix_port,
-            "url": f"http://{matrix_host}:{matrix_port}/health",
             "managed": False,
         },
         {
@@ -13382,6 +13950,32 @@ def _service_definitions() -> list[dict[str, Any]]:
             "managed": True,
         },
     ]
+    if os.environ.get("SUITE_MATRIX_ENABLED") == "1":
+        services.insert(3, {
+            "service": "matrix-collector",
+            "host": "127.0.0.1",
+            "port": 0,
+            "url": str(ROOT / "runtime" / "logs" / "matrix-collector.log"),
+            "pid_service": "matrix-collector",
+            "managed": True,
+        })
+        services.insert(-1, {
+            "service": "matrix-synapse",
+            "host": matrix_host,
+            "port": matrix_port,
+            "url": f"http://{matrix_host}:{matrix_port}/health",
+            "managed": False,
+        })
+    if os.environ.get("SUITE_METABASE_ENABLED") == "1":
+        services.insert(3, {
+            "service": "metabase",
+            "host": "127.0.0.1",
+            "port": metabase_port,
+            "url": f"http://127.0.0.1:{metabase_port}/api/health",
+            "pid_service": "metabase",
+            "managed": True,
+        })
+    return services
 
 
 def _pid_alive(pid: int | None) -> bool:
@@ -14066,7 +14660,7 @@ def data_relationships_payload() -> tuple[int, dict[str, Any]]:
         }
 
 
-def annotation_overview_payload() -> dict[str, Any]:
+def annotation_overview_payload(_params: dict[str, list[str]] | None = None) -> dict[str, Any]:
     started = time.perf_counter()
     connect_started = time.perf_counter()
     with db_connect() as conn:
@@ -14083,6 +14677,21 @@ def annotation_overview_payload() -> dict[str, Any]:
         payload,
         "annotation father overview",
         source_detail="Annotation overview counts and packets are selected from Palimpsest father rows; per-lane detail may resolve bounded media/evidence refs.",
+    )
+
+
+def cached_annotation_overview_payload(params: dict[str, list[str]]) -> dict[str, Any]:
+    return runtime_optional.redis_read_through_json(
+        route="/api/annotation/overview",
+        namespace="read_api.annotation.overview",
+        version="suite-annotation-overview-v1",
+        params=params,
+        key_params={},
+        ttl_seconds=_redis_route_cache_ttl_seconds("ANNOTATION_OVERVIEW", 60, maximum=300),
+        source="annotation father overview",
+        source_label=PRODUCT_SOURCE_LABEL,
+        freshness_token=lambda _params: _redis_freshness_token("annotation-overview"),
+        live_builder=annotation_overview_payload,
     )
 
 
@@ -14362,6 +14971,27 @@ def _annotation_version_metadata(annotation: dict[str, Any], palimpsest_id: str)
         "has_history": bool(history),
         "versions": history_summary,
     }
+
+
+def cached_annotation_rows_payload(params: dict[str, list[str]]) -> tuple[int, dict[str, Any]]:
+    # Bypass cache for unknown types (let the live path produce its own 400) and for
+    # run_id-scoped lookups (an active run's progress must never read stale/cached rows).
+    type_key = (params.get("type") or [""])[0]
+    run_id = (params.get("run_id") or [""])[0].strip()
+    if type_key not in ann.LANES or run_id:
+        return annotation_rows_payload(params)
+    payload = runtime_optional.redis_read_through_json(
+        route="/api/annotation/rows",
+        namespace="read_api.annotation.rows",
+        version="suite-annotation-rows-v1",
+        params=params,
+        ttl_seconds=_redis_route_cache_ttl_seconds("ANNOTATION_ROWS", 60, maximum=300),
+        source="annotation father rows",
+        source_label=PRODUCT_SOURCE_LABEL,
+        freshness_token=lambda _params: _redis_freshness_token("annotation-rows"),
+        live_builder=lambda p: annotation_rows_payload(p)[1],
+    )
+    return 200, payload
 
 
 def annotation_rows_payload(params: dict[str, list[str]]) -> tuple[int, dict[str, Any]]:
@@ -15368,6 +15998,69 @@ def annotation_diagnostics_payload() -> dict[str, Any]:
     return payload
 
 
+def confidence_gate_payload(_params: dict[str, list[str]] | None = None) -> dict[str, Any]:
+    """Live child/mother/father identity + infra + telemetry truth gate.
+
+    Runs backend/tools/suite_confidence_gate.py in-process so its
+    completion_permission/PASS/NO PASS verdict is reachable over HTTP instead
+    of only via manual CLI, which is how it stayed unsurfaced and unused
+    despite already proving the child<=father identity contract live.
+
+    This scans all 13 child tables plus several self-HTTP probes and measured
+    ~60s end to end; callers must go through cached_confidence_gate_payload(),
+    not this function directly, or every hit will be a ~60s request.
+    """
+    started = time.perf_counter()
+    try:
+        from backend.tools import suite_confidence_gate  # deferred: manager.py imports read_api, so this
+        # must load after read_api has finished initializing, not at module import time.
+
+        report = suite_confidence_gate.build_report()
+    except Exception as exc:  # noqa: BLE001 - surface as a failed gate, not a 500
+        report = {
+            "schema_version": "suite-live-confidence-gate-v1",
+            "completion_permission": "DENIED",
+            "denied_gates": ["confidence_gate_runtime_error"],
+            "gates": [],
+            "error": str(exc)[:2000],
+        }
+    report["latency"] = {"total_ms": _elapsed_ms(started), "source": "read_api.confidence_gate_payload"}
+    return report
+
+
+def cached_confidence_gate_payload(params: dict[str, list[str]]) -> dict[str, Any]:
+    return runtime_optional.redis_read_through_json(
+        route="/api/confidence-gate",
+        namespace="read_api.confidence_gate",
+        version="suite-live-confidence-gate-v1",
+        params=params,
+        key_params={},
+        ttl_seconds=_redis_route_cache_ttl_seconds("CONFIDENCE_GATE", 120, maximum=300),
+        source="live child/mother/father identity + infra + telemetry gate",
+        source_label="source: live confidence gate (postgres + api probes)",
+        freshness_token=lambda _params: _redis_freshness_token("confidence-gate"),
+        live_builder=confidence_gate_payload,
+    )
+
+
+def cached_annotation_telemetry_payload(params: dict[str, list[str]]) -> tuple[int, dict[str, Any]]:
+    type_key = (params.get("type") or ["x"])[0]
+    if type_key not in ann.LANES:
+        return annotation_telemetry_payload(params)
+    payload = runtime_optional.redis_read_through_json(
+        route="/api/annotation/telemetry",
+        namespace="read_api.annotation.telemetry",
+        version="suite-annotation-telemetry-v1",
+        params=params,
+        ttl_seconds=_redis_route_cache_ttl_seconds("ANNOTATION_TELEMETRY", 60, maximum=300),
+        source="annotation father telemetry",
+        source_label=PRODUCT_SOURCE_LABEL,
+        freshness_token=lambda _params: _redis_freshness_token("annotation-telemetry"),
+        live_builder=lambda p: annotation_telemetry_payload(p)[1],
+    )
+    return 200, payload
+
+
 def annotation_telemetry_payload(params: dict[str, list[str]]) -> tuple[int, dict[str, Any]]:
     started = time.perf_counter()
     type_key = (params.get("type") or ["x"])[0]
@@ -15573,30 +16266,109 @@ def _annotation_run_worker(
             pass
 
 
+class _CacheBypass(Exception):
+    """Tunnel a non-200 (code, payload) result out of a cache live_builder uncached."""
+
+    def __init__(self, result: tuple[int, dict[str, Any]]) -> None:
+        super().__init__("cache bypass")
+        self.result = result
+
+
+# Single source of truth for the remaining UI GET reads served through Redis.
+# redis_status_payload() reads this same table for its coverage accounting, so
+# the reported cached-route list can never drift from what is actually wired.
+REDIS_UI_READ_CACHE_SPECS: dict[str, dict[str, Any]] = {
+    "/api/palimpsest/streams": {"namespace": "read_api.palimpsest.streams", "version": "suite-palimpsest-streams-v1", "ttl": ("STREAMS", 60, 300), "source": "palimpsest stream registry"},
+    "/api/palimpsest/source-refs": {"namespace": "read_api.palimpsest.source_refs", "version": "suite-palimpsest-source-refs-v1", "ttl": ("SOURCE_REFS", 60, 300), "source": "palimpsest source refs"},
+    "/api/palimpsest/calendar": {"namespace": "read_api.palimpsest.calendar", "version": "suite-palimpsest-calendar-v1", "ttl": ("CALENDAR", 120, 300), "source": "palimpsest father calendar projection"},
+    "/api/palimpsest/token-stats": {"namespace": "read_api.palimpsest.token_stats", "version": "suite-palimpsest-token-stats-v1", "ttl": ("TOKEN_STATS", 120, 300), "source": "palimpsest father token summary"},
+    "/api/palimpsest/ai-usage": {"namespace": "read_api.palimpsest.ai_usage", "version": "suite-palimpsest-ai-usage-v1", "ttl": ("AI_USAGE", 120, 300), "source": "assistant usage source-detail summary"},
+    "/api/palimpsest/observability": {"namespace": "read_api.palimpsest.observability", "version": "suite-palimpsest-observability-v1", "ttl": ("OBSERVABILITY", 120, 300), "source": "observability read model"},
+    "/api/palimpsest/aichat/recent-threads": {"namespace": "read_api.aichat.recent_threads", "version": "suite-aichat-recent-threads-v1", "ttl": ("AICHAT_RECENT", 120, 300), "source": "aichat child source-detail exception"},
+    "/api/palimpsest/aichat/thread": {"namespace": "read_api.aichat.thread", "version": "suite-aichat-thread-v1", "ttl": ("AICHAT_THREAD", 120, 300), "source": "aichat child source-detail exception"},
+    "/api/palimpsest/tool": {"namespace": "read_api.palimpsest.tool", "version": "suite-palimpsest-tool-v1", "ttl": ("TOOL_PAGE", 120, 300), "source": "tool child source-detail exception"},
+    "/api/palimpsest/meeting": {"namespace": "read_api.palimpsest.meeting", "version": "suite-palimpsest-meeting-v1", "ttl": ("MEETING_DETAIL", 120, 300), "source": "meeting child source-detail exception"},
+    "/api/registry": {"namespace": "read_api.registry", "version": "suite-registry-v1", "ttl": ("REGISTRY", 30, 120), "source": "suite registry/control read model"},
+    "/api/data/tables": {"namespace": "read_api.data.tables", "version": "suite-data-tables-v1", "ttl": ("DATA_TABLES", 120, 300), "source": "admin/source-detail table list"},
+    "/api/data/table": {"namespace": "read_api.data.table", "version": "suite-data-table-v1", "ttl": ("DATA_TABLE", 120, 300), "source": "admin/source-detail table browser"},
+    "/api/annotation/preview": {"namespace": "read_api.annotation.preview", "version": "suite-annotation-preview-v1", "ttl": ("ANNOTATION_PREVIEW", 60, 300), "source": "annotation lane profile preview"},
+    "/api/annotation/packet-preview": {"namespace": "read_api.annotation.packet_preview", "version": "suite-annotation-packet-preview-v1", "ttl": ("ANNOTATION_PACKET", 30, 120), "source": "annotation packet preview"},
+    "/api/annotation/runs": {"namespace": "read_api.annotation.runs", "version": "suite-annotation-runs-v1", "ttl": ("ANNOTATION_RUNS", 60, 300), "source": "local annotation run ledger"},
+    "/api/annotation/spend": {"namespace": "read_api.annotation.spend", "version": "suite-annotation-spend-v1", "ttl": ("ANNOTATION_SPEND", 60, 300), "source": "local annotation spend ledger"},
+    "/api/switchboard/companies": {"namespace": "read_api.switchboard.companies", "version": "suite-switchboard-companies-v1", "ttl": ("SWITCHBOARD_COMPANIES", 120, 300), "source": "switchboard project-tree source-detail read model"},
+    "/api/switchboard/task-ledger": {"namespace": "read_api.switchboard.task_ledger", "version": "suite-switchboard-task-ledger-v1", "ttl": ("SWITCHBOARD_TASK_LEDGER", 120, 300), "source": "palimpsest father switchboard task ledger"},
+    "/api/palimpsest/topic": {"namespace": "read_api.palimpsest.topic", "version": "suite-palimpsest-topic-v1", "ttl": ("TOPIC", 60, 300), "source": "palimpsest father topic view"},
+    "/api/palimpsest/related": {"namespace": "read_api.palimpsest.related", "version": "suite-palimpsest-related-v1", "ttl": ("RELATED", 60, 300), "source": "palimpsest father relationship view"},
+}
+
+# UI GET reads that intentionally stay direct; each needs a reason a human accepts.
+REDIS_LIVE_BY_DESIGN: dict[str, str] = {
+    "/api/health": "liveness probe must never be served from cache",
+    "/api/palimpsest/actions": "live action/pull progress polling; staleness here breaks running-job UX",
+    "/api/annotation/run-status": "live paid-run progress polling",
+    "/api/openrouter/wallet": "live provider money balance; a cached balance is a lie about funds",
+    "/api/openrouter/config": "credential configuration read",
+    "/api/infra/status": "live infra probes; caching would report dead services as alive",
+}
+
+
+def cached_ui_read(route: str, params: dict[str, list[str]], builder: Any, *, key_path: str = "") -> tuple[int, dict[str, Any]]:
+    spec = REDIS_UI_READ_CACHE_SPECS[route]
+    ttl_name, ttl_default, ttl_max = spec["ttl"]
+
+    def live(p: dict[str, list[str]]) -> dict[str, Any]:
+        result = builder(p)
+        if isinstance(result, tuple):
+            code, payload = result
+            if code != 200:
+                raise _CacheBypass((code, payload))
+            return payload
+        return result
+
+    try:
+        payload = runtime_optional.redis_read_through_json(
+            route=route,
+            namespace=spec["namespace"],
+            version=spec["version"],
+            params=params,
+            key_params={**params, "_path": [key_path]} if key_path else None,
+            ttl_seconds=_redis_route_cache_ttl_seconds(ttl_name, ttl_default, maximum=ttl_max),
+            source=spec["source"],
+            source_label=spec.get("source_label"),
+            freshness_token=lambda _params: _redis_freshness_token(spec["namespace"]),
+            live_builder=live,
+        )
+    except _CacheBypass as bypass:
+        return bypass.result
+    return 200, payload
+
+
 def build_response(path: str, params: dict[str, list[str]] | None = None) -> tuple[int, dict[str, Any]]:
     params = params or {}
     if path in {"/api", "/api/health"}:
         return 200, health_payload()
     if path == "/api/annotation/overview":
-        return 200, annotation_overview_payload()
+        return 200, cached_annotation_overview_payload(params)
     if path == "/api/annotation/preview":
-        return annotation_preview_payload(params)
+        return cached_ui_read(path, params, annotation_preview_payload)
     if path == "/api/annotation/packet-preview":
-        return annotation_packet_preview_payload(params)
+        return cached_ui_read(path, params, annotation_packet_preview_payload)
     if path == "/api/annotation/rows":
-        return annotation_rows_payload(params)
+        return cached_annotation_rows_payload(params)
     if path == "/api/annotation/run-status":
         return annotation_run_status_payload(params)
     if path == "/api/annotation/runs":
-        return annotation_runs_payload(params)
+        return cached_ui_read(path, params, annotation_runs_payload)
     if path == "/api/annotation/diagnostics":
         return 200, annotation_diagnostics_payload()
+    if path == "/api/confidence-gate":
+        return 200, cached_confidence_gate_payload(params)
     if path == "/api/annotation/spend":
-        return annotation_spend_history_payload(params)
+        return cached_ui_read(path, params, annotation_spend_history_payload)
     if path == "/api/annotation/spend-history":
         return annotation_spend_history_payload(params)
     if path == "/api/annotation/telemetry":
-        return annotation_telemetry_payload(params)
+        return cached_annotation_telemetry_payload(params)
     if path == "/api/openrouter/config":
         return 200, openrouter_config_payload()
     if path == "/api/openrouter/wallet":
@@ -15610,27 +16382,27 @@ def build_response(path: str, params: dict[str, list[str]] | None = None) -> tup
     if path == "/api/infra/status":
         return 200, infra_status_payload()
     if path == "/api/telemetry/global-ledger":
-        return 200, global_telemetry_ledger_payload(params)
+        return 200, cached_global_telemetry_ledger_payload(params)
     if path == "/api/read-contract":
         return 200, child_read_contract_audit()
     if path == "/api/registry":
-        return 200, registry_api_payload(params)
+        return cached_ui_read(path, params, registry_api_payload)
     if path == "/api/tools":
         return 200, cached_tools_registry_api_payload(params)
     if path == "/api/search":
-        return 200, search_payload(params)
+        return 200, cached_search_payload(params)
     if path == "/api/items":
-        return 200, items_payload(params)
+        return 200, cached_items_payload(params)
     if path == "/api/search/items":
-        return 200, item_search_payload(params)
+        return 200, cached_item_search_payload(params)
     if path == "/api/searchability":
         return 200, searchability_payload(params)
     if path == "/api/data/relationships":
         return data_relationships_payload()
     if path == "/api/data/tables":
-        return data_tables_payload(params)
+        return cached_ui_read(path, params, data_tables_payload)
     if path == "/api/data/table":
-        return data_table_payload(params)
+        return cached_ui_read(path, params, data_table_payload)
     if path == "/api/search/newspaper":
         return 200, newspaper_payload(params)
     if path == "/api/code-lines":
@@ -15652,42 +16424,44 @@ def build_response(path: str, params: dict[str, list[str]] | None = None) -> tup
     if path == "/api/suite-data-gate":
         return 200, node_payload()
     if path == "/api/switchboard/companies":
-        # Stable contract: serve the on-disk project-tree projection (company/project
-        # structure) so the Switchboard page has a real backend.
-        return 200, load_json(PROJECT_TREE_PATH, {"companies": [], "task_activity": {"global": {"total": 0}}})
+        return cached_ui_read(path, params, lambda _p: switchboard_companies_payload())
     if path == "/api/switchboard/bric-board":
         return 410, {"error": "removed", "replacement": "/api/switchboard/task-ledger"}
     if path == "/api/switchboard/task-ledger":
-        return 200, switchboard_task_ledger_payload()
+        return cached_ui_read(path, params, lambda _p: switchboard_task_ledger_payload())
+    if path == "/api/palimpsest/topic":
+        return cached_ui_read(path, params, topic_payload)
+    if path == "/api/palimpsest/related":
+        return cached_ui_read(path, params, related_payload)
     if path == "/api/palimpsest/streams":
-        return 200, streams_payload()
+        return cached_ui_read(path, params, lambda _p: streams_payload())
     if path == "/api/palimpsest/fast-home":
         return 200, cached_palimpsest_fast_home_payload(params)
     if path == "/api/palimpsest/assistant-source-inventory":
         with db_connect() as conn:
             return 200, {"schema_version": "suite-palimpsest-assistant-source-inventory-v1", "sources": source_inventory_payload(conn)}
     if path == "/api/palimpsest/source-refs":
-        return 200, source_refs_payload()
+        return cached_ui_read(path, params, lambda _p: source_refs_payload())
     if path == "/api/palimpsest/activities":
         return 200, cached_activities_payload(params)
     if path == "/api/palimpsest/activity-index":
         return 200, cached_activity_index_payload(params)
     if path == "/api/palimpsest/calendar":
-        return 200, calendar_payload(params)
+        return cached_ui_read(path, params, calendar_payload)
     if path == "/api/palimpsest/token-stats":
-        return 200, token_stats_payload(params)
+        return cached_ui_read(path, params, token_stats_payload)
     if path == "/api/palimpsest/ai-usage":
-        return 200, ai_period_usage_payload(params)
+        return cached_ui_read(path, params, ai_period_usage_payload)
     if path == "/api/palimpsest/aichat/recent-threads":
-        return 200, aichat_recent_threads_payload(params)
+        return cached_ui_read(path, params, aichat_recent_threads_payload)
     if path.startswith("/api/palimpsest/aichat/thread/"):
-        return aichat_thread_payload(path.rsplit("/", 1)[-1], params)
+        return cached_ui_read("/api/palimpsest/aichat/thread", params, lambda p: aichat_thread_payload(path.rsplit("/", 1)[-1], p), key_path=path)
     if path == "/api/palimpsest/observability":
-        return 200, observability_payload(params)
+        return cached_ui_read(path, params, observability_payload)
     if path.startswith("/api/palimpsest/tool/"):
-        return 200, tool_payload(path.rsplit("/", 1)[-1], params)
+        return cached_ui_read("/api/palimpsest/tool", params, lambda p: tool_payload(path.rsplit("/", 1)[-1], p), key_path=path)
     if path.startswith("/api/palimpsest/meeting/"):
-        return meeting_detail_payload(path.rsplit("/", 1)[-1])
+        return cached_ui_read("/api/palimpsest/meeting", params, lambda _p: meeting_detail_payload(path.rsplit("/", 1)[-1]), key_path=path)
     if path == "/api/palimpsest/actions":
         return 200, action_status_payload(params)
     return 404, {"error": "not found", "path": path}
@@ -16538,6 +17312,21 @@ def _ai_chat_breakdown(conn: sqlite3.Connection | None = None, *, detail: bool =
         conn = db_connect()
         close_conn = True
     try:
+        if suite_db.is_postgres() and not detail:
+            stats = _ai_chat_father_compact_stats(conn)
+            return {
+                "count": int(stats.get("rows") or 0),
+                "chats": int(stats.get("source_sessions") or 0),
+                "responses": int(stats.get("messages") or 0),
+                "tokens": int(stats.get("provider_tokens") or 0),
+                "by_source": [],
+                "models": [],
+                "latest_day": stats.get("latest_day") or "",
+                "source": stats.get("source"),
+                "detail_deferred": True,
+                "detail_endpoint": "/api/palimpsest/tool/aichat?detail=1",
+                "source_note": "Compact first-paint values come from Palimpsest father metadata. detail=1 scans aichats child rows.",
+            }
         kind_counts = {
             str(row["row_type"] or ""): int(row["c"] or 0)
             for row in conn.execute(
@@ -17331,7 +18120,7 @@ def _int_param(params: dict[str, list[str]], key: str, default: int) -> int:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Serve Suite redacted read API")
     parser.add_argument("--host", default="127.0.0.1")
-    parser.add_argument("--port", type=int, default=int(gate_source().get("ports", {}).get("read_api") or 8790))
+    parser.add_argument("--port", type=int, default=int(gate_source().get("ports", {}).get("read_api") or PORTS["read_api"]))
     parser.add_argument("--reload", action="store_true", help="Restart the read API worker when local source files change")
     args = parser.parse_args()
     if args.reload:

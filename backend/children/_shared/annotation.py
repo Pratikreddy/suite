@@ -1588,6 +1588,35 @@ def annotate(
             "UPDATE palimpsest SET annotation_json=?, updated_at=? WHERE palimpsest_id=?",
             (json.dumps(stored_env), _now(), pid),
         )
+        try:
+            # No id should exist outside the mother registry -- annotation versions
+            # are ids too. Deferred import (manager.py imports this module) and
+            # best-effort: a registry hiccup must never block a paid annotation write.
+            import hashlib as _hashlib
+
+            from backend.sync import manager as _manager
+
+            _fields = stored_env.get("fields") if isinstance(stored_env.get("fields"), dict) else {}
+            _ann_version = str(_fields.get("annotation_version") or stored_env.get("annotation_version") or "unversioned")
+            # Must match read_api.py's _annotation_version_metadata() basis exactly,
+            # field for field, or the id minted here and the id shown in the UI diverge.
+            _basis = json.dumps(
+                {
+                    "palimpsest_id": pid,
+                    "annotation_version": _ann_version,
+                    "at": stored_env.get("at"),
+                    "by": stored_env.get("by"),
+                    "model": stored_env.get("model"),
+                    "gist": stored_env.get("gist"),
+                },
+                sort_keys=True, default=str,
+            )
+            _version_id = "annver_" + _hashlib.sha1(_basis.encode("utf-8")).hexdigest()[:20]
+            _manager.ensure_annotation_version_registry(
+                conn, type_key=type_key, palimpsest_id=pid, version_id=_version_id, annotation_version=_ann_version,
+            )
+        except Exception:
+            pass
         cost = _estimate_openrouter_cost(model, usage)
         spend += cost
         row_latency_ms = _elapsed_ms(row_started)

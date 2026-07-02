@@ -76,6 +76,7 @@ CHILD_ROW_TYPES = {
     "notes": ["note", "image", "ocr_text", "source_artifact"],
     "media": ["media", "derivative", "compression_event", "source_artifact"],
     "communications": ["source", "sync_run", "room", "conversation", "message", "media_ref", "sender", "event"],
+    "finances": ["source", "sync_run", "transaction", "account", "counterparty", "category", "statement_artifact"],
 }
 
 DEFAULT_ROW_TYPES = {
@@ -91,6 +92,7 @@ DEFAULT_ROW_TYPES = {
     "notes": "note",
     "media": "media",
     "communications": "message",
+    "finances": "transaction",
 }
 
 SOURCE_LANES = {
@@ -106,6 +108,7 @@ SOURCE_LANES = {
     "notes": ["notes_ocr", "image_scan"],
     "media": ["media_library", "media_compressor"],
     "communications": ["matrix_element", "media_refs"],
+    "finances": ["unionbank_liteparse", "statement_import"],
 }
 
 CONSUMPTION_LANES = {
@@ -121,6 +124,7 @@ CONSUMPTION_LANES = {
     "notes": ["note_browser", "ocr_search"],
     "media": ["media_browser", "file_view"],
     "communications": ["conversation_browser", "search"],
+    "finances": ["finance_tool", "statement_browser", "search"],
 }
 
 DEFAULT_CONSUMPTION_LANE = {

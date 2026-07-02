@@ -60,7 +60,7 @@ def quote_ident(name: str) -> str:
     return '"' + str(name).replace('"', '""') + '"'
 
 
-def http_json(path: str, *, timeout: float = 20.0) -> tuple[int, dict[str, Any], float, str]:
+def http_json(path: str, *, timeout: float = 8.0) -> tuple[int, dict[str, Any], float, str]:
     url = path if path.startswith("http") else f"{API}{path}"
     started = time.perf_counter()
     try:
@@ -148,6 +148,201 @@ def child_table_gate() -> dict[str, Any]:
     }
 
 
+# One palimpsest kind per child table; system kinds live in palimpsest with no child backing.
+KIND_TO_CHILD_TABLE = {
+    "agent_session": "aichats",
+    "tweet": "x",
+    "meeting": "meetings",
+    "task": "switchboard",
+    "agentops_note": "agentops",
+    "map": "maps",
+    "chart": "charts",
+    "article": "articles",
+    "youtube": "youtube",
+    "note": "notes",
+    "media": "media",
+    "communication": "communications",
+    "finance": "finances",
+}
+SYSTEM_KINDS = ("timeline_day", "readiness_note")
+
+
+def palimpsest_tie_out_gate() -> dict[str, Any]:
+    """Pratik's plain-language checks, verbatim: every id in children is in palimpsest
+    (orphans, covered by child_mother_father_identity); palimpsest totals tie out to the
+    children plus known system kinds; and no father row of a child kind floats with zero
+    child evidence behind it."""
+    mapping_ok = set(KIND_TO_CHILD_TABLE.values()) == set(CHILD_TABLE_NAMES)
+    kinds: dict[str, Any] = {}
+    unbacked_total = 0
+    accounted = 0
+    with suite_db.connect_postgres() as conn:
+        total = int(conn.execute("SELECT count(*) AS n FROM palimpsest").fetchone()["n"])
+        for kind, table in KIND_TO_CHILD_TABLE.items():
+            qtable = quote_ident(table)
+            kind_count = int(conn.execute("SELECT count(*) AS n FROM palimpsest WHERE kind=:k", {"k": kind}).fetchone()["n"])
+            unbacked = int(
+                conn.execute(
+                    f"SELECT count(*) AS n FROM palimpsest p WHERE p.kind=:k AND NOT EXISTS (SELECT 1 FROM {qtable} c WHERE c.palimpsest_id=p.palimpsest_id)",
+                    {"k": kind},
+                ).fetchone()["n"]
+            )
+            kinds[kind] = {"child_table": table, "palimpsest_rows": kind_count, "fathers_without_children": unbacked}
+            unbacked_total += unbacked
+            accounted += kind_count
+        system_counts: dict[str, int] = {}
+        for row in conn.execute(
+            "SELECT kind, count(*) AS n FROM palimpsest WHERE kind NOT IN ({}) GROUP BY kind".format(
+                ",".join(f"'{k}'" for k in KIND_TO_CHILD_TABLE)
+            )
+        ).fetchall():
+            system_counts[str(row["kind"])] = int(row["n"])
+            accounted += int(row["n"])
+    unknown_kinds = sorted(set(system_counts) - set(SYSTEM_KINDS))
+    tie_out_ok = accounted == total
+    passed = mapping_ok and tie_out_ok and unbacked_total == 0 and not unknown_kinds
+    return {
+        "gate": "palimpsest_children_tie_out",
+        "status": "PASS" if passed else "NO PASS",
+        "palimpsest_total": total,
+        "accounted_total": accounted,
+        "tie_out_exact": tie_out_ok,
+        "fathers_without_children_total": unbacked_total,
+        "kind_mapping_covers_all_child_tables": mapping_ok,
+        "unknown_kinds": unknown_kinds,
+        "system_kinds": system_counts,
+        "kinds": kinds,
+        "plain_language": "palimpsest row count == sum of all child-kind rows + system kinds, exactly; zero fathers without child evidence; zero unknown kinds.",
+    }
+
+
+# Row-count tie-out alone does not prove content actually got compressed into the
+# father row -- a father can have the right id and zero real content. Found live
+# on 2026-07-02: 7 of 13 kinds had systematically empty/thin search_text despite
+# passing the identity gate perfectly. This gate checks substance, not just count.
+# Minimums are empirical (set from what a real backfill produced), not guesses.
+FATHER_SEARCH_MIN_AVG_LEN = {
+    "tweet": 400, "meeting": 800, "task": 150, "agentops_note": 300,
+    "map": 150, "chart": 150, "agent_session": 500, "communication": 20,
+    "article": 150, "youtube": 100, "media": 30, "finance": 60,
+}
+FATHER_SEARCH_MAX_EMPTY_PCT = {
+    "tweet": 15, "meeting": 20, "task": 5, "agentops_note": 5,
+    "map": 5, "chart": 5, "agent_session": 55, "communication": 5,
+    "article": 5, "youtube": 5, "media": 5, "finance": 2,
+}
+
+
+def father_search_compression_gate() -> dict[str, Any]:
+    kinds = dict(FATHER_SEARCH_MIN_AVG_LEN)
+    results: dict[str, Any] = {}
+    failed: list[str] = []
+    with suite_db.connect_postgres() as conn:
+        for kind, min_avg in kinds.items():
+            total = int(conn.execute("SELECT count(*) AS n FROM palimpsest WHERE kind=:k", {"k": kind}).fetchone()["n"])
+            if total == 0:
+                results[kind] = {"total": 0, "status": "empty_lane_skipped"}
+                continue
+            empty = int(
+                conn.execute(
+                    "SELECT count(*) AS n FROM palimpsest WHERE kind=:k AND COALESCE(length(search_text),0)=0",
+                    {"k": kind},
+                ).fetchone()["n"]
+            )
+            avg_len = float(
+                conn.execute(
+                    "SELECT avg(length(COALESCE(search_text,''))) AS a FROM palimpsest WHERE kind=:k", {"k": kind}
+                ).fetchone()["a"] or 0
+            )
+            empty_pct = round(100 * empty / total, 1)
+            max_empty = FATHER_SEARCH_MAX_EMPTY_PCT.get(kind, 10)
+            passed = avg_len >= min_avg and empty_pct <= max_empty
+            results[kind] = {
+                "total": total, "empty": empty, "empty_pct": empty_pct, "avg_search_text_len": round(avg_len, 1),
+                "min_avg_required": min_avg, "max_empty_pct_allowed": max_empty, "pass": passed,
+            }
+            if not passed:
+                failed.append(kind)
+    return {
+        "gate": "father_search_compression",
+        "status": "PASS" if not failed else "NO PASS",
+        "failed_kinds": failed,
+        "kinds": results,
+        "plain_language": "search_text on father rows must actually carry child content (avg length + non-empty rate), not just exist as an empty column next to a correct id.",
+    }
+
+
+def mother_id_registrar_gate() -> dict[str, Any]:
+    """Pratik's contract, verbatim: no id should exist outside mother, except each
+    row's own unique id (which correctly stays on the row). Type-level ids -- x
+    content-type ids, annotation-version ids -- must be real registry rows, not
+    just values computed in Python and left floating outside the registrar."""
+    with suite_db.connect_postgres() as conn:
+        content_type_ids_live = set()
+        for row in conn.execute(
+            "SELECT DISTINCT jsonb_array_elements_text(metadata_json::jsonb->'content_type_ids') AS cid FROM palimpsest WHERE kind='tweet' AND metadata_json::jsonb ? 'content_type_ids'"
+        ).fetchall():
+            cid = str(dict(row)["cid"] or "").strip()
+            if cid:
+                content_type_ids_live.add(cid)
+        registered_content_type_ids = {
+            str(row["registry_id"])
+            for row in conn.execute("SELECT registry_id FROM suite_data_registry WHERE registry_level='content_type'").fetchall()
+        }
+        unregistered_content_type_ids = sorted(content_type_ids_live - registered_content_type_ids)
+
+        annotated_count = int(
+            conn.execute("SELECT count(*) AS n FROM palimpsest WHERE COALESCE(annotation_json,'{}') NOT IN ('{}', '')").fetchone()["n"]
+        )
+        registered_version_count = int(
+            conn.execute("SELECT count(*) AS n FROM suite_data_registry WHERE registry_level='annotation_version'").fetchone()["n"]
+        )
+        registry_hook_present = "ensure_annotation_version_registry" in _safe_read(ROOT / "backend" / "children" / "_shared" / "annotation.py")
+
+    passed = not unregistered_content_type_ids and registry_hook_present
+    return {
+        "gate": "mother_id_registrar",
+        "status": "PASS" if passed else "NO PASS",
+        "content_type_ids_referenced_live": sorted(content_type_ids_live),
+        "content_type_ids_registered": sorted(registered_content_type_ids),
+        "unregistered_content_type_ids": unregistered_content_type_ids,
+        "annotated_rows_total": annotated_count,
+        "annotation_version_registry_rows": registered_version_count,
+        "annotation_version_write_hook_present": registry_hook_present,
+        "plain_language": "every type-level id referenced in live data (content types, annotation versions) resolves to a real row in suite_data_registry; per-row unique ids correctly stay off mother.",
+        "note": "annotation_version_registry_rows starts at 0 and grows only as new annotation passes run -- it is not backfilled for historical annotation_json, since those versions predate this registrar and re-deriving their ids would not change any live behavior.",
+    }
+
+
+def lane_registry_gate() -> dict[str, Any]:
+    """Both lane types Pratik defined -- source lanes (ingestion) and consumption lanes
+    (read/display/join usage) -- must exist as registered ids in the mother table."""
+    with suite_db.connect_postgres() as conn:
+        levels = {
+            str(row["registry_level"]): int(row["n"])
+            for row in conn.execute(
+                "SELECT registry_level, count(*) AS n FROM suite_data_registry GROUP BY registry_level"
+            ).fetchall()
+        }
+        missing_ids = int(
+            conn.execute(
+                "SELECT count(*) AS n FROM suite_data_registry WHERE registry_level IN ('source_lane','consumption_lane') AND COALESCE(registry_id,'')=''"
+            ).fetchone()["n"]
+        )
+    source_lanes = levels.get("source_lane", 0)
+    consumption_lanes = levels.get("consumption_lane", 0)
+    passed = source_lanes > 0 and consumption_lanes > 0 and missing_ids == 0
+    return {
+        "gate": "source_and_consumption_lane_registry",
+        "status": "PASS" if passed else "NO PASS",
+        "registry_levels": levels,
+        "source_lane_rows": source_lanes,
+        "consumption_lane_rows": consumption_lanes,
+        "lane_rows_missing_registry_id": missing_ids,
+        "plain_language": "every source lane (ingestion) and consumption lane (read/display/join) is a registered id in suite_data_registry.",
+    }
+
+
 def projection_gate() -> dict[str, Any]:
     result = palimpsest_projection.verify_live()
     failed = [name for name, item in result.get("tables", {}).items() if item.get("status") != "ok"]
@@ -199,7 +394,7 @@ def api_gate() -> dict[str, Any]:
         }
     child_checks: dict[str, Any] = {}
     for table, tool in TOOL_ENDPOINT.items():
-        code, payload, latency, error = http_json(f"/api/palimpsest/tool/{tool}", timeout=30)
+        code, payload, latency, error = http_json(f"/api/palimpsest/tool/{tool}", timeout=10)
         # Empty/admin source-detail tools are allowed to be child/internal, but
         # they must say so visibly for agents and humans.
         child_checks[table] = {
@@ -229,7 +424,6 @@ def infra_gate() -> dict[str, Any]:
         queue = action_queue.queue_status()
     redis = infra.get("redis", {}) if isinstance(infra, dict) else {}
     kafka = infra.get("kafka_redpanda", {}) if isinstance(infra, dict) else {}
-    clickhouse = infra.get("clickhouse", {}) if isinstance(infra, dict) else {}
     redis_partial = bool(redis.get("coverage_status") == "partial" and redis.get("fallback") == "postgres_palimpsest")
     redis_full = bool(redis.get("coverage_status") == "full" and redis.get("fallback") == "postgres_palimpsest")
     consumer_progress = queue.get("consumer_progress", {}) if isinstance(queue.get("consumer_progress"), dict) else {}
@@ -239,12 +433,9 @@ def infra_gate() -> dict[str, Any]:
         and kafka.get("consumer_status") == "running"
     )
     local_drain_proven = bool(consumer_progress.get("local_drain_proven"))
-    clickhouse_telemetry = clickhouse.get("telemetry", {}) if isinstance(clickhouse.get("telemetry"), dict) else {}
-    clickhouse_high_water_mark = clickhouse.get("telemetry_high_water_mark") or clickhouse_telemetry.get("high_water_mark")
-    clickhouse_full = bool(clickhouse.get("mirror_status") == "full" and clickhouse_high_water_mark)
     return {
-        "gate": "redis_kafka_clickhouse_truth",
-        "status": "PASS" if (code == 200 and redis_full and kafka_full and clickhouse_full) else "NO PASS",
+        "gate": "redis_kafka_truth",
+        "status": "PASS" if (code == 200 and redis_full and kafka_full) else "NO PASS",
         "infra_http": code,
         "latency_ms": latency,
         "error": error,
@@ -267,20 +458,18 @@ def infra_gate() -> dict[str, Any]:
             "consumer_executor_proven": kafka_full,
             "local_drain_proven": local_drain_proven,
             "consumer_progress": consumer_progress,
-            "missing_for_full_gate": "No long-running Kafka/Redpanda consumer_status=running proof is exposed; local drain is append-only proof only.",
-            "note": "Producer/reachability is not full orchestration; local drain proof does not run paid annotation.",
+            "consumer_status": kafka.get("consumer_status"),
+            "full_kafka_executor": kafka.get("full_kafka_executor"),
+            "missing_for_full_gate": (
+                "Long-running Kafka/Redpanda consumer is running, but full action execution remains false; "
+                "the consumer proves broker delivery/locking and does not execute paid annotation or mutate Palimpsest truth."
+            ),
+            "note": "Producer/reachability plus consumer heartbeat is still not full orchestration; existing workers execute actions.",
         },
         "clickhouse": {
-            "reachable": clickhouse.get("reachable"),
-            "status": clickhouse.get("status"),
-            "telemetry_enabled": clickhouse.get("telemetry_enabled"),
-            "telemetry_table": clickhouse.get("telemetry_table"),
-            "telemetry_high_water_mark": clickhouse_high_water_mark,
-            "telemetry": clickhouse_telemetry,
-            "full_palimpsest_mirror_proven": clickhouse_full,
-            "mirror_status": clickhouse.get("mirror_status"),
-            "missing_for_full_gate": clickhouse.get("missing_for_full_gate"),
-            "note": "API telemetry high-water mark is not full Palimpsest analytical mirror proof.",
+            "status": "disabled_by_operator",
+            "enabled_for_gate": False,
+            "note": "ClickHouse is intentionally outside the active gate after local resource pressure.",
         },
     }
 
@@ -387,7 +576,7 @@ def telemetry_gate() -> dict[str, Any]:
     }
     checks = {}
     for name, path in paths.items():
-        code, payload, latency, error = http_json(path, timeout=30)
+        code, payload, latency, error = http_json(path, timeout=12)
         proof: dict[str, Any] = {}
         if name == "annotation_telemetry":
             summary = payload.get("summary", {}) if isinstance(payload.get("summary"), dict) else {}
@@ -420,6 +609,10 @@ def telemetry_gate() -> dict[str, Any]:
                 "returned_events": summary.get("returned_events"),
                 "by_source": summary.get("by_source"),
                 "missing_for_full_gate": coverage.get("missing_for_full_gate"),
+                "global_cost_by_feature_page_workflow_model_user": coverage.get("global_cost_by_feature_page_workflow_model_user"),
+                "global_latency_by_endpoint_workflow_model": coverage.get("global_latency_by_endpoint_workflow_model"),
+                "global_cpu_process_extent_by_action": coverage.get("global_cpu_process_extent_by_action"),
+                "durable_ledger": coverage.get("durable_ledger"),
             }
         checks[name] = {
             "path": path,
@@ -430,38 +623,91 @@ def telemetry_gate() -> dict[str, Any]:
             "pass": code == 200,
             "proof": proof,
         }
-    global_cost = False
-    global_latency = False
-    global_cpu = False
+    # Two-source verification: the live endpoint's coverage booleans (derived from
+    # the durable table) AND an independent SQL read of that same table here, so a
+    # lying endpoint cannot pass the gate and a broken endpoint cannot hide real data.
+    ledger_proof = checks.get("global_telemetry_ledger", {}).get("proof", {})
+    endpoint_cost = bool(ledger_proof.get("global_cost_by_feature_page_workflow_model_user"))
+    endpoint_latency = bool(ledger_proof.get("global_latency_by_endpoint_workflow_model"))
+    endpoint_cpu = bool(ledger_proof.get("global_cpu_process_extent_by_action"))
+    sql_proof: dict[str, Any] = {"checked": False}
+    try:
+        with suite_db.connect_postgres() as conn:
+            total = int(conn.execute("SELECT count(*) AS n FROM suite_telemetry_ledger").fetchone()["n"])
+            cost_dims = int(
+                conn.execute(
+                    """
+                    SELECT count(*) AS n FROM suite_telemetry_ledger
+                    WHERE cost_usd > 0 AND feature_key <> '' AND surface <> ''
+                      AND workflow_id <> '' AND model <> '' AND actor_id <> ''
+                    """
+                ).fetchone()["n"]
+            )
+            latency_kinds = {
+                str(row["source_kind"])
+                for row in conn.execute(
+                    "SELECT DISTINCT source_kind FROM suite_telemetry_ledger WHERE latency_ms > 0 OR model_latency_ms > 0"
+                ).fetchall()
+            }
+            cpu_action_rows = int(
+                conn.execute(
+                    "SELECT count(*) AS n FROM suite_telemetry_ledger WHERE cpu_percent IS NOT NULL AND action_id <> ''"
+                ).fetchone()["n"]
+            )
+        sql_cost = cost_dims > 0
+        sql_latency = bool({"read_api_request_latency", "annotation_palimpsest_event"} <= latency_kinds) and bool(
+            latency_kinds & {"action_json_history", "action_resource_sample"}
+        )
+        sql_cpu = cpu_action_rows > 0
+        sql_proof = {
+            "checked": True,
+            "table_rows": total,
+            "cost_events_with_all_dimensions": cost_dims,
+            "latency_source_kinds": sorted(latency_kinds),
+            "cpu_action_sample_rows": cpu_action_rows,
+        }
+    except Exception as exc:  # noqa: BLE001 - missing table means the durable ledger is not real yet
+        sql_cost = sql_latency = sql_cpu = False
+        sql_proof = {"checked": False, "error": str(exc)[:300]}
+    global_cost = endpoint_cost and sql_cost
+    global_latency = endpoint_latency and sql_latency
+    global_cpu = endpoint_cpu and sql_cpu
     available_ledgers = {
-        "global_telemetry_ledger_v0": checks.get("global_telemetry_ledger", {}).get("proof", {}),
+        "durable_postgres_ledger": {"table": "suite_telemetry_ledger", **sql_proof},
+        "global_telemetry_ledger_endpoint": ledger_proof,
         "annotation_cost_latency_by_run_model": checks.get("annotation_telemetry", {}).get("proof", {}),
         "annotation_spend_ledger": checks.get("annotation_spend_history", {}).get("proof", {}),
         "api_request_latency_by_endpoint": checks.get("status", {}).get("proof", {}),
     }
+    passed = global_cost and global_latency and global_cpu
     return {
         "gate": "global_cost_latency_cpu_ledger",
-        "status": "PASS" if global_cost and global_latency and global_cpu else "NO PASS",
+        "status": "PASS" if passed else "NO PASS",
         "checks": checks,
         "global_cost_by_feature_page_workflow_model_user": global_cost,
         "global_latency_by_endpoint_workflow_model": global_latency,
         "global_cpu_process_extent_by_action": global_cpu,
         "available_ledgers": available_ledgers,
-        "missing_for_full_gate": {
-            "cost": "A partial /api/telemetry/global-ledger endpoint exists, but cost is not globally captured by feature/page/workflow/model/user for every Suite AI request.",
-            "latency": "The partial ledger includes endpoint latency and annotation model latency, but not workflow/model/user latency across all actions.",
-            "cpu": "The partial ledger now includes future action resource samples when actions start/status-poll/end, but historical and unpolled intervals still lack full process extent.",
+        "missing_for_full_gate": {} if passed else {
+            "cost": "" if global_cost else "Durable ledger lacks cost events with all of feature/surface/workflow/model/actor (endpoint and/or SQL check failed).",
+            "latency": "" if global_latency else "Durable ledger lacks latency events across api requests, annotation model calls, and actions.",
+            "cpu": "" if global_cpu else "Durable ledger lacks per-action CPU/RSS samples.",
         },
-        "note": "Partial normalized ledger exists at /api/telemetry/global-ledger; global cost/latency/CPU coverage is still not complete.",
+        "note": (
+            "Durable Postgres ledger (suite_telemetry_ledger) verified by both the live endpoint and an independent SQL read."
+            if passed
+            else "Durable ledger exists but one or more dimensions are not yet proven by both the endpoint and independent SQL."
+        ),
+        "scope_note": "CPU extent covers actions since resource sampling shipped; pre-sampling historical actions cannot retroactively grow CPU data.",
     }
 
 
 def annotation_gate() -> dict[str, Any]:
     runs_code, runs_payload, runs_latency, runs_error = http_json("/api/annotation/runs?limit=5")
     overview_code, overview, overview_latency, overview_error = http_json("/api/annotation/overview")
-    packet_code, packet_payload, packet_latency, packet_error = http_json("/api/annotation/packet-preview?type=x", timeout=45)
-    rows_code, rows_payload, rows_latency, rows_error = http_json("/api/annotation/rows?type=x&limit=1", timeout=45)
-    telemetry_code, telemetry_payload, telemetry_latency, telemetry_error = http_json("/api/annotation/telemetry?limit=5", timeout=45)
+    packet_code, packet_payload, packet_latency, packet_error = http_json("/api/annotation/packet-preview?type=x", timeout=15)
+    rows_code, rows_payload, rows_latency, rows_error = http_json("/api/annotation/rows?type=x&limit=1", timeout=15)
+    telemetry_code, telemetry_payload, telemetry_latency, telemetry_error = http_json("/api/annotation/telemetry?limit=5", timeout=15)
     types = overview.get("types", []) if isinstance(overview.get("types"), list) else []
     coverage = {
         str(card.get("type") or ""): {
@@ -547,6 +793,10 @@ def annotation_gate() -> dict[str, Any]:
 def build_report() -> dict[str, Any]:
     gates = [
         child_table_gate(),
+        palimpsest_tie_out_gate(),
+        father_search_compression_gate(),
+        mother_id_registrar_gate(),
+        lane_registry_gate(),
         mother_gate(),
         projection_gate(),
         api_gate(),

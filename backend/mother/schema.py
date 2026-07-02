@@ -384,7 +384,7 @@ SUITE_DATA_REGISTRY_TABLE = {
         "created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP",
         "updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP",
         "CHECK (registry_id <> '')",
-        "CHECK (registry_level IN ('system','table','row_type','source_lane','consumption_lane','id_rule','index_rule','privacy_rule','cardinality'))",
+        "CHECK (registry_level IN ('system','table','row_type','source_lane','consumption_lane','id_rule','index_rule','privacy_rule','cardinality','content_type','annotation_version'))",
     ],
 }
 
