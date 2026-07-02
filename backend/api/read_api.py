@@ -7335,8 +7335,9 @@ def _media_tool_payload(conn: Any, *, preview_limit: int = 24) -> dict[str, Any]
               media_id, palimpsest_id, title, summary, row_type, source_lane_id,
               source_provider, media_type, mime_type, stored_path, original_path,
               image_width, image_height, original_size_bytes, stored_size_bytes,
-              happened_at, captured_at
+              happened_at, captured_at, machine_accessible, error_summary
             FROM media
+            WHERE COALESCE(machine_accessible, 1) = 1
             ORDER BY COALESCE(NULLIF(captured_at,''), NULLIF(happened_at,'')) DESC, media_id
             LIMIT ?
             """,
@@ -16605,6 +16606,10 @@ class SuiteReadApiHandler(BaseHTTPRequestHandler):
                 (MEETING_EXTRACTOR_ROOT / "library").resolve(),
                 MEDIA_ROOT.resolve(),
                 (COMMUNICATIONS_ROOT / "media").resolve(),
+                # Proof screenshots are first-class media rows (ingested with
+                # Palimpsest fathers); without this root every proof thumbnail
+                # 403s and Chrome reports ERR_BLOCKED_BY_ORB in the media tool.
+                (ROOT / "agent-ops" / "proof").resolve(),
                 (DATA_ROOT / "children" / "x" / "runtime" / "screenshots").resolve(),
                 (DATA_ROOT / "children" / "x" / "runtime" / "media").resolve(),
                 (PRATIKR_PUBLIC_DATA_ROOT / "maps").resolve(),
