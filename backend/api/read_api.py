@@ -8195,11 +8195,23 @@ def action_post_payload(path: str, body: dict[str, Any]) -> tuple[int, dict[str,
             return 400, {"error": "path does not exist", "path": str(raw)}
         description = str(body.get("description") or body.get("reason") or "").strip()
         tags = [str(tag).strip() for tag in (body.get("tags") if isinstance(body.get("tags"), list) else []) if str(tag).strip()]
+        row_type = str(body.get("row_type") or "media").strip() or "media"
+        source_lane_id = str(body.get("source_lane_id") or "media_library").strip() or "media_library"
+        source_provider = str(body.get("source_provider") or "media_ingest").strip() or "media_ingest"
+        quality = body.get("quality", 92)
+        try:
+            quality = max(1, min(100, int(quality)))
+        except (TypeError, ValueError):
+            quality = 92
+        lossless = bool(body.get("lossless"))
         cmd = [sys.executable, str(MEDIA_INGEST), "--path", str(raw)]
         if description:
             cmd.extend(["--description", description])
         for tag in tags:
             cmd.extend(["--tag", tag])
+        cmd.extend(["--row-type", row_type, "--source-lane-id", source_lane_id, "--source-provider", source_provider, "--quality", str(quality)])
+        if lossless:
+            cmd.append("--lossless")
         proc = subprocess.run(
             cmd,
             capture_output=True, text=True,
