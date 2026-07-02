@@ -37,10 +37,10 @@
 - Kafka-compatible orchestration / local Redpanda is a future action-event
   sequencing layer, not a UI-rendering shortcut. Do not install Redis, Kafka, or
   Redpanda without explicit approval.
-- ClickHouse, if introduced later, is an analytical serving mirror for
-  high-volume events/costs/latencies/logs/dashboard reads. It must be populated
-  from Postgres/Palimpsest via outbox/CDC/sync and must fall back to SQL when
-  unavailable or stale.
+- ClickHouse is disabled in the current Suite runtime. Do not start, probe,
+  schedule, or mark ClickHouse work done without explicit user approval. If
+  approved later, it can only be an analytical mirror populated from
+  Postgres/Palimpsest, never durable truth.
 - Normal product UI reads Palimpsest father projections. Child-table reads are
   admin/debug/source-detail exceptions and must be visibly labeled.
 - Card and table surfaces must avoid overflow: use snippets, read-more,

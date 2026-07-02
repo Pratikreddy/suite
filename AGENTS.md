@@ -49,28 +49,12 @@ Redis miss/down/stale -> API reads Postgres/Palimpsest directly
 
 ## ClickHouse / Analytics Mirror Contract
 
-- ClickHouse, if added, is an analytical serving mirror over Palimpsest/Postgres,
-  not the durable write system.
-- Use ClickHouse for high-volume append/query workloads: events, costs,
-  latency, UI interactions, action history, annotation telemetry, route logs,
-  newspaper/source aggregation, and dashboard slice-and-dice.
-- Do not use ClickHouse for canonical row writes, row identity ownership,
-  finance truth, annotation truth, or source ingestion truth.
-- The expected analytical fast path is:
-
-```text
-Postgres/Palimpsest truth -> event/outbox or CDC -> ClickHouse mirror -> API -> UI
-```
-
-- The required fallback is:
-
-```text
-ClickHouse unavailable/stale/missing -> API reads Postgres/Palimpsest directly
-```
-
-- ClickHouse rows must carry enough source/version metadata to reconcile back to
-  Palimpsest: `palimpsest_id`, source lane, event id, generated_at, schema
-  version, and mirror high-water mark.
+- ClickHouse is disabled in the current Suite runtime. Do not start, probe,
+  schedule, or mark ClickHouse work done without explicit user approval.
+- If approved later, ClickHouse may only be an analytical serving mirror over
+  Palimpsest/Postgres, never the durable write system.
+- Current analytics and product UI must use Postgres/Palimpsest truth with Redis
+  as a derived cache and Kafka/Redpanda as action orchestration.
 
 ## UI / Card Contract
 

@@ -2165,3 +2165,376 @@ This clean branch records only Suite v1 backend brics. Historical full-suite arc
   - pratikr-whis-search-density | pratikr | programmatic | done | pratikr-whis-draggable-search-density-20260701 | Whis search cards are compact responsive result cards so more results are visible per horizontal rail | wall_id=pratikr-whis | parent_wall_id=pratikr-site | evidence_path=frontend/src/app/globals.css | closeout_state=green | wall_membership=whis,search,ui
   - pratikr-whis-draggable-placement | pratikr | programmatic | done | pratikr-whis-draggable-search-density-20260701 | Whis orb supports drag placement, viewport clamping, side-aware chat alignment, and localStorage position persistence | wall_id=pratikr-whis | parent_wall_id=pratikr-site | evidence_path=frontend/src/components/whis.tsx | closeout_state=green | wall_membership=whis,animation,interaction
   - pratikr-whis-character-action-easter-egg | pratikr | design | active | pratikr-whis-draggable-search-density-20260701 | Consider a tasteful future character action/easter egg, but do not add random props or alter locked Whis character art | wall_id=pratikr-whis | parent_wall_id=pratikr-site | evidence_path=frontend/src/components/whis.tsx | closeout_state=amber | wall_membership=whis,animation,design
+
+## 2026-07-01T20:47:42+05:30 | pratikr.com Whis mobile search and chat polish
+- Tags: pratikr, whis, mobile, search, vercel, demo-proof
+- Owner: Codex manager.
+- Status: deployed verified.
+- Summary: Improved the phone layout for Whis search cards and Whis itself; the mobile chat now opens as an opaque bottom sheet and no longer appears half-transparent over cards.
+- Changed Paths: /Users/p/Desktop/main/pratikr/frontend/src/app/globals.css
+- Proof:
+  - Commit `306aab61aa11e04e454e73f852ba8fe1b2d18e97` pushed to `Pratikreddy/pratikr` main.
+  - Vercel deployment `https://pratikr-8qibgqgf1-pratikreddy.vercel.app` was aliased to `https://www.pratikr.com`.
+  - `npm run lint`, `npm test`, `npm run build`, and `git diff --check` passed.
+  - Live `/data/search?q=data+on+usa` returned HTTP 200.
+  - Live iPhone 13 proof measured no horizontal overflow, card `218x325`, row width `366`, Whis `46x46`, drag stored position present, and chat `left=10 right=380 top=372 bottom=776 opacity=1 animationName=none`.
+  - Proof screenshots/logs: `agent-ops/proof/pratikr/2026-07-01-whis-mobile-check/live-final-iphone-13-search.png`, `live-final-iphone-13-data.png`, `live-final-iphone-13-search-drag.png`, `live-final-iphone-13-search-chat.png`, plus matching JSON metrics.
+- Scope Check:
+  - No OpenRouter key, dev-mode password, raw Whis prompt, or private Suite/Palimpsest content was printed, committed, or stored in proof.
+- Brick Entries:
+  - pratikr-whis-mobile-search-density | pratikr | programmatic | done | pratikr-whis-mobile-polish-20260701 | Mobile Whis search cards use compact sizing, tighter rows, smaller controls, and limited visible tags | wall_id=pratikr-whis | parent_wall_id=pratikr-site | evidence_path=frontend/src/app/globals.css | closeout_state=green | wall_membership=whis,mobile,search
+  - pratikr-whis-mobile-bottom-sheet | pratikr | programmatic | done | pratikr-whis-mobile-polish-20260701 | Mobile Whis chat opens as an opaque bottom sheet with no fade animation and safe viewport bounds | wall_id=pratikr-whis | parent_wall_id=pratikr-site | evidence_path=frontend/src/app/globals.css | closeout_state=green | wall_membership=whis,mobile,chat
+  - pratikr-whis-mobile-compact-orb | pratikr | programmatic | done | pratikr-whis-mobile-polish-20260701 | Mobile Whis orb is smaller, stationary by default, draggable, and stores placement locally | wall_id=pratikr-whis | parent_wall_id=pratikr-site | evidence_path=frontend/src/app/globals.css | closeout_state=green | wall_membership=whis,mobile,interaction
+
+## 2026-07-01T20:57:43+05:30 | Suite tools UI, Redis, and action progress follow-up
+- Tags: suite-v1, tools-ui, redis, kafka, polling, media-proof, trust-gap
+- Owner: Codex manager with bounded workers Euler, Russell, and Descartes.
+- Status: verified partial.
+- Summary: Improved the tools UI data-view ordering and card behavior, re-audited Redis as partial read-through cache, and added canonical action stage metadata without claiming full Kafka execution.
+- Changed Paths: frontend/suite.html, backend/sync/action_events.py, agent-ops/research.md, agent-ops/MISTAKES.md, agent-ops/canonical-edits/suite-edit-log.jsonl, data/children/switchboard/source/local/tasks-completed.md, data/children/media/runtime/media-index.jsonl
+- Proof:
+  - Live reload completed: read-api PID `11748`, palimpsest-ui PID `11751`, matrix collector PID `11756`, portchecker PID `11762`.
+  - Syntax checks passed: `git diff --check`, extracted frontend `node --check`, and `py_compile` for `backend/sync/action_events.py`, `backend/api/read_api.py`, and `backend/api/runtime_optional.py`.
+  - Redis proof: `/api/search/newspaper?limit=12` showed `miss -> hit`; `/api/tools` hit Redis in `8 ms`; `/api/palimpsest/activity-index` hit Redis in `2 ms`.
+  - Action proof: `/api/palimpsest/actions?limit=10&detail=1` returned `66` available actions and still honestly reports `full_kafka_executor=false`.
+  - Media proof: five tools UI screenshots were ingested as `desktop_screenshot` rows under source lane `screenshots`; media sync reported rows `203 -> 208`, source lanes `media_library,screenshots`, duplicate/missing/orphans `0`.
+  - Proof screenshots: `agent-ops/proof/2026-07-01-suite-trust-gap/tools-ui/01-tools-aichat-after.png`, `02-tools-meeting-selected-after.png`, `03-newspaper-after.png`, `04-wallet-dropdown-after.png`, `05-annotation-review-after.png`.
+- Scope Check:
+  - No paid annotation, AI-chat pull, X scrape, meeting extraction, sync-all, package install, or full Kafka executor was run.
+  - Redis is not all reads. Kafka/Redpanda is not the executor. ClickHouse full Palimpsest analytical mirror remains open.
+- Brick Entries:
+  - suite-v1-tools-data-view-qol | tools-ui | programmatic | done | suite-tools-ui-redis-action-followup-20260701 | Tools pages move primary data viewers above secondary controls and improve active/selected/loading states for AI chat, meetings, and X | wall_id=suite-v1-tools-ui | parent_wall_id=suite-v1-palimpsest | evidence_path=frontend/suite.html | closeout_state=green | wall_membership=tools-ui,ux,palimpsest
+  - suite-v1-redis-partial-read-cache-proof | redis | verification | done | suite-tools-ui-redis-action-followup-20260701 | Redis read-through remains partial and bounded, with Palimpsest/Postgres fallback and live miss-hit proof | wall_id=suite-v1-performance | parent_wall_id=suite-v1-backend | evidence_path=backend/api/runtime_optional.py | closeout_state=green | wall_membership=redis,read-model,truth
+  - suite-v1-action-stage-model-v0 | kafka | programmatic | done | suite-tools-ui-redis-action-followup-20260701 | Canonical action progress exposes stage model fields for future polling, while full Kafka executor remains explicitly false | wall_id=suite-v1-orchestration | parent_wall_id=suite-v1-backend | evidence_path=backend/sync/action_events.py | closeout_state=amber | wall_membership=kafka,polling,actions
+  - suite-v1-all-pulls-stage-emission | polling | programmatic | active | suite-tools-ui-redis-action-followup-20260701 | AI chat, X, meeting, finance, media, and annotation workers still need real per-stage event emission into the canonical action model | wall_id=suite-v1-trust-gap | parent_wall_id=suite-v1-backend | evidence_path=/api/palimpsest/actions | closeout_state=amber | wall_membership=polling,actions,data-types
+## 2026-07-01T21:35:27+05:30 | pratikr.com mobile resume, search density, and dark theme deploy
+- Tags: pratikr, mobile, resume, whis, search, vercel, demo-proof
+- Owner: Codex manager.
+- Status: deployed verified.
+- Summary: Fixed the phone resume preview, tightened Whis search density, prevented Whis from covering mobile footer links, and shifted the shared green/croc theme toward a near-black green tone.
+- Changed Paths: /Users/p/Desktop/main/pratikr/frontend/src/app/page.tsx, /Users/p/Desktop/main/pratikr/frontend/src/app/globals.css, /Users/p/Desktop/main/pratikr/frontend/public/resume/pratik-reddy-resume-page-1.webp
+- Proof:
+  - Commits `f9f0691` and `64591ce` pushed to `Pratikreddy/pratikr` main.
+  - Vercel deployment `dpl_FZefwvNxydVqSK9vhaKoPxvHiSeu` was aliased to `https://www.pratikr.com`.
+  - `https://pratikr.com` redirects to `https://www.pratikr.com/`.
+  - `npm run lint`, `npm test` with `14` tests, local `npm run build`, and Vercel production build passed.
+  - Live iPhone home proof: no horizontal overflow, decorative resume notes hidden, resume preview uses a clean image generated from the current PDF.
+  - Live iPhone contact proof: no horizontal overflow and `whisOverFooterLinks=false`.
+  - Live desktop search proof: first Whis search rail has `7` fully visible cards, card width `208`.
+  - Live dark-theme proof: `--accent=#638b70`, `--croc-skin-base=#030604`.
+  - Proof screenshots/logs: `agent-ops/proof/pratikr/2026-07-01-phone-wide-audit/live-final-dark-iphone-home.png`, `live-final-dark-iphone-data.png`, `live-final-dark-iphone-search.png`, `live-final-dark-iphone-contact.png`, `live-final-dark-desktop-search.png`, plus matching JSON metrics.
+- Scope Check:
+  - No OpenRouter key, dev-mode password, raw Whis prompt, or private Suite/Palimpsest content was printed, committed, or stored in proof.
+  - The actual downloadable resume PDF was not redesigned; only the homepage preview layer changed.
+  - Whis character-action/easter-egg animation remains future work.
+- Brick Entries:
+  - pratikr-mobile-resume-preview-image | pratikr | programmatic | done | pratikr-mobile-resume-search-dark-theme-20260701 | Mobile homepage uses a PDF-derived WebP resume preview instead of embedded PDF viewer canvas | wall_id=pratikr-home | parent_wall_id=pratikr-site | evidence_path=frontend/src/app/page.tsx | closeout_state=green | wall_membership=resume,mobile,ui
+  - pratikr-whis-search-seven-up-desktop | pratikr | programmatic | done | pratikr-mobile-resume-search-dark-theme-20260701 | Desktop Whis search rails use compact cards with seven fully visible results at 1920px | wall_id=pratikr-whis | parent_wall_id=pratikr-site | evidence_path=frontend/src/app/globals.css | closeout_state=green | wall_membership=whis,search,ui
+  - pratikr-near-black-green-theme | pratikr | design | done | pratikr-mobile-resume-search-dark-theme-20260701 | Shared croc theme variables and overlays are darker and less green while preserving the locked layout | wall_id=pratikr-theme | parent_wall_id=pratikr-site | evidence_path=frontend/src/app/globals.css | closeout_state=green | wall_membership=theme,design,ui
+## 2026-07-02T01:55:00+05:30 | Suite no-ClickHouse minimal runtime closeout
+- Tags: suite-v1, runtime-infra, redis, kafka, redpanda, clickhouse-disabled, proof
+- Owner: Codex manager with read-only verifier agent.
+- Status: verified partial.
+- Summary: Disabled ClickHouse from the active Suite runtime after local RAM/CPU pressure, kept Redis and Kafka-compatible Redpanda as the only default infra containers, and made Matrix and Metabase opt-in instead of default runtime load.
+- Changed Paths: start.sh, docker-compose.infra.yml, backend/api/read_api.py, backend/api/runtime_optional.py, backend/api/portchecker.py, backend/tools/suite_confidence_gate.py, backend/tests/test_runtime_optional.py, frontend/suite.html, AGENTS.md, agent-ops/AGENTS.md
+- Proof:
+  - Default infra compose now exposes only Redis and Redpanda.
+  - Live Docker runtime after cleanup shows only `suite-infra-redis-1` and `suite-infra-redpanda-1`.
+  - ClickHouse UI card is removed from the Suite infra strip and `/api/infra/status` reports ClickHouse as disabled by operator, not active infrastructure.
+  - Matrix and Metabase are opt-in behind `SUITE_MATRIX_ENABLED=1` and `SUITE_METABASE_ENABLED=1`.
+  - Optional restart is guarded: `matrix-collector` and `metabase` refuse restart unless their enable flags are set.
+  - Kafka-compatible `action-consumer` is managed by `start.sh`, visible in `./start.sh status`, and reports `full_kafka_executor=false`.
+  - Non-Suite PratikR Next and Homebrew Ollama processes were stopped during runtime cleanup.
+  - Proof screenshots: `agent-ops/proof/2026-07-02-suite-no-clickhouse-runtime/suite-no-clickhouse-infra.png` and `agent-ops/proof/2026-07-02-suite-no-clickhouse-runtime/suite-minimal-runtime-status.png`.
+- Scope Check:
+  - ClickHouse was not deleted as historical discussion; it is removed from current runtime/compose/start/status/UI and must not be started or claimed without explicit approval.
+  - Redis remains a derived cache with Postgres/Palimpsest fallback, not the durable source of truth.
+  - Kafka-compatible Redpanda remains orchestration/event infrastructure; the consumer proves delivery/locking only, full Suite-wide executor remains open and must not be overclaimed.
+  - Global cost/latency/CPU ledger remains partial and is still an open gate.
+- Brick Entries:
+  - suite-v1-no-clickhouse-runtime | runtime-infra | programmatic | done | suite-no-clickhouse-minimal-runtime-20260702 | ClickHouse removed from default Suite runtime, compose, status, and UI after local resource pressure | wall_id=suite-v1-runtime | parent_wall_id=suite-v1-backend | evidence_path=docker-compose.infra.yml | closeout_state=green | wall_membership=runtime,infra,clickhouse-disabled
+  - suite-v1-suite-minimal-default-services | runtime-infra | programmatic | done | suite-no-clickhouse-minimal-runtime-20260702 | Default managed services are read-api, palimpsest-ui, Redis, Redpanda, and portchecker; Matrix and Metabase are opt-in | wall_id=suite-v1-runtime | parent_wall_id=suite-v1-backend | evidence_path=start.sh | closeout_state=green | wall_membership=runtime,services,ram
+  - suite-v1-truthful-redis-kafka-gate | verification | active | suite-no-clickhouse-minimal-runtime-20260702 | Confidence gate now excludes ClickHouse from active infra but still keeps Redis cache and Kafka executor gaps open | wall_id=suite-v1-trust-gap | parent_wall_id=suite-v1-backend | evidence_path=backend/tools/suite_confidence_gate.py | closeout_state=amber | wall_membership=redis,kafka,truth
+
+## 2026-07-02T02:20:00+05:30 | pratikr.com mobile UI, Whis close, and public X refresh deploy
+- Tags: pratikr, mobile, whis, maps, x, public-safety, vercel, proof
+- Owner: Codex manager with read-only mobile UI audit agent Dirac.
+- Status: deployed verified.
+- Summary: Shipped the phone UI pass for `pratikr.com`: mobile nav closes after link selection, Whis is roughly 25% larger on phone and has a CSS-only non-branded energy-blast close state, phone data/search/articles/timeline cards are denser, and mobile map hotspots stay plotted on the map.
+- Public Data:
+  - Refreshed X posts from `/Users/p/Desktop/suite/data/exports/palimpsest/twitter/threads.jsonl`.
+  - Source rows `1523` -> public items `1442`.
+  - Added stricter public-safety filtering for adult/religious/violent/slur/profanity terms and Unicode-safe snippet slicing so the public JSON is strict-valid.
+- Proof:
+  - Commits `a1156a4` and `05d88a3` pushed to `Pratikreddy/pratikr` main.
+  - Vercel deployment `dpl_5gEapE33mXKUQcnHDL2AoQ6ohorn` aliased to `https://www.pratikr.com`.
+  - `npm run lint`, `npm test` (`14/14`), `npm run build`, local Playwright visual suite (`20/20`), and Vercel production build passed.
+  - Live `tweets-timeline.json` strict `jq` parse returns `1442` items; blocked-term scan returns no matches.
+  - Live 390px metrics: no horizontal overflow, Whis `58px`, selected data card `170px`, `10` absolute map hotspots, search card `176px` with `3` visible in first row, articles two-up, timeline first row `101.1875px`.
+  - Proof screenshots/logs: `agent-ops/proof/pratikr/2026-07-02-mobile-ui-pass/final-live-mobile-data-maps.png`, `final-live-mobile-search-usa.png`, `final-live-mobile-articles.png`, `final-live-mobile-life.png`, `final-live-mobile-metrics.json`.
+  - Media/Palimpsest materialization audit at `2026-07-02T09:26+05:30`: all `14` PNG proof screenshots from `agent-ops/proof/pratikr/2026-07-02-mobile-ui-pass/` were ingested under media source provider `pratikr_mobile_ui_proof_20260702`; `sync --table media` inserted `14` rows (`215` -> `229`) with `0` duplicate groups, `0` missing required rows, and `0` orphans; SQL join check confirmed `14/14` media rows join to Palimpsest father rows.
+- Scope Check:
+  - No OpenRouter key, dev-mode password, raw Whis prompt, or private Suite/Palimpsest content was printed, committed, or stored in proof.
+  - No branded Goku/Dragon Ball asset or name was added; the close effect is CSS-only and non-branded.
+  - Only X had a ready Suite Palimpsest export. No prepared public maps/charts export was found in Suite/Downloads during the scan; maps/charts remain protected by runtime filters until a real export path exists.
+- Brick Entries:
+  - pratikr-mobile-nav-close | pratikr | programmatic | done | pratikr-mobile-ui-whis-x-refresh-20260702 | Mobile native details nav closes after link selection | wall_id=pratikr-mobile | parent_wall_id=pratikr-site | evidence_path=frontend/src/components/site-shell.tsx | closeout_state=green | wall_membership=mobile,nav
+  - pratikr-whis-mobile-blast-close | pratikr | programmatic | done | pratikr-mobile-ui-whis-x-refresh-20260702 | Phone Whis is larger and closes with a non-branded CSS energy-blast state | wall_id=pratikr-whis | parent_wall_id=pratikr-site | evidence_path=frontend/src/components/whis.tsx | closeout_state=green | wall_membership=whis,mobile,animation
+  - pratikr-mobile-card-density | pratikr | design | done | pratikr-mobile-ui-whis-x-refresh-20260702 | Phone search/data/articles/timeline cards are denser and no-horizontal-overflow verified | wall_id=pratikr-mobile | parent_wall_id=pratikr-site | evidence_path=frontend/src/app/globals.css | closeout_state=green | wall_membership=mobile,cards,ui
+  - pratikr-mobile-map-hotspots | pratikr | programmatic | done | pratikr-mobile-ui-whis-x-refresh-20260702 | Mobile map hotspots remain plotted absolute on the map instead of becoming detached chips | wall_id=pratikr-data | parent_wall_id=pratikr-site | evidence_path=frontend/src/app/globals.css | closeout_state=green | wall_membership=maps,mobile,data
+  - pratikr-public-x-refresh-safe | pratikr | data | done | pratikr-mobile-ui-whis-x-refresh-20260702 | Public X data refreshed from the newer Suite Palimpsest export with stricter filtering and Unicode-safe snippets | wall_id=pratikr-data | parent_wall_id=pratikr-site | evidence_path=frontend/scripts/build-public-tweets | closeout_state=green | wall_membership=x,public-safety,data
+
+## 2026-07-02T02:22:17+05:30 | Suite newspaper and meeting source clarity closeout
+- Tags: suite-v1, newspaper, meetings, palimpsest-father, source-detail, proof
+- Owner: Codex manager with read-only UI audit agent Anscombe.
+- Status: verified partial.
+- Summary: Fixed newspaper live freshness metadata and made the meeting tool distinguish Palimpsest father rows from meeting-index source-detail rows.
+- Changed Paths: backend/api/read_api.py, frontend/suite.html, agent-ops/research.md, agent-ops/MISTAKES.md, agent-ops/canonical-edits/suite-edit-log.jsonl, data/children/media/runtime/media-index.jsonl, data/children/switchboard/source/local/tasks-completed.md
+- Proof:
+  - Newspaper endpoint now exposes live `generated_at` and `payload_generated_at` while preserving older `node_generated_at`.
+  - Meeting endpoint exposes `meeting_counts`: `palimpsest_father=15`, `meeting_index_visible=16`, `meeting_index_only=1`.
+  - Browser proof screenshots: `agent-ops/proof/2026-07-02-suite-live-trust-gap-fixes/meeting-count-split-after.png` and `agent-ops/proof/2026-07-02-suite-live-trust-gap-fixes/newspaper-freshness-after.png`.
+  - Proof screenshots were ingested into the media lane as `screenshots` / `desktop_screenshot`.
+- Scope Check:
+  - No paid annotation, no pulls, no sync-all, no infra install, no ClickHouse.
+  - Redis remains partial, Kafka/Redpanda full executor remains false, global cost/latency/CPU ledger remains partial.
+- Brick Entries:
+  - suite-v1-newspaper-live-freshness | newspaper | programmatic | done | suite-live-trust-gap-fixes-20260702 | Newspaper payload generated_at now reflects live build time while node_generated_at preserves old source node timestamp | wall_id=suite-v1-newspaper | parent_wall_id=suite-v1-palimpsest | evidence_path=backend/api/read_api.py | closeout_state=green | wall_membership=newspaper,palimpsest,ui
+  - suite-v1-meeting-source-count-clarity | meetings | programmatic | done | suite-live-trust-gap-fixes-20260702 | Meeting tool splits father rows, visible index rows, and index-only rows while row cards show source_scope | wall_id=suite-v1-meetings | parent_wall_id=suite-v1-tools | evidence_path=frontend/suite.html | closeout_state=green | wall_membership=meetings,source-detail,palimpsest
+
+## 2026-07-02T02:31:00+05:30 | Suite runtime RAM cleanup and Redpanda cap
+- Tags: suite-v1, runtime-infra, ram, docker, redis, redpanda, clickhouse-disabled
+- Owner: Codex manager with resource audit agent James.
+- Status: verified partial.
+- Summary: Reduced the live local Suite footprint by stopping stray non-Suite web listeners, removing dead Docker container shells, and capping Redpanda memory while keeping Redis and Kafka-compatible Redpanda available.
+- Changed Paths: docker-compose.infra.yml, agent-ops/research.md, agent-ops/MISTAKES.md, agent-ops/canonical-edits/suite-edit-log.jsonl, data/children/switchboard/source/local/tasks-completed.md
+- Proof:
+  - Stopped stray Python http.server listeners on ports `3199` and `8765`.
+  - Removed stopped containers for old ClickHouse, Odysseus, Matrix, and Attu state; volumes/images were not pruned.
+  - Live Docker containers after cleanup: `suite-infra-redis-1`, `suite-infra-redpanda-1`.
+  - Redpanda memory before cap was about `619 MiB`; after recreate it was about `171 MiB / 512 MiB`.
+  - Redis memory after cleanup was about `5.4 MiB`.
+  - `./start.sh status` still tracks read-api, palimpsest-ui, Postgres, Redis, Redpanda, portchecker, and action-consumer.
+- Scope Check:
+  - ClickHouse remains disabled/out.
+  - Kafka-compatible Redpanda remains broker delivery/locking proof only, not the full Suite action executor.
+  - Redis remains a derived cache only, not truth.
+  - Global cost/latency/CPU ledger remains partial.
+- Brick Entries:
+  - suite-v1-redpanda-local-memory-cap | runtime-infra | programmatic | done | suite-runtime-ram-redpanda-cap-20260702 | Redpanda capped to 512m container memory and 384M process target for local Suite runtime | wall_id=suite-v1-runtime | parent_wall_id=suite-v1-backend | evidence_path=docker-compose.infra.yml | closeout_state=green | wall_membership=runtime,ram,kafka
+  - suite-v1-dead-docker-container-cleanup | runtime-infra | operator-cleanup | done | suite-runtime-ram-redpanda-cap-20260702 | Dead ClickHouse/Odysseus/Matrix/Attu containers removed from Docker state while preserving active Suite Redis and Redpanda | wall_id=suite-v1-runtime | parent_wall_id=suite-v1-backend | evidence_path=docker ps -a | closeout_state=green | wall_membership=docker,cleanup,ram
+
+## 2026-07-02T02:37:00+05:30 | Suite annotation pending/partial status fix
+- Tags: suite-v1, annotation, enrichment, ui-truth, proof
+- Owner: Codex manager.
+- Status: verified partial.
+- Summary: Fixed annotation cards so pending or partially annotated lanes no longer show a misleading green ready state.
+- Changed Paths: frontend/suite.html, agent-ops/research.md, agent-ops/MISTAKES.md, agent-ops/canonical-edits/suite-edit-log.jsonl, data/children/media/runtime/media-index.jsonl, data/children/switchboard/source/local/tasks-completed.md
+- Proof:
+  - Browser check found `13` annotation cards, `10` warning cards, `0` bad ready cards, and `0` unmanaged overflow.
+  - X posts shows `⚠ partial` with `26 pending rows remain`.
+  - Charts shows `⚠ partial` with `58 pending rows remain`.
+  - Pending-only lanes such as AI chats, finances, media, switchboard, and agent ops show `⚠ pending`.
+  - Screenshot proof: `agent-ops/proof/2026-07-02-suite-live-trust-gap-fixes/annotation-pending-warning-after.png`.
+  - Media row: `a3b246bae9b1d825` in source lane `screenshots`, row type `desktop_screenshot`.
+- Scope Check:
+  - No paid annotation, no pulls, no broad sync.
+  - Only `palimpsest-ui` was restarted to serve the frontend patch.
+  - Full trust-gap goal remains active.
+- Brick Entries:
+  - suite-v1-annotation-pending-warning | annotation | programmatic | done | suite-annotation-pending-warning-20260702 | Annotation cards derive visible completion state from pending/annotated counts instead of green run-readiness | wall_id=suite-v1-annotation | parent_wall_id=suite-v1-palimpsest | evidence_path=frontend/suite.html | closeout_state=green | wall_membership=annotation,ui,truth
+
+## 2026-07-02T02:42:00+05:30 | Suite annotation review viewer overflow fix
+- Tags: suite-v1, annotation, enrichment, review-viewer, cards, proof
+- Owner: Codex manager.
+- Status: verified partial.
+- Summary: Fixed the annotation review viewer column-picker overflow while preserving the smart review controls.
+- Changed Paths: frontend/suite.html, agent-ops/research.md, agent-ops/MISTAKES.md, agent-ops/canonical-edits/suite-edit-log.jsonl, data/children/media/runtime/media-index.jsonl, data/children/switchboard/source/local/tasks-completed.md
+- Proof:
+  - Review viewer exposes `source: palimpsest father`.
+  - Review viewer has Table/Cards mode, Reset columns, Columns picker, and Read more controls.
+  - Browser overflow check after patch returned `0`.
+  - Screenshot proof: `agent-ops/proof/2026-07-02-suite-live-trust-gap-fixes/annotation-review-viewer-overflow-fixed.png`.
+  - Media row: `cbcdcba7ca6d7ccb` in source lane `screenshots`, row type `desktop_screenshot`.
+- Scope Check:
+  - No paid annotation, no pulls, no broad sync.
+  - Only `palimpsest-ui` was restarted to serve the frontend patch.
+  - Full trust-gap goal remains active.
+- Brick Entries:
+  - suite-v1-annotation-review-viewer-overflow | annotation | programmatic | done | suite-annotation-review-overflow-fixed-20260702 | Review viewer column-picker labels now wrap cleanly; live browser overflow proof is zero | wall_id=suite-v1-annotation | parent_wall_id=suite-v1-palimpsest | evidence_path=frontend/suite.html | closeout_state=green | wall_membership=annotation,review,ui
+
+## 2026-07-02T03:05:00+05:30 | Suite resource footprint and ClickHouse residue cleanup
+- Tags: suite-v1, runtime-infra, docker, ram, clickhouse-disabled, redis, redpanda
+- Owner: Codex manager with resource audit worker Maxwell.
+- Status: verified partial.
+- Summary: Removed ClickHouse residue and unused Docker images while preserving the active Suite runtime: read-api, palimpsest-ui, Postgres, Redis, capped Redpanda, portchecker, and action-consumer.
+- Actions:
+  - Removed `suite-infra_clickhouse-data` and `clickhouse/clickhouse-server:24.12-alpine`.
+  - Removed unused Docker images for old Odysseus/Suite/Synapse/Postgres/Attu/SearxNG/Ntfy/Chroma/memory_app.
+  - Closed leftover Codex proof/browser helper processes so screenshot tooling does not keep extra helpers alive.
+  - Left Suite data, Postgres data, Redis/Redpanda volumes, Docker.raw, user Desktop/Downloads files, Chrome, Codex, and active Suite services untouched.
+- Proof:
+  - Docker images after cleanup: `redis:7-alpine` and `docker.redpanda.com/redpandadata/redpanda:v26.1.11`.
+  - Docker containers after cleanup: `suite-infra-redis-1` and `suite-infra-redpanda-1`.
+  - Redpanda: about `178 MiB / 512 MiB`; Redis: about `5.5 MiB`.
+  - ClickHouse: no process, no listener, no container, no image, no Suite ClickHouse volume.
+  - `./start.sh status` still reports read-api, switchboard, palimpsest-ui, Postgres, Redis, Redpanda, portchecker, and action-consumer alive.
+- Scope Check:
+  - Kafka/Redpanda remains delivery/locking proof only, not a full Suite-wide action executor.
+  - Redis remains derived read cache only with Postgres/Palimpsest fallback.
+  - Docker image cleanup frees disk, not active RAM; swap may remain high until macOS pressure settles or user apps close.
+- Brick Entries:
+  - suite-v1-clickhouse-residue-removed | runtime-infra | operator-cleanup | done | suite-resource-footprint-cleanup-20260702 | ClickHouse image and Suite ClickHouse volume removed after operator rejected ClickHouse for current local runtime | wall_id=suite-v1-runtime | parent_wall_id=suite-v1-backend | evidence_path=docker system df -v | closeout_state=green | wall_membership=clickhouse-disabled,docker,cleanup
+  - suite-v1-unused-docker-images-removed | runtime-infra | operator-cleanup | done | suite-resource-footprint-cleanup-20260702 | Unused non-running Docker images removed; live Suite Docker inventory is only Redis and Redpanda | wall_id=suite-v1-runtime | parent_wall_id=suite-v1-backend | evidence_path=docker system df -v | closeout_state=green | wall_membership=docker,cleanup,footprint
+
+## 2026-07-02T03:08:00+05:30 | Suite wallet and local spend source proof
+- Tags: suite-v1, enrichment, wallet, openrouter, spend-ledger, proof
+- Owner: Codex manager.
+- Status: verified partial.
+- Summary: Verified the OpenRouter wallet is live provider data, separated it from the local run cap/spend ledger, fixed cramped spend history model/run display, and ingested proof into the media lane.
+- Changed Paths: frontend/suite.html, agent-ops/research.md, agent-ops/canonical-edits/suite-edit-log.jsonl, data/children/media/runtime/media-index.jsonl, data/children/switchboard/source/local/tasks-completed.md
+- Proof:
+  - `/api/openrouter/wallet` reports source `provider_live_openrouter`, balance `$16.602077`, usage `$3.397923458`, and credits `$20.00`.
+  - `/api/annotation/spend?limit=20` reports local ledger rows `1964`, cap `$5.00`, remaining `$2.573332`, and per-lane spend for X/maps/charts/meetings.
+  - Wallet dropdown shows provider wallet, local safety cap, local run spend, editable cap input, ledger rows, and recent spend rows in the same wallet surface.
+  - Browser proof JSON: `hasProviderLive=true`, `hasLocalSpend=true`, `hasSetLocalCap=true`, `hasLedgerRows=true`, `hasSpendRows=true`, `badCellOverflow=0`.
+  - Screenshot proof: `agent-ops/proof/2026-07-02-suite-live-trust-gap-fixes/wallet-spend-source-proof-final.png`.
+  - Media row: `b423237ee4b16041` in source lane `screenshots`, row type `desktop_screenshot`.
+- Scope Check:
+  - No paid annotation, no pulls, no broad sync.
+  - Provider wallet remains external provider-live state; local spend ledger remains local operational history, not provider balance.
+  - Full trust-gap goal remains active.
+- Brick Entries:
+  - suite-v1-wallet-spend-source-proof | enrichment | programmatic | done | suite-wallet-spend-proof-20260702 | OpenRouter provider wallet and local annotation spend/cap are visibly separated, dynamic, configurable, and proofed with zero spend-cell overflow | wall_id=suite-v1-enrichment | parent_wall_id=suite-v1-palimpsest | evidence_path=frontend/suite.html | closeout_state=green | wall_membership=wallet,spend,ui
+
+## 2026-07-02T09:24:14+05:30 | Codex chat closeout and fresh-agent handoff
+- Tags: suite-v1, agent-ops, switchboard, trust-gap, handoff, codex-chat
+- Owner: Codex manager.
+- Chat ID: 019f08b9-edbf-74f3-a9ca-eb39f7e45369
+- Status: ended by operator, not complete.
+- Summary: Recorded the current Codex chat's work, proof, agents used, mistakes, overclaims, and open gaps so a fresh agent can continue without inheriting a false done state.
+- Report: agent-ops/generated/2026-07-02-codex-chat-019f08b9-closeout.md
+- Canonical Agent Ops Updates:
+  - agent-ops/research.md
+  - agent-ops/MISTAKES.md
+  - agent-ops/AGENT_OPS.md
+  - agent-ops/canonical-edits/suite-edit-log.jsonl
+- Work Recorded:
+  - Universal sync manager and live read API reload from earlier in this chat.
+  - Annotation canonical-row layer and later UI fixes for pending states, review overflow, wallet/spend source clarity, meeting count split, and newspaper freshness.
+  - Resource cleanup: ClickHouse removed/disabled, unused Docker images removed, Redis/Redpanda retained, Redpanda capped.
+  - Claude interventions that found/fixed father content-compression and mother registrar gaps.
+- Proof:
+  - Meeting count split: agent-ops/proof/2026-07-02-suite-live-trust-gap-fixes/meeting-count-split-after.png, media 16b87a495b67b449.
+  - Newspaper freshness: agent-ops/proof/2026-07-02-suite-live-trust-gap-fixes/newspaper-freshness-after.png, media a3ba3e7352e64c47.
+  - Annotation pending warning: agent-ops/proof/2026-07-02-suite-live-trust-gap-fixes/annotation-pending-warning-after.png, media a3b246bae9b1d825.
+  - Annotation review overflow fixed: agent-ops/proof/2026-07-02-suite-live-trust-gap-fixes/annotation-review-viewer-overflow-fixed.png, media cbcdcba7ca6d7ccb.
+  - Wallet/spend proof: agent-ops/proof/2026-07-02-suite-live-trust-gap-fixes/wallet-spend-source-proof-final.png, media b423237ee4b16041.
+- Mistakes Preserved:
+  - The active trust-gap goal was not completed and must not be reported as complete.
+  - Redis is partial derived cache, not Suite-wide.
+  - Kafka/Redpanda is delivery/locking proof, not full action executor.
+  - ClickHouse was not approved and must remain disabled unless the operator later approves it.
+  - Palimpsest row-count/id tie-out and father content compression are separate proof claims.
+  - Proof/browser helpers must be closed after screenshot work.
+  - Operator abuse/frustration was summarized in Agent Ops as trust-failure context without quoting slurs or sexual insults.
+- Open Gaps:
+  - Full Palimpsest-father default read enforcement across product UI.
+  - Full Redis read cache with fallback proof for every route.
+  - Full Kafka action executor and all-tool pollers with retries/dead-letter semantics.
+  - All-lane UI card overflow/readability audit.
+  - All nonempty child lanes reverified against father content compression.
+  - Clean commit/staging review for the broad dirty tree.
+- Brick Entries:
+  - suite-v1-codex-chat-019f08b9-closeout | agent-ops | coordination | closed-by-operator | codex-chat-closeout-20260702 | Chat-level closeout records what was done, what failed, proof paths, agents used, and open gaps without marking the trust-gap goal complete | wall_id=suite-v1-agent-ops | parent_wall_id=suite-v1-backend | evidence_path=agent-ops/generated/2026-07-02-codex-chat-019f08b9-closeout.md | closeout_state=amber | wall_membership=agent-ops,handoff,trust-gap
+  - suite-v1-fresh-agent-open-gap-handoff | switchboard | coordination | active | codex-chat-closeout-20260702 | Fresh agent must continue from open gaps, not from a false completed state | wall_id=suite-v1-switchboard | parent_wall_id=suite-v1-backend | evidence_path=data/children/switchboard/source/local/tasks-completed.md | closeout_state=amber | wall_membership=switchboard,handoff,open-gaps
+
+## 2026-07-02T11:36:15+05:30 | PratikR orange/read-more/Whis UI pass closeout
+- Tags: pratikr, website, mobile-ui, whis, vercel, proof, media, palimpsest
+- Owner: Codex manager.
+- Status: done.
+- Summary: Implemented and deployed the PratikR mobile footer/read-more/desktop Whis polish pass, recorded before/after proof, and projected proof screenshots into Suite media and Palimpsest.
+- Repo: `/Users/p/Desktop/main/pratikr`
+- Commit: `d7447c8 Polish home mobile and Whis presence`
+- Production: `https://www.pratikr.com`
+- Vercel Deployment: `dpl_9ujJagZXGefGqGh5Cvu5JHHbt5ox`
+- Changed:
+  - Mobile footer shortened and bottom reserve reduced.
+  - Reusable mobile/desktop read-more component added for phone text compression and Work/jobs card compacting.
+  - Sticky-note animation repaired.
+  - Desktop Whis speech bubble added and chat panel enlarged.
+  - Orange accent palette centralized while retaining the dark black-green base.
+- Verification:
+  - `npm run lint` passed.
+  - `npm test` passed, 14/14.
+  - `npm run build` passed.
+  - Visual tests passed, 21/21.
+  - Live `www.pratikr.com` returned HTTP 200.
+  - Live metrics: mobile footer height `166.140625`, horizontal overflow `0`, desktop Whis speech visible, desktop Whis chat `380 x 470`, sticky note opacity `1`.
+- Proof:
+  - Report: `agent-ops/generated/2026-07-02-pratikr-orange-readmore-whis-closeout.md`
+  - Screenshots/metrics: `agent-ops/proof/pratikr/2026-07-02-orange-readmore-whis/`
+  - Media source provider: `pratikr_orange_readmore_whis_proof_20260702`
+  - Media rows verified: 10.
+  - Palimpsest-linked media rows verified: 10.
+- Scope Check:
+  - No secrets were written to Git or Agent Ops.
+  - Operator anger/trust-failure context was summarized without copying slurs or sexual threats into durable records.
+  - Agent Ops note was written via `agent_ops_write.py`, so subsidiary lane entries mirrored into `AGENT_OPS.md`.
+- Brick Entries:
+  - pratikr-orange-readmore-whis-ui-pass-20260702 | website | ui-polish | done | pratikr-orange-readmore-whis-20260702 | Mobile footer/read-more/desktop Whis polish shipped to production with media and Palimpsest proof | wall_id=pratikr-website | parent_wall_id=personal-suite-public-site | evidence_path=agent-ops/proof/pratikr/2026-07-02-orange-readmore-whis/ | closeout_state=green | wall_membership=pratikr,vercel,proof
+
+## 2026-07-02T11:53:52+05:30 | PratikR mobile footer/resume/data closed-state closeout
+- Tags: pratikr, website, mobile-ui, resume, data, whis, vercel, proof, media, palimpsest
+- Owner: Codex manager.
+- Status: done.
+- Summary: Implemented and deployed the follow-up mobile pass for the shorter footer, phone-visible resume notes, collapsed data menu/default panels, and phone-specific 9:16 data story diagram.
+- Repo: `/Users/p/Desktop/main/pratikr`
+- Commit: `bf7be8b Tighten mobile footer and data defaults`
+- Production: `https://www.pratikr.com`
+- Vercel Deployment: `dpl_FKnF8h9RSU9BxY8TrWWY5Jk2cMNp`
+- Changed:
+  - Mobile footer now measures 51px in live proof and no longer exposes the full Home/Timeline/Data/Articles menu at the bottom.
+  - Footer Dev control has a mobile right reserve so Whis does not cover it.
+  - Resume popup notes are visible on phone with opacity 1 in live proof.
+  - Data rail initializes collapsed on `/data`.
+  - Map index and X-post timeline panels load closed instead of force-open.
+  - Data story has a mobile-only 9:16 SVG while desktop keeps the horizontal diagram.
+- Verification:
+  - `npm run lint` passed.
+  - `npm test` passed, 14/14.
+  - `npm run build` passed.
+  - Visual tests passed, 21/21.
+  - Live `www.pratikr.com` returned HTTP 200.
+  - Live metrics: footer height `51`, data rail collapsed `true`, mobile diagram visible `true`, initial open data panels `0`, horizontal overflow `0`.
+- Proof:
+  - Report: `agent-ops/generated/2026-07-02-pratikr-mobile-footer-resume-data-closeout.md`
+  - Screenshots/metrics: `agent-ops/proof/pratikr/2026-07-02-mobile-footer-resume-data/`
+  - Media source provider: `pratikr_mobile_footer_resume_data_proof_20260702`
+  - Media rows verified: 9.
+  - Palimpsest-linked media rows verified: 9.
+- Scope Check:
+  - No secrets were written to Git or Agent Ops.
+  - Agent Ops note was written via `agent_ops_write.py`, so subsidiary lane entries mirrored into `AGENT_OPS.md`.
+- Brick Entries:
+  - pratikr-mobile-footer-resume-data-20260702 | website | mobile-ui-polish | done | pratikr-mobile-footer-resume-data-20260702 | Mobile footer, resume notes, data collapsed defaults, and phone data diagram shipped with live proof and media/Palimpsest projection | wall_id=pratikr-website | parent_wall_id=personal-suite-public-site | evidence_path=agent-ops/proof/pratikr/2026-07-02-mobile-footer-resume-data/ | closeout_state=green | wall_membership=pratikr,mobile,vercel,proof
+
+## 2026-07-02T12:13:00+05:30 | Suite Redis / Palimpsest / Kafka finalization slice
+- Tags: suite, palimpsest, redis, kafka, source-contract, confidence-gate, chat-019f08b9
+- Owner: Codex manager.
+- Status: live verified for backend/cache slice.
+- Summary: Patched the remaining API source-label/cache gaps found by the side audit, repaired AI-chat mother metadata and media father search text, restarted live read API only, started the tracked action consumer, removed duplicate untracked consumers, and verified the live confidence gate is fully green.
+- Verification:
+  - Live confidence gate: `completion_permission=GRANTED`, `denied_gates=[]`.
+  - Redis: reachable, `full_read_cache=true`, `coverage_status=full`, `cached_route_count=35`, `missing_from_cache=[]`.
+  - Palimpsest: all nonempty child lanes project to father rows; final compressed projection gate passed.
+  - AI-chat mother metadata: `37,630` rows repaired; missing mother metadata now `0`.
+  - Media father search text: `33` rows repaired; empty media father search rows now `0`.
+  - Live read API PID: `15890`; action consumer PID: `18953`; temp proof port `8801` stopped.
+- Explicit non-claims:
+  - Kafka/Redpanda is broker delivery/locking proof plus action-consumer heartbeat, not a full all-tool executor.
+  - ClickHouse remains disabled by operator.
+  - Child/source-detail/admin table routes still read child tables by design and are labeled as exceptions.
+- Brick Entries:
+  - suite-v1-redis-palimpsest-cache-finalization-20260702 | backend-cache | programmatic | done | suite-redis-palimpsest-finalization-20260702 | Redis coverage and source-label gaps fixed; live confidence gate granted with Postgres/Palimpsest fallback | wall_id=suite-v1-runtime | parent_wall_id=suite-v1-backend | evidence_path=agent-ops/research.md | closeout_state=green | wall_membership=palimpsest,redis,read-api
+  - suite-v1-kafka-consumer-tracked-20260702 | orchestration | programmatic | partial | suite-redis-palimpsest-finalization-20260702 | One action-consumer is tracked and duplicate consumers were removed; full all-tool executor remains not claimed | wall_id=suite-v1-runtime | parent_wall_id=suite-v1-backend | evidence_path=runtime/logs/action-consumer.log | closeout_state=amber | wall_membership=kafka,redpanda,actions
