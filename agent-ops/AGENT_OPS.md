@@ -31965,3 +31965,13 @@ Honest caveats:
 - Mistake pattern: "consumer is running" was proven by host PID + heartbeat file, but the consumer group had 5 members and a container-side zombie owned the only partition - the tracked consumer had consumed ZERO messages. Killing a docker-exec client does not kill the rpk inside the container. Guardrail: liveness proof for a Kafka consumer must be an end-to-end consume (produce a real event, watch heartbeat last_action_id match), never process-existence alone; action_consumer.py now purges stale in-container group members at startup.
 - Mistake pattern: DB rows referencing on-disk artifacts (media stored_path) rot silently when runtime/* is wiped; row-count and identity gates stay green while the UI renders 403/ORB-broken thumbnails. Guardrail: artifact-liveness belongs in UI-facing queries (machine_accessible filter) and rows must be marked, not deleted, when artifacts vanish.
 - Honest close: media empty-search_text is 0; 20 media rows are machine_accessible=0 with error_summary naming the wipe; 1 relinked by sha256. These are marked rows, not recovered content - 19 of them have no surviving artifact anywhere.
+
+## 2026-07-02T15:22:13+05:30 | Claude | lane:research-md
+
+# Documentation + Cleanliness Round - 2026-07-02 (post-audit)
+
+- Owner: Claude. Second pass after the full e2e audit, per operator request.
+- Docs made truthful: root README.md created (dense, every fact live-verified: architecture, mother/father/children with live counts, ports, hard rules, test/gate commands, honest roadmap incl. annotation/RAG NOT started). AGENTS.md + agent-ops/AGENTS.md updated from "Redis/Redpanda if approved later" to live reality, including the zombie-consumer rules and per-process flock semantics. Stale Streamlit testing note removed (switchboard has been plain HTML since 2026-06-16).
+- Cleanliness: suite-data-gate.json auto_create_dirs deduped; orphaned infra/clickhouse/initdb.d removed (compose stopped mounting it; recoverable from git history). backend/father/rag_retrieval_build.py checked - standalone CLI for the future RAG layer, kept. backend/father/suite walls/timeline modules checked - LIVE (imported by read_api and assistant_usage_index), kept. All backend Python compiles clean; zero TODO/FIXME markers in api/sync/tools.
+- Gates before commit, no exceptions: 10/10 backend test files PASS; confidence gate live GRANTED, 12/12 gates PASS; real-Chrome UI run 9/9 steps, 0 console errors, 0 failed requests.
+- Commits: 99c5ec0 (docs), ee2580e (orphan removal). Tree clean. Still not pushed - push remains operator's call.

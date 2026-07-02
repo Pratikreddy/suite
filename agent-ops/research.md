@@ -30347,3 +30347,13 @@ Honest caveats:
 - Kafka remains delivery/locking proof only (full_kafka_executor=false everywhere).
 - Annotation/enrichment and RAG remain NOT STARTED (operator knows; flagged as the next big worry). Embeddings (#14) and Milvus (#13) also untouched.
 - Roadmap note from operator (2026-07-02): next data pull will come from the .47 machine with the SAME data types currently live (aichats, sys docs, switchboard); an agent-ops lane on .47 likely does NOT exist yet and must be checked/created when that pull is wired.
+
+## 2026-07-02T15:22:13+05:30 | Claude
+
+# Documentation + Cleanliness Round - 2026-07-02 (post-audit)
+
+- Owner: Claude. Second pass after the full e2e audit, per operator request.
+- Docs made truthful: root README.md created (dense, every fact live-verified: architecture, mother/father/children with live counts, ports, hard rules, test/gate commands, honest roadmap incl. annotation/RAG NOT started). AGENTS.md + agent-ops/AGENTS.md updated from "Redis/Redpanda if approved later" to live reality, including the zombie-consumer rules and per-process flock semantics. Stale Streamlit testing note removed (switchboard has been plain HTML since 2026-06-16).
+- Cleanliness: suite-data-gate.json auto_create_dirs deduped; orphaned infra/clickhouse/initdb.d removed (compose stopped mounting it; recoverable from git history). backend/father/rag_retrieval_build.py checked - standalone CLI for the future RAG layer, kept. backend/father/suite walls/timeline modules checked - LIVE (imported by read_api and assistant_usage_index), kept. All backend Python compiles clean; zero TODO/FIXME markers in api/sync/tools.
+- Gates before commit, no exceptions: 10/10 backend test files PASS; confidence gate live GRANTED, 12/12 gates PASS; real-Chrome UI run 9/9 steps, 0 console errors, 0 failed requests.
+- Commits: 99c5ec0 (docs), ee2580e (orphan removal). Tree clean. Still not pushed - push remains operator's call.
