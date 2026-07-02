@@ -61,6 +61,39 @@ def queue_lock_path(path: Path | None = None) -> Path:
     return target.with_suffix(target.suffix + ".lock")
 
 
+def consumer_status_path() -> Path:
+    return Path(os.environ.get("SUITE_ACTION_CONSUMER_STATUS_PATH") or (ROOT / "runtime" / "events" / "action-consumer-status.json"))
+
+
+def read_consumer_status() -> dict[str, Any]:
+    path = consumer_status_path()
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {"consumer_status": "not_running", "reason": "no heartbeat file", "path": str(path)}
+    if not isinstance(raw, dict):
+        return {"consumer_status": "not_running", "reason": "malformed heartbeat file", "path": str(path)}
+    pid = raw.get("pid")
+    heartbeat_at = str(raw.get("last_heartbeat_at") or "")
+    stale = True
+    try:
+        age_seconds = (datetime.now(UTC) - datetime.fromisoformat(heartbeat_at.replace("Z", "+00:00"))).total_seconds()
+        stale = age_seconds > 90
+    except (ValueError, TypeError):
+        age_seconds = None
+    alive = False
+    if isinstance(pid, int) and pid > 0:
+        try:
+            os.kill(pid, 0)
+            alive = True
+        except OSError:
+            alive = False
+    raw["consumer_status"] = "running" if (alive and not stale) else "not_running"
+    raw["heartbeat_age_seconds"] = age_seconds
+    raw["pid_alive"] = alive
+    return raw
+
+
 def kafka_bootstrap_servers() -> str:
     return (
         os.environ.get("SUITE_KAFKA_BOOTSTRAP_SERVERS")

@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import os
 import uuid
+from collections import Counter
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
@@ -41,6 +42,18 @@ ACTION_EVENT_NAMES = (
     "action.duplicate_suppressed",
 )
 REQUIRED_ACTION_EVENT_NAMES = ACTION_EVENT_NAMES[:13]
+CANONICAL_STAGE_MODEL = (
+    "queued",
+    "source_scan",
+    "source_fetch",
+    "parse",
+    "mother_register",
+    "father_projection",
+    "child_sync",
+    "cache_refresh",
+    "done",
+    "failed",
+)
 
 
 class ActionEventError(RuntimeError):
@@ -271,6 +284,126 @@ def _event_status(event_name: str, status: str = "") -> str:
     if event_name == "action.duplicate_suppressed":
         return "duplicate"
     return "running"
+
+
+def _canonical_stage_key(value: Any, event_name: str = "") -> str:
+    raw_value = str(value or "").strip()
+    text = str(raw_value or event_name or "").strip().lower().replace("-", "_").replace(" ", "_")
+    event = str(event_name or "").strip()
+    aliases = {
+        "action.requested": "queued",
+        "action.queued": "queued",
+        "action.lock_acquired": "queued",
+        "action.started": "source_scan",
+        "sync_child_aichats": "child_sync",
+        "child_sync_failed": "child_sync",
+        "sync_child": "child_sync",
+        "index_append": "father_projection",
+        "cost_refresh": "cache_refresh",
+        "complete": "done",
+        "index_failed": "failed",
+        "action.completed": "done",
+        "action.failed": "failed",
+        "action.dead_lettered": "failed",
+    }
+    if text in aliases:
+        return aliases[text]
+    if text in CANONICAL_STAGE_MODEL:
+        return text
+    if "fetch" in text or "collect" in text or "download" in text:
+        return "source_fetch"
+    if "scan" in text:
+        return "source_scan"
+    if "parse" in text or "extract" in text or "index" in text:
+        return "parse"
+    if "mother" in text or "registry" in text:
+        return "mother_register"
+    if "father" in text or "projection" in text or "palimpsest" in text:
+        return "father_projection"
+    if "child" in text or "sync" in text:
+        return "child_sync"
+    if "cache" in text or "refresh" in text:
+        return "cache_refresh"
+    if "fail" in text or "dead_letter" in text:
+        return "failed"
+    if "done" in text or "complete" in text:
+        return "done"
+    if not raw_value and event in aliases:
+        return aliases[event]
+    return text or "queued"
+
+
+def _stage_breakdown(events: list[Mapping[str, Any]]) -> tuple[list[dict[str, Any]], dict[str, int]]:
+    by_stage: dict[str, dict[str, Any]] = {
+        stage: {
+            "stage": stage,
+            "status": "not_started",
+            "completed": 0,
+            "total": 0,
+            "failed": 0,
+            "retries": 0,
+            "duplicates": 0,
+            "event_count": 0,
+            "latest_event_name": "",
+            "latest_at": "",
+            "current_item": "",
+            "latency_ms": 0,
+            "error_summary": "",
+        }
+        for stage in CANONICAL_STAGE_MODEL
+    }
+    for event in events:
+        event_name = str(event.get("event_name") or "")
+        stage = _canonical_stage_key(event.get("stage_key"), event_name)
+        row = by_stage.setdefault(
+            stage,
+            {
+                "stage": stage,
+                "status": "not_started",
+                "completed": 0,
+                "total": 0,
+                "failed": 0,
+                "retries": 0,
+                "duplicates": 0,
+                "event_count": 0,
+                "latest_event_name": "",
+                "latest_at": "",
+                "current_item": "",
+                "latency_ms": 0,
+                "error_summary": "",
+            },
+        )
+        failed = _intish(event.get("failed_count"))
+        error_summary = str(event.get("error_summary") or "")
+        if event_name in {"action.failed", "action.dead_lettered"} or failed or error_summary:
+            status = "failed"
+        elif event_name == "action.completed":
+            status = "done"
+        elif event_name in {"action.requested", "action.queued", "action.lock_acquired"}:
+            status = "queued"
+        elif event_name in {"action.stage_started", "action.item_started", "action.started", "action.heartbeat"}:
+            status = "running"
+        else:
+            status = "done" if event_name in {"action.item_succeeded"} else "seen"
+        row.update({
+            "status": status,
+            "completed": max(_intish(row.get("completed")), _intish(event.get("completed_count"))),
+            "total": max(_intish(row.get("total")), _intish(event.get("total_count"))),
+            "failed": max(_intish(row.get("failed")), failed),
+            "retries": max(_intish(row.get("retries")), _intish(event.get("retry_count"))),
+            "duplicates": max(_intish(row.get("duplicates")), _intish(event.get("duplicate_count"))),
+            "latency_ms": max(_intish(row.get("latency_ms")), _intish(event.get("latency_ms"))),
+            "event_count": _intish(row.get("event_count")) + 1,
+            "latest_event_name": event_name,
+            "latest_at": str(event.get("created_at") or row.get("latest_at") or ""),
+        })
+        if event.get("current_item"):
+            row["current_item"] = str(event.get("current_item") or "")[:500]
+        if error_summary:
+            row["error_summary"] = error_summary[:500]
+    stages = list(by_stage.values())
+    counts = Counter(str(row.get("status") or "unknown") for row in stages)
+    return stages, dict(sorted(counts.items()))
 
 
 def _latest_event_name(conn: Any, action_id: str) -> str:
@@ -628,6 +761,9 @@ def _progress_from_action(action: Mapping[str, Any], events: list[Mapping[str, A
     if error_summary and failed == 0:
         failed = 1
     event_names = [str(row.get("event_name") or "") for row in events]
+    stages, stage_counts = _stage_breakdown(events)
+    raw_stage_key = str(latest.get("stage_key") or latest.get("event_name") or status)
+    stage = _canonical_stage_key(raw_stage_key, str(latest.get("event_name") or ""))
     updated_at = str(action.get("updated_at") or latest.get("created_at") or action.get("requested_at") or "")
     return {
         "schema_version": PROGRESS_SCHEMA_VERSION,
@@ -637,8 +773,9 @@ def _progress_from_action(action: Mapping[str, Any], events: list[Mapping[str, A
         "lane": str(action.get("lane") or payload.get("lane") or payload.get("type") or ""),
         "tool_id": str(action.get("tool_id") or payload.get("tool_id") or ""),
         "status": status,
-        "stage": str(latest.get("stage_key") or latest.get("event_name") or status),
-        "stage_key": str(latest.get("stage_key") or latest.get("event_name") or status),
+        "stage": stage,
+        "stage_key": stage,
+        "raw_stage_key": raw_stage_key,
         "current_item": str(latest.get("current_item") or payload.get("current_item") or payload.get("run_id") or subject_action_id),
         "completed": completed,
         "total": total,
@@ -658,6 +795,9 @@ def _progress_from_action(action: Mapping[str, Any], events: list[Mapping[str, A
         "payload": payload,
         "event_count": len(events),
         "event_names": event_names,
+        "canonical_stage_model": list(CANONICAL_STAGE_MODEL),
+        "stages": stages,
+        "stage_counts": stage_counts,
         "latest_event_id": str(latest.get("event_id") or ""),
         "latest_event_name": str(latest.get("event_name") or ""),
         "orchestration": {

@@ -768,6 +768,111 @@ def ensure_row_type_registry(conn: Any, table: str, row_type: str) -> dict[str, 
     return mother_registry_payload(table, str(payload["row_type"]))
 
 
+def ensure_registry_row(
+    conn: Any,
+    *,
+    registry_level: str,
+    registry_id: str,
+    child_table: str = "",
+    row_type: str = "",
+    id_field_name: str = "",
+    row_scope: str = "",
+    description: str = "",
+    metadata: dict[str, Any] | None = None,
+) -> dict[str, str]:
+    """General-purpose mother-registry writer for id kinds beyond row_type.
+
+    Pratik's contract: no id should exist outside the mother registry. This is
+    the one insert path for anything that is not a per-row unique id (those
+    correctly stay on the row itself) but IS a type-level id meant to be
+    consistent and findable across many rows -- content-type ids (x_type_image,
+    x_type_github_repo, ...) and annotation-version ids both use this.
+    """
+    payload = {
+        "registry_id": registry_id,
+        "registry_level": registry_level,
+        "parent_table": "palimpsest",
+        "child_table": child_table,
+        "row_type": row_type,
+        "source_lane_id": "",
+        "source_family": "",
+        "source_provider": "",
+        "consumption_lane_id": "",
+        "consumption_family": "",
+        "id_field_name": id_field_name,
+        "id_prefix": "",
+        "id_level": "",
+        "required_fields_json": json_text([]),
+        "indexed_fields_json": json_text([]),
+        "allowed_child_table": child_table,
+        "palimpsest_required": 0,
+        "machine_accessible": 1,
+        "privacy_level": "private",
+        "status": "active",
+        "cardinality": "many_to_one" if registry_level == "content_type" else "one_to_one",
+        "parent_link_rule": "",
+        "row_scope": row_scope,
+        "description": description,
+        "metadata_json": json_text(metadata or {"schema": "suite_general_registry_v1", "managed_by": "backend.sync.manager"}),
+    }
+    conn.execute(
+        """
+        INSERT INTO suite_data_registry(
+            registry_id,registry_level,parent_table,child_table,row_type,source_lane_id,source_family,source_provider,
+            consumption_lane_id,consumption_family,id_field_name,id_prefix,id_level,required_fields_json,indexed_fields_json,
+            allowed_child_table,palimpsest_required,machine_accessible,privacy_level,status,cardinality,parent_link_rule,row_scope,
+            description,metadata_json
+        )
+        VALUES(
+            :registry_id,:registry_level,:parent_table,:child_table,:row_type,:source_lane_id,:source_family,:source_provider,
+            :consumption_lane_id,:consumption_family,:id_field_name,:id_prefix,:id_level,:required_fields_json,:indexed_fields_json,
+            :allowed_child_table,:palimpsest_required,:machine_accessible,:privacy_level,:status,:cardinality,:parent_link_rule,:row_scope,
+            :description,:metadata_json
+        )
+        ON CONFLICT(registry_id) DO UPDATE SET
+            description=excluded.description,
+            metadata_json=excluded.metadata_json,
+            updated_at=CURRENT_TIMESTAMP
+        """,
+        payload,
+    )
+    return {"registry_id": registry_id, "registry_level": registry_level}
+
+
+def ensure_content_type_registry(conn: Any) -> dict[str, Any]:
+    """Register every X_CONTENT_TYPE_IDS value as a real mother row. Idempotent."""
+    registered = []
+    for content_type, mother_type_id in X_CONTENT_TYPE_IDS.items():
+        ensure_registry_row(
+            conn,
+            registry_level="content_type",
+            registry_id=mother_type_id,
+            child_table="x",
+            id_field_name=content_type,
+            row_scope=content_type,
+            description=f"x post content-type id for '{content_type}' (multiple can apply to one post)",
+        )
+        registered.append(mother_type_id)
+    conn.commit()
+    return {"status": "ok", "registered": registered}
+
+
+def ensure_annotation_version_registry(conn: Any, *, type_key: str, palimpsest_id: str, version_id: str, annotation_version: str) -> dict[str, Any]:
+    """Register a newly-written annotation version id in mother. Best-effort:
+    caller must not let this raise into a live paid annotation write path."""
+    ensure_registry_row(
+        conn,
+        registry_level="annotation_version",
+        registry_id=version_id,
+        child_table=type_key,
+        id_field_name=version_id,
+        row_scope=palimpsest_id,
+        description=f"annotation version for {type_key}/{palimpsest_id} (schema {annotation_version})",
+        metadata={"schema": "suite_annotation_version_registry_v1", "annotation_version": annotation_version, "palimpsest_id": palimpsest_id},
+    )
+    return {"status": "ok", "registry_id": version_id}
+
+
 def ensure_all_row_type_registries(conn: Any, table: str | None = None) -> dict[str, Any]:
     tables = [table] if table else list(CHILD_TABLES)
     wanted = child_spec_row_types()
