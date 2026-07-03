@@ -86,6 +86,11 @@ RUN_LEDGER_PATH = RUNTIME_DIR / "run-ledger.jsonl"
 SUMMARY_PATH = RUNTIME_DIR / "spend-summary.json"
 OPENROUTER_SECRET_PATH = ROOT / "runtime" / "secrets" / "openrouter.json"
 OPENROUTER_CHAT_URL = "https://openrouter.ai/api/v1/chat/completions"
+# Gemini-direct is tried first when configured (free/cheaper tier the operator supplies);
+# OpenRouter is the existing, always-available fallback. Never the only path.
+GEMINI_SECRET_PATH = ROOT / "runtime" / "secrets" / "google-gemini.json"
+GEMINI_API_HOST = "generativelanguage.googleapis.com"
+GEMINI_DEFAULT_MODEL = "gemini-2.5-flash"
 OPENROUTER_PRICE_SNAPSHOT = ROOT / "data" / "children" / "aichats" / "runtime" / "openrouter-model-prices.json"
 MAX_MODEL_TEXT_CHARS = 180_000
 MAX_MODEL_IMAGES = 3
@@ -2174,11 +2179,13 @@ def annotate(
         return {"status": "blocked", "reason": "mock/dry_run writes are disabled",
                 "type": type_key, "run_id": run_id}
     api_key = _openrouter_api_key()
-    if not api_key:
+    gemini_key = _gemini_api_key()
+    gemini_model = _gemini_model()
+    if not api_key and not gemini_key:
         _append_run_log({"ts": _now(), "event": "run_blocked", "run_id": run_id,
                          "type": type_key, "mode": mode,
-                         "reason": "OpenRouter API key is not configured"})
-        return {"status": "blocked", "reason": "OpenRouter API key is not configured",
+                         "reason": "no provider configured (Gemini and OpenRouter keys both missing)"})
+        return {"status": "blocked", "reason": "no provider configured — set a Gemini or OpenRouter key",
                 "type": type_key, "run_id": run_id}
     started = time.perf_counter()
     L = LANES[type_key]
@@ -2238,7 +2245,10 @@ def annotate(
             "image_count": min(MAX_MODEL_IMAGES, len(packet.get("media_refs") or [])),
             "packet_summary": live_packet,
         })
-        estimated_preflight = _estimate_openrouter_cost(
+        # Gemini is tried first when configured, so the worst case for the cap check is the
+        # OpenRouter fallback cost, not $0 — but if Gemini is the ONLY configured provider
+        # there is no paid fallback possible, so the true worst case is free.
+        estimated_preflight = 0.0 if (gemini_key and not api_key) else _estimate_openrouter_cost(
             model,
             {
                 "input_tokens": packet.get("token_estimate", 0),
@@ -2254,15 +2264,40 @@ def annotate(
                              "cap_usd": spend_cap_usd()})
             break
         try:
-            raw, usage, call_latency = _call_openrouter_annotation(
-                api_key=api_key,
-                model=model,
-                type_key=type_key,
-                packet=packet,
-                prompt=str(profile.get("prompt") or PROMPTS.get(type_key, "")),
-            )
-            raw["by"] = "openrouter"
-            raw["model"] = model
+            prompt_text = str(profile.get("prompt") or PROMPTS.get(type_key, ""))
+            effective_model = model
+            gemini_error: Exception | None = None
+            raw = usage = call_latency = None
+            if gemini_key:
+                try:
+                    raw, usage, call_latency = _call_gemini_annotation(
+                        api_key=gemini_key, model=gemini_model, type_key=type_key,
+                        packet=packet, prompt=prompt_text,
+                    )
+                    raw["by"] = "gemini_direct"
+                    effective_model = gemini_model
+                except Exception as exc:  # noqa: BLE001 - fall back to OpenRouter below.
+                    gemini_error = exc
+            if raw is None:
+                if not api_key:
+                    raise RuntimeError(f"gemini_direct failed and no OpenRouter fallback configured: {gemini_error}")
+                raw, usage, call_latency = _call_openrouter_annotation(
+                    api_key=api_key,
+                    model=model,
+                    type_key=type_key,
+                    packet=packet,
+                    prompt=prompt_text,
+                )
+                raw["by"] = "openrouter_fallback" if gemini_error else "openrouter"
+                effective_model = model
+                if gemini_error:
+                    raw.setdefault("fields", {})
+                    if isinstance(raw["fields"], dict):
+                        raw["fields"]["quality_notes"] = [
+                            *([q for q in raw["fields"].get("quality_notes") or [] if isinstance(q, str)]),
+                            f"gemini_direct failed, fell back to openrouter: {gemini_error}"[:300],
+                        ]
+            raw["model"] = effective_model
             raw["at"] = _now()
             env = normalize_envelope(type_key, raw)
             env = _normalize_v1_fields(type_key, env, packet)
@@ -2313,7 +2348,7 @@ def annotate(
             )
         except Exception:
             pass
-        cost = _estimate_openrouter_cost(model, usage)
+        cost = 0.0 if usage.get("cost_source") == "gemini_direct_free" else _estimate_openrouter_cost(effective_model, usage)
         spend += cost
         row_latency_ms = _elapsed_ms(row_started)
         telemetry_event = _palimpsest_event(
@@ -2322,7 +2357,7 @@ def annotate(
             type_key=type_key,
             row_id=pid,
             status="ok",
-            model=model,
+            model=effective_model,
             packet=packet,
             latency_ms=row_latency_ms,
             model_latency_ms=call_latency,
@@ -2330,7 +2365,7 @@ def annotate(
             cost_usd=cost,
         )
         _append_palimpsest_annotation_event(conn, pid, telemetry_event)
-        _append_ledger({"ts": _now(), "type": type_key, "row_id": pid, "model": model,
+        _append_ledger({"ts": _now(), "type": type_key, "row_id": pid, "model": effective_model,
                         "tokens_in": int(usage.get("input_tokens") or 0),
                         "tokens_out": int(usage.get("output_tokens") or 0),
                         "total_tokens": int(usage.get("total_tokens") or 0),
@@ -2824,6 +2859,170 @@ def _openrouter_api_key() -> str:
     except (OSError, json.JSONDecodeError):
         return ""
     return str(payload.get("api_key") or "").strip() if isinstance(payload, dict) else ""
+
+
+def _gemini_config() -> dict[str, Any]:
+    try:
+        payload = json.loads(GEMINI_SECRET_PATH.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    return payload if isinstance(payload, dict) else {}
+
+
+def _gemini_api_key() -> str:
+    token = os.environ.get("GEMINI_API_KEY", "").strip()
+    if token:
+        return token
+    return str(_gemini_config().get("api_key") or "").strip()
+
+
+def _gemini_model() -> str:
+    env_model = os.environ.get("GEMINI_MODEL", "").strip()
+    if env_model:
+        return env_model
+    return str(_gemini_config().get("model") or "").strip() or GEMINI_DEFAULT_MODEL
+
+
+def _gemini_image_parts(paths: list[Any]) -> list[dict[str, Any]]:
+    parts: list[dict[str, Any]] = []
+    for raw in paths:
+        if len(parts) >= MAX_MODEL_IMAGES:
+            break
+        path = Path(str(raw)).expanduser()
+        try:
+            path = path.resolve()
+        except OSError:
+            continue
+        if not path.exists() or not path.is_file() or path.stat().st_size > MAX_IMAGE_BYTES:
+            continue
+        mime = _mime_type(path)
+        if not mime.startswith("image/"):
+            continue
+        encoded = base64.b64encode(path.read_bytes()).decode("ascii")
+        parts.append({"inline_data": {"mime_type": mime, "data": encoded}})
+    return parts
+
+
+def _call_gemini_annotation(*, api_key: str, model: str, type_key: str,
+                            packet: dict[str, Any], prompt: str) -> tuple[dict[str, Any], dict[str, Any], float]:
+    """Direct call to Google's Gemini API (generativelanguage.googleapis.com).
+
+    Tried first when a Gemini key is configured; the caller falls back to
+    `_call_openrouter_annotation` on any exception from this function (quota,
+    auth, network, malformed response — anything). Cost is always $0 here;
+    the caller marks usage['cost_source']='gemini_direct_free' so the spend
+    ledger never bills this path.
+    """
+    started = time.perf_counter()
+    image_parts = _gemini_image_parts(packet.get("media_refs") or [])
+    text = _packet_text(type_key, packet, prompt)
+    body = {
+        "system_instruction": {"parts": [{"text": PROMPT_ENVELOPE}]},
+        "contents": [{"role": "user", "parts": [{"text": text}, *image_parts]}],
+        "generationConfig": {
+            "temperature": 0.1,
+            "maxOutputTokens": _max_output_tokens(type_key),
+            "response_mime_type": "application/json",
+            # 2.5+ models can silently burn the output budget on hidden reasoning
+            # tokens and truncate the JSON before it closes; annotation doesn't need
+            # visible reasoning, so turn it off. Ignored harmlessly by non-thinking models.
+            "thinkingConfig": {"thinkingBudget": 0},
+        },
+    }
+    data = _post_gemini_generate(api_key, model, body)
+    candidates = data.get("candidates") if isinstance(data, dict) else None
+    first = (candidates or [{}])[0] if isinstance(candidates, list) else {}
+    finish_reason = str((first or {}).get("finishReason") or "")
+    content = (first or {}).get("content") if isinstance(first, dict) else {}
+    parts = content.get("parts") if isinstance(content, dict) else None
+    content_text = "".join(str(p.get("text") or "") for p in (parts or []) if isinstance(p, dict)).strip()
+    if not content_text:
+        raise RuntimeError(f"gemini_direct: empty response (finishReason={finish_reason or 'unknown'})")
+    envelope = _json_object_from_text(content_text)
+    usage_raw = data.get("usageMetadata") if isinstance(data.get("usageMetadata"), dict) else {}
+    input_tokens = int(usage_raw.get("promptTokenCount") or packet.get("token_estimate") or 0)
+    output_tokens = int(usage_raw.get("candidatesTokenCount") or _rough_tokens(content_text))
+    usage = {
+        "input_tokens": input_tokens,
+        "output_tokens": output_tokens,
+        "total_tokens": int(usage_raw.get("totalTokenCount") or (input_tokens + output_tokens)),
+        "image_count": len(image_parts),
+        "cost_source": "gemini_direct_free",
+    }
+    return envelope, usage, _elapsed_ms(started)
+
+
+def _post_gemini_generate(api_key: str, model: str, body: dict[str, Any]) -> dict[str, Any]:
+    model_path = model if model.startswith("models/") else f"models/{model}"
+    path = f"/v1beta/{model_path}:generateContent?key={api_key}"
+    conn: http.client.HTTPSConnection | None = None
+    try:
+        payload = json.dumps(body).encode("utf-8")
+        conn = http.client.HTTPSConnection(GEMINI_API_HOST, timeout=120)
+        conn.request(
+            "POST", path, body=payload,
+            headers={"Content-Type": "application/json", "Accept": "application/json"},
+        )
+        response = conn.getresponse()
+        raw = response.read()
+        if response.status >= 400:
+            raise RuntimeError(f"gemini_direct HTTP {response.status}: {raw[:400].decode('utf-8', 'replace')}")
+        return json.loads(raw.decode("utf-8"))
+    finally:
+        if conn is not None:
+            try:
+                conn.close()
+            except Exception:
+                pass
+
+
+def gemini_config_payload() -> dict[str, Any]:
+    env_key = str(os.environ.get("GEMINI_API_KEY") or "").strip()
+    file_cfg = _gemini_config()
+    file_key = str(file_cfg.get("api_key") or "").strip()
+    source = "env" if env_key else ("runtime_file" if file_key else "")
+    key = env_key or file_key
+    masked = f"{key[:6]}...{key[-4:]}" if len(key) > 12 else ("****" if key else "")
+    return {
+        "schema_version": "suite-gemini-config-v1",
+        "configured": bool(key),
+        "source": source,
+        "masked": masked,
+        "path": str(GEMINI_SECRET_PATH.relative_to(ROOT)) if GEMINI_SECRET_PATH.is_relative_to(ROOT) else str(GEMINI_SECRET_PATH),
+        "env_present": bool(env_key),
+        "file_present": bool(file_key),
+        "model": _gemini_model(),
+        "default_model": GEMINI_DEFAULT_MODEL,
+        "priority": "gemini_first_openrouter_fallback",
+    }
+
+
+def gemini_config_verify(api_key: str, model: str) -> dict[str, Any]:
+    """Cheap live check: list models, and optionally confirm the chosen model can generate.
+    Never raises; always returns a status dict so the UI can show a clean pass/fail."""
+    parsed_key = api_key.strip()
+    if not parsed_key:
+        return {"ok": False, "error": "no api_key supplied"}
+    conn: http.client.HTTPSConnection | None = None
+    try:
+        conn = http.client.HTTPSConnection(GEMINI_API_HOST, timeout=15)
+        conn.request("GET", f"/v1beta/models?key={parsed_key}")
+        response = conn.getresponse()
+        raw = response.read()
+        if response.status >= 400:
+            return {"ok": False, "error": f"HTTP {response.status}: {raw[:300].decode('utf-8', 'replace')}"}
+        data = json.loads(raw.decode("utf-8"))
+        model_names = [str(m.get("name") or "").removeprefix("models/") for m in (data.get("models") or []) if isinstance(m, dict)]
+        return {"ok": True, "model_count": len(model_names), "has_configured_model": model in model_names,
+                "sample_models": model_names[:15]}
+    except Exception as exc:  # noqa: BLE001 - this is a user-facing health check, never a 500.
+        return {"ok": False, "error": str(exc)[:300]}
+    finally:
+        if conn is not None:
+            try:
+                conn.close()
+            except Exception:
+                pass
 
 
 def _call_openrouter_annotation(*, api_key: str, model: str, type_key: str,

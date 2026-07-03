@@ -4711,6 +4711,40 @@ def openrouter_config_post(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
     return 200, openrouter_config_payload()
 
 
+def gemini_config_post(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+    action = str(body.get("action") or "save").strip().lower()
+    if action == "clear":
+        try:
+            ann.GEMINI_SECRET_PATH.unlink()
+        except FileNotFoundError:
+            pass
+        except OSError as exc:
+            return 500, {"error": f"failed to clear Gemini key: {exc}"}
+        return 200, ann.gemini_config_payload()
+    if action == "verify":
+        key = str(body.get("api_key") or body.get("key") or "").strip() or ann._gemini_api_key()
+        model = str(body.get("model") or "").strip() or ann._gemini_model()
+        if not key:
+            return 400, {"error": "no api_key supplied or configured to verify"}
+        return 200, ann.gemini_config_verify(key, model)
+    key = str(body.get("api_key") or body.get("key") or "").strip()
+    model = str(body.get("model") or "").strip()
+    if not key and not model:
+        return 400, {"error": "missing api_key (and/or model)"}
+    payload = dict(ann._gemini_config())
+    if key:
+        payload["api_key"] = key
+    if model:
+        payload["model"] = model
+    ann.GEMINI_SECRET_PATH.parent.mkdir(parents=True, exist_ok=True)
+    ann.GEMINI_SECRET_PATH.write_text(json.dumps(payload, indent=1) + "\n", encoding="utf-8")
+    try:
+        ann.GEMINI_SECRET_PATH.chmod(0o600)
+    except OSError:
+        pass
+    return 200, ann.gemini_config_payload()
+
+
 def _date_from_slug(value: str) -> str:
     text = _clean_text(value)
     if not text:
@@ -8660,6 +8694,8 @@ def _media_ingest_action(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
 def action_post_payload(path: str, body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
     if path == "/api/openrouter/config":
         return openrouter_config_post(body)
+    if path == "/api/gemini/config":
+        return gemini_config_post(body)
     if path == "/api/finance/tags":
         return finance_tags_post(body)
     if path == "/api/annotation/profile":
@@ -17355,6 +17391,8 @@ def build_response(path: str, params: dict[str, list[str]] | None = None) -> tup
         return cached_annotation_telemetry_payload(params)
     if path == "/api/openrouter/config":
         return 200, openrouter_config_payload()
+    if path == "/api/gemini/config":
+        return 200, ann.gemini_config_payload()
     if path == "/api/openrouter/wallet":
         return 200, openrouter_wallet_payload()
     if path == "/api/local-llm/status":
