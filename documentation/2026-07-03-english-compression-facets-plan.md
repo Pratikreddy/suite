@@ -18,6 +18,25 @@ Signals rename (DONE, committed fc6e9b5/8a8fe5c); pratikr pull must keep working
 | T5 | pratikr facet/topic export | NOT DONE — **blocked on CEO decision**: facet names come from private lanes (people, meetings). DO NOT export facet names to pratikr without his explicit public-safety call. The existing pratikr pull (charts/maps via `pratikr/frontend/scripts/build-public-visual-data.py`) is unaffected and keeps working. |
 | T6 | Re-annotation runs so v2.1 fields actually exist on rows | NOT DONE (paid) — CEO action: Enrichment page → Enhanced column → "Re-annotate stale → v2" batches, or POST /api/annotation/run {type, select:"stale"}. Facet builder gets richer automatically as rows gain `facet_candidates`. |
 
+## 2026-07-03 evening update (commit 894ffe1)
+- **Enrichment UI now exposes the full backend** (T-extra, CEO demand): every Enhanced card has
+  a "V2 ENRICHMENT" panel — live v2-current/stale/weak counts, count-labeled `↻ Stale → v2` /
+  `↻ Weak` batch buttons, `Check batch (free)` (validate_only dry-run), Candidates link — plus a
+  header **"🚀 Start v2 — all lanes"** master button (one confirm → one ≤50-row paid batch per
+  ready lane, pending first, else stale). Verified live on :8789 preview with real counts
+  (x 1,497 stale / 25 weak · charts 89/11 · maps 169/10 · meetings 15/2).
+- **pratikr refresh done (charts/maps/tweets only)**: `build-public-visual-data.py` re-run
+  (146 charts + 20 maps from vision annotations, 14 safety-gated, no fabricated items) and
+  `build-public-tweets` re-run (1,452 tweets). pratikr tests 17/17. Re-run both after big
+  annotation runs finish to pick up new visual posts.
+- ⚠️ **CRITICAL for next agent/CEO**: a live paid X annotation run (997 rows, run
+  `ann-x-mr1zj10x-c6aa17`) was in progress — the read API was NOT restarted, so the running
+  process does **not** yet serve the v2.1 envelope fields (`compressed_record`,
+  `facet_candidates`). **After the live run completes, restart the read API**
+  (`kill <pid of backend/api/read_api.py>` then
+  `nohup runtime/venv/bin/python backend/api/read_api.py --host 127.0.0.1 --port 8790 &`)
+  BEFORE starting new v2 batches, or the compression/facet fields will be missing from outputs.
+
 ## Dense definitions (what was actually built)
 
 ### T1 — English-compression fields (backend/children/_shared/annotation.py)
