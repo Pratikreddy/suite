@@ -11,32 +11,11 @@ ROOT = Path(__file__).resolve().parents[3]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from backend.children.shared import tool
+from backend.children.contracts import compat_tools
 
 MEETING_BRIC = ROOT / "backend" / "children" / "meetings" / "meeting_bric.py"
 
-TOOLS = [
-    tool(
-        "meeting_extract",
-        label="Meeting Extractor",
-        table="meetings",
-        mechanism="full_tool",
-        status="locked_active",
-        action_path="/api/palimpsest/actions/meeting/start",
-        entrypoint="backend/children/meetings/tools.py ingest",
-        notes="Locked behavior; this wrapper only moves the entrypoint into the child folder.",
-    ),
-    tool(
-        "meeting_scan_desktop",
-        label="Scan Desktop recording",
-        table="meetings",
-        mechanism="full_tool",
-        status="locked_active",
-        action_path="/api/palimpsest/actions/meeting/scan-desktop",
-        entrypoint="backend/children/meetings/tools.py ingest --latest-desktop",
-        notes="Locked behavior; no storage move is performed by this cleanup.",
-    ),
-]
+TOOLS = compat_tools("meetings")
 
 
 def main() -> int:

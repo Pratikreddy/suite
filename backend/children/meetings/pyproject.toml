@@ -6,6 +6,6 @@ requires-python = ">=3.11"
 dependencies = []
 
 [tool.palimpsest.meeting_extractor]
-service_root = "/Users/p/Desktop/suite/data/children/meetings"
+service_root = "data/children/meetings"
 dependency_policy = "no-installs-by-default"
 default_compression_mode = "fast-h264"

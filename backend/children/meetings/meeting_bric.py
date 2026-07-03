@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -23,9 +24,13 @@ from typing import Any
 
 CODE_ROOT = Path(__file__).resolve().parent
 SUITE_ROOT = CODE_ROOT.parents[2]
+if str(SUITE_ROOT) not in sys.path:
+    sys.path.insert(0, str(SUITE_ROOT))
+
+from backend.path_policy import MEETING_INBOX
+
 MEETING_ROOT = SUITE_ROOT / "data" / "children" / "meetings"
 PROCESS_MEETING = CODE_ROOT / "process_meeting.py"
-DESKTOP = Path("/Users/p/Desktop")
 STATE_DIR = MEETING_ROOT / "state" / "bric_runs"
 AGENT_OPS_MIRROR_DIR: Path | None = None
 RAW_ARCHIVE_DIR = MEETING_ROOT / "state" / "raw_archive"
@@ -48,14 +53,9 @@ RAW_ARCHIVE_STAGE_BRIC_IDS = {
     "delete_gate": "meeting-bric-raw-delete-gate",
 }
 APPROVED_RAW_ARCHIVE_CANDIDATES = {
-    "/Users/p/Desktop/Screen Recording 2026-05-25 at 11.03.30\u202fAM.mov",
-    "/Users/p/Desktop/Screen Recording 2026-05-25 at 3.07.06\u202fPM.mov",
-    "/Users/p/Desktop/Screen Recording 2026-05-27 at 11.04.47\u202fAM.mov",
-    "/Users/p/Desktop/Screen Recording 2026-05-29 at 11.08.26\u202fAM.mov",
-    "/Users/p/Desktop/Screen Recording 2026-06-01 at 11.03.57\u202fAM.mov",
-    "/Users/p/Desktop/Screen Recording 2026-06-02 at 11.10.04\u202fAM.mov",
-    "/Users/p/Desktop/Screen Recording 2026-06-04 at 11.17.24\u202fAM.mov",
-    "/Users/p/Desktop/Screen Recording 2026-06-10 at 10.55.58\u202fAM.mov",
+    item.strip()
+    for item in os.environ.get("SUITE_APPROVED_RAW_ARCHIVE_CANDIDATES", "").split(os.pathsep)
+    if item.strip()
 }
 
 
@@ -169,28 +169,28 @@ def meeting_id_for(path: Path) -> str:
     return f"{date}_{normalize_slug(stem)}"
 
 
-def newest_desktop_video() -> Path:
+def newest_inbox_video() -> Path:
     candidates: list[Path] = []
-    for child in DESKTOP.iterdir():
+    for child in MEETING_INBOX.iterdir():
         if child.is_file() and child.suffix.lower() in VIDEO_EXTENSIONS:
             if child.name.lower().startswith("screen recording"):
                 candidates.append(child)
     if not candidates:
-        for child in DESKTOP.iterdir():
+        for child in MEETING_INBOX.iterdir():
             if child.is_file() and child.suffix.lower() in VIDEO_EXTENSIONS:
                 candidates.append(child)
     if not candidates:
-        raise RuntimeError(f"no Desktop video files found under {DESKTOP}")
+        raise RuntimeError(f"no meeting inbox video files found under {MEETING_INBOX}")
     return max(candidates, key=lambda item: item.stat().st_mtime_ns)
 
 
 def resolve_source(args: argparse.Namespace) -> Path:
     if args.input:
         source = Path(args.input).expanduser().resolve()
-    elif args.latest_desktop:
-        source = newest_desktop_video()
+    elif args.latest_inbox:
+        source = newest_inbox_video()
     else:
-        raise RuntimeError("pass --input or --latest-desktop")
+        raise RuntimeError("pass --input or --latest-inbox")
     if not source.exists():
         raise RuntimeError(f"source file not found: {source}")
     if source.suffix.lower() not in VIDEO_EXTENSIONS:
@@ -842,7 +842,7 @@ def build_parser() -> argparse.ArgumentParser:
     for name in ("check", "run", "ingest"):
         item = sub.add_parser(name, help=f"{name} the meeting extraction bric")
         source = item.add_mutually_exclusive_group(required=True)
-        source.add_argument("--latest-desktop", action="store_true", help="use newest Desktop screen recording/video")
+        source.add_argument("--latest-inbox", action="store_true", help="use newest Suite meeting inbox video")
         source.add_argument("--input", help="explicit source video path")
         item.add_argument("--meeting-id", help="override generated meeting id")
         item.add_argument("--wait-seconds", type=float, default=3.0, help="seconds between source stability stat checks")

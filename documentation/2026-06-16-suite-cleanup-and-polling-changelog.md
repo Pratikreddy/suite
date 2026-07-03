@@ -221,3 +221,31 @@ both `suite` trees are namespace packages so `suite.walls.assistant_usage` still
   - The 526 X annotations are written on father `palimpsest` rows as
     `annotation_json`; they were not in Metadata checked. The old UI simply
     withheld the Annotated card until 100 percent coverage.
+
+## 2026-07-03 - Desktop defaults stopped and Desktop cleanup applied
+
+- Added central path policy in `backend/path_policy.py`.
+- Media screenshot batch ingest now defaults to `data/children/media/inbox`
+  instead of Desktop.
+- Meeting source action now scans `data/children/meetings/inbox`; the UI and
+  meetings contract no longer advertise `Scan Desktop`.
+- Provider roots for PratikR, finance, X/Twit, XScrapin, annotation media refs,
+  and legacy meeting MLX fallback now resolve through central config/env
+  policy instead of scattered `/Users/p/Desktop/...` literals.
+- Desktop cleanup:
+  - moved `google-photos-trips` to `/Users/p/Desktop/main/google-photos-trips`;
+  - archived `insultbench-sidecar` to
+    `data/archive/desktop-cleanup-20260703/insultbench-sidecar`;
+  - moved `suite-backups/*` to `data/backups/desktop-suite-backups-20260703/`;
+  - moved `Pratik_Reddy_Resume.pdf` to
+    `/Users/p/Desktop/main/pratik docs/Pratik_Reddy_Resume.pdf`;
+  - removed stale `Activity Monitor` alias and `commands.md`.
+- Desktop now contains only macOS metadata, `Suite Control.app`, `main`,
+  `suite`, and `work`.
+- Verification: backend `py_compile` passed; active absolute Desktop scan is
+  limited to central path policy plus one meeting test fixture.
+- Final roundoff: backend syntax, meetings contract validation, inline frontend
+  JavaScript syntax, live `/api/health`, live status counts, mother registry
+  verification, and Palimpsest projection verification all passed. Repo-local
+  generated artifacts (`__pycache__`, `*.pyc`, `.DS_Store`) were removed
+  outside `runtime/venv`.

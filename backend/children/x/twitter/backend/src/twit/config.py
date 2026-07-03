@@ -48,7 +48,7 @@ class TwitConfig:
             _repo_path(
                 os.getenv(
                     "TWIT_LEGACY_SOURCE_DIR",
-                    "/Users/p/Desktop/main/xscrapin/data/manual-scroll",
+                    str(runtime_root / "archive" / "legacy-xscrapin" / "manual-scroll"),
                 )
             ),
         )

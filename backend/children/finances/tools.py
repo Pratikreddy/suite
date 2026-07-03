@@ -15,8 +15,8 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from backend.children.shared import tool
+from backend.path_policy import FINANCE_PROVIDER_ROOT
 
-FINANCE_PROVIDER_ROOT = Path("/Users/p/Desktop/main/statements/unionbank_service")
 FINANCE_PROVIDER_DB = FINANCE_PROVIDER_ROOT / "data" / "app.db"
 FINANCE_PROVIDER_PYTHON = FINANCE_PROVIDER_ROOT / ".venv311" / "bin" / "python"
 

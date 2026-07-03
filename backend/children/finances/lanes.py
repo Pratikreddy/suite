@@ -1,6 +1,7 @@
 """Finance child table lanes."""
 
 from backend.children.shared import consumption_lane, source_lane
+from backend.path_policy import FINANCE_PROVIDER_ROOT
 
 TABLE = "finances"
 
@@ -94,7 +95,7 @@ SPEC = {
             mechanism="full_tool",
             provider="liteparse_v2",
             storage="PDF text parse + validation summary + transactions -> finances",
-            current_path="/Users/p/Desktop/main/statements/unionbank_service",
+            current_path=str(FINANCE_PROVIDER_ROOT),
             target_home="data/children/finances/unionbank-liteparse",
             data_points=UNIONBANK_DATA_POINTS,
             tool_ids=("finance_liteparse_validate", "finance_extract", "finance_sync"),
@@ -105,7 +106,7 @@ SPEC = {
             mechanism="sqlite_adapter",
             provider="stored_historical_extract",
             storage="stored historical rows in provider SQLite -> finances",
-            current_path="/Users/p/Desktop/main/statements/unionbank_service/data/app.db",
+            current_path=str(FINANCE_PROVIDER_ROOT / "data" / "app.db"),
             target_home="data/children/finances/unionbank-backfill",
             data_points=UNIONBANK_BACKFILL_POINTS,
             tool_ids=("finance_sync",),
@@ -116,7 +117,7 @@ SPEC = {
             mechanism="sqlite_adapter",
             provider="liteparse_v2",
             storage="stored PhonePe LiteParse rows -> finances",
-            current_path="/Users/p/Desktop/main/statements/unionbank_service/data/app.db",
+            current_path=str(FINANCE_PROVIDER_ROOT / "data" / "app.db"),
             target_home="data/children/finances/phonepe-liteparse",
             data_points=PHONEPE_DATA_POINTS,
             tool_ids=("finance_sync",),

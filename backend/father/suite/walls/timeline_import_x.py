@@ -9,9 +9,10 @@ import sqlite3
 from typing import Any, Mapping
 
 from suite.walls.timeline_records import build_x_comment_timeline_row, build_x_tweet_timeline_row
+from backend.path_policy import TWIT_PROJECT_ROOT
 
 
-DEFAULT_MANIFEST_PATH = Path("/Users/p/Desktop/main/twit/runtime/exports/palimpsest/manifest.json")
+DEFAULT_MANIFEST_PATH = TWIT_PROJECT_ROOT / "runtime" / "exports" / "palimpsest" / "manifest.json"
 
 
 @dataclass(frozen=True)

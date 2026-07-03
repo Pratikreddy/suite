@@ -44,6 +44,17 @@ from backend.api import db as suite_db
 from backend.api import runtime_optional
 from backend.api.bootstrap import agent_ops_file_status, ensure_install_layout
 from backend.config import PORTS
+from backend.path_policy import (
+    FINANCE_PROVIDER_ROOT,
+    LIVE_DATA_ROOT,
+    MEDIA_INBOX,
+    MEETING_INBOX,
+    PRATIKR_FRONTEND_ROOT,
+    SWITCHBOARD_TASK_LEDGER_ROOTS,
+    TWIT_PROJECT_ROOT,
+    XSCRAPIN_ROOT,
+    ensure_inboxes,
+)
 from backend.mother.schema import (
     AICHATS_TYPED_COLUMNS,
     CHILD_TYPED_COLUMNS,
@@ -56,9 +67,10 @@ from backend.mother.schema import (
     child_extra_columns,
     create_palimpsest_schema,
 )
+from backend.children.contracts import load_contract
 
 
-LIVE_DATA_ROOT = Path(os.environ.get("SUITE_LIVE_DATA_ROOT", "/Users/p/Desktop/suite"))
+ensure_inboxes()
 LOCAL_TZ = ZoneInfo("Asia/Kolkata")
 ACTIVITY_QUERY_LIMIT_DEFAULT = 500
 ACTIVITY_QUERY_LIMIT_MAX = 2000
@@ -327,11 +339,8 @@ GATE_PATH = ROOT / "suite-data-gate.json"
 DATA_ROOT = ROOT / "data"
 PROJECT_TREE_PATH = DATA_ROOT / "children" / "switchboard" / "source" / "evidence" / "project-tree-projection.json"
 BRIC_REGISTRY_PATH = DATA_ROOT / "children" / "switchboard" / "source" / "evidence" / "brick-registry.json"
-PRATIKR_FRONTEND_ROOT = Path(os.environ.get("SUITE_PRATIKR_FRONTEND_ROOT", "/Users/p/Desktop/main/pratikr/frontend"))
 PRATIKR_PUBLIC_DATA_ROOT = PRATIKR_FRONTEND_ROOT / "public" / "data"
 PRATIKR_ARTICLES_PATH = PRATIKR_FRONTEND_ROOT / "src" / "lib" / "articles.ts"
-DESKTOP_ROOT = Path("/Users/p/Desktop")
-SWITCHBOARD_TASK_LEDGER_ROOTS = (DESKTOP_ROOT / "main", DESKTOP_ROOT / "work")
 MEETINGS_PATH = ROOT / "documentation" / "2026-06-01-suite-v1-meeting-library-full-sweep.json"
 MEETING_EXTRACTOR_ROOT = DATA_ROOT / "children" / "meetings"
 MEETING_EXTRACTOR_ROOT = _existing_or_live(MEETING_EXTRACTOR_ROOT)
@@ -359,7 +368,6 @@ READ_MODEL_MUTATION_MARKER = ROOT / "runtime" / "read-model-mutated-at.json"
 COMMUNICATIONS_ROOT = DATA_ROOT / "children" / "communications" / "runtime"
 COMMUNICATIONS_ROOT = _existing_or_live(COMMUNICATIONS_ROOT)
 MATRIX_EVENTS_INDEX = COMMUNICATIONS_ROOT / "matrix-events.jsonl"
-FINANCE_PROVIDER_ROOT = Path("/Users/p/Desktop/main/statements/unionbank_service")
 FINANCE_PROVIDER_DB = FINANCE_PROVIDER_ROOT / "data" / "app.db"
 FINANCE_TOOLS = ROOT / "backend" / "children" / "finances" / "tools.py"
 MEDIA_INGEST = ROOT / "backend" / "children" / "media" / "media_ingest.py"
@@ -378,12 +386,11 @@ CLAUDE_PROJECTS_ROOT = Path.home() / ".claude" / "projects"
 SUITE_PYTHON = ROOT / "runtime" / "venv" / "bin" / "python"
 SUITE_PYTHON = _existing_or_live(SUITE_PYTHON)
 TWIT_ROOT = ROOT / "backend" / "children" / "x" / "twitter"
-TWIT_PYTHON = Path("/Users/p/Desktop/main/twit/.venv/bin/python")
+TWIT_PYTHON = TWIT_PROJECT_ROOT / ".venv" / "bin" / "python"
 TWIT_RUNTIME_DIR = DATA_ROOT / "children" / "x" / "runtime"
 TWIT_RUNTIME_DIR = _existing_or_live(TWIT_RUNTIME_DIR)
 TWIT_EXPORT_DIR = DATA_ROOT / "exports" / "palimpsest" / "twitter"
 TWIT_DB = TWIT_RUNTIME_DIR / "db" / "twit.db"
-XSCRAPIN_ROOT = Path("/Users/p/Desktop/main/xscrapin")
 XSCRAPIN_PYTHON = XSCRAPIN_ROOT / ".venv" / "bin" / "python"
 XSCRAPIN_MAIN = XSCRAPIN_ROOT / "main.py"
 SCHEMA_VERSION = "suite-node-read-api-v1"
@@ -7017,7 +7024,7 @@ def _meeting_tool_payload(conn: sqlite3.Connection) -> dict[str, Any]:
             "contract": "tool/source-detail may show index-only rows; product UI should consume father projections",
         },
         "meetings": meetings,
-        "actions": _actions(["scan_desktop", "start_extraction", "add_path"]),
+        "actions": _actions(["scan_inbox", "start_extraction", "add_path"]),
     }
 
 
@@ -8129,14 +8136,13 @@ def _media_ingest_source_defaults(path: Path, body: dict[str, Any]) -> tuple[str
         name.startswith("screenshot")
         or "screenshot" in name
         or "/agent-ops/proof/" in path_text
-        or "/desktop/proof" in path_text
     )
     row_type = explicit_row_type or ("desktop_screenshot" if proofish else "media")
     source_lane_id = explicit_lane or ("screenshots" if row_type == "desktop_screenshot" else "media_library")
     source_provider = explicit_provider or "media_ingest"
     tags = [str(tag).strip() for tag in (body.get("tags") if isinstance(body.get("tags"), list) else []) if str(tag).strip()]
     if row_type == "desktop_screenshot":
-        for tag in ("desktop", "screenshot"):
+        for tag in ("screenshot", "macos"):
             if tag not in tags:
                 tags.append(tag)
     return row_type, source_lane_id, source_provider, tags
@@ -8283,6 +8289,8 @@ def _media_ingest_single_action(body: dict[str, Any], source_text: str) -> tuple
         quality = 92
     lossless_value = body.get("lossless")
     lossless = lossless_value if isinstance(lossless_value, bool) else str(lossless_value or "").strip().lower() in {"1", "true", "yes", "on"}
+    clear_value = body.get("clear_source")
+    clear_source = clear_value if isinstance(clear_value, bool) else str(clear_value or "").strip().lower() in {"1", "true", "yes", "on"}
     action_id = f"media-ingest-{uuid.uuid4().hex[:10]}"
     ACTIONS_DIR.mkdir(parents=True, exist_ok=True)
     out_path = ACTIONS_DIR / f"{action_id}.out.log"
@@ -8302,6 +8310,8 @@ def _media_ingest_single_action(body: dict[str, Any], source_text: str) -> tuple
     ])
     if lossless:
         cmd.append("--lossless")
+    if clear_source:
+        cmd.append("--clear-source")
     now = datetime.now(UTC).isoformat()
     payload: dict[str, Any] = {
         "action_id": action_id,
@@ -8434,7 +8444,178 @@ def _media_ingest_single_action(body: dict[str, Any], source_text: str) -> tuple
     return response_status, response
 
 
+def _media_screenshot_roots_from_body(body: dict[str, Any]) -> list[str]:
+    raw_roots: list[Any] = []
+    value = body.get("roots")
+    if isinstance(value, list):
+        raw_roots.extend(value)
+    elif isinstance(value, str) and value.strip():
+        raw_roots.extend(_request_path_values(value))
+    root_value = body.get("root")
+    if isinstance(root_value, list):
+        raw_roots.extend(root_value)
+    elif isinstance(root_value, str) and root_value.strip():
+        raw_roots.extend(_request_path_values(root_value))
+    if not raw_roots:
+        raw_roots.append(str(MEDIA_INBOX))
+    roots: list[str] = []
+    for item in raw_roots:
+        text = _request_path_value(item)
+        if text and text not in roots:
+            roots.append(text)
+    return roots
+
+
+def _media_ingest_screenshot_batch_action(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+    roots = _media_screenshot_roots_from_body(body)
+    recursive_value = body.get("recursive")
+    recursive = recursive_value if isinstance(recursive_value, bool) else str(recursive_value or "").strip().lower() in {"1", "true", "yes", "on"}
+    quality = body.get("quality", 100)
+    try:
+        quality = max(1, min(100, int(quality)))
+    except (TypeError, ValueError):
+        quality = 100
+    lossless_value = body.get("lossless")
+    lossless = True if lossless_value is None else (lossless_value if isinstance(lossless_value, bool) else str(lossless_value or "").strip().lower() in {"1", "true", "yes", "on"})
+    clear_value = body.get("clear_source")
+    clear_source = True if clear_value is None else (clear_value if isinstance(clear_value, bool) else str(clear_value or "").strip().lower() in {"1", "true", "yes", "on"})
+    action_id = f"media-screenshots-{uuid.uuid4().hex[:10]}"
+    ACTIONS_DIR.mkdir(parents=True, exist_ok=True)
+    out_path = ACTIONS_DIR / f"{action_id}.out.log"
+    err_path = ACTIONS_DIR / f"{action_id}.err.log"
+    progress_path = ACTIONS_DIR / f"{action_id}.progress.json"
+    suite_python = str(SUITE_PYTHON if SUITE_PYTHON.exists() else "python3")
+    cmd = [suite_python, str(MEDIA_INGEST), "--batch-screenshots", "--quality", str(quality)]
+    for root in roots:
+        cmd.extend(["--root", root])
+    if recursive:
+        cmd.append("--recursive")
+    if lossless:
+        cmd.append("--lossless")
+    if clear_source:
+        cmd.append("--clear-source")
+    now = datetime.now(UTC).isoformat()
+    payload: dict[str, Any] = {
+        "action_id": action_id,
+        "action_type": "media-screenshot-batch",
+        "status": "running",
+        "pid": os.getpid(),
+        "command": cmd,
+        "cwd": str(ROOT),
+        "created_at": now,
+        "updated_at": now,
+        "stdout": str(out_path),
+        "stderr": str(err_path),
+        "progress_path": str(progress_path),
+        "metadata": {
+            "roots": roots,
+            "recursive": recursive,
+            "row_type": "desktop_screenshot",
+            "source_lane_id": "screenshots",
+            "source_provider": "macos_screenshot_batch",
+            "quality": quality,
+            "lossless": lossless,
+            "clear_source": clear_source,
+            "process_scope": "read_api_synchronous_request",
+        },
+    }
+    _write_media_action_progress(
+        payload,
+        stage="scan screenshots",
+        percent=20,
+        progress_status="running",
+        current_item=", ".join(roots),
+        completed=0,
+        total=3,
+    )
+    proc = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True)
+    _append_action_log(out_path, proc.stdout or "")
+    _append_action_log(err_path, proc.stderr or "")
+    batch = _json_tail_object(proc.stdout)
+    if proc.returncode != 0 or not batch or batch.get("status") == "failed":
+        detail = str(batch.get("error") or batch.get("failures") or (proc.stderr or proc.stdout or "screenshot batch ingest failed"))[-500:]
+        _write_media_action_progress(
+            payload,
+            stage="failed",
+            percent=100,
+            progress_status="failed",
+            current_item=", ".join(roots),
+            completed=1,
+            failed=int(batch.get("failed") or 1) if batch else 1,
+            result="failed",
+            result_detail=detail,
+            media_result=batch if batch else None,
+            terminal=True,
+        )
+        return 500, {"error": "screenshot batch ingest failed", "detail": detail, "action_id": action_id, "batch": batch}
+    _write_media_action_progress(
+        payload,
+        stage="sync media table",
+        percent=70,
+        progress_status="running",
+        current_item=str(batch.get("media_index") or "media-index.jsonl"),
+        completed=2,
+        total=3,
+        media_result=batch,
+    )
+    sync_cmd = [suite_python, str(SUITE_DATA_SYNC), "sync", "--table", "media", "--json"]
+    sync_proc = subprocess.run(sync_cmd, cwd=str(ROOT), capture_output=True, text=True)
+    _append_action_log(out_path, sync_proc.stdout or "")
+    _append_action_log(err_path, sync_proc.stderr or "")
+    sync_result = _json_tail_object(sync_proc.stdout)
+    sync_error = _media_sync_failed(sync_result, sync_proc)
+    result_detail = sync_error or (
+        f"indexed {int(batch.get('new') or 0)} new screenshots, "
+        f"{int(batch.get('existing') or 0)} already indexed; "
+        f"cleared source={bool(batch.get('clear_source'))}; "
+        f"sync inserted {int(sync_result.get('inserted') or 0)}, "
+        f"updated {int(sync_result.get('updated') or 0)}, "
+        f"skipped {int(sync_result.get('skipped') or 0)}"
+    )
+    _write_media_action_progress(
+        payload,
+        stage="failed" if sync_error else "complete",
+        percent=100,
+        progress_status="failed" if sync_error else "completed",
+        current_item=str(batch.get("media_index") or "media-index.jsonl"),
+        completed=2 if sync_error else 3,
+        total=3,
+        failed=int(batch.get("failed") or 0) + (1 if sync_error else 0),
+        result="sync_failed" if sync_error else ("completed_with_warnings" if int(batch.get("failed") or 0) else "ok"),
+        result_detail=result_detail,
+        media_result=batch,
+        sync_result=sync_result,
+        terminal=True,
+    )
+    _touch_read_model_mutation_marker("media_screenshot_batch_finished", lane="media", action_id=action_id)
+    response_status = 500 if sync_error else (207 if int(batch.get("failed") or 0) else 200)
+    response = {
+        "status": "ingested" if not sync_error else "sync_failed",
+        "action_id": action_id,
+        "batch": batch,
+        "sync": sync_result,
+        "action": {
+            "action_id": action_id,
+            "action_type": payload["action_type"],
+            "status": payload["status"],
+            "result": payload.get("result"),
+            "result_detail": payload.get("result_detail"),
+            "progress": payload.get("progress"),
+            "stdout": str(out_path),
+            "stderr": str(err_path),
+        },
+    }
+    if sync_error:
+        response["error"] = "media sync failed"
+        response["detail"] = sync_error
+    return response_status, response
+
+
 def _media_ingest_action(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+    mode = str(body.get("mode") or body.get("source") or "").strip().lower()
+    batch_requested = bool(body.get("batch_screenshots") or body.get("all_screenshots")) or mode in {"screenshots", "macos_screenshots"}
+    if batch_requested:
+        return _media_ingest_screenshot_batch_action(body)
     paths = _media_ingest_paths_from_body(body)
     if not paths:
         return 400, {"error": "path is required"}
@@ -8525,20 +8706,20 @@ def action_post_payload(path: str, body: dict[str, Any]) -> tuple[int, dict[str,
             MEETING_EXTRACTOR_ROOT,
             {"source": source},
         )
-    if path == "/api/palimpsest/actions/meeting/scan-desktop":
+    if path == "/api/palimpsest/actions/meeting/scan-inbox":
         return _start_action(
-            "meeting-scan-desktop",
+            "meeting-scan-inbox",
             [
                 "python3",
                 str(MEETING_BRIC),
                 "ingest",
-                "--latest-desktop",
+                "--latest-inbox",
                 "--compression-mode",
                 "fast-hevc",
                 "--diarize",
             ],
             MEETING_EXTRACTOR_ROOT,
-            {"source": str(DESKTOP_ROOT), "selection": "latest_desktop_screen_recording"},
+            {"source": str(MEETING_INBOX), "selection": "latest_meeting_inbox_video"},
         )
     if path == "/api/palimpsest/actions/x/sync":
         return _start_action(
@@ -11725,8 +11906,51 @@ def _touch_read_model_mutation_marker(reason: str, *, lane: str = "", action_id:
         pass
 
 
+_LANE_CONTRACT_CACHE: dict[str, dict[str, Any]] = {}
+
+
+def _lane_contract(lane: str) -> dict[str, Any]:
+    if lane not in _LANE_CONTRACT_CACHE:
+        _LANE_CONTRACT_CACHE[lane] = load_contract(lane)
+    return _LANE_CONTRACT_CACHE[lane]
+
+
+def _contract_action_prefixes(lane: str) -> tuple[str, ...]:
+    actions = _lane_contract(lane).get("actions", {})
+    return tuple(str(item).strip() for item in actions.get("types", []) if str(item).strip())
+
+
+def _contract_routes(lane: str) -> set[str]:
+    read_models = _lane_contract(lane).get("read_models", {})
+    routes = {str(item).strip() for item in read_models.get("product_routes", []) if str(item).strip()}
+    expanded: set[str] = set()
+    for route in routes:
+        expanded.add(route)
+        if route.startswith("/api/palimpsest/tool/"):
+            expanded.add("/api/palimpsest/tool")
+        if route.startswith("/api/palimpsest/meeting/") or route == "/api/palimpsest/meeting":
+            expanded.add("/api/palimpsest/meeting")
+    return expanded
+
+
+def _contract_freshness_paths(lane: str) -> tuple[Path, ...]:
+    read_models = _lane_contract(lane).get("read_models", {})
+    paths: list[Path] = []
+    for value in read_models.get("source_freshness_paths", []):
+        text = str(value or "").strip()
+        if not text:
+            continue
+        path = Path(text)
+        if not path.is_absolute():
+            path = ROOT / path
+        paths.append(path)
+    return tuple(paths)
+
+
 def _action_mutates_read_models(action_type: str) -> bool:
     action_type = str(action_type or "")
+    if any(action_type.startswith(prefix) for prefix in _contract_action_prefixes("meetings")):
+        return True
     return (
         action_type.startswith("meeting")
         or action_type.startswith("aichat")
@@ -11750,13 +11974,14 @@ def _redis_freshness_token(label: str, *paths: Path) -> str:
 def _cache_freshness_paths(route: str, params: dict[str, list[str]]) -> tuple[Path, ...]:
     paths: list[Path] = [READ_MODEL_MUTATION_MARKER, GATE_PATH, PG_BUILD_MARKER]
     table = _single_param(params, "table")
+    meeting_contract_paths = _contract_freshness_paths("meetings")
     if route == "/api/data/table":
         if table == "media":
             paths.append(MEDIA_INDEX)
         elif table == "aichats":
             paths.append(ASSISTANT_TIMELINE_RECORDS)
         elif table == "meetings":
-            paths.append(MEETING_INDEX_PATH)
+            paths.extend(meeting_contract_paths)
         elif table == "finances":
             paths.append(FINANCE_PROVIDER_DB)
     if route in {
@@ -11777,8 +12002,8 @@ def _cache_freshness_paths(route: str, params: dict[str, list[str]]) -> tuple[Pa
         paths.extend([MEDIA_INDEX, ASSISTANT_TIMELINE_RECORDS, MEETING_INDEX_PATH, FINANCE_PROVIDER_DB, TWIT_DB, ann.RUN_LEDGER_PATH, ann.LEDGER_PATH])
     if route in {"/api/palimpsest/ai-usage", "/api/palimpsest/aichat/recent-threads", "/api/palimpsest/aichat/thread"}:
         paths.append(ASSISTANT_TIMELINE_RECORDS)
-    if route == "/api/palimpsest/meeting":
-        paths.append(MEETING_INDEX_PATH)
+    if route in _contract_routes("meetings"):
+        paths.extend(meeting_contract_paths)
     return tuple(dict.fromkeys(paths))
 
 
@@ -12199,6 +12424,15 @@ def _aichat_readable_text(value: Any, limit: int = 180) -> str:
     return _aichat_snippet(text, limit)
 
 
+def _aichat_model_names(value: Any) -> list[str]:
+    names: list[str] = []
+    for part in str(value or "").split(","):
+        name = part.strip()
+        if name and name not in names:
+            names.append(name)
+    return names
+
+
 def aichat_recent_threads_payload(params: dict[str, list[str]]) -> dict[str, Any]:
     started = time.perf_counter()
     limit = min(100, max(1, _int_param(params, "limit", 25)))
@@ -12274,10 +12508,11 @@ def aichat_recent_threads_payload(params: dict[str, list[str]]) -> dict[str, Any
         item["has_text"] = bool(item["has_text"] or text_present)
         if text_present:
             item["text_rows"] += 1
-        if not item.get("model") and row.get("model"):
-            item["model"] = row.get("model")
-        if row.get("model"):
-            item["_models"].add(str(row.get("model")))
+        row_models = _aichat_model_names(row.get("model"))
+        if not item.get("model") and row_models:
+            item["model"] = row_models[0]
+        for model_name in row_models:
+            item["_models"].add(model_name)
         candidate = _aichat_title_candidate(row)
         if candidate and _aichat_generic_title(str(item.get("title") or "")):
             item["title"] = candidate
@@ -12472,8 +12707,8 @@ def aichat_thread_payload(thread_id: str, params: dict[str, list[str]] | None = 
     latest_at = max((str(row.get("event_at") or row.get("happened_at") or row.get("created_at") or "") for row in rows), default="")
     source_lane = next((str(row.get("source_lane_id") or "") for row in rows if row.get("source_lane_id")), "")
     source_provider = next((str(row.get("source_provider") or "") for row in rows if row.get("source_provider")), "")
-    model = next((str(row.get("model") or "") for row in rows if row.get("model")), "")
-    models = sorted({str(row.get("model") or "") for row in rows if row.get("model")})
+    models = sorted({model_name for row in rows for model_name in _aichat_model_names(row.get("model"))})
+    model = models[0] if models else ""
     return 200, with_child_source_metadata(
         {
         "schema_version": "suite-aichat-thread-v1",
@@ -18362,7 +18597,7 @@ def _twit_env() -> dict[str, str]:
         "PYTHONPATH": str(TWIT_ROOT / "backend" / "src"),
         "TWIT_RUNTIME_DIR": str(TWIT_RUNTIME_DIR),
         "TWIT_EXPORT_DIR": str(TWIT_EXPORT_DIR),
-        "TWIT_LEGACY_SOURCE_DIR": "/Users/p/Desktop/main/xscrapin/data/manual-scroll",
+        "TWIT_LEGACY_SOURCE_DIR": str(XSCRAPIN_ROOT / "data" / "manual-scroll"),
     }
 
 

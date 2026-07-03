@@ -23,6 +23,7 @@ from typing import Any
 
 
 ROOT = Path(__file__).resolve().parents[1]
+SUITE_ROOT = Path(__file__).resolve().parents[3]
 VIDEO_EXTENSIONS = {".mov", ".mp4", ".m4v", ".qt"}
 
 
@@ -47,8 +48,10 @@ def transcript_path_for(meeting_dir: Path, ext: str) -> Path:
     # Whisper derives transcript names from the audio stem (``<meeting_id>.audio``).
     return meeting_dir / "transcripts_whisper" / f"{artifact_stem(meeting_dir)}.audio.{ext}"
 OLD_MLX_PYTHON = Path(
-    "/Users/p/Desktop/work/zappextraction/meeting_analysis_2026-05-05/"
-    "mlx_python3_venv/bin/python"
+    os.environ.get(
+        "SUITE_ZAPP_MLX_PYTHON",
+        str(SUITE_ROOT / "data" / "children" / "meetings" / "legacy-zapp-mlx" / "mlx_python3_venv" / "bin" / "python"),
+    )
 )
 MLX_WHISPER_MODEL = os.environ.get("MLX_WHISPER_MODEL", "mlx-community/whisper-base-mlx")
 WHISPER_CLI_CANDIDATES = [

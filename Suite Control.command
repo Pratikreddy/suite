@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT="/Users/p/Desktop/suite"
+ROOT="$(cd "$(dirname "$0")" && pwd)"
 PYTHON="$ROOT/runtime/venv/bin/python"
 READ_API="$ROOT/backend/api/read_api.py"
 UI_SERVER="$ROOT/backend/api/ui_server.py"

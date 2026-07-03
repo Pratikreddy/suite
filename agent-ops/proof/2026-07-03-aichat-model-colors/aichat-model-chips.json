@@ -1,0 +1,82 @@
+{
+  "captured_at": "2026-07-03T03:53:52.311Z",
+  "card_count": 30,
+  "chip_count": 36,
+  "multi_model_cards": [
+    {
+      "chips": [
+        {
+          "background": "rgba(45, 212, 191, 0.13)",
+          "border": "color(srgb 0.176471 0.831373 0.74902 / 0.66)",
+          "text": "<synthetic>"
+        },
+        {
+          "background": "rgba(244, 114, 182, 0.13)",
+          "border": "color(srgb 0.956863 0.447059 0.713726 / 0.66)",
+          "text": "claude-haiku-4-5-20251001"
+        },
+        {
+          "background": "rgba(245, 158, 11, 0.14)",
+          "border": "color(srgb 0.960784 0.619608 0.0431373 / 0.66)",
+          "text": "claude-sonnet-5"
+        }
+      ],
+      "thread": "84b8ba82-a21f-4e3d-a691-fb22cee7b66a",
+      "title": "Resume building the Google Photos trips tool: retry writing photos/__main__.py and photos/cli.py at /Users/p/…"
+    },
+    {
+      "chips": [
+        {
+          "background": "rgba(45, 212, 191, 0.13)",
+          "border": "color(srgb 0.176471 0.831373 0.74902 / 0.66)",
+          "text": "<synthetic>"
+        },
+        {
+          "background": "rgba(34, 197, 94, 0.13)",
+          "border": "color(srgb 0.133333 0.772549 0.368627 / 0.66)",
+          "text": "claude-fable-5"
+        },
+        {
+          "background": "rgba(245, 158, 11, 0.14)",
+          "border": "color(srgb 0.960784 0.619608 0.0431373 / 0.66)",
+          "text": "claude-sonnet-5"
+        }
+      ],
+      "thread": "bbe9c72d-1396-4b74-a320-48492f179b4a",
+      "title": "the desktop is not clean of all photos meetings and sute shit"
+    },
+    {
+      "chips": [
+        {
+          "background": "rgba(34, 197, 94, 0.13)",
+          "border": "color(srgb 0.133333 0.772549 0.368627 / 0.66)",
+          "text": "claude-fable-5"
+        },
+        {
+          "background": "rgba(245, 158, 11, 0.14)",
+          "border": "color(srgb 0.960784 0.619608 0.0431373 / 0.66)",
+          "text": "claude-sonnet-5"
+        }
+      ],
+      "thread": "6bddd1de-87bd-4ee5-a22a-751861b9f1d5",
+      "title": "scoreboard updated Shell cwd was reset to /Users/p/Users/p"
+    },
+    {
+      "chips": [
+        {
+          "background": "rgba(244, 114, 182, 0.13)",
+          "border": "color(srgb 0.956863 0.447059 0.713726 / 0.66)",
+          "text": "claude-haiku-4-5-20251001"
+        },
+        {
+          "background": "rgba(245, 158, 11, 0.14)",
+          "border": "color(srgb 0.960784 0.619608 0.0431373 / 0.66)",
+          "text": "claude-sonnet-5"
+        }
+      ],
+      "thread": "f51b1c58-2084-4d1b-aa8e-310480d7aad7",
+      "title": "[Request interrupted by user]"
+    }
+  ],
+  "url": "http://127.0.0.1:8788/"
+}

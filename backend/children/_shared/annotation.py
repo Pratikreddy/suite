@@ -28,6 +28,8 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
+from backend.path_policy import PRATIKR_FRONTEND_ROOT
+
 # ----------------------------------------------------------------------------- envelope
 ENVELOPE_VERSION = 1
 ENVELOPE_KEYS = ("v", "by", "model", "at", "confidence", "gist", "type",
@@ -1298,7 +1300,7 @@ def _metadata_media_paths(meta: Any) -> list[str]:
             paths.append(value)
     public_src = str(meta.get("publicSrc") or "").strip()
     if public_src.startswith("/data/"):
-        paths.append(str((Path("/Users/p/Desktop/main/pratikr/frontend/public") / public_src.lstrip("/")).resolve()))
+        paths.append(str((PRATIKR_FRONTEND_ROOT / "public" / public_src.lstrip("/")).resolve()))
     local_paths = meta.get("local_paths")
     if isinstance(local_paths, list):
         paths.extend(str(item) for item in local_paths if str(item or "").strip())

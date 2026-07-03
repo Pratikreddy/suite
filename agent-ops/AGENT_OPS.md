@@ -31988,3 +31988,75 @@ Honest caveats:
   1. palimpsest_code_lines queried code_metrics on raw Postgres connections; the table only exists on db_connect()-prepared connections, and the failed query poisoned the transaction (InFailedSqlTransaction) killing /api/palimpsest/fast-home outright (ERR_EMPTY_RESPONSE in the browser). PG path now always uses the Python scan.
   2. start.sh cmd_start NEVER started action-consumer (branch existed in start_service; call was missing) - every ./start.sh stop/reload silently killed the Kafka consumer. Caught honestly: the confidence gate flipped DENIED on redis_kafka_truth mid-session because my own reload had killed it. Fixed + proven: reload now revives the consumer, heartbeat running, group MEMBERS=1.
 - Final state: 10/10 test files pass, confidence gate GRANTED 12/12 (fresh run saved to proof folder), suite-page audit 7/7, all-pages browser test 9/9. Proof: agent-ops/proof/2026-07-02-suite-full-e2e-audit/ (suite-overview-with-codebase.png, suite-overview-final.png, suite-page-audit.json, confidence-gate-post-codebase-counter.json).
+
+## 2026-07-02T16:07:36+05:30 | Codex | lane:research-md
+
+# Google Photos Standalone Trip Discovery Tool - 2026-07-02
+- Operator intent: keep this outside Suite first; use persistent Chrome/CDP profiles like the X scraper, but store code/data/secrets independently under /Users/p/Desktop/google-photos-trips until the lane is clean enough to consider Suite ingestion.
+- Persistent login proof: account1 uses CDP 9223 and ~/google_photos_account1_profile; account2 uses CDP 9224 and ~/google_photos_account2_profile. Both logged-in profiles survived reruns and scraped live Google Photos grids.
+- Working first slice: SQLite-backed timeline, Places, and search collectors; item identity separated from item_discoveries so one media item can be found by timeline, a search query, and a Places bucket without overwriting evidence.
+- Important implementation lesson: Google Photos uses relative hrefs like ./photo/<id> and ./search/<token>; never concatenate URLs by string. Use urljoin or it creates bad paths like /u/0./search/... .
+- Important operations lesson: one collection command per Google Photos profile at a time. Parallel navigations against the same CDP page caused net::ERR_ABORTED and stale status reads during cluster rewrites.
+- Discovery strategy that worked: do not rely on per-item GPS. First collect timeline dates, then collect Google Photos Places buckets, then run general searches (trip, travel, airport, vacation, beach, hotel, mountain) plus candidate place/trip names (Goa, Gokarna, Himachal, Sissu, Rishikesh). Reconcile by date window.
+- First account1 sample result: 279 items, 93 with location, 283 discovery edges, 13 draft trip clusters. Concrete labels found included Herur, Kodaikanal, Candolim, Anjuna, Khatawali, Kaggalipur, Bengaluru; search lanes also surfaced Goa, Gokarna, Himachal, Sissu, Rishikesh, airport/travel/trip windows.
+- First account2 sample result: 42 items, 30 with location, 56 discovery edges, 2 draft trip clusters: PES University Nov 30-Dec 06 2019 and Bengaluru Aug 19-Aug 21 2020.
+- Do not claim albums are created yet. Current build stops at draft trip candidates and reports; Gemini VLM annotation and Google Photos album creation are future stages.
+
+## 2026-07-02T16:39:56+05:30 | Codex | lane:research-md
+
+# Google Photos Trip Discovery Follow-up - 2026-07-02
+- Account naming corrected: older account is  on CDP 9223 with profile ; newer account is  on CDP 9224 with profile . Old account1/account2 data/profile paths were migrated to these names.
+- Agent/MCP/OpenRouter boundary: this run was done by local Codex driving Playwright/CDP and SQLite directly. No MCP server created the trip candidates yet. No OpenRouter model was used. Gemini is only a future standalone VLM annotation path; OpenRouter fallback remains a separate Suite idea, not part of this Google Photos tool unless explicitly changed later.
+- New local tools added:  for serial query sweeps and  for showing which search/place lanes support each draft trip. This avoids manual shell loops and prevents same-profile navigation races.
+- Deeper reddyman pass: Places expanded to 24 visited buckets; search batch ran trip-core and india-trips seeds. State after recluster: 1108 items, 399 with location, 1453 discovery edges, 29 draft clusters. Strong labels include Agonda, Gokarna, Sosan, Rishikesh, Kodaikanal, Anjuna, Candolim, Kanhawas, Huskur, Bengaluru.
+- Deeper ps41066 pass: Places visited 14 buckets, one Bengaluru place URL timed out but run completed; search batch had one no-grid stop on Sissu but other queries completed. State after recluster: 510 items, 158 with location, 661 discovery edges, 21 draft clusters. Strong labels include Mangaluru, Electronic City, Kunnathidavaka, PES University, Eastwood Township, Bengaluru.
+- Browser hygiene: both CDP profile browsers were closed after the deeper pass; fresh process check found no remaining 9223/9224 profile Chrome processes.
+
+## 2026-07-02T16:40:12+05:30 | Codex | lane:research-md
+
+# Correction to Google Photos Trip Discovery Follow-up - 2026-07-02
+- Correct account names and paths: older account is reddyman on CDP 9223 with profile /Users/p/google_photos_reddyman_profile; newer account is ps41066 on CDP 9224 with profile /Users/p/google_photos_ps41066_profile. Old account1/account2 data/profile paths were migrated to these names.
+- Correct new local tools: collect-search-batch runs serial query sweeps; trip-evidence shows which search/place lanes support each draft trip. These are in /Users/p/Desktop/google-photos-trips/photos/cli.py.
+- Boundary remains: local Codex found the current trip candidates by driving Google Photos through Playwright/CDP and storing evidence in SQLite. No MCP server, no OpenRouter model, and no Gemini VLM call produced these clusters.
+
+## 2026-07-03T09:45:27+05:30 | Codex manager | lane:research-md
+
+Desktop defaults/path-policy cleanup closeout
+
+Scope: Suite local tree and top-level Desktop cleanup.
+
+Changed behavior:
+- Added backend/path_policy.py as the central path policy for Suite root, Desktop, main, work, provider roots, and Suite-owned media/meeting inboxes.
+- Media screenshot batch ingest no longer defaults to Desktop; default root is data/children/media/inbox.
+- Meeting source action now scans data/children/meetings/inbox instead of Desktop; UI labels and the meetings contract now say scan inbox.
+- Active provider roots for PratikR public data, finance, X/Twit, XScrapin, annotation media refs, and legacy meeting MLX fallback now resolve through central policy/env values instead of scattered /Users/p/Desktop literals.
+- Suite Control.command now derives its root from its own folder.
+
+Desktop cleanup applied:
+- Moved google-photos-trips -> /Users/p/Desktop/main/google-photos-trips.
+- Archived insultbench-sidecar -> /Users/p/Desktop/suite/data/archive/desktop-cleanup-20260703/insultbench-sidecar.
+- Moved suite-backups/* -> /Users/p/Desktop/suite/data/backups/desktop-suite-backups-20260703/.
+- Moved Pratik_Reddy_Resume.pdf -> /Users/p/Desktop/main/pratik docs/Pratik_Reddy_Resume.pdf.
+- Removed stale Desktop Activity Monitor alias and commands.md.
+- Desktop top level now only has macOS metadata, Suite Control.app, main, suite, and work.
+
+Changelog:
+- Created central documentation/CHANGELOG.md.
+- Appended this closeout to documentation/2026-06-16-suite-cleanup-and-polling-changelog.md.
+
+Verification:
+- python3 -m py_compile passed for touched backend modules.
+- Active executable/config scan for /Users/p/Desktop now only reports backend/path_policy.py plus one meeting test fixture.
+- Desktop inventory verified clean after moves.
+
+## 2026-07-03T09:46:36+05:30 | Codex manager | lane:edit-log
+
+{"id":"suite-desktop-path-policy-cleanup-20260703","kind":"cleanup_closeout","status":"verified_pending_final_checks","timestamp":"2026-07-03T10:05:00+05:30","owner":"Codex manager","summary":"Stopped Suite Desktop defaults, centralized local path policy, moved easy Desktop artifacts into main/Suite archive/backups, and created a central changelog.","changed_paths":["backend/path_policy.py","backend/api/read_api.py","backend/children/media/media_ingest.py","backend/children/meetings/meeting_bric.py","backend/children/meetings/contract.py","backend/children/media/lanes.py","frontend/suite.html","documentation/CHANGELOG.md","documentation/2026-06-16-suite-cleanup-and-polling-changelog.md"],"moves":{"google_photos_trips":"/Users/p/Desktop/main/google-photos-trips","insultbench_sidecar":"/Users/p/Desktop/suite/data/archive/desktop-cleanup-20260703/insultbench-sidecar","suite_backups":"/Users/p/Desktop/suite/data/backups/desktop-suite-backups-20260703/","resume":"/Users/p/Desktop/main/pratik docs/Pratik_Reddy_Resume.pdf"},"verification":{"python_py_compile":"passed","active_desktop_scan":"only backend/path_policy.py and one meeting test fixture","desktop_top_level":"macOS metadata, Suite Control.app, main, suite, work"}}
+
+## 2026-07-03T09:51:02+05:30 | Codex manager | lane:edit-log
+
+{"id":"suite-aichat-raw-source-never-ui-fallback-20260703","kind":"requirement_story","status":"active","owner":"Codex manager","source":"operator instruction","timestamp":"2026-07-03T10:18:00+05:30","summary":"Hard rule: raw AI chat source artifacts must never be used as the visible UI/product fallback for missing chat prompt text. The UI may show structured table fields, explicit metadata-only/attachment-only placeholders, or Palimpsest father projections, but it must not read raw JSONL/export files as the user-facing fallback body.","requirement":{"rule":"raw_source_artifact_is_provenance_only_not_display_fallback","applies_to":["aichats","chatgpt_web","claude_web","claude_local","codex_local","llm_enrichment","palimpsest father projections","Suite UI thread reader","API source-detail routes"],"allowed_fallbacks":["structured aichats.content_text/conversation_text","explicit metadata-only label","explicit attachment-only label","Palimpsest father projection","admin/source-detail provenance link without dumping raw body"],"forbidden_fallbacks":["opening raw JSONL/export files to populate visible chat body","dumping raw content_json as readable conversation text","presenting encrypted/raw provider payload as prompt text"],"implementation_direction":"repair parser/backfill into structured aichats fields; UI/read API should not synthesize visible message bodies from raw artifacts at request time"},"evidence":{"operator_quote_summary":"raw source can never be the fallback ever","current_gap":"read_api currently has local source fallback helpers for aichat thread display; next patch must remove or constrain these and rely on structured repaired fields/placeholders"},"next_action":"Patch aichat parser/read API in one pass: remove raw-source visible fallback, improve structured extraction/placeholders, then resync/recount blanks and screenshot UI proof.","targets":["backend/api/read_api.py","backend/children/aichats/sync.py","frontend/suite.html","agent-ops/canonical-edits/suite-edit-log.jsonl"]}
+
+## 2026-07-03T09:56:37+05:30 | Codex manager | lane:edit-log
+
+{"id":"suite-desktop-path-policy-cleanup-finalized-20260703","kind":"cleanup_closeout","status":"verified_final","timestamp":"2026-07-03T10:25:00+05:30","owner":"Codex manager","summary":"Rounded off the Desktop/path-policy cleanup: rechecked Desktop top-level inventory, verified path-policy imports, backend syntax, meeting contract, inline JS syntax, live health/status, mother registry identity, Palimpsest projection, and removed repo-local generated pycache/.DS_Store artifacts outside the virtualenv.","verification":{"desktop_top_level":"macOS metadata, Suite Control.app, main, suite, work","backend_py_compile":"passed for backend tree before generated bytecode cleanup","meeting_contract":"python -m backend.children.contracts --lane meetings --validate --json -> ok","inline_js":"node --check extracted frontend/suite.html script -> passed","live_health":"/api/health ok on current running service","live_status_counts":{"meetings":17,"aichats":472124},"mother_verify":"ok, 13 tables checked, bad_tables=[]","palimpsest_projection":"ok, 13 tables, aichats missing_mother_registry_metadata=0","path_policy_imports":{"media_inbox":"/Users/p/Desktop/suite/data/children/media/inbox","meeting_inbox":"/Users/p/Desktop/suite/data/children/meetings/inbox"},"repo_generated_noise":"removed repo-local __pycache__, *.pyc, .DS_Store outside runtime/venv"},"no_claims":["Suite service was not reloaded in this final cleanup pass","Working tree remains intentionally dirty with multiple active changes","No commit or push was made"]}

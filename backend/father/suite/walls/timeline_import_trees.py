@@ -47,7 +47,6 @@ IMPORTS_DIR = REPO_ROOT / "documentation" / "imports"
 SWITCHBOARD_ROOT_CANDIDATES = (
     REPO_ROOT / "switchboard" / "switchboard",
     REPO_ROOT / "archive" / "2026-06-04-desktop-relics" / "dashboard" / "switchboard",
-    Path("/Users/p/Desktop/dashboard/switchboard"),
 )
 SWITCHBOARD_ROOT = next(
     (

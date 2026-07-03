@@ -1,6 +1,7 @@
 """Charts child table lanes."""
 
 from backend.children.shared import consumption_lane, source_lane
+from backend.path_policy import PRATIKR_FRONTEND_ROOT
 
 TABLE = "charts"
 
@@ -14,7 +15,7 @@ SPEC = {
     "row_types": ("chart", "datapoint", "annotation", "source_artifact"),
     "locks": ("public-data adapter only",),
     "source_lanes": [
-        source_lane("pratikr_public_data", label="Pratikr public data", mechanism="simple_adapter", provider="charts_annotations_json", storage="charts annotations JSON -> charts rows", current_path="/Users/p/Desktop/main/pratikr/frontend/public/data/charts-annotations.json", target_home="data/children/charts"),
+        source_lane("pratikr_public_data", label="Pratikr public data", mechanism="simple_adapter", provider="charts_annotations_json", storage="charts annotations JSON -> charts rows", current_path=str(PRATIKR_FRONTEND_ROOT / "public" / "data" / "charts-annotations.json"), target_home="data/children/charts"),
     ],
     "consumption_lanes": [
         consumption_lane("chart_browser", label="Chart browser", consumer="tools_ui"),
