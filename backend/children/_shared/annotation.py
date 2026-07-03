@@ -48,6 +48,12 @@ COMMON_ENRICHMENT_FIELDS = (
     "eli15_explanation",
     "knowledge_gaps",
     "teaching_notes",
+    # v2 relational/retrieval fields — every lane fills these
+    "relationship_hints",
+    "metrics",
+    "search_phrases",
+    "signal_strength",
+    "time_context",
 )
 ANNOTATION_CONTRACT = {
     "stage_order": ["inserted", "metadata_checked", "annotated", "relationships_later"],
@@ -90,7 +96,7 @@ MAX_OUTPUT_TOKENS_BY_TYPE = {
     "maps": 3600,
     "media": 3600,
 }
-X_PROMPT_VERSION = "x-v1-dense-visual-20260628"
+X_PROMPT_VERSION = "x-v2-dense-relational-20260703"
 
 # ----------------------------------------------------------------------------- prompts
 # Dynamic part per type. Fixed envelope instructions are shared (PROMPT_ENVELOPE).
@@ -115,39 +121,60 @@ PROMPT_ENVELOPE = (
     "as general context or inference; never present it as sourced fact unless the packet supports it. "
     "Never invent source facts; if unknown, leave empty. Base every value on the supplied data. "
     "Extract visible/OCR text and structured data whenever the source is visual; do not stop "
-    "at a generic gist."
+    "at a generic gist. "
+    "V2 RELATIONAL FIELDS (fill in every lane): "
+    "`relationship_hints` = array of strings, each 'kind :: target :: why' where kind is one of "
+    "same_topic, same_entity, follow_up, cites, contradicts, part_of_series — target is an entity, "
+    "repo, tag, or id already visible in the packet (prior versions, links, parents); these seed the "
+    "later relationship stage, so only emit hints a reviewer could verify from the packet. "
+    "`metrics` = array of strings, each 'name = value unit (timeframe) [anchor]' for EVERY number "
+    "worth keeping: benchmarks, prices, percentages, counts, rankings, dates-as-data. Numbers are "
+    "the highest-value extraction; never summarise them away. "
+    "`search_phrases` = 5-10 natural-language queries the owner would type months later to refind "
+    "this exact item (vary phrasing; include both jargon and plain-English forms). "
+    "`signal_strength` = 0.0-1.0 how durably valuable this item is to the owner's knowledge base "
+    "(1.0 = reference-grade evidence or rare data; 0.2 = passing chatter), judged from content, "
+    "not popularity. "
+    "`time_context` = one line: what period the CONTENT is about (not when captured), e.g. "
+    "'benchmarks published 2026-06; compares models released 2025-2026'."
 )
 X_V1_EXAMPLES = r"""
-V1 QUALITY BAR:
+V2 QUALITY BAR:
 - Treat the canonical row as ONE full packet: post text + comments + thread + media + links/repos + metrics together.
 - Inspect every attached image/video frame and every nested evidence block before writing the JSON.
 - If media exists, `media_descriptions`, `media_ocr`, `extracted_text`, and `evidence_summary` must be non-empty.
 - If an image has no readable text, write `media_ocr:["no legible text visible"]`, not an empty array.
 - `confidence` is not a decoration. Use <0.85 when visual details are weak or uncertain.
 - Set `needs_retry:true` only when the packet is insufficient; otherwise explain quality limits in `quality_flags`.
+- v2 relational duty: EVERY number in the packet lands in `metrics` ("name = value unit (timeframe) [anchor]");
+  every verifiable connection lands in `relationship_hints` ("kind :: target :: why"); `search_phrases` gets 5-10
+  refind queries; `signal_strength` scores durable value 0.0-1.0; `time_context` states what period the content covers.
+- Comment media is part of the packet: images attached to replies carry evidence too — OCR and describe them like post media.
+- Example of v2 fields for EXAMPLE 2 below: "metrics":["without_graph_tokens = 125,022 tokens [image]","with_graph_tokens = 1,986 tokens [image]","token_reduction = 71.4x [image]","impact_recall = 100% [image]"],"relationship_hints":["same_entity :: Claude Code :: the tool targets Claude Code review workflows","cites :: tirth8205/code-review-graph :: repo linked in post"],"search_phrases":["code review graph token reduction","tree-sitter blast radius code review","reduce claude code review cost","structural graph minimal review set","71x fewer tokens code review tool"],"signal_strength":0.7,"time_context":"tool announced ~2026-06; benchmark numbers from its README".
 
 EXAMPLE 1 - text-heavy tool screenshot:
 Input pattern: tweet announces a GitHub tool; image is a README/page screenshot.
 Output shape:
-{"confidence":0.92,"gist":"Monty is a Pydantic/Rust Python interpreter for safely running LLM-generated code without Docker.","type":"tool","tags":["AI agents","Python","Rust","sandboxing","Pydantic","Docker alternative"],"entities":[{"kind":"product","value":"Monty"},{"kind":"organization","value":"Pydantic"},{"kind":"github_repo","value":"pydantic/monty"}],"safety":{"privacy":"none","nsfw":false,"flags":[]},"fields":{"annotation_version":"x-v1-dense-visual-20260628","content_type":"tool","key_points":["Runs LLM-generated Python in-process instead of in Docker containers.","Uses a small Rust interpreter to control filesystem, network and environment access.","Claims microsecond startup and snapshot/resume support."],"claim":"Pydantic's Monty offers a Docker-free local sandbox path for agent-written Python code.","extracted_text":["tweet: Docker for AI Agents is officially over...","image: Monty - A minimal, secure Python interpreter written in Rust for use by AI."],"media_descriptions":["README screenshot for Monty with project title, CI/status badges, Python/Rust positioning, and feature list."],"media_ocr":["Monty","A minimal, secure Python interpreter written in Rust for use by AI","CI passing"],"visual_data":{},"repos":["pydantic/monty"],"domains":["github.com"],"evidence_summary":"Post text introduces Monty; the image confirms README/project identity; comments discuss sandboxing and Docker tradeoffs.","visual_detail_score":0.90,"ocr_present":true,"packet_coverage_score":0.88,"quality_flags":[],"needs_retry":false,"retry_reason":""}}
+{"confidence":0.92,"gist":"Monty is a Pydantic/Rust Python interpreter for safely running LLM-generated code without Docker.","type":"tool","tags":["AI agents","Python","Rust","sandboxing","Pydantic","Docker alternative"],"entities":[{"kind":"product","value":"Monty"},{"kind":"organization","value":"Pydantic"},{"kind":"github_repo","value":"pydantic/monty"}],"safety":{"privacy":"none","nsfw":false,"flags":[]},"fields":{"annotation_version":"x-v2-dense-relational-20260703","content_type":"tool","key_points":["Runs LLM-generated Python in-process instead of in Docker containers.","Uses a small Rust interpreter to control filesystem, network and environment access.","Claims microsecond startup and snapshot/resume support."],"claim":"Pydantic's Monty offers a Docker-free local sandbox path for agent-written Python code.","extracted_text":["tweet: Docker for AI Agents is officially over...","image: Monty - A minimal, secure Python interpreter written in Rust for use by AI."],"media_descriptions":["README screenshot for Monty with project title, CI/status badges, Python/Rust positioning, and feature list."],"media_ocr":["Monty","A minimal, secure Python interpreter written in Rust for use by AI","CI passing"],"visual_data":{},"repos":["pydantic/monty"],"domains":["github.com"],"evidence_summary":"Post text introduces Monty; the image confirms README/project identity; comments discuss sandboxing and Docker tradeoffs.","visual_detail_score":0.90,"ocr_present":true,"packet_coverage_score":0.88,"quality_flags":[],"needs_retry":false,"retry_reason":""}}
 
 EXAMPLE 2 - chart/diagram image inside an X post:
 Input pattern: tweet includes a chart, sankey, architecture diagram, benchmark table, or paper figure.
 Output shape:
-{"confidence":0.88,"gist":"The image explains how a graph-based code-review tool reduces token use by narrowing review context.","type":"tool","tags":["developer tools","LLM coding","token optimization","code review","Tree-sitter","SQLite"],"entities":[{"kind":"github_repo","value":"tirth8205/code-review-graph"},{"kind":"product","value":"Claude Code"}],"safety":{"privacy":"none","nsfw":false,"flags":[]},"fields":{"annotation_version":"x-v1-dense-visual-20260628","content_type":"tool","key_points":["Without a graph the assistant reads the whole codebase.","With a structural graph it computes blast radius and reads a minimal review set.","The diagram claims 71.4x fewer tokens and 100% impact recall."],"claim":"A structural code graph can reduce review-token usage while preserving impact recall.","extracted_text":["tweet: how to reduce your bill by 38 times?","image title: The Token Problem","image: Without Graph -> Entire Codebase -> 125,022 tokens","image: With Graph -> Graph -> Minimal Review Set -> 1,986 tokens"],"media_descriptions":["Two-column diagram comparing full-codebase review against graph-guided review, with colored boxes and a bottom summary band."],"media_ocr":["The Token Problem","Without Graph","Entire Codebase","125,022 tokens","With Graph","Minimal Review Set","1,986 tokens","71.4x fewer tokens","100% impact recall"],"visual_data":{"kind":"diagram","values":[{"label":"without_graph_tokens","value":"125,022"},{"label":"with_graph_tokens","value":"1,986"},{"label":"reduction","value":"71.4x"},{"label":"impact_recall","value":"100%"}]},"repos":["tirth8205/code-review-graph"],"domains":["github.com"],"evidence_summary":"Post text gives the repo and mechanism; image supplies the before/after token numbers; comments are supporting context only.","visual_detail_score":0.94,"ocr_present":true,"packet_coverage_score":0.90,"quality_flags":[],"needs_retry":false,"retry_reason":""}}
+{"confidence":0.88,"gist":"The image explains how a graph-based code-review tool reduces token use by narrowing review context.","type":"tool","tags":["developer tools","LLM coding","token optimization","code review","Tree-sitter","SQLite"],"entities":[{"kind":"github_repo","value":"tirth8205/code-review-graph"},{"kind":"product","value":"Claude Code"}],"safety":{"privacy":"none","nsfw":false,"flags":[]},"fields":{"annotation_version":"x-v2-dense-relational-20260703","content_type":"tool","key_points":["Without a graph the assistant reads the whole codebase.","With a structural graph it computes blast radius and reads a minimal review set.","The diagram claims 71.4x fewer tokens and 100% impact recall."],"claim":"A structural code graph can reduce review-token usage while preserving impact recall.","extracted_text":["tweet: how to reduce your bill by 38 times?","image title: The Token Problem","image: Without Graph -> Entire Codebase -> 125,022 tokens","image: With Graph -> Graph -> Minimal Review Set -> 1,986 tokens"],"media_descriptions":["Two-column diagram comparing full-codebase review against graph-guided review, with colored boxes and a bottom summary band."],"media_ocr":["The Token Problem","Without Graph","Entire Codebase","125,022 tokens","With Graph","Minimal Review Set","1,986 tokens","71.4x fewer tokens","100% impact recall"],"visual_data":{"kind":"diagram","values":[{"label":"without_graph_tokens","value":"125,022"},{"label":"with_graph_tokens","value":"1,986"},{"label":"reduction","value":"71.4x"},{"label":"impact_recall","value":"100%"}]},"repos":["tirth8205/code-review-graph"],"domains":["github.com"],"evidence_summary":"Post text gives the repo and mechanism; image supplies the before/after token numbers; comments are supporting context only.","visual_detail_score":0.94,"ocr_present":true,"packet_coverage_score":0.90,"quality_flags":[],"needs_retry":false,"retry_reason":""}}
 
 EXAMPLE 3 - photo/video frame with little or no visible text:
 Input pattern: tweet includes a real-world photo/video frame, product prototype, phone setup, robot scene, or 3D render.
 Output shape:
-{"confidence":0.82,"gist":"The post shows an old phone connected to a Raspberry Pi and describes using ADB to automate Instagram posting.","type":"tool","tags":["Raspberry Pi","Android automation","ADB","Instagram automation","Python","phone bot"],"entities":[{"kind":"product","value":"Raspberry Pi"},{"kind":"technology","value":"ADB"}],"safety":{"privacy":"low","nsfw":false,"flags":[]},"fields":{"annotation_version":"x-v1-dense-visual-20260628","content_type":"tool","key_points":["The setup uses an old Android phone connected by USB to a Raspberry Pi.","The author says ADB controls the phone UI programmatically.","A Telegram bot is mentioned as control/notification layer in the thread."],"claim":"The author built a phone-and-Raspberry-Pi automation rig to post images without relying on a paid API.","extracted_text":["tweet: I hooked up my old phone to a Raspberry Pi and turned it into a bot..."],"media_descriptions":["Photo of a smartphone connected by cable to a small board or hub with Ethernet and USB cables; the phone screen shows app icons."],"media_ocr":["no legible text visible"],"visual_data":{"objects":["smartphone","USB cable","Raspberry Pi or USB hub","Ethernet cable"]},"repos":[],"domains":[],"evidence_summary":"The photo verifies the physical phone/Raspberry Pi setup; the post/thread supplies the ADB automation details.","visual_detail_score":0.78,"ocr_present":false,"packet_coverage_score":0.84,"quality_flags":["visual scene supports hardware setup but not the software claim by itself"],"needs_retry":false,"retry_reason":""}}
+{"confidence":0.82,"gist":"The post shows an old phone connected to a Raspberry Pi and describes using ADB to automate Instagram posting.","type":"tool","tags":["Raspberry Pi","Android automation","ADB","Instagram automation","Python","phone bot"],"entities":[{"kind":"product","value":"Raspberry Pi"},{"kind":"technology","value":"ADB"}],"safety":{"privacy":"low","nsfw":false,"flags":[]},"fields":{"annotation_version":"x-v2-dense-relational-20260703","content_type":"tool","key_points":["The setup uses an old Android phone connected by USB to a Raspberry Pi.","The author says ADB controls the phone UI programmatically.","A Telegram bot is mentioned as control/notification layer in the thread."],"claim":"The author built a phone-and-Raspberry-Pi automation rig to post images without relying on a paid API.","extracted_text":["tweet: I hooked up my old phone to a Raspberry Pi and turned it into a bot..."],"media_descriptions":["Photo of a smartphone connected by cable to a small board or hub with Ethernet and USB cables; the phone screen shows app icons."],"media_ocr":["no legible text visible"],"visual_data":{"objects":["smartphone","USB cable","Raspberry Pi or USB hub","Ethernet cable"]},"repos":[],"domains":[],"evidence_summary":"The photo verifies the physical phone/Raspberry Pi setup; the post/thread supplies the ADB automation details.","visual_detail_score":0.78,"ocr_present":false,"packet_coverage_score":0.84,"quality_flags":["visual scene supports hardware setup but not the software claim by itself"],"needs_retry":false,"retry_reason":""}}
 """
 PROMPTS = {
     # X — one full post entity, evidence-grounded, taxonomy (arXiv 2402.13446 / 2510.26172).
     "x": "Annotate ONE full X post entity: the post text PLUS its comments, thread context, "
          "images, videos, linked GitHub repos, repo/page snapshots and metrics in the packet "
          "— never the bare post text alone.\n"
-         "VERSION: this is x-v1 dense visual annotation. Existing older rows are v0 first-pass; "
-         "this run must produce v1 fields and pass the visual quality gate.\n"
+         "VERSION: this is x-v2 dense relational annotation. v0/v1 rows are prior passes; this "
+         "run must produce v2 fields (relationship_hints, metrics, search_phrases, "
+         "signal_strength, time_context included) and pass the visual quality gate.\n"
          "LABEL: set `type` to the post's content_type, exactly one of: "
          "news, tool, opinion, thread, promo, personal.\n"
          "TAGS: dense, evidence-grounded topic / tech / domain tags taken from the actual text "
@@ -1616,6 +1643,79 @@ def request_cancel(run_id: str) -> bool:
     return bool(rid)
 
 
+REANNOTATION_MODES = ("stale", "weak")
+WEAK_CONFIDENCE_DEFAULT = 0.75
+
+
+def select_reannotation_candidates(
+    conn,
+    type_key: str,
+    *,
+    mode: str,
+    limit: int = 0,
+    confidence_below: float = WEAK_CONFIDENCE_DEFAULT,
+) -> dict[str, Any]:
+    """Pick already-annotated rows whose annotation should be redone.
+
+    `stale`  — produced by an older prompt version: for x, annotation_version !=
+               X_PROMPT_VERSION; for every other lane, missing the v2 relational
+               fields (search_phrases is the v2 marker).
+    `weak`   — confidence below the threshold, or the packet-quality scores the
+               lane's own quality gate would reject today.
+    Returns counts plus the ordered candidate ids (weakest/oldest first).
+    """
+    if type_key not in LANES:
+        raise ValueError(f"unknown type: {type_key}")
+    if mode not in REANNOTATION_MODES:
+        raise ValueError(f"unknown reannotation mode: {mode}")
+    L = LANES[type_key]
+    rows = conn.execute(
+        "SELECT palimpsest_id, annotation_json FROM palimpsest "
+        "WHERE kind=? AND annotation_json IS NOT NULL AND annotation_json NOT IN ('', '{}') "
+        "ORDER BY happened_at DESC",
+        (L["kind"],),
+    ).fetchall()
+    scanned = 0
+    scored: list[tuple[float, str, str]] = []  # (sort_key, reason, palimpsest_id)
+    for row in rows:
+        data = _row_to_dict(row, ("palimpsest_id", "annotation_json"))
+        pid = str(data.get("palimpsest_id") or "")
+        try:
+            ann_obj = json.loads(str(data.get("annotation_json") or "{}"))
+        except (TypeError, json.JSONDecodeError):
+            ann_obj = {}
+        if not isinstance(ann_obj, dict) or not ann_obj:
+            continue
+        scanned += 1
+        fields = ann_obj.get("fields") if isinstance(ann_obj.get("fields"), dict) else {}
+        confidence = ann_obj.get("confidence")
+        confidence = float(confidence) if isinstance(confidence, (int, float)) else 0.0
+        if mode == "stale":
+            if type_key == "x":
+                version = str(fields.get("annotation_version") or "").strip()
+                if version != X_PROMPT_VERSION:
+                    scored.append((confidence, f"annotation_version {version or 'v0'}", pid))
+            else:
+                if "search_phrases" not in fields:
+                    scored.append((confidence, "missing v2 relational fields", pid))
+        else:  # weak
+            if confidence < confidence_below:
+                scored.append((confidence, f"confidence {confidence:.2f}", pid))
+    scored.sort(key=lambda item: item[0])
+    candidates = [{"palimpsest_id": pid, "reason": reason, "confidence": round(sort_key, 3)} for sort_key, reason, pid in scored]
+    if limit:
+        candidates = candidates[: int(limit)]
+    return {
+        "type": type_key,
+        "mode": mode,
+        "confidence_below": confidence_below if mode == "weak" else None,
+        "annotated_scanned": scanned,
+        "candidate_count": len(scored),
+        "candidates": candidates,
+        "current_x_version": X_PROMPT_VERSION,
+    }
+
+
 def _select_annotation_targets(
     conn,
     type_key: str,
@@ -2308,25 +2408,25 @@ def _validate_v1_envelope(type_key: str, env: dict[str, Any], packet: dict[str, 
         required.extend(["extracted_text", "media_descriptions", "media_ocr", "visual_detail_score", "packet_coverage_score"])
     missing = [key for key in required if _field_is_empty(fields.get(key))]
     if missing:
-        raise ValueError(f"x-v1 validation failed: missing required fields {', '.join(missing)}")
+        raise ValueError(f"x-v2 validation failed: missing required fields {', '.join(missing)}")
     if str(fields.get("annotation_version") or "").strip() != X_PROMPT_VERSION:
-        raise ValueError("x-v1 validation failed: annotation_version mismatch")
+        raise ValueError("x-v2 validation failed: annotation_version mismatch")
     needs_retry = str(fields.get("needs_retry") or "").strip().lower() in {"true", "1", "yes"}
     if needs_retry:
         reason = str(fields.get("retry_reason") or "").strip()[:240]
-        raise ValueError(f"x-v1 validation requested retry: {reason or 'no reason supplied'}")
+        raise ValueError(f"x-v2 validation requested retry: {reason or 'no reason supplied'}")
     if media_count:
         visual_score = _float(fields.get("visual_detail_score"))
         coverage_score = _float(fields.get("packet_coverage_score"))
         if visual_score < 0.55 or coverage_score < 0.55:
             raise ValueError(
-                f"x-v1 validation failed: low quality scores visual={visual_score:.2f} coverage={coverage_score:.2f}"
+                f"x-v2 validation failed: low quality scores visual={visual_score:.2f} coverage={coverage_score:.2f}"
             )
         if env.get("confidence", 0) >= 0.95:
             ocr_text = " ".join(str(x) for x in _as_list(fields.get("media_ocr"))).strip().lower()
             descriptions = " ".join(str(x) for x in _as_list(fields.get("media_descriptions"))).strip()
             if len(descriptions) < 40 or not ocr_text:
-                raise ValueError("x-v1 validation failed: confidence too high for weak media extraction")
+                raise ValueError("x-v2 validation failed: confidence too high for weak media extraction")
 
 
 def _normalize_common_enrichment_fields(type_key: str, env: dict[str, Any], packet: dict[str, Any]) -> dict[str, Any]:
@@ -2831,11 +2931,12 @@ def _annotation_field_schema(type_key: str, field: str) -> dict[str, Any]:
         "source_timeline", "message_evidence", "tool_events", "confidence_notes",
         "timestamped_summary", "speaker_turns", "screenshot_observations",
         "source_artifacts",
+        "relationship_hints", "metrics", "search_phrases",
     }:
         return {"type": "array", "items": {"type": "string"}}
     if field in {"visual_data", "axes", "legend", "units", "model_token_usage"}:
         return _json_value_schema()
-    if field in {"visual_detail_score", "packet_coverage_score", "handwriting_confidence"}:
+    if field in {"visual_detail_score", "packet_coverage_score", "handwriting_confidence", "signal_strength"}:
         return {"type": "number", "minimum": 0, "maximum": 1}
     if field in {"ocr_present", "needs_retry", "response_needed", "anomaly"}:
         return {"type": "boolean"}

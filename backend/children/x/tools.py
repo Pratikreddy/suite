@@ -60,12 +60,53 @@ def collect_and_sync(max_posts: int = 100) -> dict[str, Any]:
     return result
 
 
+def media_quality_backfill(limit: int = 0) -> dict[str, Any]:
+    from backend.sync import manager as suite_data_sync
+
+    result = suite_data_sync.x_media_quality_backfill(limit=limit)
+    if result.get("upgraded"):
+        result["sync"] = suite_data_sync.sync_table("x", dry_run=False)
+    return result
+
+
+def import_archive(archive_path: str, download_media: bool = True) -> dict[str, Any]:
+    from backend.sync import manager as suite_data_sync
+    from backend.api import read_api as R
+
+    env = os.environ.copy()
+    env.update(R._twit_env())
+    cmd = [str(R.TWIT_PYTHON), "-m", "twit", "import-archive", archive_path]
+    if not download_media:
+        cmd.append("--no-media-copy")
+    proc = subprocess.run(cmd, cwd=str(R.TWIT_ROOT), env=env, capture_output=True, text=True)
+    result: dict[str, Any] = {
+        "status": "import_failed" if proc.returncode else "ok",
+        "import_returncode": proc.returncode,
+        "import_command": cmd,
+        "import": _json_or_tail(proc.stdout),
+        "stderr_tail": (proc.stderr or "")[-2000:],
+    }
+    if proc.returncode == 0:
+        result["sync"] = suite_data_sync.sync_table("x", dry_run=False)
+    return result
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--max-posts", type=int, default=100)
+    parser.add_argument("--media-quality-backfill", action="store_true", help="Re-fetch referenced X images at original quality, then sync.")
+    parser.add_argument("--backfill-limit", type=int, default=0, help="Cap images scanned by --media-quality-backfill (0 = all).")
+    parser.add_argument("--import-archive", metavar="PATH", help="One-time import of an official X data-export archive (zip or extracted dir), then sync.")
     args = parser.parse_args(argv)
-    result = collect_and_sync(args.max_posts)
+    if args.import_archive:
+        result = import_archive(args.import_archive)
+    elif args.media_quality_backfill:
+        result = media_quality_backfill(limit=args.backfill_limit)
+    else:
+        result = collect_and_sync(args.max_posts)
     print(json.dumps(result, indent=2, sort_keys=True))
+    if args.media_quality_backfill or args.import_archive:
+        return 0 if result.get("status") == "ok" else 1
     return 0 if result.get("status") == "ok" and result.get("sync", {}).get("status") == "ok" else 1
 
 

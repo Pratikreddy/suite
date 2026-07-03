@@ -41,17 +41,19 @@ Managed by `./start.sh start|stop|reload|restart <svc>|status|logs`:
 | action-consumer | — | `backend/sync/action_consumer.py`, Kafka group `suite-action-consumer` |
 | portchecker | — | uptime sampler → `runtime/logs/portchecker.jsonl` |
 
-Infra, managed by `./start.sh infra-start|infra-stop|infra-status`
+Infra, started by `./start.sh start` and also available through
+`./start.sh infra-start|infra-stop|infra-status`
 (`docker-compose.infra.yml`):
 
 | Service | Port | Role |
 |---|---|---|
-| postgres@16 (brew, not docker) | 5433 | truth (`suite` db, user `p`, trust auth; a separate 5432 PG belongs to another project — never touch) |
+| postgres@16 (brew, not docker) | 5433 | truth (`suite` db, user `p`, trust auth; `./start.sh start` starts/waits for this service; a separate 5432 PG belongs to another project — never touch) |
 | redis | 6379 | derived read cache only, TTL ~120s per route, full route coverage accounting at `/api/infra/status` |
 | redpanda | 9092/19092 | topic `suite.actions.events`; consumer proves delivery/locking only (`full_kafka_executor=false`) |
 
-ClickHouse is removed from compose and disabled; matrix/metabase are behind
-`SUITE_MATRIX_ENABLED` / `SUITE_METABASE_ENABLED` (default off).
+ClickHouse is removed from compose and disabled. Matrix is part of the default
+Suite runtime; set `SUITE_MATRIX_ENABLED=0` only for a minimal local run.
+Metabase remains behind `SUITE_METABASE_ENABLED` and defaults off.
 
 Engine switch: `runtime/suite-db.json` (`postgres` ⇄ `sqlite` rollback; the
 sqlite file is a stale snapshot — do not analyze it as truth). Always run

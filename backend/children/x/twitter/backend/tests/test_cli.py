@@ -108,5 +108,5 @@ def test_collect_fresh_opens_exports_reports_and_closes(tmp_path, capsys, monkey
     assert '"browser_close"' in output
     assert calls[3][1]["command"] == "collect fresh"
     assert calls[1][1]["overlap_scrolls_to_stop"] == 15
-    assert calls[1][1]["max_reply_scrolls"] == 1
-    assert calls[1][1]["max_replies_per_post"] == 10
+    assert calls[1][1]["max_reply_scrolls"] == 6
+    assert calls[1][1]["max_replies_per_post"] == 80

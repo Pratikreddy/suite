@@ -51,6 +51,11 @@ def build_parser() -> argparse.ArgumentParser:
     legacy.add_argument("--archive", action="store_true")
     legacy.add_argument("--archive-dir", default=str(defaults.archive_dir))
 
+    official = sub.add_parser("import-archive", help="One-time import of the official X data-export archive (zip or extracted dir): full text, exact timestamps, stats, and original-quality media.")
+    official.add_argument("archive_path")
+    official.add_argument("--media-root", default=None, help="Where to place original-quality media files (defaults to the suite X media root).")
+    official.add_argument("--no-media-copy", action="store_true", help="Import posts only; skip placing archive media files.")
+
     collect = sub.add_parser("collect", help="Collection commands.")
     collect_sub = collect.add_subparsers(dest="collect_command", required=True)
     incremental = collect_sub.add_parser("incremental", help="Collect new posts and comments in one pass.")
@@ -70,8 +75,8 @@ def build_parser() -> argparse.ArgumentParser:
     fresh.add_argument("--max-posts", type=int, default=100)
     fresh.add_argument("--cutoff-hits-to-stop", type=int, default=5)
     fresh.add_argument("--overlap-scrolls-to-stop", type=int, default=15)
-    fresh.add_argument("--max-reply-scrolls", type=int, default=1)
-    fresh.add_argument("--max-replies-per-post", type=int, default=10)
+    fresh.add_argument("--max-reply-scrolls", type=int, default=6)
+    fresh.add_argument("--max-replies-per-post", type=int, default=80)
     fresh.add_argument("--cutoff-timestamp")
     fresh.add_argument("--no-export", action="store_true", help="Skip Palimpsest export after collection.")
     fresh.add_argument("--skip-screenshots", action="store_true", help="Skip cropped screenshot capture after collection.")
@@ -172,6 +177,19 @@ def main(argv: list[str] | None = None) -> int:
         db.init()
         print_json({"ok": True, "db_path": str(db.path)})
         return 0
+
+    if args.command == "import-archive":
+        from .archive_import import import_archive
+
+        result = import_archive(
+            db,
+            Path(args.archive_path).expanduser(),
+            media_root=Path(args.media_root).expanduser() if args.media_root else None,
+            copy_media=not args.no_media_copy,
+        )
+        write_run_report(db, str(result["run_id"]), config.runs_dir, extra={"command": "import-archive"})
+        print_json(result)
+        return 0 if result.get("status") in {"completed", "completed_with_errors"} else 1
 
     if args.command == "import" and args.import_command == "legacy":
         archive_dir = Path(args.archive_dir) if args.archive else None

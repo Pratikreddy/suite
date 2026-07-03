@@ -29,7 +29,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping
 from urllib.request import Request, urlopen
-from urllib.parse import urlparse
+from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 
 ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
@@ -2453,31 +2453,68 @@ def x_fetch_link_snapshots(candidates: list[dict[str, Any]] | None = None, *, ma
     return payload
 
 
-def x_download_image_refs(status_id: str, images: list[dict[str, str]]) -> list[dict[str, Any]]:
+X_PBS_MEDIA_HOSTS = {"pbs.twimg.com"}
+X_PBS_SIZE_SUFFIX_RE = re.compile(r":(thumb|small|medium|large|orig|900x900|4096x4096)$")
+
+
+def x_best_quality_url(url: str) -> str:
+    """X serves timeline thumbnails (name=small/900x900); the original file is one param away."""
+    try:
+        parsed = urlparse(url)
+    except ValueError:
+        return url
+    if parsed.hostname not in X_PBS_MEDIA_HOSTS or not parsed.path.startswith(("/media/", "/ext_tw_video_thumb/", "/tweet_video_thumb/", "/amplify_video_thumb/", "/card_img/")):
+        return url
+    path = X_PBS_SIZE_SUFFIX_RE.sub("", parsed.path)
+    query = dict(parse_qsl(parsed.query))
+    if not query.get("format"):
+        suffix = Path(path).suffix.lstrip(".").lower()
+        if suffix in {"jpg", "jpeg", "png", "webp"}:
+            query["format"] = "png" if suffix == "png" else suffix
+    query["name"] = "orig"
+    return urlunparse(parsed._replace(path=path, query=urlencode(query)))
+
+
+def x_download_image_refs(status_id: str, images: list[dict[str, str]], *, force_refresh: bool = False, max_images: int = 4) -> list[dict[str, Any]]:
     refs: list[dict[str, Any]] = []
     X_MEDIA_ROOT.mkdir(parents=True, exist_ok=True)
-    for image in images[:4]:
+    for image in images[:max_images]:
         url = image.get("src", "")
         if not url.startswith(("http://", "https://")):
             continue
+        # digest stays keyed on the scraped URL so existing media_refs paths remain valid
         digest = short_hash(url)
         suffix = Path(urlparse(url).path).suffix.lower()
         if suffix not in {".jpg", ".jpeg", ".png", ".webp"}:
             suffix = ".jpg"
         target = X_MEDIA_ROOT / f"{status_id}-{digest}{suffix}"
+        fetch_url = x_best_quality_url(url)
         try:
-            if not target.exists():
-                req = Request(url, headers={"User-Agent": "Mozilla/5.0"})
-                with urlopen(req, timeout=10) as response:
-                    content = response.read(X_MEDIA_MAX_BYTES + 1)
-                if len(content) > X_MEDIA_MAX_BYTES:
-                    continue
-                target.write_bytes(content)
+            existing_bytes = target.stat().st_size if target.exists() else 0
+            if not target.exists() or force_refresh:
+                content = b""
+                for candidate in ([fetch_url, url] if fetch_url != url else [url]):
+                    try:
+                        req = Request(candidate, headers={"User-Agent": "Mozilla/5.0"})
+                        with urlopen(req, timeout=15) as response:
+                            content = response.read(X_MEDIA_MAX_BYTES + 1)
+                        if content and len(content) <= X_MEDIA_MAX_BYTES:
+                            break
+                        content = b""
+                    except Exception:
+                        content = b""
+                if not content and not target.exists():
+                    raise RuntimeError("all download candidates failed or exceeded size cap")
+                # never replace a good file with a smaller/failed refetch
+                if content and len(content) > existing_bytes:
+                    target.write_bytes(content)
             refs.append(
                 {
                     "kind": "image",
                     "path": str(target),
                     "source_url": url,
+                    "fetch_url": fetch_url,
+                    "quality": "orig" if fetch_url != url else "as_scraped",
                     "exists": target.exists(),
                     "size_bytes": target.stat().st_size if target.exists() else 0,
                     "alt": image.get("alt", ""),
@@ -2485,8 +2522,69 @@ def x_download_image_refs(status_id: str, images: list[dict[str, str]]) -> list[
                 }
             )
         except Exception:
-            refs.append({"kind": "image", "source_url": url, "exists": False, "storage": "download_failed"})
+            refs.append({"kind": "image", "source_url": url, "fetch_url": fetch_url, "exists": False, "storage": "download_failed"})
     return refs
+
+
+def x_media_quality_backfill(limit: int = 0, sleep_seconds: float = 0.1) -> dict[str, Any]:
+    """Re-fetch every already-referenced X image at original quality.
+
+    Keeps file names stable (digest of the scraped URL), only overwrites when the
+    original-quality download is strictly larger than what is on disk.
+    """
+    source = x_source_snapshot()
+    posts = source["rows"]
+    comments_by_post = source["comments_by_post"]
+    scanned = upgraded = unchanged = failed = 0
+    bytes_before = bytes_after = 0
+    for row in posts:
+        status_id = str(row["status_id"] or "")
+        if not status_id:
+            continue
+        raw = x_json(row.get("raw_json"), {})
+        raw = raw if isinstance(raw, dict) else {}
+        images = x_raw_images(raw)
+        for comment in comments_by_post.get(int(row["id"] or 0), []):
+            comment_raw = x_json(comment.get("raw_json"), {})
+            if isinstance(comment_raw, dict):
+                images.extend(x_raw_images(comment_raw))
+        if not images:
+            continue
+        for image in images:
+            url = image.get("src", "")
+            if not url.startswith(("http://", "https://")):
+                continue
+            digest = short_hash(url)
+            suffix = Path(urlparse(url).path).suffix.lower()
+            if suffix not in {".jpg", ".jpeg", ".png", ".webp"}:
+                suffix = ".jpg"
+            target = X_MEDIA_ROOT / f"{status_id}-{digest}{suffix}"
+            before = target.stat().st_size if target.exists() else 0
+            scanned += 1
+            refs = x_download_image_refs(status_id, [image], force_refresh=True, max_images=1)
+            after = target.stat().st_size if target.exists() else 0
+            bytes_before += before
+            bytes_after += after
+            if refs and refs[0].get("storage") == "download_failed":
+                failed += 1
+            elif after > before:
+                upgraded += 1
+            else:
+                unchanged += 1
+            if sleep_seconds:
+                time.sleep(sleep_seconds)
+        if limit and scanned >= limit:
+            break
+    return {
+        "status": "ok",
+        "scanned_images": scanned,
+        "upgraded": upgraded,
+        "unchanged": unchanged,
+        "failed": failed,
+        "bytes_before": bytes_before,
+        "bytes_after": bytes_after,
+        "media_root": str(X_MEDIA_ROOT),
+    }
 
 
 def x_video_refs(videos: list[dict[str, str]]) -> list[dict[str, Any]]:
@@ -3409,6 +3507,15 @@ def adapter_x() -> list[dict[str, Any]]:
             comment_text = str(comment.get("text") or "")
             comment_id = str(comment.get("id") or comment.get("reply_hash") or short_hash(comment.get("comment_url") or comment_text))
             is_self_reply = str(comment.get("author_handle") or "") == str(row.get("author_handle") or "") and bool(row.get("author_handle"))
+            comment_raw = x_json(comment.get("raw_json"), {})
+            comment_raw = comment_raw if isinstance(comment_raw, dict) else {}
+            comment_images = x_raw_images(comment_raw)
+            comment_videos = x_raw_videos(comment_raw)
+            comment_media_refs = (
+                x_download_image_refs(f"{status_id}-c{short_hash(comment_id)[:10]}", comment_images)
+                if comment_images and not is_self_reply
+                else []
+            )
             comment_metadata = {
                 "status_id": status_id,
                 "parent_status_id": status_id,
@@ -3425,6 +3532,10 @@ def adapter_x() -> list[dict[str, Any]]:
                 "preview": x_preview(comment_text, 180),
                 "nsfw_candidate": int(comment.get("nsfw_candidate") or 0),
                 "tags": R._json_list(comment.get("tags_json")),
+                "image_count": len(comment_images),
+                "video_count": len(comment_videos),
+                "media_refs": comment_media_refs,
+                "video_refs": x_video_refs(comment_videos) if comment_videos else [],
             }
             out.append(
                 base_record(
@@ -3451,6 +3562,45 @@ def adapter_x() -> list[dict[str, Any]]:
                     child_extra={"comments_text": comment_text},
                 )
             )
+            for ref in comment_media_refs:
+                if not ref.get("path"):
+                    continue
+                comment_image_metadata = {
+                    "status_id": status_id,
+                    "parent_status_id": status_id,
+                    "comment_id": comment_id,
+                    "comment_author": comment.get("author_handle"),
+                    "media_ref": ref,
+                    "source_url": str(ref.get("source_url") or ""),
+                    "path": str(ref.get("path") or ""),
+                    "storage": str(ref.get("storage") or ""),
+                    "exists": bool(ref.get("exists")),
+                    "alt": str(ref.get("alt") or ""),
+                }
+                out.append(
+                    base_record(
+                        "x",
+                        source_record_id=f"{status_id}:comment:{comment_id}:image:{short_hash(ref.get('source_url') or ref.get('path'))}",
+                        title="X comment image",
+                        summary=f"image in reply by {comment.get('author_handle') or 'unknown'}",
+                        source_system="x_scraper",
+                        source_table="twit.comment_versions",
+                        source_path=str(ref.get("path") or R.TWIT_DB),
+                        event_at=str(comment.get("latest_timestamp") or comment.get("first_seen_at") or event_at),
+                        captured_at=str(comment.get("first_seen_at") or event_at),
+                        row_type="image",
+                        source_lane_id="x_scraper",
+                        source_provider="twit_db",
+                        metadata=comment_image_metadata,
+                        parent_source_record_id=status_id,
+                        parent_title=parent_title,
+                        parent_summary=parent_summary,
+                        parent_metadata=metadata,
+                        parent_content_hash=parent_hash,
+                        content_hash=short_hash(comment_image_metadata),
+                        child_extra={"source_artifact_path": str(ref.get("path") or "")},
+                    )
+                )
         for shot in screenshots:
             ref = x_screenshot_ref(shot)
             shot_id = str(shot.get("id") or ref.get("sha256") or short_hash(ref.get("path")))

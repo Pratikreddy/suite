@@ -4087,6 +4087,7 @@ def redis_status_payload() -> dict[str, Any]:
     cached_routes = [
         {
             "route": "/api/search/newspaper",
+            "aliases": ["/api/search/signals"],
             "namespace": "read_api.search.newspaper",
             "fallback": "postgres_palimpsest",
             "ttl_seconds": _newspaper_cache_ttl_seconds(),
@@ -4254,7 +4255,7 @@ def _redis_coverage_accounting(hand_listed_routes: list[dict[str, Any]]) -> dict
         "/api/palimpsest/aichat/thread", "/api/palimpsest/fast-home", "/api/palimpsest/meeting",
         "/api/palimpsest/observability", "/api/palimpsest/source-refs", "/api/palimpsest/streams",
         "/api/palimpsest/token-stats", "/api/palimpsest/tool",
-        "/api/registry", "/api/search/newspaper", "/api/status", "/api/telemetry/global-ledger",
+        "/api/registry", "/api/search/signals", "/api/search/newspaper", "/api/status", "/api/telemetry/global-ledger",
         "/api/tools", "/api/switchboard/companies", "/api/switchboard/task-ledger",
         "/api/annotation/run-status", "/api/infra/status",
     }
@@ -4268,7 +4269,7 @@ def _redis_coverage_accounting(hand_listed_routes: list[dict[str, Any]]) -> dict
         "cached_route_count": len(cached_routes),
         "fallback": "postgres_palimpsest",
         "fallback_configured_for_routes": [item["route"] for item in cached_routes],
-        "fallback_proven_for_routes": ["/api/search/newspaper", "/api/palimpsest/activity-index"],
+        "fallback_proven_for_routes": ["/api/search/signals", "/api/search/newspaper", "/api/palimpsest/activity-index"],
         "full_read_cache": full,
         "intended_ui_read_routes": sorted(intended),
         "missing_from_cache": missing,
@@ -9512,6 +9513,18 @@ def newspaper_payload(params: dict[str, list[str]]) -> dict[str, Any]:
     )
 
 
+def signals_payload(params: dict[str, list[str]]) -> dict[str, Any]:
+    payload = dict(newspaper_payload(params))
+    payload["surface_name"] = "signals"
+    payload["legacy_route"] = "/api/search/newspaper"
+    payload["edition_title"] = "Signals"
+    payload["detail_endpoint"] = "/api/search/signals?detail=1"
+    latency = dict(payload.get("latency") or {})
+    latency["route_alias"] = "/api/search/signals"
+    payload["latency"] = latency
+    return payload
+
+
 def _newspaper_payload_live(params: dict[str, list[str]]) -> dict[str, Any]:
     started = time.perf_counter()
     detail = str((params.get("detail") or [""])[0]).lower() in {"1", "true", "yes", "full"}
@@ -9572,13 +9585,13 @@ def _newspaper_payload_live(params: dict[str, list[str]]) -> dict[str, Any]:
             "generated_at": payload_generated_at,
             "payload_generated_at": payload_generated_at,
             "node_generated_at": node_meta.get("generated_at") or "",
-            "edition_title": "Palimpsest Daily Prophet",
+            "edition_title": "Signals",
             "edition_date": _newspaper_edition_date(sections),
             "privacy": "private_metadata_only",
             "source_label": PRODUCT_SOURCE_LABEL,
             "surface_kind": "product father projection",
             "compact": not detail,
-            "detail_endpoint": "/api/search/newspaper?detail=1",
+            "detail_endpoint": "/api/search/signals?detail=1",
             "requested_limit": requested_limit,
             "per_section_limit": limit,
             "items_shown": items_shown,
@@ -11441,6 +11454,7 @@ def child_read_contract_audit() -> dict[str, Any]:
             "/api/search/items",
             "/api/palimpsest/activity-index",
             "/api/palimpsest/activities",
+            "/api/search/signals",
             "/api/search/newspaper",
             "/api/annotation/overview",
             "/api/annotation/rows",
@@ -15967,6 +15981,24 @@ def annotation_run_status_payload(params: dict[str, list[str]]) -> tuple[int, di
     return 200, ann.run_status(run_id)
 
 
+def annotation_reannotation_candidates_payload(params: dict[str, list[str]]) -> tuple[int, dict[str, Any]]:
+    type_key = (params.get("type") or [""])[0].strip()
+    mode = (params.get("mode") or ["stale"])[0].strip()
+    limit = max(0, min(5000, _int_param(params, "limit", 200)))
+    try:
+        confidence_below = float((params.get("confidence_below") or [str(ann.WEAK_CONFIDENCE_DEFAULT)])[0])
+    except ValueError:
+        confidence_below = ann.WEAK_CONFIDENCE_DEFAULT
+    try:
+        with db_connect() as conn:
+            payload = ann.select_reannotation_candidates(
+                conn, type_key, mode=mode, limit=limit, confidence_below=confidence_below,
+            )
+    except ValueError as exc:
+        return 400, {"error": str(exc)}
+    return 200, payload
+
+
 def annotation_runs_payload(params: dict[str, list[str]]) -> tuple[int, dict[str, Any]]:
     started = time.perf_counter()
     limit = max(1, min(100, _int_param(params, "limit", 20)))
@@ -16791,6 +16823,27 @@ def annotation_run_post(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
         return 400, {"error": "mock/dry_run annotation writes are disabled", "mode": mode}
     row_ids_raw = body.get("row_ids")
     row_ids = [str(x).strip() for x in row_ids_raw if str(x or "").strip()] if isinstance(row_ids_raw, list) else []
+    select_mode = str(body.get("select") or "").strip()
+    if select_mode:
+        # One-call re-annotation: pick stale/weak annotated rows and rerun them as a new version.
+        if select_mode not in ann.REANNOTATION_MODES:
+            return 400, {"error": f"unknown select mode: {select_mode}", "allowed": list(ann.REANNOTATION_MODES)}
+        if row_ids:
+            return 400, {"error": "pass either row_ids or select, not both"}
+        batch = min(50, max(1, int(body["limit"]) if "limit" in body else 50))
+        try:
+            confidence_below = float(body.get("confidence_below") or ann.WEAK_CONFIDENCE_DEFAULT)
+        except (TypeError, ValueError):
+            confidence_below = ann.WEAK_CONFIDENCE_DEFAULT
+        with db_connect() as conn:
+            picked = ann.select_reannotation_candidates(
+                conn, type_key, mode=select_mode, limit=batch, confidence_below=confidence_below,
+            )
+        row_ids = [str(c["palimpsest_id"]) for c in picked["candidates"]]
+        if not row_ids:
+            return 200, {"status": "nothing_to_reannotate", "type": type_key, "select": select_mode,
+                         "annotated_scanned": picked["annotated_scanned"]}
+        body["save_as_version"] = True
     if row_ids and len(row_ids) > 50:
         return 400, {"error": "row_ids run is capped at 50 rows", "row_count": len(row_ids)}
     limit = min(5000, max(1, int(body["limit"]) if "limit" in body else (len(row_ids) or 100)))
@@ -17286,6 +17339,8 @@ def build_response(path: str, params: dict[str, list[str]] | None = None) -> tup
         return cached_annotation_rows_payload(params)
     if path == "/api/annotation/run-status":
         return annotation_run_status_payload(params)
+    if path == "/api/annotation/reannotation-candidates":
+        return annotation_reannotation_candidates_payload(params)
     if path == "/api/annotation/runs":
         return cached_ui_read(path, params, annotation_runs_payload)
     if path == "/api/annotation/diagnostics":
@@ -17332,6 +17387,8 @@ def build_response(path: str, params: dict[str, list[str]] | None = None) -> tup
         return cached_ui_read(path, params, data_tables_payload)
     if path == "/api/data/table":
         return cached_ui_read(path, params, data_table_payload)
+    if path == "/api/search/signals":
+        return 200, signals_payload(params)
     if path == "/api/search/newspaper":
         return 200, newspaper_payload(params)
     if path == "/api/code-lines":

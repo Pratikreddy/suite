@@ -11,9 +11,10 @@ ACTION_CONSUMER="$ROOT/backend/sync/action_consumer.py"
 PID_DIR="${SUITE_PID_DIR:-$ROOT/runtime/pids}"
 LOG_DIR="${SUITE_LOG_DIR:-$ROOT/runtime/logs}"
 # Switchboard is now served by the read-api at /switchboard (plain HTML, no Streamlit).
-MATRIX_ENABLED="${SUITE_MATRIX_ENABLED:-0}"
+MATRIX_ENABLED="${SUITE_MATRIX_ENABLED:-1}"
 METABASE_ENABLED="${SUITE_METABASE_ENABLED:-0}"
 ACTION_CONSUMER_ENABLED="${SUITE_ACTION_CONSUMER_ENABLED:-1}"
+POSTGRES_MANAGED="${SUITE_POSTGRES_MANAGED:-1}"
 MANAGED_SERVICES=(read-api palimpsest-ui portchecker)
 STATUS_SERVICES=(read-api switchboard palimpsest-ui postgres redis redpanda portchecker)
 if [[ "$ACTION_CONSUMER_ENABLED" == "1" ]]; then
@@ -435,10 +436,47 @@ wait_for_infra_all() {
   wait_for_infra_service redpanda
 }
 
-cmd_infra_start() {
+wait_for_postgres() {
+  local i
+  for i in {1..120}; do
+    if is_port_listening "$POSTGRES_PORT"; then
+      return 0
+    fi
+    sleep 0.5
+  done
+  printf 'postgres did not listen on port %s within 60s.\n' "$POSTGRES_PORT" >&2
+  return 1
+}
+
+start_postgres_stack() {
+  if is_port_listening "$POSTGRES_PORT"; then
+    return 0
+  fi
+  if [[ "$POSTGRES_MANAGED" != "1" ]]; then
+    printf 'postgres is not listening on %s and SUITE_POSTGRES_MANAGED=0.\n' "$POSTGRES_PORT" >&2
+    return 1
+  fi
+  if ! command -v brew >/dev/null 2>&1; then
+    printf 'postgres is not listening on %s and Homebrew is unavailable.\n' "$POSTGRES_PORT" >&2
+    return 1
+  fi
+  brew services start postgresql@16 >/dev/null
+  wait_for_postgres
+}
+
+start_docker_infra() {
   require_docker_for_infra
   docker compose -p suite-infra -f "$INFRA_COMPOSE" up -d redis redpanda
   wait_for_infra_all
+}
+
+start_suite_infra() {
+  start_postgres_stack
+  start_docker_infra
+}
+
+cmd_infra_start() {
+  start_suite_infra
   cmd_infra_status
 }
 
@@ -463,6 +501,7 @@ cmd_infra_status() {
   fi
   printf '\nSuite listener status:\n'
   printf '%-17s %-15s %-6s %-8s %-7s %-10s %s\n' service host port pid alive listening url
+  status_row postgres
   status_row redis
   status_row redpanda
 }
@@ -473,6 +512,7 @@ cmd_infra_logs() {
 }
 
 cmd_start() {
+  start_suite_infra
   preflight_start
   if [[ "$MATRIX_ENABLED" == "1" ]]; then
     start_matrix_stack
@@ -656,6 +696,7 @@ cmd_tail() {
 
 foreground() {
   require_runtimes
+  start_suite_infra
   printf 'No command supplied. Starting Suite v%s in foreground; Ctrl-C stops managed app services.\n' "$SUITE_VERSION"
   printf 'For nohup/background control use: ./start.sh start|stop|reload|restart|status|logs|tail|infra-start|infra-stop|infra-reload|infra-status|infra-logs\n'
   pids=()

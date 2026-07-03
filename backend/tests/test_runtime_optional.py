@@ -400,6 +400,32 @@ def test_newspaper_cache_unavailable_falls_back_to_live_payload() -> None:
     check("redis unavailable does not prevent response", payload["latency"]["cache_hit"] is False and calls["set"] == 1, str(payload))
 
 
+def test_signals_alias_renames_surface_without_breaking_newspaper_payload() -> None:
+    from backend.api import read_api
+
+    old_payload = read_api.newspaper_payload
+
+    def fake_payload(params: dict[str, list[str]]):
+        return {
+            "schema_version": "suite-private-newspaper-v1",
+            "edition_title": "Old Name",
+            "detail_endpoint": "/api/search/newspaper?detail=1",
+            "sections": [],
+            "latency": {"source": "test"},
+        }
+
+    try:
+        read_api.newspaper_payload = fake_payload  # type: ignore[assignment]
+        payload = read_api.signals_payload({"limit": ["1"]})
+    finally:
+        read_api.newspaper_payload = old_payload  # type: ignore[assignment]
+
+    check("signals alias keeps legacy route pointer", payload["legacy_route"] == "/api/search/newspaper", str(payload))
+    check("signals alias renames edition title", payload["edition_title"] == "Signals", str(payload))
+    check("signals alias exposes signals detail endpoint", payload["detail_endpoint"] == "/api/search/signals?detail=1", str(payload))
+    check("signals alias preserves payload schema compatibility", payload["schema_version"] == "suite-private-newspaper-v1", str(payload))
+
+
 if __name__ == "__main__":
     test_cache_key_redacts_secret_params()
     test_redis_json_round_trip()
@@ -409,5 +435,6 @@ if __name__ == "__main__":
     test_clickhouse_status_and_insert()
     test_clickhouse_disabled_without_probe()
     test_newspaper_cache_unavailable_falls_back_to_live_payload()
+    test_signals_alias_renames_surface_without_breaking_newspaper_payload()
     print(f"\n{PASS} passed, {FAIL} failed")
     sys.exit(1 if FAIL else 0)
