@@ -95,3 +95,10 @@ Redis miss/down/stale -> API reads Postgres/Palimpsest directly
   needed.
 - Do not start paid annotation, reload services, install infrastructure, or push
   commits unless the current request authorizes that scope.
+
+## Active build notes (2026-07-03)
+- English-compression + facets plan (task list, statuses, unknowns):
+  `documentation/2026-07-03-english-compression-facets-plan.md`. Facet dossiers live in
+  `data/father/facets/` (regenerate: `runtime/venv/bin/python backend/father/facets.py --write`;
+  custom topics in `runtime/facets/topics.json`). X pipeline v2 + Signals notes:
+  `documentation/2026-07-03-x-pipeline-v2-upgrade.md`.

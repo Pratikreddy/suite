@@ -54,6 +54,9 @@ COMMON_ENRICHMENT_FIELDS = (
     "search_phrases",
     "signal_strength",
     "time_context",
+    # v2.1 english-compression fields — every lane fills these
+    "compressed_record",
+    "facet_candidates",
 )
 ANNOTATION_CONTRACT = {
     "stage_order": ["inserted", "metadata_checked", "annotated", "relationships_later"],
@@ -136,7 +139,17 @@ PROMPT_ENVELOPE = (
     "(1.0 = reference-grade evidence or rare data; 0.2 = passing chatter), judged from content, "
     "not popularity. "
     "`time_context` = one line: what period the CONTENT is about (not when captured), e.g. "
-    "'benchmarks published 2026-06; compares models released 2025-2026'."
+    "'benchmarks published 2026-06; compares models released 2025-2026'. "
+    "ENGLISH-COMPRESSION FIELDS: "
+    "`compressed_record` = ONE dense English paragraph that could REPLACE the raw record with "
+    "minimal loss — who/what/when/where, every number, every name, the outcome, and why it "
+    "matters, written so a later reader or model could reconstruct the substance without the "
+    "raw data. Plain declarative sentences, no filler, no markdown. This is the compression "
+    "artifact; treat it as the most important field after the label. "
+    "`facet_candidates` = array of strings, each 'kind :: Name' for EVERY proper noun worth "
+    "filing under its own dossier: person, place, org, product, animal, project, event, topic. "
+    "Use the canonical name form (e.g. 'org :: Anthropic', 'place :: Bengaluru', "
+    "'product :: Claude Code'). These build per-facet files, so be complete but never invent."
 )
 X_V1_EXAMPLES = r"""
 V2 QUALITY BAR:
@@ -2931,7 +2944,7 @@ def _annotation_field_schema(type_key: str, field: str) -> dict[str, Any]:
         "source_timeline", "message_evidence", "tool_events", "confidence_notes",
         "timestamped_summary", "speaker_turns", "screenshot_observations",
         "source_artifacts",
-        "relationship_hints", "metrics", "search_phrases",
+        "relationship_hints", "metrics", "search_phrases", "facet_candidates",
     }:
         return {"type": "array", "items": {"type": "string"}}
     if field in {"visual_data", "axes", "legend", "units", "model_token_usage"}:
