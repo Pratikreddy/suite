@@ -11,13 +11,23 @@ from .config import TwitConfig
 from .scraper import cdp_reachable
 
 
-def open_browser(config: TwitConfig, dry_run: bool = False) -> dict[str, object]:
+def open_browser(config: TwitConfig, dry_run: bool = False, headless: bool = False) -> dict[str, object]:
     command = [
         str(config.chrome_path),
         "--remote-debugging-port=9222",
         f"--user-data-dir={config.chrome_profile}",
-        config.profile_url,
     ]
+    if headless:
+        # Same saved profile (login cookies included) but zero visible window.
+        # headless=new is real Chrome rendering, not the legacy stripped mode.
+        command += [
+            "--headless=new",
+            "--window-size=1440,2600",
+            "--no-first-run",
+            "--hide-crash-restore-bubble",
+            "--disable-session-crashed-bubble",
+        ]
+    command.append(config.profile_url)
     pid_path = config.logs_dir / "chrome-cdp.pid"
     log_path = config.logs_dir / "chrome-cdp.log"
     if dry_run:

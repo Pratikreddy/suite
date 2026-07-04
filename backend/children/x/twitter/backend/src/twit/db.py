@@ -176,6 +176,13 @@ class TwitDB:
             "images": record.get("images") or [],
             "videos": record.get("videos") or [],
         }
+        # richer capture (quote/repost structure) must produce a NEW version, not be
+        # swallowed as "same text"; only hash these when present so old records'
+        # hashes stay identical and re-runs stay idempotent.
+        if record.get("quoted_post"):
+            version_payload["quoted_post"] = record["quoted_post"]
+        if record.get("social_context"):
+            version_payload["social_context"] = record["social_context"]
         tags = classify_content_tags(record.get("text"))
         version_hash = content_hash(version_payload)
         with self.connect() as conn:
@@ -225,6 +232,18 @@ class TwitDB:
             inserted = cur.rowcount > 0
         return post_id, inserted
 
+    def all_posts(self, newest_first: bool = True) -> list[dict[str, Any]]:
+        order = "DESC" if newest_first else "ASC"
+        with self.connect() as conn:
+            rows = conn.execute(
+                f"""
+                SELECT id, post_url, status_id, latest_version_hash
+                FROM posts
+                ORDER BY COALESCE(latest_post_timestamp, first_seen_at) {order}, id {order}
+                """
+            ).fetchall()
+        return [dict(row) for row in rows]
+
     def get_post_by_url(self, post_url: str) -> dict[str, Any] | None:
         canonical_url = canonical_status_url(post_url)
         with self.connect() as conn:
@@ -247,6 +266,9 @@ class TwitDB:
             "text": clean_text(record.get("text")),
             "author_handle": record.get("author_handle"),
             "timestamp": comment_timestamp,
+            "images": record.get("images") or [],
+            "videos": record.get("videos") or [],
+            "links": record.get("links") or [],
         }
         tags = classify_content_tags(record.get("text"))
         version_hash = content_hash(version_payload)

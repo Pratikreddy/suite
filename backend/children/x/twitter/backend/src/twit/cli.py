@@ -37,6 +37,7 @@ def build_parser() -> argparse.ArgumentParser:
     browser_sub = browser.add_subparsers(dest="browser_command", required=True)
     browser_open = browser_sub.add_parser("open", help="Open dedicated CDP Chrome.")
     browser_open.add_argument("--dry-run", action="store_true")
+    browser_open.add_argument("--headless", action="store_true", help="Same saved profile, no visible window.")
     browser_close = browser_sub.add_parser("close", help="Close dedicated CDP Chrome.")
     browser_close.add_argument("--dry-run", action="store_true")
 
@@ -91,6 +92,15 @@ def build_parser() -> argparse.ArgumentParser:
     media.add_argument("--profile-url", default=defaults.profile_url)
     media.add_argument("--max-posts", type=int, default=100)
     media.add_argument("--source", choices=("browser", "vxtwitter"), default="browser")
+    recapture = collect_sub.add_parser("recapture", help="One-time equalizer: re-visit every stored post with the richest extractor (stats, repost/quote structure, media, replies). Keeps old versions.")
+    recapture.add_argument("--cdp-url", default=defaults.cdp_url)
+    recapture.add_argument("--profile-url", default=defaults.profile_url)
+    recapture.add_argument("--max-posts", type=int, default=0, help="0 = every stored post")
+    recapture.add_argument("--max-reply-scrolls", type=int, default=6)
+    recapture.add_argument("--max-replies-per-post", type=int, default=80)
+    recapture.add_argument("--oldest-first", action="store_true")
+    recapture.add_argument("--headless", action="store_true", help="Open the dedicated Chrome headless if not already running.")
+    recapture.add_argument("--keep-browser-open", action="store_true")
 
     status = sub.add_parser("status", help="Show current run and database status.")
     status.add_argument("--json", action="store_true")
@@ -166,7 +176,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "browser":
         result = (
-            open_browser(config, dry_run=args.dry_run)
+            open_browser(config, dry_run=args.dry_run, headless=getattr(args, "headless", False))
             if args.browser_command == "open"
             else close_browser(config, dry_run=args.dry_run)
         )
@@ -265,6 +275,33 @@ def main(argv: list[str] | None = None) -> int:
         result = collector.backfill_post_media_metadata(max_posts=args.max_posts, source=args.source)
         print_json(result)
         return 0 if result.get("failed") == 0 else 1
+
+    if args.command == "collect" and args.collect_command == "recapture":
+        ensure_runtime_dirs(config)
+        result = {}
+        opened_here = False
+        if not cdp_reachable(args.cdp_url):
+            result["browser_open"] = open_browser(config, headless=args.headless)
+            opened_here = True
+            if not cdp_reachable(args.cdp_url):
+                result["status"] = "failed"
+                result["error"] = "CDP did not become reachable"
+                print_json(result)
+                return 1
+        collector = TwitCollector(db, cdp_url=args.cdp_url, profile_url=args.profile_url)
+        try:
+            result = collector.recapture_posts(
+                max_posts=args.max_posts,
+                max_reply_scrolls=args.max_reply_scrolls,
+                max_replies_per_post=args.max_replies_per_post,
+                newest_first=not args.oldest_first,
+            ) | result
+            result["report"] = write_run_report(db, str(result["run_id"]), config.runs_dir, extra={"command": "collect recapture"})
+        finally:
+            if opened_here and not args.keep_browser_open:
+                result["browser_close"] = close_browser(config)
+        print_json(result)
+        return 0 if result.get("status") == "completed" else 1
 
     if args.command == "status":
         db.init()

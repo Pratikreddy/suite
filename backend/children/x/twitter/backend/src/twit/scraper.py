@@ -10,7 +10,25 @@ from typing import Any
 from urllib.request import Request, urlopen
 
 from .db import TwitDB
-from .utils import canonical_status_url, parse_iso, utc_now
+from .utils import canonical_status_url, parse_iso, status_id, utc_now
+
+
+def _leading_count(label: str) -> int | None:
+    """'1,089 Likes. Like' -> 1089; '12.5K views' -> 12500; '' -> None."""
+    match = re.match(r"\s*([\d,.]+)\s*([KkMm]?)", label or "")
+    if not match or not match.group(1).strip(",."):
+        return None
+    number_text = match.group(1).replace(",", "")
+    try:
+        value = float(number_text)
+    except ValueError:
+        return None
+    suffix = match.group(2).lower()
+    if suffix == "k":
+        value *= 1_000
+    elif suffix == "m":
+        value *= 1_000_000
+    return int(value)
 
 
 HANDLE_PATTERN = re.compile(r"@[A-Za-z0-9_]{1,15}")
@@ -295,6 +313,121 @@ class TwitCollector:
         )
         return {"source": "vxtwitter", "run_id": run_id, "requested": len(rows), "updated": updated, "failed": failed, "errors": errors[:10]}
 
+    def recapture_posts(
+        self,
+        max_posts: int = 0,
+        max_reply_scrolls: int = 6,
+        max_replies_per_post: int = 80,
+        newest_first: bool = True,
+        page_settle_seconds: float = 1.5,
+    ) -> dict[str, Any]:
+        """One-time equalizer: re-visit EVERY stored post and re-extract it with the
+        current (richest) extractor — stats, repost/quote structure, full media and
+        links, plus replies and their media. Old raw_json versions are kept; a new
+        version row is written whenever anything changed.
+        """
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError as error:
+            raise RuntimeError("Playwright is not installed. Run: pip install -e . && playwright install chromium") from error
+
+        self.db.init()
+        rows = self.db.all_posts(newest_first=newest_first)
+        if max_posts:
+            rows = rows[:max_posts]
+        run_id = self.db.create_run("twit-recapture", total_items=len(rows), metadata={"max_posts": max_posts})
+        recaptured = 0
+        new_versions = 0
+        replies_saved = 0
+        quotes_found = 0
+        stats_found = 0
+        failures = 0
+        status = "completed"
+        error_message = None
+        try:
+            with sync_playwright() as pw:
+                browser = pw.chromium.connect_over_cdp(self.cdp_url)
+                context = browser.contexts[0]
+                page = context.new_page()
+                try:
+                    for index, row in enumerate(rows):
+                        post_url = canonical_status_url(str(row["post_url"]))
+                        try:
+                            self._raise_on_stop(page) if index else None
+                            page.goto(post_url, wait_until="domcontentloaded", timeout=60_000)
+                            self._soft_wait_for_articles(page)
+                            if page_settle_seconds:
+                                time.sleep(page_settle_seconds)
+                            article = self._matching_article(page, post_url)
+                            record = self._record_from_article(article, source="recapture")
+                            record["post_url"] = post_url  # never trust DOM-order status links over the known URL
+                            before_hash = str(row.get("latest_version_hash") or "")
+                            post_id, _ = self.db.upsert_post(record)
+                            after = self.db.get_post_by_url(post_url) or {}
+                            if str(after.get("latest_version_hash") or "") != before_hash:
+                                new_versions += 1
+                            if record.get("quoted_post"):
+                                quotes_found += 1
+                            if record.get("stats"):
+                                stats_found += 1
+                            saved = 0
+                            for scroll in range(max_reply_scrolls + 1):
+                                for reply_article in self._extract_articles(page, source="recapture-reply"):
+                                    reply_url = reply_article.get("post_url")
+                                    if not reply_url or canonical_status_url(reply_url) == post_url:
+                                        continue
+                                    reply_article["parent_post_url"] = post_url
+                                    _cid, inserted = self.db.upsert_comment(reply_article, rebuild_chunk=False)
+                                    saved += int(inserted)
+                                    if saved >= max_replies_per_post:
+                                        break
+                                if saved >= max_replies_per_post:
+                                    break
+                                page.mouse.wheel(0, 1400)
+                                time.sleep(0.9)
+                            replies_saved += saved
+                            self.db.rebuild_thread_chunk(post_id)
+                            recaptured += 1
+                            self.db.update_run(
+                                run_id, stage="recapture", completed_items=recaptured,
+                                failed_items=failures, comments_saved=replies_saved, current_item=post_url,
+                            )
+                            if recaptured % 25 == 0:
+                                self.db.add_event(run_id, "recapture_progress", f"{recaptured}/{len(rows)}",
+                                                  metadata={"new_versions": new_versions, "quotes": quotes_found,
+                                                            "replies_saved": replies_saved, "failures": failures})
+                        except StopStateError:
+                            raise
+                        except Exception as error:
+                            failures += 1
+                            self.db.add_event(run_id, "recapture_failed", str(error)[:300], level="error",
+                                              metadata={"post_url": post_url})
+                finally:
+                    page.close()
+        except StopStateError as error:
+            status = "stopped"
+            error_message = str(error)
+            self.db.add_event(run_id, "stopped", error_message, level="error")
+        except Exception as error:
+            status = "failed"
+            error_message = str(error)
+            self.db.add_event(run_id, "failed", error_message, level="error")
+        self.db.update_run(run_id, status=status, stage="done", completed_items=recaptured,
+                           failed_items=failures, comments_saved=replies_saved,
+                           message="recapture complete")
+        return {
+            "run_id": run_id,
+            "status": status,
+            "posts_total": len(rows),
+            "recaptured": recaptured,
+            "new_versions": new_versions,
+            "quotes_found": quotes_found,
+            "stats_found": stats_found,
+            "replies_saved": replies_saved,
+            "failures": failures,
+            "error": error_message,
+        }
+
     def _fetch_vxtwitter_payload(self, status: str) -> dict[str, Any]:
         status = status.rstrip("/").rsplit("/", 1)[-1]
         url = f"https://api.vxtwitter.com/Twitter/status/{status}"
@@ -520,6 +653,85 @@ class TwitCollector:
                 out.append(item)
         return out
 
+    def _article_stats(self, article: Any) -> dict[str, Any]:
+        """Engagement counts from the stable data-testid buttons' aria-labels.
+
+        Verified live (2026-07-04): aria-labels look like '120 Likes. Like',
+        '124 reposts. Reposted', '0 Replies. Reply'. `unretweet` replaces
+        `retweet` on posts the account already reposted. Views come from the
+        analytics link when X renders one; otherwise stays absent.
+        """
+        stats: dict[str, Any] = {}
+        for key, testids in (
+            ("replies", ("reply",)),
+            ("retweets", ("retweet", "unretweet")),
+            ("likes", ("like", "unlike")),
+            ("bookmarks", ("bookmark", "removeBookmark")),
+        ):
+            for testid in testids:
+                node = article.locator(f'[data-testid="{testid}"]')
+                if not node.count():
+                    continue
+                label = node.first.get_attribute("aria-label") or ""
+                count = _leading_count(label)
+                if count is not None:
+                    stats[key] = count
+                break
+        analytics = article.locator('a[href*="/analytics"]')
+        if analytics.count():
+            label = analytics.first.get_attribute("aria-label") or ""
+            views = _leading_count(label)
+            if views is not None:
+                stats["views"] = views
+        return stats
+
+    def _social_context(self, article: Any) -> str:
+        node = article.locator('[data-testid="socialContext"]')
+        if not node.count():
+            return ""
+        try:
+            return node.first.inner_text(timeout=800).strip()
+        except Exception:
+            return ""
+
+    def _quoted_post(self, article: Any, own_post_url: str | None) -> dict[str, Any] | None:
+        """Quote-tweets nest the quoted post in a div[role=link] inside the article.
+
+        Verified live (2026-07-04): the container holds the quoted author, text,
+        its own media, and status links whose id differs from the outer post's.
+        We keep the quoted content as separate structured fields; the flat
+        text/images lists still include it, so downloads keep working unchanged.
+        """
+        containers = article.locator('div[role="link"]')
+        own_id = status_id(own_post_url or "") if own_post_url else None
+        for index in range(min(containers.count(), 6)):
+            container = containers.nth(index)
+            quoted_url = None
+            links = container.locator('a[href*="/status/"]')
+            for link_index in range(links.count()):
+                href = links.nth(link_index).get_attribute("href") or ""
+                if "/status/" not in href:
+                    continue
+                url = canonical_status_url("https://x.com" + href if href.startswith("/") else href)
+                if status_id(url) and status_id(url) != own_id:
+                    quoted_url = url
+                    break
+            try:
+                text = container.inner_text(timeout=1_000).strip()
+            except Exception:
+                text = ""
+            if not quoted_url and len(text) < 30:
+                continue
+            handles = HANDLE_PATTERN.findall(text)
+            return {
+                "post_url": quoted_url,
+                "author_handle": handles[0] if handles else None,
+                "text": text,
+                "images": self._article_images(container),
+                "videos": self._article_videos(container),
+            }
+        return None
+
     def _record_from_article(self, article: Any, source: str) -> dict[str, Any]:
         text = article.inner_text(timeout=2_000)
         links = article.locator('a[href*="/status/"]')
@@ -535,6 +747,21 @@ class TwitCollector:
             timestamp = times.first.get_attribute("datetime")
         handles = HANDLE_PATTERN.findall(text)
         lines = [line.strip() for line in text.splitlines() if line.strip()]
+        social_context = self._social_context(article)
+        quoted = self._quoted_post(article, post_url)
+        if quoted and quoted.get("post_url") and post_url and status_id(post_url) == status_id(quoted["post_url"]):
+            quoted = None
+        # A quote-tweet's own URL can be shadowed by the quoted status link in DOM
+        # order; if we detected a quote and the first status link belongs to it,
+        # take the next distinct status id as the real post url.
+        if quoted and quoted.get("post_url") and post_url == quoted["post_url"]:
+            for link_index in range(links.count()):
+                href = links.nth(link_index).get_attribute("href")
+                if href and "/status/" in href:
+                    url = canonical_status_url("https://x.com" + href if href.startswith("/") else href)
+                    if url != quoted["post_url"]:
+                        post_url = url
+                        break
         return {
             "source": source,
             "post_url": post_url,
@@ -542,6 +769,10 @@ class TwitCollector:
             "author_handle": handles[0] if handles else None,
             "author_name": lines[0] if lines else None,
             "timestamp": timestamp,
+            "stats": self._article_stats(article),
+            "social_context": social_context,
+            "is_repost": "reposted" in social_context.lower(),
+            "quoted_post": quoted,
             "links": self._article_links(article),
             "images": self._article_images(article),
             "videos": self._article_videos(article),

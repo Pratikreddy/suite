@@ -41,6 +41,29 @@ def test_search_finds_thread_text(tmp_path):
     assert rows[0]["post_url"].endswith("/status/100")
 
 
+def test_comment_media_changes_create_new_version(tmp_path):
+    db = TwitDB(tmp_path / "twit.db")
+    db.init()
+    parent = "https://x.com/example/status/100"
+    base = {
+        "parent_post_url": parent,
+        "post_url": "https://x.com/replier/status/200",
+        "text": "same words",
+        "author_handle": "@replier",
+        "timestamp": "2026-07-03T00:00:00+00:00",
+        "captured_at": "2026-07-03T00:00:01+00:00",
+    }
+
+    db.upsert_comment(base)
+    db.upsert_comment({**base, "images": [{"src": "https://pbs.twimg.com/media/img1.jpg", "alt": "diagram"}]})
+
+    with db.connect() as conn:
+        versions = conn.execute("SELECT raw_json FROM comment_versions").fetchall()
+
+    assert len(versions) == 2
+    assert "img1.jpg" in versions[-1]["raw_json"]
+
+
 def test_post_tags_and_nsfw_flag_export_to_palimpsest(tmp_path):
     db = TwitDB(tmp_path / "twit.db")
     db.init()
