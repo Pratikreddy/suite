@@ -1,0 +1,44 @@
+{
+  "body": {
+    "error": {
+      "code": 429,
+      "details": [
+        {
+          "@type": "type.googleapis.com/google.rpc.Help",
+          "links": [
+            {
+              "description": "Learn more about Gemini API quotas",
+              "url": "https://ai.google.dev/gemini-api/docs/rate-limits"
+            }
+          ]
+        },
+        {
+          "@type": "type.googleapis.com/google.rpc.QuotaFailure",
+          "violations": [
+            {
+              "quotaDimensions": {
+                "location": "global",
+                "model": "gemini-embedding-2"
+              },
+              "quotaId": "EmbedContentRequestsPerDayPerProjectPerModel-FreeTier",
+              "quotaMetric": "generativelanguage.googleapis.com/embed_content_free_tier_requests",
+              "quotaValue": "1000"
+            }
+          ]
+        },
+        {
+          "@type": "type.googleapis.com/google.rpc.RetryInfo",
+          "retryDelay": "44s"
+        }
+      ],
+      "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/embed_content_free_tier_requests, limit: 1000, model: gemini-embedding-2\nPlease retry in 44.335725568s.",
+      "status": "RESOURCE_EXHAUSTED"
+    }
+  },
+  "http_status": 429,
+  "key_source": "runtime/secrets/google-gemini.json",
+  "model": "gemini-embedding-2",
+  "secret_printed": false,
+  "status": "error",
+  "ts": "2026-07-04T17:48:14Z"
+}

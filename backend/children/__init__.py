@@ -5,6 +5,8 @@ CHILD_ORDER = (
     "x",
     "meetings",
     "communications",
+    "google",
+    "gmail",
     "media",
     "switchboard",
     "agentops",

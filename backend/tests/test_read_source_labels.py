@@ -52,6 +52,12 @@ def require_product_contract(label: str, payload: dict[str, Any]) -> None:
     check(f"{label} product contract names mother", contract.get("mother_table") == "suite_data_registry", str(contract))
 
 
+def require_product_with_child_detail_contract(label: str, payload: dict[str, Any]) -> None:
+    require_product_contract(label, payload)
+    check(f"{label} has child detail source_label", payload.get("detail_source_label") == m.CHILD_SOURCE_LABEL, str(payload.get("detail_source_label")))
+    check(f"{label} has child detail exception", bool(payload.get("detail_exception_reason")), json.dumps(payload, sort_keys=True)[:240])
+
+
 def require_local_contract(label: str, payload: dict[str, Any]) -> None:
     contract = payload.get("source_contract") if isinstance(payload.get("source_contract"), dict) else {}
     check(f"{label} has local source_kind", payload.get("source_kind") == m.LOCAL_LEDGER_SOURCE_KIND, str(payload.get("source_kind")))
@@ -200,9 +206,9 @@ def test_aichat_thread_source_contracts() -> None:
     finally:
         restore(patches)
         conn.close()
-    require_child_contract("aichat recent threads", recent)
+    require_product_with_child_detail_contract("aichat recent threads", recent)
     check("aichat recent keeps threads", bool(recent.get("threads")), json.dumps(recent, sort_keys=True)[:240])
-    require_child_contract("aichat thread", thread)
+    require_product_with_child_detail_contract("aichat thread", thread)
     check("aichat thread status ok", status == 200, str(status))
     check("aichat thread keeps messages", bool(thread.get("messages")), json.dumps(thread, sort_keys=True)[:240])
 

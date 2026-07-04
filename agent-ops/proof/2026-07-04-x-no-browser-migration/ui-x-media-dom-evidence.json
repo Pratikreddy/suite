@@ -1,0 +1,137 @@
+{
+  "navigation_error": "",
+  "api_base_seen": "",
+  "h2": "𝕏 Scrapersource: child table/internal · tool/source-detail child exception",
+  "image_elements": 18,
+  "latest_posts_header": "Latest posts · captured 2 Jul 2026 · 22 shown of 22",
+  "media_endpoint_refs": 22,
+  "row_count_visible": 22,
+  "sample_media": [
+    {
+      "controls": false,
+      "data_xmedia": "/Users/p/Desktop/suite/data/children/x/runtime/media/2072644084242784435.image1.jpg",
+      "poster": "",
+      "src": "http://127.0.0.1:8790/api/palimpsest/media?path=%2FUsers%2Fp%2FDesktop%2Fsuite%2Fdata%2Fchildren%2Fx%2Fruntime%2Fmedia%2F2072644084242784435.image1.jpg",
+      "tag": "img",
+      "visible": true
+    },
+    {
+      "controls": false,
+      "data_xmedia": "/Users/p/Desktop/suite/data/children/x/runtime/screenshots/2072583804053491823.png",
+      "poster": "",
+      "src": "http://127.0.0.1:8790/api/palimpsest/media?path=%2FUsers%2Fp%2FDesktop%2Fsuite%2Fdata%2Fchildren%2Fx%2Fruntime%2Fscreenshots%2F2072583804053491823.png",
+      "tag": "img",
+      "visible": true
+    },
+    {
+      "controls": false,
+      "data_xmedia": "/Users/p/Desktop/suite/data/children/x/runtime/media/2072564480983314507.image1.jpg",
+      "poster": "",
+      "src": "http://127.0.0.1:8790/api/palimpsest/media?path=%2FUsers%2Fp%2FDesktop%2Fsuite%2Fdata%2Fchildren%2Fx%2Fruntime%2Fmedia%2F2072564480983314507.image1.jpg",
+      "tag": "img",
+      "visible": true
+    },
+    {
+      "controls": false,
+      "data_xmedia": "/Users/p/Desktop/suite/data/children/x/runtime/screenshots/2072538897095987614.png",
+      "poster": "",
+      "src": "http://127.0.0.1:8790/api/palimpsest/media?path=%2FUsers%2Fp%2FDesktop%2Fsuite%2Fdata%2Fchildren%2Fx%2Fruntime%2Fscreenshots%2F2072538897095987614.png",
+      "tag": "img",
+      "visible": true
+    },
+    {
+      "controls": false,
+      "data_xmedia": "/Users/p/Desktop/suite/data/children/x/runtime/media/2072524152678777007.image1.png",
+      "poster": "",
+      "src": "http://127.0.0.1:8790/api/palimpsest/media?path=%2FUsers%2Fp%2FDesktop%2Fsuite%2Fdata%2Fchildren%2Fx%2Fruntime%2Fmedia%2F2072524152678777007.image1.png",
+      "tag": "img",
+      "visible": true
+    },
+    {
+      "controls": false,
+      "data_xmedia": "/Users/p/Desktop/suite/data/children/x/runtime/screenshots/2072515604435628303.png",
+      "poster": "",
+      "src": "http://127.0.0.1:8790/api/palimpsest/media?path=%2FUsers%2Fp%2FDesktop%2Fsuite%2Fdata%2Fchildren%2Fx%2Fruntime%2Fscreenshots%2F2072515604435628303.png",
+      "tag": "img",
+      "visible": true
+    },
+    {
+      "controls": true,
+      "data_xmedia": "/Users/p/Desktop/suite/data/children/x/runtime/media/2072511611705692298.video1.mp4",
+      "poster": "http://127.0.0.1:8790/api/palimpsest/media?path=%2FUsers%2Fp%2FDesktop%2Fsuite%2Fdata%2Fchildren%2Fx%2Fruntime%2Fmedia%2F2072511611705692298-42a3b829b4ddddf6d75cebdf.jpg",
+      "src": "http://127.0.0.1:8790/api/palimpsest/media?path=%2FUsers%2Fp%2FDesktop%2Fsuite%2Fdata%2Fchildren%2Fx%2Fruntime%2Fmedia%2F2072511611705692298.video1.mp4",
+      "tag": "video",
+      "visible": true
+    },
+    {
+      "controls": false,
+      "data_xmedia": "/Users/p/Desktop/suite/data/children/x/runtime/media/2072500772797841464.image1.jpg",
+      "poster": "",
+      "src": "http://127.0.0.1:8790/api/palimpsest/media?path=%2FUsers%2Fp%2FDesktop%2Fsuite%2Fdata%2Fchildren%2Fx%2Fruntime%2Fmedia%2F2072500772797841464.image1.jpg",
+      "tag": "img",
+      "visible": true
+    },
+    {
+      "controls": false,
+      "data_xmedia": "/Users/p/Desktop/suite/data/children/x/runtime/media/2072473241659068919.image1.png",
+      "poster": "",
+      "src": "http://127.0.0.1:8790/api/palimpsest/media?path=%2FUsers%2Fp%2FDesktop%2Fsuite%2Fdata%2Fchildren%2Fx%2Fruntime%2Fmedia%2F2072473241659068919.image1.png",
+      "tag": "img",
+      "visible": true
+    },
+    {
+      "controls": false,
+      "data_xmedia": "/Users/p/Desktop/suite/data/children/x/runtime/media/2072387258515325060.image1.jpg",
+      "poster": "",
+      "src": "http://127.0.0.1:8790/api/palimpsest/media?path=%2FUsers%2Fp%2FDesktop%2Fsuite%2Fdata%2Fchildren%2Fx%2Fruntime%2Fmedia%2F2072387258515325060.image1.jpg",
+      "tag": "img",
+      "visible": true
+    },
+    {
+      "controls": false,
+      "data_xmedia": "/Users/p/Desktop/suite/data/children/x/runtime/media/2072376290787942478.image1.jpg",
+      "poster": "",
+      "src": "http://127.0.0.1:8790/api/palimpsest/media?path=%2FUsers%2Fp%2FDesktop%2Fsuite%2Fdata%2Fchildren%2Fx%2Fruntime%2Fmedia%2F2072376290787942478.image1.jpg",
+      "tag": "img",
+      "visible": true
+    },
+    {
+      "controls": false,
+      "data_xmedia": "/Users/p/Desktop/suite/data/children/x/runtime/media/2072325508965265427.image1.jpg",
+      "poster": "",
+      "src": "http://127.0.0.1:8790/api/palimpsest/media?path=%2FUsers%2Fp%2FDesktop%2Fsuite%2Fdata%2Fchildren%2Fx%2Fruntime%2Fmedia%2F2072325508965265427.image1.jpg",
+      "tag": "img",
+      "visible": true
+    },
+    {
+      "controls": true,
+      "data_xmedia": "/Users/p/Desktop/suite/data/children/x/runtime/media/2072298407360864768.video1.mp4",
+      "poster": "http://127.0.0.1:8790/api/palimpsest/media?path=%2FUsers%2Fp%2FDesktop%2Fsuite%2Fdata%2Fchildren%2Fx%2Fruntime%2Fmedia%2F2072298407360864768-e676426954f33d5063f2c29a.jpg",
+      "src": "http://127.0.0.1:8790/api/palimpsest/media?path=%2FUsers%2Fp%2FDesktop%2Fsuite%2Fdata%2Fchildren%2Fx%2Fruntime%2Fmedia%2F2072298407360864768.video1.mp4",
+      "tag": "video",
+      "visible": true
+    },
+    {
+      "controls": false,
+      "data_xmedia": "/Users/p/Desktop/suite/data/children/x/runtime/media/2072288276690489715.image1.jpg",
+      "poster": "",
+      "src": "http://127.0.0.1:8790/api/palimpsest/media?path=%2FUsers%2Fp%2FDesktop%2Fsuite%2Fdata%2Fchildren%2Fx%2Fruntime%2Fmedia%2F2072288276690489715.image1.jpg",
+      "tag": "img",
+      "visible": true
+    },
+    {
+      "controls": false,
+      "data_xmedia": "/Users/p/Desktop/suite/data/children/x/runtime/media/2072285489663799602.image1.jpg",
+      "poster": "",
+      "src": "http://127.0.0.1:8790/api/palimpsest/media?path=%2FUsers%2Fp%2FDesktop%2Fsuite%2Fdata%2Fchildren%2Fx%2Fruntime%2Fmedia%2F2072285489663799602.image1.jpg",
+      "tag": "img",
+      "visible": true
+    }
+  ],
+  "title": "Palimpsest Fast",
+  "url": "http://127.0.0.1:8788/?page=tools&tool=x",
+  "video_controls": 4,
+  "video_elements": 4,
+  "visible_text_sample": "Latest posts · captured 2 Jul 2026 · 22 shown of 22☰\n    \n    𝕏 @heynavtoor postJuly 21, 2025. Google flipped a switch. No warning email. No grace period. Thousands of websites lost 90 to 95 percent of their EEA and UK analytics data overnight. If your Consent Mode v2 was not perfectly wired, your dashboards went dark. Meanwhile a solo indie hacker named Bill Yang, who called himself too dumb to code in high school, had already launched the replacement. It is called Rybbit. 12 Jul 2026, 5:00 pmLinkLinkLink\n  \n    𝕏 @IndianIndex post🍽️ Changing Trends in Food Consumption (2011-12 to 2022-23)🇮🇳 Per capita intake (kg/month) 🌾 Cereals: 10.72 → 9.18 (⬇️ 14.4%) 🫘 Pulses: 0.82 → 0.78 (⬇️ 4.9%) 🍎 Fruits & Vegetables: 5.42 → 8.91 (⬆️ 64.4%) 🥜 Dry Fruits: 0.07 → 0.24 (⬆️ 242.9%) 🫒 Edible Oils: 0.66 → 0.91 (⬆️ 37.9%) 🍬 Sugar & Products: 0.81 → 0.75 (⬇️ 7.4%) 🌶️ Spices: 0.27 → 0.48 (⬆️ 77.8%) 🥛 Milk & Products: 4.78 → 5.50 (⬆️ 15.1%) 🍗 2 Jul 2026, 1:01 pm\n  \n    𝕏 @Market_Mind_ postThe World's Most Profitable Companies2 Jul 2026, 11:44 am\n  \n    𝕏 @Polymarket postJUST IN: Japan records its highest first-half bankruptcies since 2022.2 Jul 2026, 10:02 am\n  \n    𝕏 @tom_doerr post",
+  "x_or_twitter_media_srcs": 0
+}

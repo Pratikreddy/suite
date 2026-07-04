@@ -58,7 +58,8 @@
     .row-title{font-weight:720;overflow-wrap:anywhere}.row-meta{font-size:12px;color:var(--muted);display:flex;gap:8px;flex-wrap:wrap}.row-meta span{min-width:0;overflow-wrap:anywhere}
     .clip-1,.clip-2,.clip-3,.clip-4{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}.clip-1{-webkit-line-clamp:1}.clip-2{-webkit-line-clamp:2}.clip-3{-webkit-line-clamp:3}.clip-4{-webkit-line-clamp:4}.snippet{max-height:8.5em;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}.scroll-box{max-height:62vh;overflow:auto}.safe-text{min-width:0;overflow-wrap:anywhere}
     .x-post-row{grid-template-columns:minmax(0,1fr) 126px;align-items:center;column-gap:12px;min-height:92px}.x-post-main{display:grid;gap:6px;min-width:0}.x-post-side{width:126px;justify-self:end;display:grid;gap:6px}.x-thumb{width:126px;height:72px;border:1px solid var(--line);border-radius:6px;object-fit:cover;background:#050806;display:block}.x-thumb.video{display:grid;place-items:center;color:var(--yellow);font-size:12px}.x-link-chips{display:flex;gap:5px;justify-content:flex-end;flex-wrap:wrap}.x-link-chip{height:24px;font-size:11px;padding:0 7px;border-color:rgba(56,189,248,.42);color:#b8e8ff;background:rgba(56,189,248,.08)}
-    .split{display:grid;grid-template-columns:210px minmax(0,1fr);gap:12px;align-items:start}.split [data-tool]{height:auto;min-height:38px}.split>.list{align-self:start;position:sticky;top:0}.tool-btn{display:grid!important;grid-template-columns:auto minmax(0,1fr);align-items:center}.tool-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tool-reason{display:none}
+    .rag-layout{display:grid;grid-template-columns:minmax(280px,1fr) 52px minmax(280px,1fr);gap:10px;align-items:stretch;min-height:calc(100vh - 96px)}.rag-pane{display:grid;grid-template-rows:auto auto auto minmax(0,1fr);min-height:0}.rag-pane .card-head{min-height:47px}.rag-controls{display:grid;grid-template-columns:120px minmax(0,1fr) 74px;gap:6px;padding:8px;border-bottom:1px solid var(--line);background:#101812}.rag-controls.right{grid-template-columns:minmax(0,1fr) 64px}.rag-controls input,.rag-controls select{width:100%;min-width:0}.rag-list{display:grid;gap:6px;padding:8px;overflow:auto;align-content:start}.rag-row{display:grid;grid-template-columns:26px minmax(0,1fr);gap:8px;align-items:start;min-height:70px;padding:8px}.rag-row .row-title{font-size:13px;line-height:1.25}.rag-row .snippet{max-height:4.4em;font-size:12px;line-height:1.35}.rag-select{width:26px;height:26px;padding:0}.rag-transfer{display:grid;align-content:center;justify-items:center;gap:8px}.rag-transfer button{width:42px;height:38px;padding:0;font-size:18px}.rag-transfer input{width:52px;text-align:center;padding:0 4px}.rag-status{display:flex;gap:6px;flex-wrap:wrap;padding:8px}.rag-status span{font:11px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--muted);border:1px solid var(--line);border-radius:5px;padding:3px 6px;background:#0d130f}.rag-status.tight{padding:8px;border-bottom:1px solid var(--line);background:#0b110d}.rag-result{border-left:3px solid rgba(56,189,248,.45)}
+    .split{display:grid;grid-template-columns:210px minmax(0,1fr);gap:12px;align-items:start}.split [data-tool]{height:36px;min-height:36px}.split>.list{align-self:start;position:sticky;top:0}.tool-btn{display:grid!important;grid-template-columns:auto minmax(0,1fr);align-items:center}.tool-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tool-reason{display:none}
     .tools-toggle{width:30px;padding:0;justify-self:start}.split.tools-collapsed{grid-template-columns:42px minmax(0,1fr)}.split.tools-collapsed>.list{padding:6px;align-content:start}.split.tools-collapsed .tool-sort-strip,.split.tools-collapsed .tool-label,.split.tools-collapsed .tool-reason,.split.tools-collapsed .prov{display:none}.split.tools-collapsed [data-tool],.split.tools-collapsed [data-suite]{width:30px;min-height:30px;padding:0;display:grid!important;grid-template-columns:1fr;place-items:center;text-align:center}
     .brk{display:grid;gap:9px}.brkrow{display:grid;grid-template-columns:170px minmax(0,1fr) 168px;gap:12px;align-items:center}.brkrow .lab{overflow:hidden}.brkrow .lab b{font-weight:720;display:block;overflow-wrap:anywhere}.prov{font:11px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--muted)}.track{position:relative;height:20px;background:#0d130f;border:1px solid var(--line);border-radius:5px;overflow:hidden}.track .fill{position:absolute;left:0;top:0;bottom:0;background:rgba(34,197,94,.28)}.brkrow .stat{text-align:right;font-variant-numeric:tabular-nums;min-width:0;overflow-wrap:anywhere}.brkrow .stat b{font-weight:720;display:block}.delta{color:#4ade80;font-weight:800}.brkrow .web-path{margin-top:6px;width:100%;height:28px;font-size:12px;padding:0 8px}.brkrow .lab b[title]{cursor:help;border-bottom:1px dotted var(--line)}
     .collsec .card-head{cursor:pointer;user-select:none}.collsec .caret{display:inline-block;transition:transform .15s;color:var(--muted);font-size:11px}.collsec.collapsed .caret{transform:rotate(-90deg)}.collsec.collapsed .secbody{display:none}.collsec .brkrow{grid-template-columns:130px minmax(0,1fr) 116px;gap:8px}
@@ -81,6 +82,10 @@
     .tabs{display:flex;gap:6px;padding:10px;border-bottom:1px solid var(--line);background:var(--panel2)}
     .path{font-size:11px;color:var(--muted);overflow-wrap:anywhere}.empty{border:1px dashed var(--line);border-radius:8px;min-height:160px;display:grid;place-items:center;color:var(--muted);text-align:center;padding:12px}
     table{width:100%;border-collapse:collapse;font-size:12px}th,td{border-bottom:1px solid var(--line);padding:8px;text-align:left;vertical-align:top}th{color:var(--muted);font-weight:700}
+    .data-table-wrap{overflow:auto;border:1px solid var(--line);border-radius:7px;background:#0d130f;max-height:380px}
+    .data-table{min-width:880px;table-layout:fixed}.data-table th,.data-table td{padding:7px 8px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.data-table th{position:sticky;top:0;background:#111812;color:#dfe9e3;z-index:1}
+    .source-tool{display:grid;grid-template-columns:minmax(250px,.72fr) minmax(0,1.28fr);gap:10px;align-items:start}.source-tool .source-list{max-height:610px;overflow:auto}.source-row{height:auto;min-height:72px;text-align:left;align-content:start}.source-row .row-title{font-size:13px;line-height:1.25}.source-row .row-summary{font-size:12px;color:#cbd5d1;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:4px}.source-detail-hero{padding:15px;border-bottom:1px solid var(--line);background:#0d130f}.source-detail-hero h3{margin:0 0 8px;font-size:20px;line-height:1.2;overflow-wrap:anywhere}.source-detail-body{padding:14px;display:grid;gap:12px}.source-kv-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.source-kv{border:1px solid var(--line);border-radius:6px;background:#0d130f;padding:8px;min-width:0}.source-kv b{display:block;font-size:12px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.source-kv span{display:block;color:var(--muted);font-size:11px;margin-top:3px}.source-json{max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:7px;background:#070b09;padding:10px;font-size:11px;white-space:pre-wrap;overflow-wrap:anywhere}.source-tool-actions{display:flex;gap:6px;flex-wrap:wrap}.source-tool-actions button,.source-tool-actions a{height:30px}
+    .source-tool .grid4{grid-template-columns:repeat(2,minmax(0,1fr))}.source-tool .metric b{font-size:20px;line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px}.day{min-height:74px;border:1px solid var(--line);border-radius:7px;background:#0d130f;padding:8px;text-align:left}.day.has{border-color:rgba(34,197,94,.55);background:rgba(34,197,94,.08)}.day:not(.has):not(.active){background:transparent;border-color:transparent;box-shadow:none}.day.out{visibility:hidden}
     .hours{display:grid;gap:6px;margin-top:10px}.hour-row{display:grid;grid-template-columns:58px minmax(0,1fr);gap:8px;align-items:center;border-bottom:1px solid rgba(255,255,255,.06);padding:5px 0}.hour-label{color:#76a0ff;font-weight:850;font-size:12px}.hour-items{display:flex;gap:6px;flex-wrap:wrap;min-width:0}.hour-chip{height:32px;min-width:46px;border:1px solid rgba(56,189,248,.25);background:rgba(56,189,248,.05);border-radius:6px;color:#d9f2ff;padding:0 7px;display:inline-flex;align-items:center;justify-content:center;gap:5px;font-weight:900}.hour-chip-icon{font-size:17px;line-height:1}.hour-chip-count{font-size:14px;line-height:1}
 	    .kanban{display:grid;grid-template-columns:repeat(4,minmax(220px,1fr));gap:10px;align-items:start}.lane{background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:260px;min-width:0;overflow:hidden}.lane h3{font-size:13px;text-transform:uppercase;color:var(--muted);margin:0;padding:11px 11px 4px}.lane-sub{color:var(--muted);font-size:12px;padding:0 11px 10px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.lane-body{padding:10px;display:grid;gap:8px;min-height:180px}.lane-body.drop-ready{outline:1px dashed rgba(74,222,128,.45);outline-offset:-6px}.lane-body.drop-hot{background:rgba(34,197,94,.08);outline-color:rgba(74,222,128,.85)}.source-card{border:1px solid var(--line);background:#0d130f;border-radius:7px;padding:9px;display:grid;gap:5px;min-width:0;overflow:hidden}.source-card>*{min-width:0}.source-card[draggable=true]{cursor:grab}.source-card.dragging{opacity:.55}.source-card.running{border-color:rgba(74,222,128,.72);box-shadow:inset 3px 0 0 rgba(74,222,128,.75)}.source-card b{overflow-wrap:anywhere}.source-card .tag{font-size:11px;color:var(--yellow)}.source-card .prov{white-space:normal;overflow-wrap:anywhere}.source-card .pill{justify-self:start;max-width:100%;height:auto;min-height:22px;line-height:1.25;white-space:normal;overflow-wrap:anywhere;text-align:left}.source-card textarea{max-width:100%;box-sizing:border-box}.ann-mini-metrics{display:grid;grid-template-columns:repeat(3,minmax(52px,1fr));gap:6px;margin-top:8px}.ann-mini-metrics .metric{padding:7px 4px}.ann-mini-metrics .metric b{font-size:15px;line-height:1.05;white-space:nowrap;overflow-wrap:normal;word-break:normal}.ann-mini-metrics .metric span{font-size:10px}.ann-progress{border:1px solid var(--line);border-radius:6px;background:#0a100c;padding:8px;display:grid;gap:5px;font-size:12px;color:var(--muted)}.ann-progress.done{border-color:rgba(74,222,128,.45);color:#86efac}.ann-progress.warn{border-color:rgba(234,179,8,.55);color:#f8e7a1}.ann-progress.error{border-color:rgba(239,68,68,.55);color:#fca5a5}.ann-progress .track{height:8px}.ann-run-status{border:1px solid var(--line);border-radius:7px;background:#0d130f;padding:8px 10px;font-size:12px;color:var(--muted);display:none}.ann-run-status.show{display:block}.ann-viewer-card{height:min(72vh,820px);display:grid;grid-template-rows:auto auto 1fr}.ann-viewer-card .card-head{position:sticky;top:0;z-index:2}.ann-viewer-controls{padding:9px 12px;border-bottom:1px solid var(--line);background:#0f1512;display:grid;gap:8px}.ann-col-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:5px}.ann-col-grid label{font-size:11px;color:var(--muted);display:flex;align-items:center;gap:5px}.ann-col-grid input{width:14px;height:14px}.ann-viewer-scroll{overflow:auto;min-height:0;padding:0}.ann-table{table-layout:fixed;min-width:1060px}.ann-table th{position:sticky;top:0;background:#101812;z-index:1}.ann-table td{vertical-align:top;max-width:360px;overflow-wrap:anywhere}.ann-table td:nth-child(1){width:150px}.ann-table td:nth-child(2){width:150px}.ann-cell-text{white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}.ann-cell.expanded .ann-cell-text{display:block;max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:5px;padding:6px;background:#0a100c}.ann-cell button{height:24px;margin-top:5px;font-size:11px;padding:0 7px}.ann-card-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px;padding:10px}.ann-review-card{border:1px solid var(--line);border-radius:7px;background:#0d130f;padding:10px;display:grid;gap:8px;min-width:0;align-content:start}.ann-review-card .ann-media{max-height:96px;overflow:hidden}.ann-review-field{display:grid;gap:3px;min-width:0}.ann-review-field b{font-size:11px;color:var(--muted);text-transform:uppercase}.source-badge{display:inline-flex;align-items:center;border:1px solid rgba(56,189,248,.38);background:rgba(56,189,248,.08);color:#cdeefe;border-radius:999px;padding:3px 8px;font:11px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace}.source-badge.child{border-color:rgba(234,179,8,.45);background:rgba(234,179,8,.08);color:#f8e7a1}.ann-spend-card{overflow:visible;position:relative;z-index:5}.ann-spend-head{display:flex;justify-content:space-between;align-items:center;gap:10px;min-width:0}.ann-spend-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:end;min-width:0}.or-wallet{position:relative;z-index:20}.or-wallet[open]{z-index:90}.or-wallet summary{list-style:none;cursor:pointer;border:1px solid var(--line);border-radius:6px;background:#0d130f;padding:7px 9px;font-size:12px;color:var(--ink);white-space:nowrap}.or-wallet summary::-webkit-details-marker{display:none}.or-wallet[open] .or-wallet-menu{display:grid}.or-wallet-menu{position:absolute;right:0;top:34px;z-index:100;width:min(440px,82vw);display:none;gap:8px;border:1px solid var(--line);border-radius:8px;background:#101812;padding:10px;box-shadow:0 14px 40px rgba(0,0,0,.35);max-height:min(70vh,620px);overflow:auto}.or-wallet-menu input{height:32px}.or-wallet-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.or-wallet-grid .metric{padding:7px}.or-wallet-grid .metric b{font-size:14px}.or-wallet-section{border:1px solid var(--line);border-radius:7px;background:#0d130f;padding:9px;display:grid;gap:7px;min-width:0}.or-wallet-title{display:flex;justify-content:space-between;gap:8px;align-items:flex-start;min-width:0}.or-wallet-title b{font-size:12px;overflow-wrap:anywhere}.or-wallet-title .prov{text-align:right}.ann-spend-table{max-height:170px;border:1px solid var(--line);border-radius:6px;overflow:auto}.ann-spend-table table{min-width:560px;table-layout:fixed}.ann-spend-table th,.ann-spend-table td{padding:6px}.ann-spend-table th:nth-child(1),.ann-spend-table td:nth-child(1){width:128px}.ann-spend-table th:nth-child(2),.ann-spend-table td:nth-child(2){width:70px}.ann-spend-table th:nth-child(3),.ann-spend-table td:nth-child(3){width:78px}.ann-spend-table th:nth-child(4),.ann-spend-table td:nth-child(4){width:78px}
@@ -98,7 +103,7 @@
     .ann-step{position:relative;display:grid;grid-template-columns:34px 1fr;gap:11px;align-items:start;padding:7px 0;min-width:0}.ann-step i{font-style:normal;width:32px;height:32px;border:1px solid var(--line);border-radius:50%;display:grid;place-items:center;background:#132016;font-size:12px;z-index:1;transition:border-color .25s,box-shadow .25s,background .25s}.ann-step b{display:block;font-size:12px}.ann-step span{display:block;color:var(--muted);font-size:11px;line-height:1.35;overflow-wrap:anywhere}.ann-step.done i{border-color:rgba(74,222,128,.55);color:#4ade80;background:#10211499}.ann-step.active i{border-color:rgba(74,222,128,.95);background:rgba(34,197,94,.25);box-shadow:0 0 0 4px rgba(34,197,94,.12);animation:annStepPulse 1.2s ease-in-out infinite}@keyframes annStepPulse{0%,100%{box-shadow:0 0 0 3px rgba(34,197,94,.10)}50%{box-shadow:0 0 0 8px rgba(34,197,94,.03)}}
     .ann-chips{display:flex;gap:5px;flex-wrap:wrap;margin-top:5px}.ann-chip{font-size:10px;border:1px solid rgba(56,189,248,.3);background:rgba(56,189,248,.08);color:#cdeefe;border-radius:999px;padding:2px 7px}.ann-chip.k{border-color:rgba(168,85,247,.35);background:rgba(168,85,247,.1);color:#e9d5ff}.ann-chip.f{border-color:rgba(234,179,8,.4);background:rgba(234,179,8,.08);color:#f8e7a1}
     .ann-preview-media{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px}.ann-preview-media img{width:100%;aspect-ratio:1.25;object-fit:cover;border:1px solid var(--line);border-radius:6px;background:#07100b;cursor:pointer}
-    .skel{position:relative;overflow:hidden}.skel:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.06),transparent);transform:translateX(-100%);animation:skel 1.4s infinite}@keyframes skel{to{transform:translateX(100%)}}.skel-line{height:12px;border-radius:4px;background:#18221c;margin:4px 0}.skel-line.short{width:45%}.skel-line.mid{width:70%}.status-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}.shot-grid,.media-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}.shot-card,.media-card{border:1px solid var(--line);border-radius:7px;background:#0d130f;overflow:hidden;display:grid;gap:7px;padding:8px;min-width:0}.shot-card img,.media-card img{width:100%;aspect-ratio:16/10;object-fit:cover;border:1px solid var(--line);border-radius:5px;background:#07100d;cursor:zoom-in}.shot-card b,.media-card b{font-size:12px;line-height:1.25;overflow-wrap:anywhere}.shot-card p,.media-card p{margin:0;color:var(--muted);font-size:11px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+    .skel{position:relative;overflow:hidden}.skel:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.06),transparent);transform:translateX(-100%);animation:skel 1.4s infinite}@keyframes skel{to{transform:translateX(100%)}}.skel-line{height:12px;border-radius:4px;background:#18221c;margin:4px 0}.skel-line.short{width:45%}.skel-line.mid{width:70%}.status-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}.shot-grid,.media-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}.shot-card,.media-card{border:1px solid var(--line);border-radius:7px;background:#0d130f;overflow:hidden;display:grid;gap:7px;padding:8px;min-width:0;align-content:start}.shot-card img,.media-card img{width:100%;aspect-ratio:16/10;object-fit:cover;border:1px solid var(--line);border-radius:5px;background:#07100d;cursor:zoom-in}.shot-card b,.media-card b{font-size:12px;line-height:1.25;overflow-wrap:anywhere}.shot-card p,.media-card p{margin:0;color:var(--muted);font-size:11px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
     .day-summary{display:grid;grid-template-columns:auto auto;gap:8px;padding:0 0 8px;align-items:stretch;justify-content:start}.summary-primary{display:flex;gap:8px;min-width:0}.summary-tab{border:1px solid var(--line);border-radius:7px;background:#0d130f;padding:7px 10px;min-width:96px}.summary-tab b{font-size:16px;line-height:1.1;display:block}.summary-tab span{color:var(--muted);font-size:12px;display:block;margin-top:2px}.summary-more{display:grid;grid-template-columns:38px minmax(0,1fr);width:38px;min-width:38px;border:1px solid var(--line);border-radius:7px;background:#0d130f;overflow:hidden;transition:width .18s ease}.summary-toggle{width:38px;height:auto;border:0;border-radius:0;padding:0;background:#111812;color:#dfe9e3;font-size:18px}.summary-toggle:hover{background:#172119}.summary-ribbon{min-width:0;width:0;opacity:0;overflow:hidden;pointer-events:none;transition:opacity .12s ease}.summary-ribbon-track{display:flex;gap:6px;overflow-x:auto;scrollbar-width:thin;padding:6px;max-width:760px}.summary-ribbon-chip{height:34px;flex:0 0 48px;border:1px solid rgba(56,189,248,.28);background:rgba(56,189,248,.06);border-radius:6px;color:#d9f2ff;display:grid;grid-template-columns:1fr;place-items:center;padding:0 6px;font-size:12px;font-weight:850}.summary-ribbon-chip i{font-style:normal;font-size:16px;line-height:1}.summary-ribbon-chip b{font-size:13px;line-height:1}.summary-ribbon-chip span{display:none;color:var(--muted);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:82px}.day-summary.open{grid-template-columns:auto minmax(220px,1fr);justify-content:stretch}.day-summary.open .summary-more{width:100%}.day-summary.open .summary-ribbon{width:auto;opacity:1;pointer-events:auto}.day-summary.open .summary-toggle{border-right:1px solid var(--line)}.day-summary.open .summary-ribbon-chip{flex-basis:118px;grid-template-columns:auto minmax(0,1fr);place-items:center start;column-gap:6px}.day-summary.open .summary-ribbon-chip span{display:block}.date-picker{position:relative;width:42px;height:32px;border:1px solid var(--line);border-radius:6px;background:#0d130f;color:#fff;display:grid;place-items:center;cursor:pointer;flex:0 0 42px}.date-picker:hover{border-color:#526157;background:#121a15}.date-picker input{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;padding:0;cursor:pointer}.date-picker input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}.date-icon{position:relative;width:17px;height:17px;border:2px solid currentColor;border-radius:3px}.date-icon:before{content:"";position:absolute;left:-2px;right:-2px;top:3px;border-top:2px solid currentColor}.date-icon:after{content:"";position:absolute;left:3px;right:3px;top:-5px;height:5px;border-left:2px solid currentColor;border-right:2px solid currentColor}.grain-short{display:none}.timeline{position:relative;margin-left:20px;padding:0 0 6px 26px}.timeline:before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:#5f8cff}.time-item{position:relative;margin:0 0 18px}.time-item:before{content:"";position:absolute;left:-35px;top:4px;width:14px;height:14px;border-radius:50%;border:3px solid #76a0ff;background:var(--board);box-shadow:0 0 0 3px rgba(118,160,255,.13)}.time-year{font-size:25px;font-weight:850;color:#76a0ff;line-height:1.05}.time-age{font-size:12px;color:#cbd5d1;font-weight:700;margin:3px 0 8px}.type-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,340px));gap:8px;align-items:start}.type-card{height:auto;min-height:96px;text-align:left;border:1px solid var(--line);background:#202622;border-radius:7px;padding:10px;display:grid;gap:6px;box-shadow:none;align-content:start;min-width:0}.type-card-top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;min-width:0}.type-card-main{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:9px;min-width:0}.type-card-icon{font-size:34px;line-height:1}.type-card-title{min-width:0}.type-card .big{font-size:32px;line-height:1;font-weight:900}.type-card b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.type-card .desc{font-size:12px;color:#c6ccc8;line-height:1.25;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;min-width:0}.type-card-tools{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:148px}.type-card-tool{height:30px;min-width:0;border:0;background:transparent;border-radius:5px;color:#d9f2ff;padding:0 2px;display:inline-flex;align-items:center;justify-content:center;gap:4px;font-weight:900}.type-card-tool:hover{background:rgba(56,189,248,.12)}.type-card-tool-icon{font-size:20px;line-height:1}.type-card-tool-count{font-size:15px;line-height:1}
     .paper{display:grid;gap:0;background:#f3ecd9;border:1px solid #c9bea7;border-radius:8px;overflow:hidden;padding:0 18px 18px;min-height:calc(100vh - 92px)}
     .paper-mast{border:0;border-top:1px solid #2d2417;border-bottom:3px double #2d2417;background:transparent;color:#15110a;padding:7px 4px 6px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:center}
@@ -135,14 +140,15 @@
     .paper-card.meeting b{font-size:22px}.paper-card.meeting p{-webkit-line-clamp:8;font-size:13.5px}
     .paper-side{display:grid;gap:4px;justify-items:end;align-content:start}
     .paper-thumb{width:100px;height:68px;object-fit:cover;border:1px solid #7a6f57;border-radius:2px;background:#e7dcc4;filter:sepia(.25) contrast(1.05)}
+    video.paper-thumb{filter:none}
     .paper-card.lead .paper-thumb{height:86px}
     .paper-chip{font:700 10px/1.1 Georgia,serif;background:transparent;color:#5d523f;border:1px solid #c9bea7;border-radius:2px;padding:3px 5px;max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-transform:uppercase;letter-spacing:.05em}
     .paper-meta{display:flex;gap:7px;flex-wrap:wrap;font-size:11.5px;color:#6d624d}
-    .article{max-width:860px;margin:0 auto;background:#f6f0df;color:#17130d;border:1px solid #c9bea7;border-radius:8px;padding:18px}.article h2{font:850 34px/1.08 Georgia,serif;color:#111;margin:6px 0}.article .dek{font-size:16px;line-height:1.45;color:#3f392d}.article-media{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.article-media img{width:160px;height:96px;border:1px solid #c9bea7;border-radius:6px;object-fit:cover;background:#e7dcc4}.article dl{display:grid;grid-template-columns:140px 1fr;gap:8px 12px;font-size:13px}.article dt{font-weight:800;color:#5d523f}.article dd{margin:0;overflow-wrap:anywhere}.article button{background:#ebe1ca;color:#17130d;border-color:#c9bea7}
+    .article{max-width:860px;margin:0 auto;background:#f6f0df;color:#17130d;border:1px solid #c9bea7;border-radius:8px;padding:18px}.article h2{font:850 34px/1.08 Georgia,serif;color:#111;margin:6px 0}.article .dek{font-size:16px;line-height:1.45;color:#3f392d}.article-media{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.article-media img,.article-media video{width:160px;height:96px;border:1px solid #c9bea7;border-radius:6px;object-fit:cover;background:#e7dcc4}.article dl{display:grid;grid-template-columns:140px 1fr;gap:8px 12px;font-size:13px}.article dt{font-weight:800;color:#5d523f}.article dd{margin:0;overflow-wrap:anywhere}.article button{background:#ebe1ca;color:#17130d;border-color:#c9bea7}
 	    @media(max-width:1000px){.app{grid-template-columns:minmax(198px,36vw) minmax(0,1fr)}.layout,.split,.finance-layout,.finance-graphs{grid-template-columns:1fr}.grid4,.grid3,.grid2,.finance-detail-grid,.finance-data,.finance-counts{grid-template-columns:1fr}.topbar{grid-template-columns:1fr}.actions{justify-content:start}.kanban{grid-template-columns:1fr!important}.ann-spend-head{display:grid;grid-template-columns:1fr}.ann-spend-actions{justify-content:start}.or-wallet-menu{position:fixed;left:12px;right:12px;top:116px;width:auto}.ann-side{right:8px;left:8px;top:74px;bottom:8px;width:auto}.ann-preview-media{grid-template-columns:repeat(2,minmax(0,1fr))}}
     @media(max-width:700px){body{font-size:13px}.app{grid-template-columns:minmax(188px,48vw) minmax(0,1fr)!important}.app.nav-collapsed{grid-template-columns:42px minmax(0,1fr)!important}.app.nav-collapsed aside{overflow:hidden}.app aside{position:sticky;top:0;height:100vh;min-height:100vh;overflow:auto}.app.nav-collapsed .side-search,.app.nav-collapsed .side-section,.app.nav-collapsed .nav-label,.app.nav-collapsed .brand h1{display:none}.side-head{padding:0 6px;min-height:48px}.side-toggle{width:30px}.nav{padding:6px;gap:6px}.nav button{min-width:0;height:34px;padding:0 8px;justify-content:flex-start}.app.nav-collapsed .nav button{width:30px;height:30px;padding:0;justify-content:center}.content{padding:8px;gap:10px}.topbar{padding:0 8px;min-height:48px;grid-template-columns:minmax(0,1fr) auto}.actions button{width:34px;padding:0;font-size:0}.actions button::first-letter{font-size:13px}.card-head{display:grid;grid-template-columns:1fr;gap:8px;padding:9px}.today-view-toggle,.today-grain{display:flex;flex-wrap:nowrap;gap:5px;overflow-x:auto}.today-view-toggle button,.today-grain button{min-width:34px;height:30px;padding:0 8px}.today-view-toggle .view-label,.today-grain .grain-label,.today-grain .source-badge{display:none}.today-grain .grain-short{display:inline}.day-summary{grid-template-columns:1fr;gap:7px}.summary-primary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.summary-tab{min-width:0;padding:7px 8px}.summary-tab b{font-size:14px}.summary-more{grid-template-columns:30px minmax(0,1fr);width:30px;min-width:30px}.summary-toggle{width:30px}.summary-ribbon-track{padding:6px}.day-summary.open .summary-ribbon-chip{flex-basis:98px}.timeline{margin-left:8px;padding-left:22px}.time-item:before{left:-29px}.type-cards{grid-template-columns:repeat(auto-fill,minmax(122px,1fr));gap:6px}.type-card{min-height:72px;padding:7px}.type-card-top{grid-template-columns:1fr}.type-card-main{grid-template-columns:auto minmax(0,1fr);gap:6px}.type-card-icon{font-size:24px}.type-card .big{font-size:24px}.type-card-title b{font-size:12px}.type-card-tools{justify-content:start;max-width:100%;order:2;gap:5px}.type-card .desc{display:none}.hour-row{grid-template-columns:44px minmax(0,1fr);gap:6px;padding:4px 0}.hour-label{font-size:11px}.hour-items{gap:5px}.hour-chip{height:28px;min-width:38px;padding:0 5px}.hour-chip-icon{font-size:15px}.hour-chip-count{font-size:12px}.calendar{gap:4px}.day{min-height:48px;padding:5px}.day span{display:none}}
     @media(max-width:1000px){.paper{min-height:0}.paper-grid,.paper-grid.fixed{grid-template-columns:1fr;grid-template-areas:none;min-height:0}.paper-slot.slot-global_news,.paper-slot.slot-sports,.paper-slot.slot-finance,.paper-slot.slot-meetings,.paper-slot.slot-stats_maps,.paper-slot.slot-agent_ops{grid-area:auto}.paper-mast{grid-template-columns:1fr}.paper-card.lead{min-height:0}}
-    .split{grid-template-columns:236px minmax(0,1fr)}.split.tools-collapsed{grid-template-columns:42px minmax(0,1fr)}.split>.list{padding:12px;align-content:start}.split.tools-collapsed>.list{padding:6px}.split [data-tool]{height:auto;min-height:48px}.tool-btn{width:100%;display:grid!important;grid-template-columns:32px minmax(0,1fr);gap:10px;align-items:center;justify-items:start;padding:0 12px;text-align:left}.tool-icon{display:grid;place-items:center;font-size:20px;line-height:1}.tool-label{display:block;font-size:15px;line-height:1.2;white-space:normal;overflow:visible;text-overflow:clip}.split.tools-collapsed .tool-btn{width:30px;min-height:30px;grid-template-columns:1fr;gap:0;padding:0;justify-items:center;text-align:center}.split.tools-collapsed .tool-icon{font-size:18px}.split.tools-collapsed .tool-label{display:none}
+    .split{grid-template-columns:236px minmax(0,1fr)}.split.tools-collapsed{grid-template-columns:42px minmax(0,1fr)}.split>.list{padding:8px;gap:6px;align-content:start}.split.tools-collapsed>.list{padding:6px}.split [data-tool]{height:36px;min-height:36px}.tool-btn{width:100%;display:grid!important;grid-template-columns:24px minmax(0,1fr);gap:8px;align-items:center;justify-items:start;padding:0 10px;text-align:left}.tool-icon{display:grid;place-items:center;font-size:16px;line-height:1}.tool-label{display:block;font-size:13.5px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.split.tools-collapsed .tool-btn{width:30px;min-height:30px;grid-template-columns:1fr;gap:0;padding:0;justify-items:center;text-align:center}.split.tools-collapsed .tool-icon{font-size:18px}.split.tools-collapsed .tool-label{display:none}
     .day-summary{grid-template-columns:minmax(0,max-content) 38px;max-width:100%;align-items:stretch}.day-summary.open{grid-template-columns:minmax(0,max-content) minmax(220px,1fr)}.summary-primary{display:grid;grid-template-columns:repeat(2,minmax(104px,auto));gap:8px}.summary-tab{min-width:0}.summary-tab b{font-size:17px}.summary-more{width:38px;min-width:38px;max-width:100%}.day-summary.open .summary-more{width:100%;min-width:0}.summary-ribbon-track{max-width:100%;flex-wrap:nowrap}.summary-ribbon-chip{height:36px;flex:0 0 58px;grid-template-columns:auto minmax(0,1fr);gap:5px}.summary-ribbon-chip i{font-size:18px}.summary-ribbon-chip b{font-size:14px}.day-summary.open .summary-ribbon-chip{flex-basis:68px;grid-template-columns:auto minmax(0,1fr)}.day-summary.open .summary-ribbon-chip span{display:none}
     .date-picker{width:38px;flex:0 0 38px}.date-picker:focus-within{outline:2px solid rgba(56,189,248,.38);outline-offset:2px}.type-cards{grid-template-columns:repeat(auto-fill,minmax(220px,340px));gap:8px;justify-content:start}.type-card{min-height:96px;padding:10px}.type-card-top{grid-template-columns:minmax(0,1fr) auto;align-items:center}.type-card-icon{font-size:34px}.type-card .big{font-size:32px}.type-card-tools{display:flex;gap:8px;justify-content:flex-end;max-width:148px;width:auto;align-self:center}.type-card-tool{height:30px;min-width:0;padding:0 2px;display:inline-flex;gap:4px}.type-card-tool-icon{font-size:20px}.type-card-tool-count{font-size:15px}
     .layout.ai-chat-layout .thread-card{height:150px;min-height:150px;gap:8px}.layout.ai-chat-layout .thread-card .muted{height:36px}.ai-icon-badges{gap:6px}.ai-icon-badge{height:38px;gap:5px;border-radius:7px;font-size:15px}.ai-icon-badge span{font-size:18px}.ai-icon-badge small{font-size:13px}.ai-icon-badge.source span{font-size:13px;font-weight:850}
@@ -150,7 +156,9 @@
     @media(max-width:1000px){.split{grid-template-columns:minmax(190px,34vw) minmax(0,1fr)}.split.tools-collapsed{grid-template-columns:38px minmax(0,1fr)}.split>.list{position:static;padding:8px}.split.tools-collapsed>.list{padding:4px}.split.tools-collapsed .tool-btn{width:30px}}
     @media(max-width:700px){.date-picker{width:32px;flex-basis:32px;height:30px}.day-summary,.day-summary.open{grid-template-columns:1fr;gap:6px}.summary-primary{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.summary-tab{padding:6px 7px}.summary-tab b{font-size:14px}.summary-more{grid-template-columns:32px minmax(0,1fr);width:32px;min-width:32px}.summary-toggle{width:32px}.day-summary.open .summary-more{width:100%}.summary-ribbon-track{padding:5px;gap:5px}.summary-ribbon-chip,.day-summary.open .summary-ribbon-chip{height:32px;flex:0 0 58px;padding:0 5px}.summary-ribbon-chip i{font-size:15px}.summary-ribbon-chip b{font-size:12px}.type-cards{grid-template-columns:repeat(auto-fill,minmax(122px,1fr));gap:6px}.type-card{min-height:0}.type-card-top{grid-template-columns:1fr}.type-card-icon{font-size:24px}.type-card .big{font-size:24px}.type-card-tools{display:flex;max-width:100%;width:auto;order:2}.type-card-tool{height:26px}.type-card-tool-icon{font-size:14px}.type-card-tool-count{font-size:12px}.type-card .desc{display:none}.layout.ai-chat-layout .thread-card{height:142px;min-height:142px}.ai-icon-badge{height:34px;font-size:13px}.ai-icon-badge span{font-size:16px}.ai-icon-badge.source span{font-size:12px}.paper{padding:0 10px 12px}.paper-mast{padding:6px 4px;gap:3px}.paper-mast h2{font-size:27px}.paper-mast .paper-meta{justify-content:center;text-align:center;font-size:10.5px}.paper-card.has-side{grid-template-columns:minmax(0,1fr) 78px}.paper-thumb{width:76px;height:56px}.paper-chip{max-width:76px}.paper-card b{-webkit-line-clamp:3}.paper-card p,.paper-card.large p,.paper-card.lead p{display:-webkit-box;column-count:auto;-webkit-box-orient:vertical;-webkit-line-clamp:5;max-height:none;text-align:left;font-size:13.5px;line-height:1.38}.paper-card.lead p{-webkit-line-clamp:6}.paper-meta{font-size:10.5px}}
     @media(max-width:700px){main,.content,.card,.timeline,.time-item,.type-cards{min-width:0;max-width:100%;box-sizing:border-box;overflow-x:hidden}.timeline .type-cards{width:58vw!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;justify-content:stretch}.type-card{width:auto;max-width:100%;min-width:0;padding:7px}.type-card-main{grid-template-columns:1fr;text-align:left}.type-card-icon{font-size:24px}.type-card .big{font-size:24px}.type-card-tools{justify-content:start;gap:5px}.type-card-tool-icon{font-size:15px}.type-card-tool-count{font-size:12px}}
-    .layout.ai-chat-layout .ai-thread-list{display:grid;gap:8px;max-height:68vh;overflow:auto}
+    .layout.ai-chat-layout .ai-thread-list{display:grid;gap:8px;overflow:auto;align-content:start}
+    @media(min-width:901px){.layout.ai-chat-layout{height:calc(100vh - 215px);min-height:420px;align-items:stretch}.layout.ai-chat-layout .ai-thread-list{max-height:none;height:100%;min-height:0}.layout.ai-chat-layout #aiThreadReader{height:100%;min-height:0;overflow:auto}}
+    @media(max-width:900px){.layout.ai-chat-layout .ai-thread-list{max-height:52vh}}
     .layout.ai-chat-layout .thread-card.ai-thread-card{height:auto;min-height:132px;padding:10px 11px;display:grid;grid-template-rows:auto auto minmax(34px,1fr) auto;gap:7px;align-content:stretch;overflow:hidden}
     .layout.ai-chat-layout .thread-card.ai-thread-card>*{min-width:0}
     .layout.ai-chat-layout .thread-card.ai-thread-card .ai-thread-title{font-size:14px;line-height:1.25;font-weight:780;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
@@ -197,6 +205,7 @@
       <button data-page="today" class="active">🕰️ <span class="nav-label">On This Day</span></button>
       <button data-page="newspaper">📡 <span class="nav-label">Signals</span></button>
       <button data-page="tools">🧰 <span class="nav-label">Tools</span></button>
+      <button data-page="rag">⇄ <span class="nav-label">RAG</span></button>
       <button data-page="suite">🗂️ <span class="nav-label">Suite</span></button>
       <button data-page="annotation">🏷️ <span class="nav-label">Enrichment</span></button>
     </div>
@@ -220,7 +229,7 @@
 
 <script>
 const API = location.port === "8790" ? location.origin : `${location.protocol}//${location.hostname}:8790`;
-const st = {page:"today", todayView:"wiki", grain:"Day", summaryRibbonOpen:false, focusDate:"", tool:"aichat", toolsCollapsed:false, aiBreakdownCollapsed:false, aiSrcCollapsed:false, aiModelCollapsed:false, aiThreadMode:"chat", commAutoTimer:null, financeSourcesCollapsed:false, financeSource:"", financeMonth:"", financeSelected:"", financeChartMode:"month", financePullOpen:false, financePullLoading:false, financePullCandidates:null, financePullError:"", selectedAiThread:"", drill:null, activities:[], activitiesLoaded:false, streams:[], refs:[], sourceInventory:[], actions:[], actionSummary:null, health:null, toolsRegistry:null, selectedMeeting:"", detail:null, reader:"transcript", newspaper:null, article:null, openrouterWallet:null, annotation:null, annotationSpend:null, annotationLoading:false, annRuns:{}, annCandidates:{}, geminiConfig:null, annPointer:null, annCols:null, annOffsets:{}, annViewer:null, annViewerLastRows:0, annViewMode:localStorage.getItem("suite.annViewMode")||"cards", annCardsCompact:localStorage.getItem("suite.annCardsCompact")==="1", annLimit:120, paperSlots:{}, paperTimer:null, paperNextKey:"", paperNextAt:0, paperActiveKey:"", suiteMenuCollapsed:false, suiteTable:"", mediaRows:null};
+const st = {page:"today", todayView:"wiki", grain:"Day", summaryRibbonOpen:false, focusDate:"", tool:"aichat", toolsCollapsed:false, aiBreakdownCollapsed:false, aiSrcCollapsed:false, aiModelCollapsed:false, aiThreadMode:"chat", commAutoTimer:null, financeSourcesCollapsed:false, financeSource:"", financeMonth:"", financeSelected:"", financeChartMode:"month", financePullOpen:false, financePullLoading:false, financePullCandidates:null, financePullError:"", selectedAiThread:"", gmailSelected:"", gmailTab:"body", drill:null, activities:[], activitiesLoaded:false, streams:[], refs:[], sourceInventory:[], actions:[], actionSummary:null, health:null, toolsRegistry:null, selectedMeeting:"", detail:null, reader:"transcript", newspaper:null, article:null, openrouterWallet:null, annotation:null, annotationSpend:null, annotationLoading:false, annRuns:{}, annCandidates:{}, geminiConfig:null, annPointer:null, annCols:null, annOffsets:{}, annViewer:null, annViewerLastRows:0, annViewMode:localStorage.getItem("suite.annViewMode")||"cards", annCardsCompact:localStorage.getItem("suite.annCardsCompact")==="1", annLimit:120, paperSlots:{}, paperTimer:null, paperNextKey:"", paperNextAt:0, paperActiveKey:"", suiteMenuCollapsed:false, suiteTable:"", mediaRows:null, ragStatus:null, ragSources:[], ragSearchResults:[], ragKind:"", ragQ:"", ragLimit:80, ragSearchQ:"", ragK:8, ragMediaLimit:20, ragSelected:{}, ragTransferMsg:"", ragLoading:false};
 const initialParams = new URLSearchParams(location.search);
 if(initialParams.get("page")) st.page = initialParams.get("page");
 if(st.page==="sources") st.page="annotation";
@@ -236,9 +245,9 @@ if(initialParams.get("thread")) st.selectedAiThread = initialParams.get("thread"
 const initialAnnView = initialParams.get("annview") || "";
 const initialAnnRun = initialParams.get("run_id") || "";
 const initialAnnLimit = Number(initialParams.get("annlimit") || 120);
-const PAGE_LABELS={today:["🕰️","On This Day"],tools:["🧰","Tools"],suite:["🗂️","Suite"],annotation:["🏷️","Enrichment"],newspaper:["📡","Signals"]};
-const TOOL_LABELS={aichat:["💬","AI chats"],meeting:["🎬","Meetings"],x:["𝕏","Scraper"],communications:["✉️","Communications"],finance:["💳","Finances"],notes:["🖊️","Notes"],media:["🖼️","Media"],switchboard:["🔀","Switchboard"],agentops:["🛠️","Agent Ops"],bots:["🤖","Bots"]};
-const TOOL_ALIASES={ai_chat:"aichat",aichats:"aichat",chat:"aichat",meetings:"meeting",meeting_extractor:"meeting",finances:"finance",money:"finance",medias:"media",bot:"bots"};
+const PAGE_LABELS={today:["🕰️","On This Day"],tools:["🧰","Tools"],rag:["⇄","RAG"],suite:["🗂️","Suite"],annotation:["🏷️","Enrichment"],newspaper:["📡","Signals"]};
+const TOOL_LABELS={aichat:["💬","AI chats"],meeting:["🎬","Meetings"],x:["𝕏","Scraper"],communications:["✉️","Communications"],google:["G","Google"],gmail:["📬","Gmail"],youtube:["▶️","YouTube"],finance:["💳","Finances"],notes:["🖊️","Notes"],media:["🖼️","Media"],switchboard:["🔀","Switchboard"],agentops:["🛠️","Agent Ops"],bots:["🤖","Bots"]};
+const TOOL_ALIASES={ai_chat:"aichat",aichats:"aichat",chat:"aichat",meetings:"meeting",meeting_extractor:"meeting",mail:"gmail",email:"gmail",finances:"finance",money:"finance",medias:"media",bot:"bots"};
 const ACTION_HISTORY_LIMIT=100;
 function normalizeTool(tool){tool=String(tool||"aichat").toLowerCase();return TOOL_ALIASES[tool]||tool}
 st.tool=normalizeTool(st.tool);
@@ -274,6 +283,8 @@ const TIMELINE_STREAMS={
   agentops:{icon:"🛠️",label:"Agent Ops",tool:"agentops",show:true,count:rows=>rows.length,summary:genericStreamSummary("Agent Ops")},
   maps:{icon:"🗺️",label:"Maps",tool:"maps",show:true,count:rows=>rows.length,summary:genericStreamSummary("Maps")},
   charts:{icon:"📊",label:"Charts",tool:"charts",show:true,count:rows=>rows.length,summary:genericStreamSummary("Charts")},
+  google:{icon:"G",label:"Google",tool:"google",show:true,count:rows=>rows.length,summary:genericStreamSummary("Google")},
+  gmail:{icon:"✉️",label:"Gmail",tool:"gmail",show:true,count:rows=>rows.length,summary:genericStreamSummary("Gmail")},
   communications:{icon:"✉️",label:"Communications",tool:"communications",show:true,count:rows=>rows.length,summary:genericStreamSummary("Communications")},
   articles:{icon:"📰",label:"Articles",tool:"articles",show:true,count:rows=>rows.length,summary:genericStreamSummary("Articles")},
   youtube:{icon:"▶️",label:"YouTube",tool:"youtube",show:true,count:rows=>rows.length,summary:genericStreamSummary("YouTube")},
@@ -282,7 +293,7 @@ const TIMELINE_STREAMS={
   timeline:{icon:"🗓️",label:"Timeline",tool:"",show:false,count:rows=>rows.length,summary:rows=>`${rows.length} dated timeline item${rows.length===1?"":"s"}.`}
 };
 const CARD_GROUPS={
-  productivity:{label:"Productivity",icon:"🗂️",streams:["switchboard","agentops","notes","communications"]},
+  productivity:{label:"Productivity",icon:"🗂️",streams:["switchboard","agentops","notes","communications","gmail","google"]},
   finance:{label:"Finance",icon:"💳",streams:["finance"]},
   media:{label:"Media",icon:"🖼️",streams:["media","maps","charts","youtube"]},
   conversations:{label:"Conversations",icon:"💬",streams:["ai_chat","meeting","articles","x"]},
@@ -299,6 +310,29 @@ const bytes = n => {n=Number(n||0); if(!n)return "-"; const u=["B","KB","MB","GB
 const usd = n => {n=Number(n||0); return n>=1000?`$${n.toLocaleString(undefined,{maximumFractionDigits:0})}`:n>=100?`$${n.toFixed(0)}`:n>=10?`$${n.toFixed(2)}`:`$${n.toFixed(4)}`};
 const dur = s => {s=Math.round(Number(s||0)); if(!s)return "-"; const h=Math.floor(s/3600), m=Math.floor((s%3600)/60), x=s%60; return h?`${h}:${String(m).padStart(2,"0")}:${String(x).padStart(2,"0")}`:`${m}:${String(x).padStart(2,"0")}`};
 const media = (p, view="") => `${API}/api/palimpsest/media?path=${encodeURIComponent(p)}${view?`&view=${encodeURIComponent(view)}`:""}`;
+const isVideoRef = ref => {
+  const path=String(ref?.path||"").toLowerCase(), kind=String(ref?.kind||"").toLowerCase(), storage=String(ref?.storage||"").toLowerCase();
+  return Boolean(ref?.path) && (storage==="downloaded_video" || kind==="video" || path.includes(".mp4"));
+};
+const isImageRef = ref => {
+  const path=String(ref?.path||"").toLowerCase(), kind=String(ref?.kind||"").toLowerCase(), storage=String(ref?.storage||"").toLowerCase();
+  return Boolean(ref?.path) && !isVideoRef(ref) && (storage==="downloaded_image" || storage==="downloaded_video_poster" || kind.includes("image") || /\.(png|jpe?g|gif|webp)$/i.test(path));
+};
+function posterForVideo(ref, refs){
+  return ref?.downloaded_video_poster || ref?.poster || ref?.poster_path || (refs||[]).find(r=>r&&r.path&&String(r.storage||"")==="downloaded_video_poster")?.path || "";
+}
+function preferredMediaRef(refs){
+  const clean=(refs||[]).filter(r=>r&&r.path);
+  return clean.find(isVideoRef) || clean.find(r=>String(r.storage||"")==="downloaded_image") || clean.find(r=>String(r.storage||"")==="downloaded_video_poster") || clean.find(isImageRef) || null;
+}
+function mediaElement(ref, refs, cls, attrs=""){
+  if(!ref?.path) return "";
+  if(isVideoRef(ref)){
+    const poster=posterForVideo(ref, refs);
+    return `<video class="${cls}" controls preload="metadata" ${poster?`poster="${media(poster)}"`:""} ${attrs} data-xmedia="${esc(ref.path)}"><source src="${media(ref.path)}" type="video/mp4"></video>`;
+  }
+  return `<img class="${cls}" src="${media(ref.path)}" loading="lazy" ${attrs} data-xmedia="${esc(ref.path)}" alt="">`;
+}
 const ddmmyy = v => {const t=String(v||"").slice(0,10); const m=t.match(/^(\d{4})-(\d{2})-(\d{2})$/); return m?`${m[3]}-${m[2]}-${m[1].slice(2)}`:t;};
 const mtime = t => {const m=String(t||"").match(/at\s+(\d{1,2})\s+(\d{2})\s+\d{2}\s+([ap]m)/i); return m?`${m[1]}:${m[2]} ${m[3].toLowerCase()}`:"";};
 async function json(path, opts){
@@ -440,6 +474,7 @@ function render(){
   renderRecentNav();
   if(st.page==="today") return renderToday();
   if(st.page==="tools") return renderTools();
+  if(st.page==="rag") return renderRag();
   if(st.page==="newspaper") return renderNewspaper();
   if(st.page==="suite") return renderSuite();
   if(st.page==="annotation") return renderAnnotation();
@@ -473,7 +508,7 @@ function renderToday(){
           <button data-view="calendar" class="${st.todayView==="calendar"?"active":""}" title="Calendar view"><span aria-hidden="true">▦</span> <span class="view-label">Calendar</span></button>
         </div>
         <div class="seg today-grain">
-          ${sourceBadge("source: palimpsest father")}
+          ${sourceBadge("source: father")}
           ${["Day","Month","Year"].map(g=>`<button data-grain="${g}" class="${st.grain===g?"active":""}" title="${g}"><span class="grain-label">${g}</span><span class="grain-short" aria-hidden="true">${g.slice(0,1)}</span></button>`).join("")}
           ${datePicker()}
         </div>
@@ -754,6 +789,9 @@ const TOOL_PAGE={
   meetings:["meeting","🎬","Meeting Extractor"],
   x:["x","𝕏","Scraper"],
   communications:["communications","✉️","Communications"],
+  google:["google","G","Google"],
+  gmail:["gmail","📬","Gmail"],
+  youtube:["youtube","▶️","YouTube"],
   finances:["finance","💳","Finances"],
   notes:["notes","🖊️","Notes"],
   media:["media","🖼️","Media"],
@@ -766,6 +804,9 @@ const TOOL_ACTION_PATTERNS={
   meeting:[/^meeting/],
   x:[/^x[-_]/,/twitter/,/xscrap/],
   communications:[/^communication/,/^matrix/],
+  google:[/^google/],
+  gmail:[/^gmail/],
+  youtube:[/^youtube/],
   finance:[/^finance/],
   notes:[/^notes/],
   media:[/^media/],
@@ -789,11 +830,11 @@ function toolActionInfo(page){
 function orderedToolItems(reg){
   const byTable=Object.fromEntries(((reg&&reg.children)||[]).map(c=>[c.table,c]));
   const activityCounts=Object.fromEntries((st.streams||[]).map(s=>[s.key,Number(s.count||0)]));
-  const streamByPage={meeting:"meeting",x:"x",communications:"communications",finance:"finance",media:"media",aichat:"ai_chat"};
+  const streamByPage={meeting:"meeting",x:"x",communications:"communications",google:"google",gmail:"gmail",youtube:"youtube",finance:"finance",media:"media",aichat:"ai_chat"};
   return Object.entries(TOOL_PAGE).map(([table,def],idx)=>{
     const page=def[0], activity=Number(activityCounts[streamByPage[page]]||0), action=toolActionInfo(page);
     return {table,page,icon:def[1],label:def[2],status:(byTable[table]||{}).status||"active",lanes:(byTable[table]||{}).source_lane_count||0,idx,activity,action,current:normalizeTool(st.tool)===page};
-  }).sort((a,b)=>(Number(b.current)-Number(a.current))||((b.action?.time||0)-(a.action?.time||0))||(b.activity-a.activity)||(Number(b.lanes||0)-Number(a.lanes||0))||a.idx-b.idx);
+  }).sort((a,b)=>a.label.localeCompare(b.label,undefined,{sensitivity:"base"})||a.idx-b.idx);
 }
 function toolReason(t){
   if(t.action?.time) return `${t.action.status||"action"} · ${humanDate(new Date(t.action.time).toISOString())}`;
@@ -820,6 +861,9 @@ function renderSelectedTool(){
   if(st.tool==="meeting") return renderToolMeeting();
   if(st.tool==="x") return renderToolX();
   if(st.tool==="communications") return renderToolCommunications();
+  if(st.tool==="google") return renderToolGoogle();
+  if(st.tool==="gmail") return renderToolGmail();
+  if(st.tool==="youtube") return renderToolYoutube();
   if(st.tool==="finance") return renderToolFinance();
   if(st.tool==="notes") return renderToolNotes();
   if(st.tool==="media") return renderToolMedia();
@@ -830,6 +874,376 @@ function renderSelectedTool(){
 }
 async function toolPayload(t){try{return await json(`/api/palimpsest/tool/${t}`)}catch{return {metrics:[]}}}
 function metricGrid(metrics){return `<div class="grid4">${(metrics||[]).map(m=>`<div class="metric"><b>${esc(m.value)}</b><span>${esc(m.label)}</span></div>`).join("")}</div>`}
+async function renderToolGenericChild(tool,icon,label){
+  const [p,dt]=await Promise.all([
+    toolPayload(tool),
+    json(`/api/data/table?table=${encodeURIComponent(tool)}&limit=80`).catch(()=>({rows:[],columns:[],row_count:0}))
+  ]);
+  if(!isActiveTool(tool)) return;
+  const b=p.breakdown||{};
+  const laneRows=(b.by_lane||[]).map(x=>`<div class="brkrow"><div class="lab"><b>${esc(x.source_lane_id||"unknown")}</b><div class="prov">source lane</div></div><div class="stat"><b>${Number(x.count||0).toLocaleString()}</b><div class="prov">rows</div></div></div>`).join("");
+  const typeRows=(b.by_type||[]).map(x=>`<div class="brkrow"><div class="lab"><b>${esc(x.row_type||"unknown")}</b><div class="prov">row type</div></div><div class="stat"><b>${Number(x.count||0).toLocaleString()}</b><div class="prov">rows</div></div></div>`).join("");
+  const rows=dt.rows||[];
+  $("toolBody").innerHTML=`<div class="card card-pad"><h2>${icon} ${esc(label)}<span class="srctag">source: child table/internal · ${esc(tool)} → father</span></h2>
+    <p class="muted">${esc(p.plain_what||"Child table source-detail view.")}</p>
+    ${metricGrid(p.metrics)}
+    <div class="card-head" style="margin:14px -14px 8px"><strong>Source lanes</strong><span class="prov">live child rows</span></div><div class="brk">${laneRows||`<div class="empty">No rows yet.</div>`}</div>
+    <div class="card-head" style="margin:14px -14px 8px"><strong>Row types</strong><span class="prov">mother registry aligned</span></div><div class="brk">${typeRows||`<div class="empty">No rows yet.</div>`}</div>
+    <div class="card-head" style="margin:14px -14px 8px"><strong>Data viewer</strong><span class="prov">${Number(dt.row_count||rows.length).toLocaleString()} rows · first ${rows.length.toLocaleString()}</span></div>${genericChildRows(tool,rows)}
+  </div>${actionHistory(tool)}`;
+}
+function genericChildRows(tool,rows){
+  if(!rows.length) return `<div class="empty">No pulled rows visible yet.</div>`;
+  const cols=genericChildColumns(tool,rows);
+  return `<div class="data-table-wrap"><table class="data-table"><thead><tr>${cols.map(c=>`<th>${esc(c.label)}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${cols.map(c=>`<td>${esc(c.value(r))}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+}
+function genericChildColumns(tool,rows){
+  const common=[
+    {label:"title",value:r=>r.title||r.subject||r.google_object_type||r.source_record_id||""},
+    {label:"row type",value:r=>r.row_type||r.kind||""},
+    {label:"source lane",value:r=>r.source_lane_id||""},
+    {label:"event",value:r=>ddmmyy(r.event_at||r.happened_at||r.captured_at||"")},
+    {label:"father",value:r=>r.palimpsest_id||""}
+  ];
+  if(tool==="gmail") return [
+    {label:"mail",value:r=>r.subject||r.title||r.source_record_id||""},
+    {label:"summary",value:r=>r.summary||""},
+    {label:"from",value:r=>r.from_email||r.source_provider||""},
+    {label:"date",value:r=>ddmmyy(r.event_at||r.happened_at||"")},
+    {label:"thread",value:r=>r.gmail_thread_id||""},
+    {label:"father",value:r=>r.palimpsest_id||""}
+  ];
+  if(tool==="google") return [
+    {label:"service",value:r=>r.service_name||r.source_provider||""},
+    {label:"object",value:r=>r.google_object_type||r.title||r.row_type||""},
+    {label:"lane",value:r=>r.source_lane_id||""},
+    {label:"summary",value:r=>r.summary||r.permission_state||""},
+    {label:"native id",value:r=>r.native_object_id||r.source_record_id||""},
+    {label:"father",value:r=>r.palimpsest_id||""}
+  ];
+  return common;
+}
+async function renderToolGmail(){
+  const [p,dt]=await Promise.all([
+    toolPayload("gmail"),
+    json("/api/data/table?table=gmail&limit=220").catch(()=>({rows:[],row_count:0}))
+  ]);
+  if(!isActiveTool("gmail")) return;
+  const rows=dt.rows||[];
+  if(!st.gmailSelected || !rows.some(r=>gmailRowId(r)===st.gmailSelected)) st.gmailSelected=rows[0]?gmailRowId(rows[0]):"";
+  const selected=rows.find(r=>gmailRowId(r)===st.gmailSelected)||rows[0]||null;
+  const bodyPulled=rows.filter(r=>gmailBodyText(r)).length;
+  const attachRows=rows.filter(r=>Number(r.attachment_count||0)>0).length;
+  $("toolBody").innerHTML=`<div class="source-tool gmail-tool">
+    <div class="card">
+      <div class="card-head"><strong>📬 Gmail</strong><span style="display:inline-flex;gap:8px;align-items:center"><button id="gmailRefresh" title="Re-pull the newest 50 messages (headers, body, attachments) from Gmail">⇣ Fresh pull</button><span class="source-badge child">source: gmail child table/internal</span></span></div>
+      <div class="card-pad">
+        <div class="muted">Local Gmail metadata viewer. Source is <code>gmail</code> child rows from <code>gmail_api</code>; father links are Palimpsest IDs. Body text is only shown when explicitly pulled locally.</div>
+        <div class="grid4" style="margin-top:10px">
+          <div class="metric"><b>${Number(dt.row_count||rows.length).toLocaleString()}</b><span>Rows</span></div>
+          <div class="metric"><b>${rows.length.toLocaleString()}</b><span>Shown</span></div>
+          <div class="metric"><b>${attachRows.toLocaleString()}</b><span>With attachments</span></div>
+          <div class="metric"><b>${bodyPulled.toLocaleString()}</b><span>Body samples</span></div>
+        </div>
+        <input id="gmailFilter" placeholder="filter sender, subject, label, id" style="width:100%;margin:10px 0">
+        <div id="gmailList" class="list source-list">${gmailListHtml(rows,st.gmailSelected)}</div>
+      </div>
+    </div>
+    <div id="gmailDetail">${gmailDetailHtml(selected)}</div>
+  </div>${actionHistory("gmail")}`;
+  bindGmailViewer(rows);
+}
+function gmailMeta(r){try{const m=typeof r?.metadata_json==="string"?JSON.parse(r.metadata_json||"{}"):(r?.metadata_json||{});return m&&typeof m==="object"?m:{}}catch{return {}}}
+function gmailPacket(r){const g=gmailMeta(r).gmail;return g&&typeof g==="object"?g:{}}
+function gmailRowId(r){return String(r?.gmail_id||r?.gmail_message_id||r?.source_record_id||r?.palimpsest_id||"")}
+function gmailLabels(r){try{const direct=JSON.parse(r.label_ids_json||"[]");if(Array.isArray(direct)&&direct.length)return direct.map(String)}catch{}const labels=gmailPacket(r).labelIds;return Array.isArray(labels)?labels.map(String):[]}
+function gmailHeaders(r){const h=gmailPacket(r).headers;return h&&typeof h==="object"?h:{}}
+function gmailAttachments(r){const a=gmailPacket(r).attachments;return Array.isArray(a)?a:[]}
+function gmailBodyText(r){return String(gmailPacket(r).body_text_sample||"")}
+function gmailSubject(r){return r?.subject||r?.title||gmailHeaders(r).Subject||r?.source_record_id||"Gmail message"}
+function gmailFrom(r){return r?.from_email||gmailHeaders(r).From||""}
+function gmailListHtml(rows,current,filter=""){
+  const needle=String(filter||"").trim().toLowerCase();
+  const visible=needle?rows.filter(r=>[gmailSubject(r),gmailFrom(r),r.summary,r.gmail_message_id,r.source_record_id,gmailLabels(r).join(" ")].join(" ").toLowerCase().includes(needle)):rows;
+  return visible.map(r=>{
+    const id=gmailRowId(r), labels=gmailLabels(r).slice(0,3);
+    return `<button class="row source-row ${id===current?"active":""}" data-gmail-row="${esc(id)}">
+      <div class="row-title"><b style="color:var(--blue)">${esc(ddmmyy(r.event_at||r.happened_at||""))}</b> · ${esc(gmailFrom(r)||"unknown sender")}<br>${esc(gmailSubject(r))}</div>
+      <div class="row-summary">${esc(r.summary||gmailPacket(r).snippet||"")}</div>
+      <div class="row-meta">${labels.map(l=>`<span>${esc(l)}</span>`).join("")}<span>${Number(r.attachment_count||0)?`${Number(r.attachment_count)} files`:"no files"}</span></div>
+    </button>`;
+  }).join("")||`<div class="empty">No matching mail.</div>`;
+}
+function gmailDetailHtml(r){
+  if(!r) return `<div class="card card-pad"><div class="empty">No Gmail rows visible.</div></div>`;
+  const headers=gmailHeaders(r), labels=gmailLabels(r), attachments=gmailAttachments(r), body=gmailBodyText(r), tags=sourceToolTags(r);
+  const tab=st.gmailTab||"body";
+  const tabs=["body","headers","attachments","labels","source"].map(k=>`<button data-gmail-tab="${k}" class="${tab===k?"active":""}">${k[0].toUpperCase()+k.slice(1)}</button>`).join("");
+  const tabBody=gmailTabBody(r,tab,headers,labels,attachments,body);
+  return `<div class="card">
+    <div class="source-detail-hero">
+      <h3>${esc(gmailSubject(r))}</h3>
+      <div class="muted">${esc(gmailFrom(r)||"unknown sender")} → ${esc(r.to_email||headers.To||"")} · ${esc(ddmmyy(r.event_at||r.happened_at||""))}</div>
+      <div class="finance-tags" style="margin-top:8px">${labels.map(l=>`<span class="finance-tag">${esc(l)}</span>`).join("")||`<span class="muted">No Gmail labels.</span>`}</div>
+    </div>
+    <div class="source-detail-body">
+      <div class="source-kv-grid">
+        <div class="source-kv"><b>${esc(r.gmail_message_id||"-")}</b><span>Gmail message id</span></div>
+        <div class="source-kv"><b>${esc(r.gmail_thread_id||"-")}</b><span>Thread id</span></div>
+        <div class="source-kv"><b>${esc(r.cleanup_state||"unreviewed")}</b><span>Cleanup state</span></div>
+        <div class="source-kv"><b>${esc(r.source_lane_id||"-")}</b><span>Source lane</span></div>
+        <div class="source-kv"><b>${esc(r.palimpsest_id||"-")}</b><span>Father</span></div>
+        <div class="source-kv"><b>${attachments.length.toLocaleString()}</b><span>Attachments</span></div>
+      </div>
+      <div class="source-tag-panel">
+        <strong>Local tags</strong>
+        <div class="finance-tags" style="margin-top:8px">${tags.map(t=>`<span class="finance-tag">${esc(t)}</span>`).join("")||`<span class="muted">No local tags yet.</span>`}</div>
+        <div class="compact-controls" style="margin-top:8px"><input id="gmailTagInput" placeholder="Add tag" style="min-width:160px;flex:1"><button id="gmailTagAdd" class="primary">Add</button>${tags.length?`<button id="gmailTagClear">Clear</button>`:""}<span id="gmailTagStatus" class="muted"></span></div>
+      </div>
+      <div class="tabs">${tabs}</div>
+      <div class="source-json">${tabBody}</div>
+    </div>
+  </div>`;
+}
+function gmailTabBody(r,tab,headers,labels,attachments,body){
+  if(tab==="headers") return esc(JSON.stringify(headers,null,2));
+  if(tab==="attachments") return attachments.length?attachments.map(a=>`${esc(a.filename||"(unnamed)")}\n${esc(a.mimeType||"")} · ${Number(a.size||0).toLocaleString()} bytes · attachment id ${a.attachmentId_present?"present":"not stored"}`).join("\n\n"):"No attachments in pulled metadata.";
+  if(tab==="labels") return esc(JSON.stringify({gmail_labels:labels, local_tags:sourceToolTags(r), cleanup_state:r.cleanup_state||"unreviewed"},null,2));
+  if(tab==="source") return esc(JSON.stringify({gmail_id:r.gmail_id,gmail_message_id:r.gmail_message_id,gmail_thread_id:r.gmail_thread_id,palimpsest_id:r.palimpsest_id,source_record_id:r.source_record_id,source_lane_id:r.source_lane_id,source_path:r.source_path,mother:gmailMeta(r).mother_registry,mother_source_lane:gmailMeta(r).mother_source_lane},null,2));
+  return body?esc(body):`<div class="empty" style="text-align:left;display:grid;gap:9px;justify-items:start"><span>Body not pulled yet — viewer has Gmail metadata/snippet only.</span><button id="gmailPullBody" class="primary">Pull body from Gmail</button><span id="gmailPullStatus" class="muted"></span></div>`;
+}
+function bindGmailViewer(rows){
+  const renderList=()=>{
+    const filter=$("gmailFilter")?.value||"";
+    const list=$("gmailList");
+    if(list) list.innerHTML=gmailListHtml(rows,st.gmailSelected,filter);
+    document.querySelectorAll("[data-gmail-row]").forEach(b=>b.onclick=()=>{st.gmailSelected=b.dataset.gmailRow;const row=rows.find(r=>gmailRowId(r)===st.gmailSelected)||null;const d=$("gmailDetail");if(d)d.innerHTML=gmailDetailHtml(row);renderList();bindGmailViewer(rows);});
+  };
+  const filter=$("gmailFilter"); if(filter) filter.oninput=renderList;
+  document.querySelectorAll("[data-gmail-tab]").forEach(b=>b.onclick=()=>{st.gmailTab=b.dataset.gmailTab;const row=rows.find(r=>gmailRowId(r)===st.gmailSelected)||rows[0]||null;const d=$("gmailDetail");if(d)d.innerHTML=gmailDetailHtml(row);bindGmailViewer(rows);});
+  const selected=rows.find(r=>gmailRowId(r)===st.gmailSelected)||rows[0]||null;
+  const save=async(payload)=>{
+    const status=$("gmailTagStatus"); if(status) status.textContent="saving...";
+    try{const saved=await post("/api/gmail/tags",payload);const meta=gmailMeta(selected);meta.user_tags=saved.tags||[];selected.metadata_json=JSON.stringify(meta);const d=$("gmailDetail");if(d)d.innerHTML=gmailDetailHtml(selected);bindGmailViewer(rows);}
+    catch(e){if(status) status.textContent=`error: ${e.message}`;}
+  };
+  const add=$("gmailTagAdd"); if(add&&selected) add.onclick=()=>{const tag=String($("gmailTagInput")?.value||"").trim();if(tag)save({gmail_id:selected.gmail_id,palimpsest_id:selected.palimpsest_id,source_record_id:selected.source_record_id,tag});};
+  const clear=$("gmailTagClear"); if(clear&&selected) clear.onclick=()=>save({gmail_id:selected.gmail_id,palimpsest_id:selected.palimpsest_id,source_record_id:selected.source_record_id,action:"clear"});
+  const pull=$("gmailPullBody"); if(pull&&selected) pull.onclick=async()=>{
+    const status=$("gmailPullStatus"); pull.disabled=true; if(status) status.textContent="pulling from Gmail...";
+    try{
+      const r=await post("/api/gmail/pull-body",{gmail_id:selected.gmail_id,gmail_message_id:selected.gmail_message_id,source_record_id:selected.source_record_id});
+      selected.metadata_json=r.metadata_json||selected.metadata_json;
+      const d=$("gmailDetail"); if(d)d.innerHTML=gmailDetailHtml(selected);
+      bindGmailViewer(rows);
+    }catch(e){if(status) status.textContent=`error: ${e.message}`; pull.disabled=false;}
+  };
+  const refresh=$("gmailRefresh"); if(refresh) refresh.onclick=async()=>{
+    refresh.disabled=true; refresh.textContent="⇣ Pulling...";
+    try{const r=await post("/api/gmail/refresh",{limit:50}); refresh.textContent=`⇣ Updated ${Number(r.updated||0)}`; setTimeout(()=>renderToolGmail(),600);}
+    catch(e){refresh.textContent=`⇣ error`; refresh.title=String(e.message||e); refresh.disabled=false;}
+  };
+  renderList();
+}
+async function renderToolYoutube(){
+  return renderSourceToolPage({
+    tool:"youtube", icon:"▶️", label:"YouTube",
+    limit:120,
+    description:"Current rows are your made/uploaded public video metadata from the local portfolio source. This is not YouTube watch history; watch history still needs Google Takeout.",
+    searchPlaceholder:"filter video title, summary, video id",
+    rowTitle:r=>r.title||r.source_record_id||"YouTube row",
+    rowSummary:r=>r.summary||r.source_record_id||"",
+    rowMeta:r=>`${ddmmyy(r.event_at||r.happened_at||"")} · ${r.row_type||""}`,
+    metrics:(rows,dt)=>[
+      ["Rows",Number(dt.row_count||rows.length).toLocaleString()],
+      ["Shown",rows.length.toLocaleString()],
+      ["Types",sourceToolUnique(rows,"row_type").length.toLocaleString()],
+      ["Source","made videos"]
+    ],
+    detailFields:r=>[
+      ["Video id",r.source_record_id||r.youtube_id],
+      ["Type",r.row_type||"-"],
+      ["Lane",r.source_lane_id||"-"],
+      ["Event",ddmmyy(r.event_at||r.happened_at||"")||"-"],
+      ["Provider",r.source_provider||"-"],
+      ["Father",r.palimpsest_id||"-"]
+    ],
+    links:r=>r.source_record_id?[{label:"Open video",href:`https://www.youtube.com/watch?v=${encodeURIComponent(r.source_record_id)}`}]:[]
+  });
+}
+async function renderToolGoogle(){
+  return renderSourceToolPage({
+    tool:"google", icon:"G", label:"Google",
+    limit:160,
+    description:"Google source inventory and shared Google receipts. Gmail and YouTube have their own child pages.",
+    searchPlaceholder:"filter service, lane, summary, id",
+    rowTitle:r=>r.title||r.service_name||r.source_record_id||"Google source row",
+    rowSummary:r=>r.summary||r.google_object_type||r.source_lane_id||"",
+    rowMeta:r=>`${ddmmyy(r.event_at||r.happened_at||"")} · ${r.source_lane_id||""}`,
+    metrics:(rows,dt)=>[
+      ["Rows",Number(dt.row_count||rows.length).toLocaleString()],
+      ["Shown",rows.length.toLocaleString()],
+      ["Lanes",sourceToolUnique(rows,"source_lane_id").length.toLocaleString()],
+      ["Source","OAuth"]
+    ],
+    detailFields:r=>[
+      ["Service",r.service_name||r.source_provider||"-"],
+      ["Object",r.google_object_type||r.row_type||"-"],
+      ["Lane",r.source_lane_id||"-"],
+      ["Native id",r.native_object_id||r.source_record_id||"-"],
+      ["Version",r.version_id||"-"],
+      ["Father",r.palimpsest_id||"-"]
+    ]
+  });
+}
+async function renderSourceToolPage(cfg){
+  const [p,dt]=await Promise.all([
+    toolPayload(cfg.tool),
+    json(`/api/data/table?table=${encodeURIComponent(cfg.tool)}&limit=${Number(cfg.limit||120)}`).catch(()=>({rows:[],columns:[],row_count:0}))
+  ]);
+  if(!isActiveTool(cfg.tool)) return;
+  const rows=dt.rows||[];
+  st.sourceToolRows=st.sourceToolRows||{};
+  st.sourceToolSelected=st.sourceToolSelected||{};
+  st.sourceToolRows[cfg.tool]=rows;
+  const current=st.sourceToolSelected[cfg.tool]&&rows.some(r=>sourceToolRowId(r)===st.sourceToolSelected[cfg.tool])?st.sourceToolSelected[cfg.tool]:(rows[0]?sourceToolRowId(rows[0]):"");
+  st.sourceToolSelected[cfg.tool]=current;
+  const metrics=(cfg.metrics?cfg.metrics(rows,dt):[]).map(([label,value])=>`<div class="metric"><b>${esc(value)}</b><span>${esc(label)}</span></div>`).join("");
+  $("toolBody").innerHTML=`<div class="source-tool" data-source-tool="${esc(cfg.tool)}">
+    <div class="card">
+      <div class="card-head"><strong>${cfg.icon} ${esc(cfg.label)}</strong><span><span class="source-badge child">source: child table/internal</span></span></div>
+      <div class="card-pad">
+        <div class="muted">${esc(cfg.description||p.plain_what||"Child table source-detail view.")}</div>
+        <div class="grid4" style="margin-top:10px">${metrics||metricGrid(p.metrics)}</div>
+        <input id="sourceToolFilter" placeholder="${esc(cfg.searchPlaceholder||"filter rows")}" style="width:100%;margin:10px 0">
+        <div id="sourceToolList" class="list source-list">${sourceToolListHtml(cfg,rows,current)}</div>
+      </div>
+    </div>
+    <div id="sourceToolDetail">${sourceToolDetailHtml(cfg,rows.find(r=>sourceToolRowId(r)===current)||rows[0]||null)}</div>
+  </div>${actionHistory(cfg.tool)}`;
+  bindSourceToolPage(cfg);
+}
+function sourceToolUnique(rows,key){
+  return [...new Set((rows||[]).map(r=>String(r[key]||"").trim()).filter(Boolean))].sort();
+}
+function sourceToolRowId(r){
+  return String(r?.gmail_id||r?.youtube_id||r?.google_id||r?.source_record_id||r?.palimpsest_id||"");
+}
+function sourceToolListHtml(cfg,rows,current,filter=""){
+  const needle=String(filter||"").trim().toLowerCase();
+  const visible=needle?rows.filter(r=>[cfg.rowTitle(r),cfg.rowSummary(r),r.source_record_id,r.palimpsest_id,r.source_lane_id,r.row_type].join(" ").toLowerCase().includes(needle)):rows;
+  return visible.map(r=>{
+    const id=sourceToolRowId(r);
+    return `<button class="row source-row ${id===current?"active":""}" data-source-row="${esc(id)}">
+      <div class="row-title"><b style="color:var(--blue)">${esc(cfg.rowMeta?cfg.rowMeta(r):ddmmyy(r.event_at||""))}</b><br>${esc(cfg.rowTitle(r))}</div>
+      <div class="row-summary">${esc(cfg.rowSummary(r))}</div>
+      <div class="row-meta"><span>${esc(r.source_record_id||"")}</span></div>
+    </button>`;
+  }).join("")||`<div class="empty">No matching rows.</div>`;
+}
+function sourceToolDetailHtml(cfg,r){
+  if(!r) return `<div class="card card-pad"><div class="empty">No rows visible yet.</div></div>`;
+  const fields=(cfg.detailFields?cfg.detailFields(r):[]).filter(Boolean);
+  const links=(cfg.links?cfg.links(r):[]).filter(Boolean);
+  const path=r.source_path||r.source_artifact_path||"";
+  const metadata=sourceToolPrettyJson(r.metadata_json);
+  const tagPanel=cfg.tags?sourceToolTagPanel(cfg,r):"";
+  return `<div class="card">
+    <div class="source-detail-hero">
+      <h3>${esc(cfg.rowTitle(r))}</h3>
+      <div class="muted">${esc(cfg.rowSummary(r)||"No summary.")}</div>
+      <div class="source-tool-actions" style="margin-top:10px">
+        ${links.map(l=>`<a class="btn" href="${esc(l.href)}" target="_blank" rel="noreferrer">${esc(l.label)}</a>`).join("")}
+        ${path?`<button data-open="${esc(path)}">Open source file</button>`:""}
+      </div>
+    </div>
+    <div class="source-detail-body">
+      <div class="source-kv-grid">${fields.map(([k,v])=>`<div class="source-kv"><b>${esc(v||"-")}</b><span>${esc(k)}</span></div>`).join("")}</div>
+      ${tagPanel}
+      <div><strong>IDs</strong><div class="source-json">${esc(JSON.stringify({child_id:sourceToolRowId(r),palimpsest_id:r.palimpsest_id,source_record_id:r.source_record_id,source_event_id:r.source_event_id,source_lane_id:r.source_lane_id,row_type:r.row_type},null,2))}</div></div>
+      <div><strong>Metadata</strong><div class="source-json">${esc(metadata||"{}")}</div></div>
+    </div>
+  </div>`;
+}
+function sourceToolTags(r){
+  try{
+    const meta=typeof r.metadata_json==="string"?JSON.parse(r.metadata_json||"{}"):(r.metadata_json||{});
+    const tags=Array.isArray(meta.user_tags)?meta.user_tags:[];
+    return [...new Set(tags.map(t=>String(t||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+  }catch{return []}
+}
+function sourceToolTagPanel(cfg,r){
+  const tags=sourceToolTags(r);
+  return `<div class="source-tag-panel">
+    <strong>Local tags</strong>
+    <div class="finance-tags" style="margin-top:8px">${tags.map(t=>`<span class="finance-tag">${esc(t)}</span>`).join("")||`<span class="muted">No tags yet.</span>`}</div>
+    <div class="compact-controls" style="margin-top:8px">
+      <input id="sourceTagInput" placeholder="Add tag" style="min-width:160px;flex:1">
+      <button id="sourceTagAdd" class="primary">Add</button>
+      ${tags.length?`<button id="sourceTagClear">Clear</button>`:""}
+      <span id="sourceTagStatus" class="muted"></span>
+    </div>
+  </div>`;
+}
+function sourceToolPrettyJson(value){
+  if(!value) return "";
+  try{return JSON.stringify(typeof value==="string"?JSON.parse(value):value,null,2)}catch{return String(value)}
+}
+function bindSourceToolPage(cfg){
+  const rows=(st.sourceToolRows||{})[cfg.tool]||[];
+  const renderList=()=>{
+    const filter=$("sourceToolFilter")?.value||"";
+    const list=$("sourceToolList");
+    if(list) list.innerHTML=sourceToolListHtml(cfg,rows,st.sourceToolSelected[cfg.tool],filter);
+    document.querySelectorAll("[data-source-row]").forEach(b=>b.onclick=()=>{
+      st.sourceToolSelected[cfg.tool]=b.dataset.sourceRow;
+      const detail=$("sourceToolDetail");
+      const row=rows.find(r=>sourceToolRowId(r)===b.dataset.sourceRow)||null;
+      if(detail) detail.innerHTML=sourceToolDetailHtml(cfg,row);
+      renderList();
+      bindOpenButtons();
+      bindSourceToolTags(cfg);
+    });
+  };
+  const filter=$("sourceToolFilter");
+  if(filter) filter.oninput=renderList;
+  renderList();
+  bindOpenButtons();
+  bindSourceToolTags(cfg);
+}
+function bindOpenButtons(){
+  document.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>openTarget(b.dataset.open));
+}
+function bindSourceToolTags(cfg){
+  if(!cfg.tags) return;
+  const row=((st.sourceToolRows||{})[cfg.tool]||[]).find(r=>sourceToolRowId(r)===(st.sourceToolSelected||{})[cfg.tool]);
+  if(!row) return;
+  const status=$("sourceTagStatus");
+  const save=async(payload)=>{
+    if(status) status.textContent="saving...";
+    try{
+      const saved=await post(`/api/${encodeURIComponent(cfg.tool)}/tags`,payload);
+      const meta=sourceToolPrettyJson(row.metadata_json);
+      let parsed={};
+      try{parsed=meta?JSON.parse(meta):{}}catch{}
+      parsed.user_tags=saved.tags||[];
+      row.metadata_json=JSON.stringify(parsed);
+      if(status) status.textContent="saved";
+      const detail=$("sourceToolDetail");
+      if(detail) detail.innerHTML=sourceToolDetailHtml(cfg,row);
+      bindOpenButtons();
+      bindSourceToolTags(cfg);
+    }catch(e){ if(status) status.textContent=`error: ${e.message}`; }
+  };
+  const add=$("sourceTagAdd");
+  if(add) add.onclick=()=>{
+    const tag=String($("sourceTagInput")?.value||"").trim();
+    if(!tag) return;
+    save({gmail_id:row.gmail_id,palimpsest_id:row.palimpsest_id,source_record_id:row.source_record_id,tag});
+  };
+  const clear=$("sourceTagClear");
+  if(clear) clear.onclick=()=>save({gmail_id:row.gmail_id,palimpsest_id:row.palimpsest_id,source_record_id:row.source_record_id,action:"clear"});
+}
 const kmTok=n=>{n=Number(n||0);return n>=1e9?(n/1e9).toFixed(2)+"B":n>=1e6?(n/1e6).toFixed(2)+"M":n>=1e3?(n/1e3).toFixed(1)+"K":n.toLocaleString()};
 const fmtMs=v=>Number(v||0)?`${Number(v).toFixed(Number(v)>100?0:1)} ms`:"0 ms";
 function fmtDuration(ms){
@@ -846,7 +1260,7 @@ function firstNumber(...values){for(const v of values){if(v===null||v===undefine
 function aiChatShell(){
   return `<div id="aiThreadShell" class="layout ai-chat-layout"><div class="empty">Loading recent threads...</div></div>
   <div class="card card-pad" style="margin-top:12px">
-    <h2>💬 AI chats<span class="srctag">source: child table/internal · aichats → palimpsest father</span></h2>
+    <h2>💬 AI chats<span class="srctag">source: child table/internal · aichats → father</span></h2>
     <div class="meta-strip" style="margin:8px 0 12px"><span class="mini-badge">ChatGPT</span><span class="mini-badge">Claude</span><span class="mini-badge">Codex</span><span class="mini-badge warn">child detail</span></div>
     <div id="aichatBreakdown"><div class="empty" style="min-height:130px">Loading live breakdown…</div></div>
     <details class="tool-control-details"><summary>Pull controls</summary><div class="compact-controls"><button id="localPull" class="primary">Local pull</button><button disabled>.47 pull 🔒</button></div></details>
@@ -935,18 +1349,17 @@ function bindOpenRouterConfig(root, refreshFn){
 function geminiConfigDropdown(cfg){
   cfg=cfg||{};
   const configured=cfg.configured===true;
-  const status=configured?"Gemini free-tier live":cfg.error?"Gemini unavailable":"Gemini add key";
+  const status=configured?"Gemini live":cfg.error?"Gemini unavailable":"Gemini add key";
   return `<details class="or-wallet">
     <summary>${esc(status)}</summary>
     <div class="or-wallet-menu">
       <div class="or-wallet-section">
-        <div class="or-wallet-title"><b>Google Gemini (free-tier, tried first)</b><span class="prov">${esc(cfg.priority||"gemini_first_openrouter_fallback")}</span></div>
+        <div class="or-wallet-title"><b>Google Gemini</b><span class="prov">${esc(cfg.priority||"gemini_first_openrouter_fallback")}</span></div>
         <div class="meta-strip">
           <span class="mini-badge${configured?' live':''}">${configured?`key ${esc(cfg.masked||'set')}`:'no key configured'}</span>
           <span class="mini-badge">model ${esc(cfg.model||cfg.default_model||'')}</span>
           <span class="mini-badge">source ${esc(cfg.source||'none')}</span>
         </div>
-        <div class="prov">Every annotation call tries Gemini first at $0. Any failure (quota, auth, network, bad JSON) falls back automatically to the OpenRouter model already configured for that lane — nothing breaks if this key stops working.</div>
         ${cfg.error?`<div class="prov">config load error: ${esc(cfg.error)}</div>`:""}
       </div>
       <div class="or-wallet-section">
@@ -959,10 +1372,9 @@ function geminiConfigDropdown(cfg){
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
           <input data-gemini-model type="text" placeholder="model (e.g. gemini-2.5-flash)" value="${esc(cfg.model||'')}" style="min-width:220px;flex:1">
           <button data-gemini-save-model>Save model</button>
-          <button data-gemini-verify>Verify key (free)</button>
+          <button data-gemini-verify>Verify key</button>
         </div>
         <div class="prov" data-gemini-verify-status style="margin-top:4px"></div>
-        <div class="meta-strip"><span class="mini-badge">gemini-2.5-flash confirmed working here</span><span class="mini-badge warn">gemini-2.5-pro is quota-exhausted right now</span><span class="mini-badge">preview models (3.x) untested — pick freely, fallback covers failures</span></div>
       </div>
     </div>
   </details>`;
@@ -997,7 +1409,7 @@ function bindGeminiConfig(root, refreshFn){
         ? `✓ live — ${result.model_count} models visible${result.has_configured_model?"":" (configured model not in list — check spelling)"}`
         : `✗ ${result.error||"verification failed"}`;
     }catch(e){ if(verifyStatus) verifyStatus.textContent=`✗ ${e.message}`; }
-    finally{ verify.disabled=false; verify.textContent="Verify key (free)"; }
+    finally{ verify.disabled=false; verify.textContent="Verify key"; }
   };
 }
 function annotationSpendPanel(spend,a){
@@ -1139,7 +1551,7 @@ async function renderAiThreadShell(){
   const scope=drilled?`<div class="pill yellow" style="margin:0 0 10px">Viewing AI chats for ${esc(st.drill.year)}${st.drill.md ? ` · ${esc(st.drill.md)}` : ""}</div>`:"";
   const total=Number(p.total_available||p.total||p.thread_count||0);
   const countLabel=total>0 ? `${threads.length.toLocaleString()} returned of ${total.toLocaleString()}` : `${threads.length.toLocaleString()} returned by API window`;
-  const source=p.source_label||"source: palimpsest father";
+  const source=fatherize(p.source_label)||"source: father";
   shell.innerHTML=`<div class="card"><div class="card-head"><strong>${drilled?"Scoped threads":"Recently updated threads"}</strong><span class="prov">${esc(countLabel)}</span></div><div class="card-pad ai-thread-list"><div class="source-badge child" style="justify-self:start;margin-bottom:2px">${esc(source)}</div>${scope}${threads.map(aiThreadCard).join("")||`<div class="empty">No matching threads.</div>`}</div></div><div id="aiThreadReader" class="card card-pad"><div class="empty">Select a thread.</div></div>`;
   document.querySelectorAll("[data-ath]").forEach(b=>b.onclick=()=>selectAiThread(b.dataset.ath));
   if(st.selectedAiThread) selectAiThread(st.selectedAiThread);
@@ -1154,12 +1566,12 @@ function aiThreadCard(t){
   const sourceIcon=String(t.source_lane_id||"").includes("claude")?"Claude":String(t.source_lane_id||"").includes("codex")?"Codex":String(t.source_lane_id||"").includes("chatgpt")?"GPT":"AI";
   const preview=aiThreadPreview(t);
   return `<button class="row thread-card ai-thread-card ${st.selectedAiThread===thread?"active":""}" data-ath="${esc(thread)}">
-    <div class="ai-thread-title">${esc(aiThreadDisplayTitle(t))}</div>
+    <div class="ai-thread-title" title="${esc(aiThreadDisplayTitle(t))}">${esc(aiThreadDisplayTitle(t))}</div>
     <div class="ai-thread-facts">
       <span class="ai-thread-fact source" title="${esc(source)}"><strong>${esc(sourceIcon)}</strong></span>
       <span class="ai-thread-fact messages" title="${Number(t.messages||0).toLocaleString()} messages">msg <strong>${Number(t.messages||0).toLocaleString()}</strong></span>
       <span class="ai-thread-fact tokens" title="${esc(tokens)}">tok <strong>${esc(kmTok(t.tokens))}</strong></span>
-      <span class="ai-thread-fact model" title="${esc(model)}">mdl <strong>${Number(t.model_count||0)>1?Number(t.model_count||0):"1"}</strong></span>
+      <span class="ai-thread-fact model" title="${esc(model)}">${Number(t.model_count||0)>1?`mdl <strong>${Number(t.model_count||0)}</strong>`:`<strong>${esc(String(t.model||"mdl n/a").slice(0,14))}</strong>`}</span>
     </div>
     <div class="ai-thread-preview">${esc(preview||"No preview text available.")}</div>
     <div class="ai-thread-foot"><span>${esc(text)} · ${esc(thread)}</span><span>${esc(humanDate(t.latest_at))}</span></div>
@@ -1393,8 +1805,8 @@ async function selectAiThread(id){
       ["model",`${chatModels.length.toLocaleString()} chat${dataOnlyModels.length?` · ${dataOnlyModels.length.toLocaleString()} data-only`:""}`,"model"],
       ["latency",p.latency?fmtMs(p.latency.total_ms):"-",""],
     ];
-    const sourceLabel=p.source_label||"source: palimpsest father";
-    target.innerHTML=`<div class="card-head chat-mode-head"><div><strong>${esc(p.title||p.thread_id)}</strong><div class="source-badge" style="justify-self:start;margin-top:7px">${esc(sourceLabel)}</div>${detailModelChips}</div><div class="seg"><button data-ai-mode="chat" class="${mode==="chat"?"primary":""}">Chat</button><button data-ai-mode="data" class="${mode==="data"?"primary":""}">Data</button>${canLoadMore?`<button data-ai-loadmore>Load more</button>`:""}</div></div><div class="ai-copy-thread"><input value="${esc(p.thread_id)}" readonly aria-label="Thread ID"><button data-copy-thread>Copy</button></div>${aiDetailTicker(detailStats)}<div class="chat-stream">${html||`<div class="empty">${mode==="chat"?"No user/assistant message text in this thread. Switch to Data to inspect raw rows.":"No readable data rows in this thread."}</div>`}</div>`;
+    const sourceLabel=fatherize(p.source_label)||"source: father";
+    target.innerHTML=`<div class="card-head chat-mode-head"><div><strong>${esc(p.title||p.thread_id)}</strong><div class="source-badge" style="justify-self:start;margin-top:7px">${esc(fatherize(sourceLabel))}</div>${detailModelChips}</div><div class="seg"><button data-ai-mode="chat" class="${mode==="chat"?"primary":""}">Chat</button><button data-ai-mode="data" class="${mode==="data"?"primary":""}">Data</button>${canLoadMore?`<button data-ai-loadmore>Load more</button>`:""}</div></div><div class="ai-copy-thread"><input value="${esc(p.thread_id)}" readonly aria-label="Thread ID"><button data-copy-thread>Copy</button></div>${aiDetailTicker(detailStats)}<div class="chat-stream">${html||`<div class="empty">${mode==="chat"?"No user/assistant message text in this thread. Switch to Data to inspect raw rows.":"No readable data rows in this thread."}</div>`}</div>`;
     target.querySelectorAll("[data-ai-mode]").forEach(btn=>btn.onclick=()=>{st.aiThreadMode=btn.dataset.aiMode||"chat"; selectAiThread(id);});
     target.querySelectorAll("[data-ai-loadmore]").forEach(btn=>btn.onclick=()=>{st.aiThreadLimit=Math.min(5000,detailLimit+1000); selectAiThread(id);});
     target.querySelectorAll("[data-copy-thread]").forEach(btn=>btn.onclick=async()=>{const input=btn.closest(".ai-copy-thread")?.querySelector("input"); if(input){input.select(); try{await navigator.clipboard.writeText(input.value); btn.textContent="Copied"; setTimeout(()=>btn.textContent="Copy",1200);}catch{document.execCommand("copy");}}});
@@ -1410,8 +1822,9 @@ function xLinkLabel(link){
 function xTypeLabel(type){return ({self_thread:"Thread",video_presence:"Video"})[type]||""}
 function xPostSide(p){
   const types=(p.content_types||[]).map(String);
-  const refs=(p.media_refs||[]).filter(r=>r&&r.path&&["downloaded_image","downloaded_video_poster"].includes(String(r.storage||"")));
-  const thumb=refs[0]?.path ? `<img class="x-thumb" src="${media(refs[0].path)}" loading="lazy" data-xmedia="${esc(refs[0].path)}" alt="">` : "";
+  const refs=(p.media_refs||[]).filter(r=>r&&r.path);
+  const ref=preferredMediaRef(refs);
+  const thumb=ref ? mediaElement(ref, refs, "x-thumb") : "";
   const links=(p.links||[]).filter(l=>l&&l.url).slice(0,3);
   const typeChips=["self_thread","video_presence"].filter(t=>types.includes(t)).map(t=>`<span class="x-link-chip">${esc(xTypeLabel(t))}</span>`);
   const chips=links.length ? `<div class="x-link-chips">${links.map(l=>`<button class="x-link-chip" data-xlink="${esc(l.url)}">${esc(xLinkLabel(l))}</button>`).join("")}</div>` : "";
@@ -1420,8 +1833,11 @@ function xPostSide(p){
 }
 function xPostRow(p){
   const side=xPostSide(p);
+  const pulled=p.pulled_at?`Pulled ${humanDate(p.pulled_at)}`:"";
+  const posted=p.post_date||p.date?`Post ${humanDate(p.post_date||p.date)}`:"";
+  const when=[pulled,posted].filter(Boolean).join(" · ");
   return `<div class="row ${side?"x-post-row":""}" ${p.open?`data-xopen="${esc(p.open)}"`:""}>
-    <div class="x-post-main"><div class="row-title">𝕏 ${esc(p.title)}</div>${p.text?`<div class="row-meta" style="white-space:normal">${esc(p.text)}</div>`:""}<div class="row-meta"><span>${esc(humanDate(p.date))}</span></div></div>${side}
+    <div class="x-post-main"><div class="row-title">𝕏 ${esc(p.title)}</div>${p.text?`<div class="row-meta" style="white-space:normal">${esc(p.text)}</div>`:""}<div class="row-meta"><span>${esc(when||humanDate(p.date))}</span></div></div>${side}
   </div>`;
 }
 function xPostsViewer(b, drilled){
@@ -1432,8 +1848,9 @@ function xPostsViewer(b, drilled){
   } else {
     const shown=Number(b.latest_posts_shown||(b.latest_posts||[]).length);
     const total=Number(b.latest_posts_total||b.new_count||shown);
-    title=`Latest posts${b.latest_date?" · captured "+esc(humanDate(b.latest_date)):""} · ${shown.toLocaleString()} shown of ${total.toLocaleString()}${b.latest_posts_has_more?" · more available":""}`;
-    posts=(b.latest_posts||[]).map(p=>({title:p.title,text:p.text,date:p.date,open:"",media_refs:p.media_refs||[],links:p.links||[],content_types:p.content_types||[],github_repos:p.github_repos||[]}));
+    const latestPull=b.latest_posts_basis==="latest_pull_observed_at";
+    title=`${latestPull?"Latest pull":"Latest posts"}${b.latest_date?` · ${latestPull?"pulled":"captured"} `+esc(humanDate(b.latest_date)):""} · ${shown.toLocaleString()} shown of ${total.toLocaleString()}${b.latest_posts_has_more?" · more available":""}`;
+    posts=(b.latest_posts||[]).map(p=>({title:p.title,text:p.text,date:p.date,post_date:p.post_date||p.date,pulled_at:p.pulled_at||"",open:"",media_refs:p.media_refs||[],links:p.links||[],content_types:p.content_types||[],github_repos:p.github_repos||[]}));
   }
   const hidden=st.xPostsCollapsed?"display:none":"";
   return `<div class="card" style="margin-top:12px"><div class="card-head"><strong>${title}</strong><button id="xPostsToggle" class="mlist-toggle" title="${st.xPostsCollapsed?"Expand":"Collapse"}">☰</button></div>
@@ -1444,14 +1861,15 @@ async function renderToolX(){
   if(st.page!=="tools" || st.tool!=="x" || !$("toolBody")) return;
   const drilled=!!(st.drill && st.drill.stream==="x");
   const total=Number(b.total||0), lpNew=Number(b.last_pull_new||0);
-  const sourceLabel=p.source_label||"source: child table/internal";
+  const latestPull=b.latest_posts_basis==="latest_pull_observed_at";
+  const sourceLabel=fatherize(p.source_label)||"source: child table/internal";
   const surfaceKind=p.surface_kind||"child detail";
-  const xSummary=`<div class="card card-pad" style="margin-top:12px"><h2>𝕏 Scraper<span class="srctag">${esc(sourceLabel)} · ${esc(surfaceKind)}</span></h2>
+  const xSummary=`<div class="card card-pad" style="margin-top:12px"><h2>𝕏 Scraper<span class="srctag">${esc(fatherize(sourceLabel))} · ${esc(surfaceKind)}</span></h2>
     <div class="meta-strip" style="margin:8px 0 12px"><span class="mini-badge">fresh posts</span><span class="mini-badge">comments</span><span class="mini-badge">dated events</span><span class="mini-badge warn">source detail</span></div>
     <div class="grid4" style="grid-template-columns:repeat(3,minmax(0,1fr))">
-      <div class="metric"><b>${total.toLocaleString()}</b><span>canonical posts · palimpsest fathers</span></div>
+      <div class="metric"><b>${total.toLocaleString()}</b><span>canonical posts · fathers</span></div>
       <div class="metric"><b>${lpNew?`+${lpNew.toLocaleString()} <span class="delta">new</span>`:"0 new"}</b><span>Last pull${b.last_pull_date?" · "+esc(humanDate(b.last_pull_date)):""}</span></div>
-      <div class="metric"><b>${b.latest_date?esc(humanDate(b.latest_date)):"-"}</b><span>Latest post captured</span></div>
+      <div class="metric"><b>${b.latest_date?esc(humanDate(b.latest_date)):"-"}</b><span>${latestPull?"Latest pull batch":"Latest post captured"}</span></div>
     </div>
     <details class="tool-control-details"><summary>Pull controls</summary><div class="compact-controls"><button class="primary" id="xSync">Collect fresh X</button></div></details></div>`;
   $("toolBody").innerHTML=`${xPostsViewer(b, drilled)}${xSummary}${actionHistory("x")}`;
@@ -1828,7 +2246,7 @@ async function renderToolFinance(){
     <div class="muted" style="margin:8px 0">${esc(ready.active_extractor||"liteparse_v2")} · password ${esc(ready.password_storage||"disabled")} · ${Number(counts.statements||0).toLocaleString()} statements · ${Number(counts.pages||0).toLocaleString()} pages · ${Number(counts.alerts||0).toLocaleString()} alerts</div>
     <div class="compact-controls"><select id="financeSource">${financeSourceOptions(sources)}</select><select id="financeMonth">${financeMonthOptions(b.months||[])}</select><button id="financeSync" class="primary">Sync</button><button id="financeValidate">Validate</button><button id="financePull">⤓ Pull from Downloads</button></div>
     ${financePullPanelHtml()}
-    <div class="compact-controls" style="margin-top:8px"><input id="financePath" placeholder="/path/to/statement.pdf" style="min-width:210px;flex:1"><input id="financePassword" type="password" placeholder="PDF password" style="width:140px"><button id="financeExtract" class="primary">Extract</button></div>
+    <div class="compact-controls" style="margin-top:8px"><input id="financePath" placeholder="/path/to/statement.pdf" style="min-width:210px;flex:1"><input id="financePassword" type="password" placeholder="PDF password (blank = try default)" style="width:220px"><button id="financeExtract" class="primary">Extract</button></div>
     <div id="financeResult" class="muted" style="margin-top:10px;min-height:20px"></div>
   </details>`;
   $("toolBody").innerHTML=`<div class="card card-pad">
@@ -1875,6 +2293,123 @@ function renderToolSwitchboard(){
   // the standalone route is a backend-coordinated follow-up (agent-ops/plans/2026-06-22-plan-A).
   $("toolBody").innerHTML=`<div class="card card-pad" style="padding:10px 14px"><strong>🔀 Switchboard</strong><span class="srctag ext">switchboard_task_ledger · not palimpsest</span></div><div class="card" style="overflow:hidden;padding:0;margin-top:10px"><iframe src="${API}/switchboard" title="Switchboard" style="width:100%;height:76vh;border:0;display:block"></iframe></div>`;
 }
+// ---- RAG lane (rebuilt 2026-07-05: vector-only, quota-honest, transfer with counts) ----
+function ragKindOptions(){return ["all","tweet","meeting","email","chat","media"]}
+function ragQuotaDead(err){return /429|too many requests|quota/i.test(String(err||""))}
+function ragStatusChips(status){
+  const cols=(status?.collections||[]);
+  const text=cols.find(c=>c.name==="palimpsest_text")||{};
+  const quota=ragQuotaDead(st.ragLastError);
+  return `<div class="meta-strip" style="gap:8px">
+    <span class="mini-badge" title="Embedded vector store, loaded in-process by the API. ${esc(String(text.persistence_path||""))}">🧱 ${esc(String(status?.backend||"sqlite-vec"))} ${esc(String(status?.backend_version||""))} · in-process · no port</span>
+    <span class="mini-badge" title="Text AND images share one 3072-dim space (multimodal model). Key: suite runtime/secrets/google-gemini.json">🧠 ${esc(String(text.model||"gemini-embedding-2"))} · ${Number(text.dim||3072)}d · suite gemini key</span>
+    <span class="mini-badge ${quota?"warn":""}" title="${quota?"Gemini free-tier embedding quota is exhausted. Vector search and transfers resume automatically after the daily reset (midnight Pacific). Nothing is keyword-faked meanwhile.":"Embedding calls currently succeed."}">${quota?"⛔ embed quota exhausted · resets midnight PT":"✅ embed quota OK"}</span>
+    <span class="mini-badge" title="Consumers of this lane">↪ consumers: Whis (Matrix) · Claude hook · MCP · /api/rag/search</span>
+  </div>`;
+}
+function ragCollectionsTable(status){
+  const cols=(status?.collections||[]);
+  if(!cols.length) return `<div class="empty">No collections yet.</div>`;
+  return cols.map(c=>`<div class="brkrow" style="display:grid;grid-template-columns:minmax(0,1.2fr) auto auto minmax(0,1fr) minmax(0,1.6fr);gap:12px;align-items:center;padding:8px 4px;border-bottom:1px solid var(--line)">
+      <div class="lab"><b>${esc(c.name)}</b><div class="prov">${esc(String(c.kind||""))}</div></div>
+      <div class="stat"><b>${Number(c.count||0).toLocaleString()}</b><div class="prov">vectors</div></div>
+      <div class="stat"><b>${Number(c.dim||0)}</b><div class="prov">dim</div></div>
+      <div class="prov">${esc(String(c.model||""))}</div>
+      <div class="prov" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(String(c.persistence_path||""))}">${esc(String(c.persistence_path||"").replace(/^.*agent-ops\//,"agent-ops/"))} · last ${esc(humanDate(c.last_inserted_at)||"-")}</div>
+    </div>`).join("");
+}
+function ragPendingSummary(rows){
+  const pending=rows.filter(r=>!r.indexed_text);
+  const byKind={};
+  rows.forEach(r=>{const k=String(r.kind||"?");byKind[k]=byKind[k]||{total:0,pending:0};byKind[k].total++;if(!r.indexed_text)byKind[k].pending++;});
+  return {pending, byKind};
+}
+function ragResultRow(r){
+  const url=String(r.source_url||"");
+  const title=String(r.title||r.packet_id||r.palimpsest_id||"packet");
+  return `<div class="row" style="display:grid;gap:4px;padding:9px 10px">
+    <div style="display:flex;gap:8px;align-items:baseline;min-width:0"><b style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(title)}">${esc(title)}</b><span class="mini-badge">${Number(r.score||0).toFixed(2)}</span><span class="prov">${esc(String(r.kind||""))}</span></div>
+    <div class="prov" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${url?`<a href="${esc(url)}" target="_blank" rel="noopener">${esc(url)}</a>`:esc(String(r.palimpsest_id||""))}</div>
+    <div class="muted" style="font-size:12px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden">${esc(String(r.snippet||r.summary||""))}</div>
+  </div>`;
+}
+async function renderRag(){
+  setTitle("RAG","Palimpsest retrieval lane · father packets → vectors");
+  if(!st.ragStatus) setContent(`<div class="card card-pad"><div class="empty" style="min-height:120px">Loading RAG lane...</div></div>`);
+  try{ st.ragStatus=await json("/api/rag/status"); }catch{ st.ragStatus=null; }
+  try{ st.ragSources=(await json("/api/rag/sources?limit=500")).rows||[]; }catch{ st.ragSources=[]; }
+  if(st.page==="rag") renderRagShell();
+}
+function renderRagShell(){
+  const status=st.ragStatus;
+  const rows=st.ragSources||[];
+  const {pending, byKind}=ragPendingSummary(rows);
+  const kindLine=Object.entries(byKind).map(([k,v])=>`${k} ${(v.total-v.pending).toLocaleString()}/${v.total.toLocaleString()}`).join(" · ")||"-";
+  const quota=ragQuotaDead(st.ragLastError);
+  const results=st.ragResults||[];
+  setContent(`
+  <div class="card card-pad">
+    <h2>⇄ RAG<span class="srctag">source: father palimpsest → sqlite-vec collections</span></h2>
+    ${ragStatusChips(status)}
+    <div class="grid4" style="margin-top:10px">
+      <div class="metric"><b>${Number((status?.collections||[]).find(c=>c.name==="palimpsest_text")?.count||0).toLocaleString()}</b><span>text vectors indexed</span></div>
+      <div class="metric"><b>${Number((status?.collections||[]).find(c=>c.name==="palimpsest_media")?.count||0).toLocaleString()}</b><span>media vectors indexed</span></div>
+      <div class="metric"><b>${pending.length.toLocaleString()} of ${rows.length.toLocaleString()}</b><span>pending in newest sample</span></div>
+      <div class="metric"><b style="font-size:13px" title="${esc(kindLine)}">${esc(kindLine)}</b><span>indexed/total by kind</span></div>
+    </div>
+  </div>
+  <div class="card card-pad" style="margin-top:12px">
+    <h2>Transfer<span class="srctag">father → vectors · left: Palimpsest, right: collections</span></h2>
+    <div class="compact-controls" style="margin-top:10px">
+      <button id="ragTransfer" class="primary" ${pending.length&&!quota?"":"disabled"} title="${quota?"Blocked: embed quota exhausted - re-arms automatically after midnight PT":pending.length?"Embed the next batch of pending father rows":"Nothing pending"}">Transfer next ${Math.min(pending.length,200).toLocaleString()} pending →</button>
+      <span class="prov">${quota?"blocked by embed quota · re-arms after reset":pending.length?`${pending.length.toLocaleString()} father rows have no vectors yet`:"all sampled rows indexed"}</span>
+    </div>
+    ${st.ragTransferMsg?`<div class="prov" style="margin-top:8px">${esc(st.ragTransferMsg)}</div>`:""}
+    <div style="margin-top:12px">${ragCollectionsTable(status)}</div>
+  </div>
+  <div class="card card-pad" style="margin-top:12px">
+    <h2>Search<span class="srctag">vector-only · keyword results are never shown as RAG</span></h2>
+    <div class="compact-controls" style="margin-top:10px">
+      <input id="ragQuery" placeholder="search father packets" style="flex:1;min-width:220px" value="${esc(st.ragQuery||"")}">
+      <select id="ragKind">${ragKindOptions().map(k=>`<option value="${k}" ${String(st.ragKind||"all")===k?"selected":""}>${k}</option>`).join("")}</select>
+      <button id="ragSearchBtn" class="primary">Search</button>
+    </div>
+    ${quota?`<div class="mini-badge warn" style="margin-top:10px">⛔ vector search paused: embed quota exhausted · resumes after midnight PT reset</div>`:""}
+    <div class="list" style="margin-top:10px;display:grid;gap:8px">${results.map(ragResultRow).join("")||`<div class="empty">${st.ragQuery?(quota?"Paused until quota reset.":"No vector hits."):"Type a query."}</div>`}</div>
+  </div>`);
+  bindRag();
+}
+function bindRag(){
+  const search=async()=>{
+    st.ragQuery=String($("ragQuery")?.value||"").trim();
+    st.ragKind=String($("ragKind")?.value||"all");
+    if(!st.ragQuery) return;
+    try{
+      const kindParam=st.ragKind==="all"?"":`&kind=${encodeURIComponent(st.ragKind)}`;
+      const p=await json(`/api/rag/search?q=${encodeURIComponent(st.ragQuery)}&k=10${kindParam}`);
+      st.ragResults=p.results||[];
+      st.ragLastError=String(p.error||"");
+    }catch(e){ st.ragResults=[]; st.ragLastError=String(e.message||e); }
+    renderRagShell();
+  };
+  const btn=$("ragSearchBtn"); if(btn) btn.onclick=search;
+  const input=$("ragQuery"); if(input) input.onkeydown=e=>{if(e.key==="Enter")search();};
+  const transfer=$("ragTransfer"); if(transfer) transfer.onclick=async()=>{
+    transfer.disabled=true; transfer.textContent="Transferring...";
+    const {pending}=ragPendingSummary(st.ragSources||[]);
+    const ids=pending.slice(0,200).map(r=>String(r.palimpsest_id||"")).filter(Boolean);
+    try{
+      const p=await post("/api/rag/transfer",{palimpsest_ids:ids,media_limit:24});
+      const inserted=Number(p.inserted_text??p.inserted??0);
+      st.ragTransferMsg=`Transfer: ${ids.length.toLocaleString()} rows sent · ${inserted.toLocaleString()} new vectors · ${String(p.backend||"sqlite-vec")}`;
+      st.ragLastError=String(p.error||"");
+    }catch(e){
+      st.ragTransferMsg=`Transfer failed: ${e.message||"request failed"}`;
+      st.ragLastError=String(e.message||"");
+    }
+    await renderRag();
+  };
+}
 async function renderToolCommunications(){
   if(st.commAutoTimer) clearTimeout(st.commAutoTimer);
   const payload=await json("/api/data/table?table=communications&limit=200").catch(()=>({rows:[],row_count:0}));
@@ -1886,7 +2421,7 @@ async function renderToolCommunications(){
   $("toolBody").innerHTML=`<div class="card comm-panel">
     <div class="comm-head">
       <div>
-        <h2>✉️ Communications<span class="srctag">source: child table/internal · communications → palimpsest father</span></h2>
+        <h2>✉️ Communications<span class="srctag">source: child table/internal · communications → father</span></h2>
         <div class="sub">${rows.length?`${esc(humanDate(rows[0].at))} → ${esc(humanDate(latest.at))}`:"No messages collected yet"}</div>
       </div>
       <div class="seg">
@@ -1973,15 +2508,24 @@ function parseMediaPaths(text){
   return [raw];
 }
 async function renderToolMedia(){
-  let p={rows:[],row_count:0,source_label:"source: child table/internal · media → palimpsest father"};
-  try{p=await json("/api/data/table?table=media&limit=120")}catch{}
+  let p={rows:[],row_count:0,source_label:"source: child table/internal · media → father"};
+  try{p=await json("/api/data/table?table=media&limit=500")}catch{}
   if(!isActiveTool("media")) return;
-  const rows=p.rows||[];
-  $("toolBody").innerHTML=`<div class="card card-pad"><h2>🖼️ Media<span class="srctag">${esc(p.source_label||"source: child table/internal · media → palimpsest father")}</span></h2>
-    <div class="grid4" style="margin-top:10px"><div class="metric"><b>${Number(p.row_count||rows.length).toLocaleString()}</b><span>media rows</span></div><div class="metric"><b>${rows.length.toLocaleString()}</b><span>shown</span></div><div class="metric"><b>media_library</b><span>source lane</span></div><div class="metric"><b>palimpsest</b><span>father linked</span></div></div>
-    <div class="media-grid" style="margin-top:12px">${rows.map(r=>mediaCard(r)).join("")||`<div class="empty">No media rows yet.</div>`}</div>
+  const allRows=p.rows||[];
+  st.mediaRows=allRows;
+  const laneCounts={};
+  allRows.forEach(r=>{const lane=r.source_lane_id||"unknown";laneCounts[lane]=(laneCounts[lane]||0)+1});
+  const lanes=Object.keys(laneCounts).sort();
+  const activeLane=st.mediaLane||"";
+  const rows=activeLane?allRows.filter(r=>(r.source_lane_id||"unknown")===activeLane):allRows;
+  const laneChips=`<div class="seg" style="margin-top:10px">${[["","All",allRows.length],...lanes.map(l=>[l,l,laneCounts[l]])].map(([value,label,count])=>`<button data-media-lane="${esc(value)}" class="${activeLane===value?"primary":""}">${esc(label)} ${Number(count).toLocaleString()}</button>`).join("")}</div>`;
+  $("toolBody").innerHTML=`<div class="card card-pad"><h2>🖼️ Media<span class="srctag">${esc(fatherize(p.source_label)||"source: child table/internal · media → father")}</span></h2>
+    <div class="grid4" style="margin-top:10px"><div class="metric"><b>${Number(p.row_count||allRows.length).toLocaleString()}</b><span>media rows</span></div><div class="metric"><b>${rows.length.toLocaleString()}</b><span>shown</span></div><div class="metric"><b>${lanes.length.toLocaleString()}</b><span>source lanes</span></div><div class="metric"><b>palimpsest</b><span>father linked</span></div></div>
+    ${laneChips}
+    <div class="media-grid" style="margin-top:12px">${rows.map(r=>mediaCard(r)).join("")||`<div class="empty">No media rows in this lane.</div>`}</div>
     <details class="tool-control-details"><summary>Ingest controls</summary><div class="compact-controls" style="align-items:start"><textarea id="mediaPath" placeholder="data/children/media/inbox/Screenshot.png&#10;agent-ops/proof/run/image.png" rows="3" style="min-width:min(520px,100%);flex:1;min-height:76px"></textarea><label class="mini-badge"><input id="mediaLossless" type="checkbox"> Lossless</label><button id="mediaIngest" class="primary">Compress &amp; store</button></div><div id="mediaResult" class="muted" style="margin-top:12px"></div></details></div>${actionHistory("media")}`;
   document.querySelectorAll("[data-media-path]").forEach(img=>img.onclick=()=>showMediaOverlay(img.dataset.mediaPath));
+  document.querySelectorAll("[data-media-lane]").forEach(b=>b.onclick=()=>{st.mediaLane=b.dataset.mediaLane;renderToolMedia()});
   $("mediaIngest").onclick=async()=>{
     const pathText=$("mediaPath").value.trim();
     const paths=parseMediaPaths(pathText);
@@ -2026,12 +2570,15 @@ function mediaCard(r){
   const path=r.stored_path||r.original_path||r.source_path||"";
   const meta=safeJson(r.metadata_json,{});
   const tags=(meta.tags||[]).slice(0,4).join(" · ");
+  const title=r.title||r.media_id||"media";
+  const dims=meta.width&&meta.height?`${meta.width}×${meta.height}`:"";
+  const metaLine=[r.media_type||r.row_type||"media",dims,bytes(r.stored_size_bytes||r.original_size_bytes||0),r.source_lane_id||""].filter(Boolean).join(" · ");
   return `<div class="media-card">
     ${path?`<img src="${esc(media(path))}" data-media-path="${esc(path)}" loading="lazy" alt="" onerror="this.remove()">`:""}
-    <b class="clip-2">${esc(r.title||r.media_id||"media")}</b>
+    <b class="clip-2" title="${esc(title)}">${esc(title)}</b>
     <p class="clip-3">${esc(r.summary||meta.description||"")}</p>
-    <div class="row-meta"><span>${esc(r.media_type||r.row_type||"media")}</span><span>${esc(r.source_lane_id||"")}</span><span>${bytes(r.stored_size_bytes||r.original_size_bytes||0)}</span></div>
-    ${tags?`<div class="prov clip-2">${esc(tags)}</div>`:""}
+    <div class="row-meta"><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${esc(metaLine)}">${esc(metaLine)}</span></div>
+    ${tags?`<div class="prov clip-2" title="${esc(tags)}">${esc(tags)}</div>`:""}
   </div>`;
 }
 function safeJson(value,fallback){
@@ -2042,12 +2589,12 @@ function safeJson(value,fallback){
 async function renderToolNotes(){
   const p=await toolPayload("notes");
   if(!isActiveTool("notes")) return;
-  $("toolBody").innerHTML=`<div class="card card-pad"><h2>🖊️ Notes<span class="srctag">source: child table/internal · notes → palimpsest father</span></h2>
+  $("toolBody").innerHTML=`<div class="card card-pad"><h2>🖊️ Notes<span class="srctag">source: child table/internal · notes → father</span></h2>
     ${metricGrid(p.metrics)}
     <div class="meta-strip" style="margin-top:12px"><span class="mini-badge">live notes table</span><span class="mini-badge">local extraction</span><span class="mini-badge warn">father row required</span></div>
   </div>`;
 }
-function renderToolAgentOps(){$("toolBody").innerHTML=`<div class="card card-pad"><h2>🛠️ Agent Ops Sync <span class="pill yellow">inactive</span><span class="srctag">source: child table/internal · agentops → palimpsest father</span></h2><div class="meta-strip" style="margin-top:10px"><span class="mini-badge warn">inactive</span><span class="mini-badge">no endpoint</span></div><details class="tool-control-details"><summary>Controls</summary><div class="compact-controls"><button disabled>Sync Agent Ops</button></div></details></div>`}
+function renderToolAgentOps(){$("toolBody").innerHTML=`<div class="card card-pad"><h2>🛠️ Agent Ops Sync <span class="pill yellow">inactive</span><span class="srctag">source: child table/internal · agentops → father</span></h2><div class="meta-strip" style="margin-top:10px"><span class="mini-badge warn">inactive</span><span class="mini-badge">no endpoint</span></div><details class="tool-control-details"><summary>Controls</summary><div class="compact-controls"><button disabled>Sync Agent Ops</button></div></details></div>`}
 function renderToolBots(){$("toolBody").innerHTML=`<div class="card card-pad"><h2>🤖 Bots <span class="pill yellow">inactive</span><span class="srctag">source: UI registry only</span></h2><div class="grid3" style="margin-top:12px"><div class="metric"><b>0</b><span>bot runs exposed</span></div><div class="metric"><b>none</b><span>backend endpoint</span></div><div class="metric"><b>no synthetic data</b><span>UI registry only</span></div></div></div>`}
 function meetingUiId(m){
   return String(m?.source_record_id||m?.meeting_id||m?.palimpsest_id||m?.id||[m?.date,m?.title].filter(Boolean).join("::")||"");
@@ -2079,9 +2626,9 @@ async function renderToolMeeting(){
   const orphanRaw=all.filter(a=>isRaw(a.title) && !meetings.some(m=>dk(m.title)===dk(a.title))).length;
   const badge=m=>{const s=rawByKey[dk(m.title)]; if(!s)return ""; const col=s==="raw deleted"?"#22c55e":"#eab308"; return `<span style="display:inline-block;border:1px solid ${col}66;color:${col};border-radius:999px;padding:1px 7px;font-size:11px;vertical-align:middle">${s}</span>`;};
   const meetingSource=mp.source_label||"source: child table/internal";
-  const meetingSourceNote=mp.surface_kind?` · ${mp.surface_kind}`:" · meetings → palimpsest father";
+  const meetingSourceNote=mp.surface_kind?` · ${mp.surface_kind}`:" · meetings → father";
   const mc=mp.meeting_counts||{};
-  const fatherCount=Number(mc.palimpsest_father??meetings.filter(m=>m.source_scope==="palimpsest father").length);
+  const fatherCount=Number(mc.palimpsest_father??meetings.filter(m=>m.source_scope==="father").length);
   const indexOnly=Number(mc.meeting_index_only??meetings.filter(m=>m.source_scope==="meeting index").length);
   const meetingRows=meetings.map(m=>`<button class="row meeting-row ${meetingUiId(m)===String(st.selectedMeetingKey||"")?"active":""}" data-mid="${esc(meetingLookupId(m))}" data-mkey="${esc(meetingUiId(m))}"><div class="row-title mrow-title"><b style="color:var(--blue)">${esc(ddmmyy(m.date))}</b> · ${esc(mtime(m.title)||"recording")} ${badge(m)}</div><div class="row-meta"><span>${esc(m.source_scope||"")}</span><span>${esc(m.detail)}</span></div></button>`).join("");
   const meetingControls=`<details class="tool-control-details"><summary>Source actions</summary><div class="compact-controls"><button id="scanInbox" class="primary">Scan inbox</button><input id="meetingPath" placeholder="data/children/meetings/inbox/recording.mov" style="min-width:280px;flex:1"><button id="startMeeting">Start from path</button></div></details>`;
@@ -2297,7 +2844,7 @@ function aiPullStats(s){
   </div>`;
 }
 
-const SUITE_ICON={palimpsest:"🌳",aichats:"💬",meetings:"🎬",x:"𝕏",switchboard:"🔀",agentops:"🛠️",notes:"🖊️",media:"🖼️",maps:"🗺️",charts:"📊",articles:"📰",youtube:"▶️",communications:"✉️",finances:"💳",money:"💰"};
+const SUITE_ICON={palimpsest:"🌳",aichats:"💬",meetings:"🎬",x:"𝕏",switchboard:"🔀",agentops:"🛠️",notes:"🖊️",media:"🖼️",maps:"🗺️",charts:"📊",articles:"📰",youtube:"▶️",google:"G",gmail:"✉️",communications:"✉️",finances:"💳",money:"💰"};
 const suiteIcon=n=>SUITE_ICON[n]||"•";
 const sbz=n=>{n=Number(n||0);if(!n)return"-";const u=["B","KB","MB","GB","TB"];let i=0;while(n>=1024&&i<u.length-1){n/=1024;i++}return `${n>=10?n.toFixed(0):n.toFixed(1)} ${u[i]}`;};
 const COMMON_COLS=new Set(["palimpsest_id","kind","title","summary","source_system","source_record_id","source_path","happened_at","captured_at","privacy_level","metadata_json","annotation_json","label","created_at","updated_at","row_type","source_lane_id","source_family","source_provider","source_artifact_id","source_artifact_path","source_artifact_sha256","source_artifact_size_bytes","source_artifact_mtime","source_event_id","event_at","content_hash","sync_status","parse_status","error_summary","consumption_lane_id","machine_accessible"]);
@@ -2348,8 +2895,9 @@ function suiteFieldGroups(child){
   if(!groups.length) return "";
   return `<div class="lane-grid">${groups.map(g=>`<div class="lane-card"><b>${esc(g.label)}</b><div class="muted">${esc(g.meaning||"")}</div>${chipList(g.columns||[])}</div>`).join("")}</div>`;
 }
+function fatherize(label){return String(label||"").replace(new RegExp("palimpsest"+" father","g"),"father")}
 function sourceBadge(label){
-  const text=label||"source: palimpsest father";
+  const text=fatherize(label)||"source: father";
   return `<span class="source-badge ${String(text).includes("child table")?"child":""}">${esc(text)}</span>`;
 }
 function suiteRowsDeferred(t){const basis=String(t?.row_count_basis||"").toLowerCase();return t?.row_count===null || t?.row_count===undefined || !!t?.counts_deferred || basis.includes("deferred")}
@@ -2414,7 +2962,7 @@ function suiteLedgerStrip(ledger){
   </div>`;
 }
 async function renderSuite(){
-  setTitle("Suite", "palimpsest father · child detail");
+  setTitle("Suite", "father · child detail");
   setContent(`<div id="suiteRoot"><div class="empty" style="min-height:140px">Loading suite…</div></div>`);
   let s, ledger, codeLines; try{ [s,ledger,codeLines]=await Promise.all([json(`/api/status?counts=1&t=${Date.now()}`),json(`/api/telemetry/global-ledger?limit=120&t=${Date.now()}`).catch(e=>({error:e.message||"ledger unavailable"})),json(`/api/code-lines?t=${Date.now()}`).catch(()=>null)]); }catch{ const r=$("suiteRoot"); if(r)r.innerHTML=`<div class="empty">Status unavailable.</div>`; return; }
   const tables=(s.data_model||{}).tables||[];
@@ -2506,9 +3054,9 @@ function paperCardId(sectionKey,card){
 function paperSourceLabel(payload, cardCount){
   if(payload?.source_label){
     const label=String(payload.source_label);
-    return /palimpsest father/i.test(label) ? label : `source: palimpsest father · ${label.replace(/^source:\s*/i,"")}`;
+    return /father/i.test(label) ? label : `source: father · ${label.replace(/^source:\s*/i,"")}`;
   }
-  if(cardCount>0) return "source: palimpsest father · /api/search/signals";
+  if(cardCount>0) return "source: father · /api/search/signals";
   return "source unavailable: /api/search/signals returned no cards";
 }
 async function renderNewspaper(){
@@ -2530,7 +3078,7 @@ async function renderNewspaper(){
     <div class="paper">
       <header class="paper-mast">
         <h2>${esc(editionTitle)}</h2>
-        <div class="paper-meta"><span>${esc(humanDate(editionDate))}</span><span class="source-badge" title="${esc(sourceLabel)}">${esc(sourceShort)}</span><span>${newspaperCompactCountLabel(st.newspaper,allCards.length)}</span>${st.newspaper?.per_section_limit?`<span title="API section cap">cap ${Number(st.newspaper.per_section_limit).toLocaleString()}</span>`:""}</div>
+        <div class="paper-meta"><span>${esc(humanDate(editionDate))}</span><span class="source-badge" title="${esc(fatherize(sourceLabel))}">${esc(sourceShort)}</span><span>${newspaperCompactCountLabel(st.newspaper,allCards.length)}</span>${st.newspaper?.per_section_limit?`<span title="API section cap">cap ${Number(st.newspaper.per_section_limit).toLocaleString()}</span>`:""}</div>
       </header>
       ${allCards.length?``:`<div class="paper-section"><div class="paper-card"><p>No cards returned.</p></div></div>`}
       <div class="paper-grid fixed">
@@ -2595,7 +3143,7 @@ function newspaperCompactCountLabel(payload, fallbackCount){
 }
 function paperHeaderSourceLabel(sourceLabel){
   const label=String(sourceLabel||"source").replace(/^source:\s*/i,"").trim();
-  if(/palimpsest father/i.test(label)) return "father";
+  if(/father/i.test(label)) return "father";
   return paperClipTitle(label || "source", 24);
 }
 function paperAdvance(key,cards){
@@ -2720,8 +3268,7 @@ function paperCardKind(card){
 
 function newspaperCardSide(card){
   const refs=(card.media_refs||[]).filter(r=>r&&r.path);
-  const ref=refs.find(r=>["downloaded_image","downloaded_video_poster"].includes(String(r.storage||""))) || refs.find(r=>String(r.path||"").includes("/children/x/runtime/screenshots/"));
-  const src=ref ? (String(ref.path||"").includes("/children/x/runtime/screenshots/") ? media(ref.path, "x-post-left") : media(ref.path)) : "";
+  const ref=preferredMediaRef(refs) || refs.find(r=>String(r.path||"").includes("/children/x/runtime/screenshots/"));
   const types=Array.isArray(card.content_types) ? card.content_types.map(String) : [];
   const repos=Array.isArray(card.github_repos) ? card.github_repos : [];
   const links=Array.isArray(card.links) ? card.links.filter(l=>l&&l.url) : [];
@@ -2731,7 +3278,7 @@ function newspaperCardSide(card){
   if(types.includes("video_presence")) chips.push(`<span class="paper-chip">Video</span>`);
   if(repos.length) chips.push(`<span class="paper-chip" data-paper-link="${esc(link)}">GitHub</span>`);
   else if(link) chips.push(`<span class="paper-chip" data-paper-link="${esc(link)}">Link</span>`);
-  return src||chips.length ? `<div class="paper-side">${src?`<img class="paper-thumb" src="${src}" loading="lazy" alt="">`:""}${chips.join("")}</div>` : "";
+  return ref||chips.length ? `<div class="paper-side">${ref?mediaElement(ref, refs, "paper-thumb"):""}${chips.join("")}</div>` : "";
 }
 
 function renderArticle(){
@@ -2739,18 +3286,17 @@ function renderArticle(){
   const card = payload.card || {};
   const target = card.external_url || card.open_target || card.source_ref || "";
   const mediaRefs = card.media_refs || [];
-  const imageRefs = mediaRefs.filter(ref=>ref&&ref.path&&String(ref.kind||"image").includes("image")).slice(0,6);
+  const visibleRefs = mediaRefs.filter(ref=>ref&&ref.path&&(isVideoRef(ref)||isImageRef(ref))).slice(0,6);
   const articleText = card.article_text || card.summary || "";
   const contentTypes = Array.isArray(card.content_types) ? card.content_types : [];
   const domains = Array.isArray(card.domains) ? card.domains : [];
   const repos = Array.isArray(card.github_repos) ? card.github_repos : [];
-  const articleMediaSrc = ref => String(ref.path||"").includes("/children/x/runtime/screenshots/") ? media(ref.path, "x-post-left") : media(ref.path);
   setContent(`<article class="article">
     <button id="backToPaper">← Back to Signals</button>
-    <div class="paper-meta" style="margin-top:12px"><span class="source-badge">source: palimpsest father · Signals card</span><span>${esc(payload.section || "Section")}</span>${card.date?`<span>${esc(humanDate(card.date))}</span>`:""}${card.lane_key?`<span>${esc(card.lane_key)}</span>`:""}</div>
+    <div class="paper-meta" style="margin-top:12px"><span class="source-badge">source: father · Signals card</span><span>${esc(payload.section || "Section")}</span>${card.date?`<span>${esc(humanDate(card.date))}</span>`:""}${card.lane_key?`<span>${esc(card.lane_key)}</span>`:""}</div>
     <h2>${esc(card.title || "Untitled")}</h2>
     ${articleText?`<p class="dek">${esc(articleText)}</p>`:""}
-    ${imageRefs.length?`<div class="article-media">${imageRefs.map(ref=>`<img src="${articleMediaSrc(ref)}" loading="lazy" data-article-media="${esc(ref.path)}" alt="">`).join("")}</div>`:""}
+    ${visibleRefs.length?`<div class="article-media">${visibleRefs.map(ref=>mediaElement(ref, mediaRefs, "", `data-article-media="${esc(ref.path)}"`)).join("")}</div>`:""}
     <dl>
       <dt>Status</dt><dd>${esc(card.status || "metadata")}</dd>
       <dt>Kind</dt><dd>${esc(card.kind || "")}</dd>
@@ -2908,6 +3454,10 @@ function renderAnnotation(){
 	      <div class="ann-spend-head"><strong>Enrichment spend</strong>
 	        <div class="ann-spend-actions"><button data-annv2all type="button" class="primary" title="Queue one paid v2 batch (≤50 rows) per ready lane: pending rows first, else stale re-annotation. One confirm, full plan shown.">🚀 Start v2 — all lanes</button><button data-ann-compact type="button" class="${st.annCardsCompact?'primary':''}">${st.annCardsCompact?'Compact cards':'Full cards'}</button>${geminiConfigDropdown(st.geminiConfig)}${openRouterWalletDropdown(st.openrouterWallet)}<span class="prov">${over?'CAP REACHED':'local cap'}</span></div></div>
 	      ${spendBar}
+	      <div class="meta-strip" style="gap:8px">
+	        <span class="mini-badge" title="Stored at runtime/secrets/google-gemini.json. Used by: Enrichment v2 annotation lanes (${esc(st.geminiConfig?.model||"gemini-2.5-flash")}) and the X corpus RAG (gemini-embedding-2, text + image embeddings).">🔑 Gemini ${st.geminiConfig?.configured?"✓":"✗ not saved"} → annotation + X RAG</span>
+	        <span class="mini-badge ${st.openrouterWallet?.configured?"":"warn"}" title="Stored at runtime/secrets/openrouter.json via the OpenRouter dropdown here. Used by: paid labeling/annotation models.">🔑 OpenRouter ${st.openrouterWallet?.configured?"✓":"✗ not saved — paste key in dropdown"} → paid labeling</span>
+	      </div>
 	      <details>
 	        <summary style="cursor:pointer;font-size:12px">Performance details</summary>
 	        <div class="prov" style="margin-top:6px">overview ${fmtMs(lat.total_ms)} · db ${fmtMs(lat.db_connect_ms)} · query ${fmtMs(lat.overview_query_ms)} · wallet ${fmtMs(wlat.total_ms||st.openrouterWallet?.client_latency_ms)} · spend ${fmtMs(st.annotationSpend?.client_latency_ms)} · runs ${fmtMs(st.annRunsLatencyMs)} · page ${fmtMs(a.page_client_latency_ms)}</div>
@@ -2960,6 +3510,9 @@ function annTypeRunning(ty){
   const run=(st.annRuns||{})[ty]||{};
   return !!(run.run_id && !run.complete && !run.error && !run.blocked_reason);
 }
+function annotationProviderConfigured(){
+  return !!(st.geminiConfig?.configured || st.openrouterWallet?.configured);
+}
 function annRunEta(run,planned,done){
   if(!run) return null;
   const tail=Array.isArray(run.events_tail)?run.events_tail:[];
@@ -2990,6 +3543,8 @@ function annProgressHtml(t){
   const planned=Number(run.planned_rows||run.limit||0);
   const done=Number(run.completed_rows||run.annotated||0);
   const failed=Number(run.failed_rows||run.failed||0);
+  if(run.stale && !run.error) return "";
+  if(run.complete && !run.error && !run.blocked_reason && failed===0) return "";
   const spend=Number(run.spend_usd||0);
   const pct=planned?Math.min(100,Math.round(100*done/planned)):(run.complete?100:6);
   const terminal=!!(run.complete||run.blocked_reason);
@@ -3010,7 +3565,7 @@ function annProgressHtml(t){
 }
 function annV2Panel(t){
   const cand=st.annCandidates[t.type]||{};
-  const staleN=cand.stale, weakN=cand.weak;
+  const staleN=cand.stale;
   const fmtN=n=>n==null?"…":n.toLocaleString();
   const current=Number(t.annotated||0)-(staleN==null?0:staleN);
   const running=annTypeRunning(t.type);
@@ -3023,14 +3578,26 @@ function annV2Panel(t){
     <div class="ann-mini-metrics">
       ${chip("v2 current",staleN==null?"…":fmtN(Math.max(0,current)),current>0?"#86efac":"")}
       ${chip("stale",fmtN(staleN),staleN?"#fbbf24":"")}
-      ${chip("weak <0.75",fmtN(weakN),weakN?"#fca5a5":"")}
     </div>
+    ${geminiModelPicker(t.type)}
     <div style="display:flex;gap:6px;flex-wrap:wrap">
       <button data-annreselect="${esc(t.type)}" data-annselectmode="stale" ${running||staleN===0?"disabled":""} title="Re-run rows from older prompt versions in 50-row paid batches; old output kept as a version">↻ Stale → v2${staleN!=null?` (${fmtN(Math.min(50,staleN))})`:""}</button>
-      <button data-annreselect="${esc(t.type)}" data-annselectmode="weak" ${running||weakN===0?"disabled":""} title="Re-run rows with confidence below 0.75; old output kept as a version">↻ Weak${weakN!=null?` (${fmtN(Math.min(50,weakN))})`:""}</button>
-      <button data-annvalidate="${esc(t.type)}" title="Free dry-run: shows exactly which rows the next stale batch would hit — no paid calls, no writes">Check batch (free)</button>
       <a class="btn" href="${API}/api/annotation/reannotation-candidates?type=${encodeURIComponent(t.type)}&mode=stale&limit=50" target="_blank" rel="noreferrer" title="Full candidate list with reasons">Candidates</a>
     </div>
+  </div>`;
+}
+function geminiModelPicker(type){
+  const cfg=st.geminiConfig||{};
+  const models=Array.isArray(cfg.available_models)?cfg.available_models:[];
+  if(!models.length) return "";
+  const byType=(cfg.models_by_type&&cfg.models_by_type[type])||"";
+  const current=byType||cfg.model||cfg.default_model||"";
+  const testedLabel=s=>s==="ok"?"✓":s==="quota_exhausted"?"⚠":"?";
+  const options=models.map(m=>`<option value="${esc(m.id)}"${m.id===current?" selected":""}>${testedLabel(m.tested)} ${esc(m.label)}</option>`).join("");
+  return `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+    <span class="prov" style="white-space:nowrap">Gemini model${byType?" (lane override)":" (using default)"}</span>
+    <select data-gemini-lane-model="${esc(type)}" style="flex:1;min-width:160px">${options}</select>
+    <span class="prov" data-gemini-lane-status="${esc(type)}"></span>
   </div>`;
 }
 function annStageCard(t,stage){
@@ -3153,12 +3720,24 @@ function bindAnnotation(){
   document.querySelectorAll("[data-annreselect]").forEach(b=>b.onclick=()=>runReannotation(b.dataset.annreselect,b.dataset.annselectmode||"stale",b));
   document.querySelectorAll("[data-annvalidate]").forEach(b=>b.onclick=()=>validateReann(b.dataset.annvalidate,b));
   document.querySelectorAll("[data-annv2all]").forEach(b=>b.onclick=()=>startV2Everything(b));
+  document.querySelectorAll("[data-gemini-lane-model]").forEach(sel=>sel.onchange=async()=>{
+    const type=sel.dataset.geminiLaneModel;
+    const status=document.querySelector(`[data-gemini-lane-status="${CSS.escape(type)}"]`);
+    sel.disabled=true; if(status) status.textContent="saving…";
+    try{
+      await post("/api/gemini/config",{type,model:sel.value});
+      st.geminiConfig=st.geminiConfig||{};
+      st.geminiConfig.models_by_type={...(st.geminiConfig.models_by_type||{}),[type]:sel.value};
+      if(status) status.textContent="saved ✓";
+    }catch(e){ if(status) status.textContent=`error: ${e.message}`; }
+    finally{ sel.disabled=false; }
+  });
   bindAnnotationDragDrop();
 }
 async function runReannotation(ty,mode,btn,opts={}){
   const label=`re-annotate ${mode}`;
-  if(!st.openrouterWallet?.configured){
-    st.annRuns[ty]={run_id:"",limit:0,error:`${label}: OpenRouter key is not configured`};
+  if(!annotationProviderConfigured()){
+    st.annRuns[ty]={run_id:"",limit:0,error:`${label}: no annotation provider configured`};
     annSideRender(ty); updateAnnProgressNode(ty); return;
   }
   if(btn){ btn.disabled=true; btn.textContent="checking candidates…"; }
@@ -3174,7 +3753,7 @@ async function runReannotation(ty,mode,btn,opts={}){
       renderAnnotation(); annSideRender(ty); return;
     }
     const batch=Math.min(50,total);
-    if(!opts.skipConfirm && !confirm(`${total.toLocaleString()} ${mode} rows found for ${ty}. Start a PAID re-annotation batch of ${batch} now? Old output is kept as a version.`)){ return; }
+    if(!opts.skipConfirm && !confirm(`${total.toLocaleString()} ${mode} rows found for ${ty}. Start a v2 annotation batch of ${batch} now? Old output is kept as a version.`)){ return; }
     const runId=annRunId(ty);
     st.annRuns[ty]={run_id:runId,limit:batch,planned_rows:batch,completed_rows:0,last_event:`queued (${label}, ${total.toLocaleString()} total candidates)`,found:false};
     renderAnnotation(); annSideRender(ty);
@@ -3191,7 +3770,7 @@ async function runReannotation(ty,mode,btn,opts={}){
     st.annRuns[ty]={...(st.annRuns[ty]||{}),run_id:"",limit:0,error:`${label}: ${e.message}`};
     updateAnnProgressNode(ty); annSideRender(ty);
   }finally{
-    if(btn&&btn.isConnected){ btn.disabled=false; btn.textContent=mode==="stale"?"↻ Stale → v2":"↻ Weak"; }
+    if(btn&&btn.isConnected){ btn.disabled=false; btn.textContent="↻ Stale → v2"; }
   }
 }
 async function validateReann(ty,btn){
@@ -3202,7 +3781,7 @@ async function validateReann(ty,btn){
     const result=await post("/api/annotation/run",{type:ty,mode:"real",select:"stale",validate_only:true});
     if(node) node.textContent=result.status==="nothing_to_reannotate"
       ? "nothing stale — all rows current"
-      : `next batch: ${Number(result.planned_rows||0)} rows · free check, nothing ran`;
+      : `next batch: ${Number(result.planned_rows||0)} rows`;
   }catch(e){
     if(node) node.textContent=`check failed: ${e.message}`;
   }finally{
@@ -3210,7 +3789,7 @@ async function validateReann(ty,btn){
   }
 }
 async function startV2Everything(btn){
-  if(!st.openrouterWallet?.configured){ alert("OpenRouter key is not configured — set it in the wallet menu first."); return; }
+  if(!annotationProviderConfigured()){ alert("Set a Gemini or OpenRouter key first."); return; }
   const types=(st.annotation?.types||[]).filter(t=>t.model&&(t.fields||[]).length&&t.status==="ready"&&!annTypeRunning(t.type));
   const plan=[];
   for(const t of types){
@@ -3221,7 +3800,7 @@ async function startV2Everything(btn){
   }
   if(!plan.length){ alert("Nothing to run — no pending or stale rows in any ready lane (or runs are already active)."); return; }
   const lines=plan.map(p=>`• ${p.label}: ${p.mode} batch of ${p.count} (${p.total.toLocaleString()} total)`).join("\n");
-  if(!confirm(`Start PAID v2 batches on ${plan.length} lanes now?\n\n${lines}\n\nEach lane runs one ≤50-row batch under the spend cap. Click again after they finish to continue.`)) return;
+  if(!confirm(`Start v2 batches on ${plan.length} lanes now?\n\n${lines}\n\nEach lane runs one ≤50-row batch under the spend cap. Click again after they finish to continue.`)) return;
   if(btn){ btn.disabled=true; btn.textContent="queuing lanes…"; }
   for(const p of plan){
     if(p.mode==="pending") runAnnotationDrop(p.ty);
@@ -3296,7 +3875,7 @@ async function annCancelRun(runId,btn){
   try{ await post("/api/annotation/cancel",{run_id:runId}); if(btn) btn.textContent="Will stop after current item"; }
   catch(e){ if(btn){btn.disabled=false;btn.textContent="Stop failed";} }
 }
-const ANN_CHECK_LABELS={one_canonical_row:"One canonical row per item",father_row_exists:"Father row exists",canonical_identity_complete:"Canonical identity complete",dense_source_packet:"Dense source packet",evidence_refs_have_mother_ids:"Evidence refs carry mother ids",child_rows_have_mother_ids:"Child rows carry mother ids",media_resolves:"Media resolves (no dead refs)",prompt_present:"Prompt present",output_fields_lane_owned:"Output fields lane-owned",openrouter_key_present:"OpenRouter key present",spend_cap_ok:"Spend cap not exceeded",real_only_writer:"Real-only writer (no mock)",pending_rows_exist:"Pending rows exist"};
+const ANN_CHECK_LABELS={one_canonical_row:"One canonical row per item",father_row_exists:"Father row exists",canonical_identity_complete:"Canonical identity complete",dense_source_packet:"Dense source packet",evidence_refs_have_mother_ids:"Evidence refs carry mother ids",child_rows_have_mother_ids:"Child rows carry mother ids",media_resolves:"Media resolves (no dead refs)",prompt_present:"Prompt present",output_fields_lane_owned:"Output fields lane-owned",annotation_provider_present:"Annotation provider present",openrouter_key_present:"Annotation provider present",spend_cap_ok:"Spend cap not exceeded",real_only_writer:"Real-only writer (no mock)",pending_rows_exist:"Pending rows exist"};
 function annPreflightHtml(pf){
   const checks=pf.checks||[], okN=checks.filter(c=>c.ok).length, cls=pf.ready?"ok":"bad";
   return `<div class="ann-pre"><div class="ann-pre-head"><span>Pre-data check</span><span class="${cls}">${okN}/${checks.length} ${pf.ready?"ready":"blocked"}</span></div>
@@ -3455,8 +4034,8 @@ async function runAnnotationDrop(ty){
     st.annRuns[ty]={run_id:"",limit:0,error:`${label}: pre-data check failed — ${pf.blocker||"not ready"}`};
     annSideRender(ty); updateAnnProgressNode(ty); return;   // block: do not start a paid run
   }
-  if(!st.openrouterWallet?.configured){
-    st.annRuns[ty]={run_id:"",limit:0,error:`${label}: OpenRouter key is not configured`};
+  if(!annotationProviderConfigured()){
+    st.annRuns[ty]={run_id:"",limit:0,error:`${label}: no annotation provider configured`};
     annSideRender(ty); updateAnnProgressNode(ty); return;
   }
   const limit=Math.min(ANNOTATION_DROP_LIMIT,pending);
@@ -3689,7 +4268,7 @@ function annViewerControls(ty,runId,limit,defs,selected,sourceLabel,lat){
   const pageSize=Number(lat?.limit||limit||120);
   return `<div class="ann-viewer-controls">
     <div class="seg">
-      <span class="source-badge">${esc(sourceLabel||"source: palimpsest father")}</span>
+      <span class="source-badge">${esc(fatherize(sourceLabel)||"source: father")}</span>
       <span class="prov">${total?`${(offset+1).toLocaleString()}–${pageEnd.toLocaleString()} of ${total.toLocaleString()}`:`${rowCount.toLocaleString()} shown`}</span>
       <label class="prov" for="annPageSize">page size</label>
       <select id="annPageSize" data-ann-limit>${[50,120,200].map(n=>`<option value="${n}" ${pageSize===n?"selected":""}>${n}</option>`).join("")}</select>
@@ -3740,8 +4319,8 @@ async function reannotateAnnRows(ty,rowIds){
   if(!ids.length) return;
   const type=(st.annotation?.types||[]).find(x=>x.type===ty)||{};
   const label=type.label||ty;
-  if(!st.openrouterWallet?.configured){
-    st.annRuns[ty]={run_id:"",limit:0,error:`${label}: OpenRouter key is not configured`};
+  if(!annotationProviderConfigured()){
+    st.annRuns[ty]={run_id:"",limit:0,error:`${label}: no annotation provider configured`};
     updateAnnProgressNode(ty);
     return;
   }

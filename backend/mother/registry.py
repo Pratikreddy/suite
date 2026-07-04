@@ -63,7 +63,8 @@ def registry_payload(
             "join_column": model.get("join_column") or "palimpsest_id",
             "mother_registry_counts": dict(db_counts.get(spec["table"], Counter())),
         }
-        if spec["source_lane_count"] > (4 if spec["table"] == "aichats" else 3):
+        source_lane_limit = 8 if spec["table"] == "google" else (4 if spec["table"] == "aichats" else 3)
+        if spec["source_lane_count"] > source_lane_limit:
             violations.append(f"{spec['table']} has too many source lanes")
         if spec["tool_count"] > 3:
             violations.append(f"{spec['table']} has too many tools")

@@ -1,0 +1,68 @@
+{
+  "chips": [
+    {
+      "cls": "ai-model-chip",
+      "rect": {
+        "height": 20,
+        "top": 181,
+        "width": 98
+      },
+      "text": "claude-fable-5",
+      "title": "claude-fable-5 · visible in Chat messages",
+      "visible": true
+    },
+    {
+      "cls": "ai-model-chip",
+      "rect": {
+        "height": 20,
+        "top": 205,
+        "width": 165
+      },
+      "text": "claude-haiku-4-5-20251001",
+      "title": "claude-haiku-4-5-20251001 · visible in Chat messages",
+      "visible": true
+    },
+    {
+      "cls": "ai-model-chip raw-only",
+      "rect": {
+        "height": 20,
+        "top": 229,
+        "width": 80
+      },
+      "text": "<synthetic>",
+      "title": "<synthetic> · raw/data rows only, not visible as a Chat message",
+      "visible": true
+    },
+    {
+      "cls": "ai-model-chip raw-only",
+      "rect": {
+        "height": 20,
+        "top": 229,
+        "width": 104
+      },
+      "text": "claude-sonnet-5",
+      "title": "claude-sonnet-5 · raw/data rows only, not visible as a Chat message",
+      "visible": true
+    }
+  ],
+  "normalVisible": [
+    "claude-fable-5",
+    "claude-haiku-4-5-20251001"
+  ],
+  "note": "dashed = data-only model receipt, not a visible chat bubble",
+  "rawOnlyVisible": [
+    "<synthetic>",
+    "claude-sonnet-5"
+  ],
+  "tickerItems": [
+    "3 Jul 2026, 10:51 am date",
+    "172 bubbles chat",
+    "328 data rows hidden",
+    "500 + more loaded",
+    "Claude local · Claude Code JSONL source",
+    "claude_code_jsonl provider",
+    "2 chat · 2 data-only model",
+    "150 ms latency"
+  ],
+  "visibleChatMetaWithSonnet": false
+}

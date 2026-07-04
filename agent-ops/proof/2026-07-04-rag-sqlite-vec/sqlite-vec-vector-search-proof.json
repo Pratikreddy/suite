@@ -1,0 +1,68 @@
+{
+  "access_method": "sqlite_vec_vector",
+  "backend": "sqlite-vec",
+  "collection": "palimpsest_text",
+  "collection_count": 962,
+  "fallback": false,
+  "keyword_fallback": false,
+  "proof": "stored-vector search over palimpsest_text",
+  "query_rowid": 325,
+  "results": [
+    {
+      "backend": "sqlite-vec",
+      "distance": 0.0,
+      "palimpsest_id": "item:1ac54930d174580c81fe8a3bc3278194",
+      "rank": 1,
+      "score": 1.0,
+      "snippet": "A small, portable vector database powered by SQLite for on-device RAG? \ud83e\udd2f sqlite-vec is a new vector search SQLite extension written entirely in C with no dependencies, MIT/Apache-2.0 dual licensed. sqlite-vec queries: -.",
+      "source_record_id": "1819276123433263115",
+      "title": "@_philschmid post",
+      "vector_backend": true
+    },
+    {
+      "backend": "sqlite-vec",
+      "distance": 0.687645,
+      "palimpsest_id": "item:6851e06a9ca257689590be05c0115c7d",
+      "rank": 2,
+      "score": 0.763572,
+      "snippet": "Make your RAG 32x faster and more memory efficient. \ud83d\udd25 I'm working on a tutorial on binary quantization of embeddings to enhance RAG's speed and memory efficiency. In this video, I'm sharing a fascinating analogy that ex.",
+      "source_record_id": "1807028822749151558",
+      "title": "@akshay_pachaar post",
+      "vector_backend": true
+    },
+    {
+      "backend": "sqlite-vec",
+      "distance": 0.698956,
+      "palimpsest_id": "item:3f46942ad3ce518d85a8fdcdc0e17b0d",
+      "rank": 3,
+      "score": 0.755731,
+      "snippet": "Deploy your local GGUF models to the cloud with just one click. \ud83e\udd2f Excited to share @huggingface Inference Endpoints now natively supports llama.cpp, enabling one-click deployment of your local models to the cloud (AWS/A.",
+      "source_record_id": "1843168204610273539",
+      "title": "@_philschmid post",
+      "vector_backend": true
+    },
+    {
+      "backend": "sqlite-vec",
+      "distance": 0.706268,
+      "palimpsest_id": "item:6a9a0089ac775db485a6c4875bcd4b46",
+      "rank": 4,
+      "score": 0.750593,
+      "snippet": "\ud83c\udfce\ufe0f You can perform 200ms search over 40 million texts using just a CPU server, 8GB of RAM, and 45GB of disk space. The trick: Binary search with int8 rescoring. I'll show you a demo & how it works in the \ud83e\uddf5: | 1 media ref",
+      "source_record_id": "2008562693243105686",
+      "title": "@tomaarsen post",
+      "vector_backend": true
+    },
+    {
+      "backend": "sqlite-vec",
+      "distance": 0.725005,
+      "palimpsest_id": "item:3caba2fd558954d9b5b6ee3e49ad163d",
+      "rank": 5,
+      "score": 0.737184,
+      "snippet": "Generate vector embeddings in just one line of code. https://youtu.be/6g2OH4aAlC4 | 1 external refs",
+      "source_record_id": "1797288941684654226",
+      "title": "@pratikredy post",
+      "vector_backend": true
+    }
+  ],
+  "vector_backend": true
+}

@@ -58,6 +58,18 @@ PALIMPSEST_KIND_CONFIG = {
         "feature_key": "communications",
         "tool_key": "matrix_element",
     },
+    "google": {
+        "category": "personal_data",
+        "subcategory": "google",
+        "feature_key": "google",
+        "tool_key": "google_inventory",
+    },
+    "gmail": {
+        "category": "personal_data",
+        "subcategory": "gmail",
+        "feature_key": "gmail",
+        "tool_key": "gmail_pull",
+    },
     "finance": {
         "category": "personal_data",
         "subcategory": "finance",
@@ -206,6 +218,8 @@ CHILD_TABLE_NAMES = (
     "charts",
     "aichats",
     "communications",
+    "google",
+    "gmail",
     "articles",
     "youtube",
     "notes",
@@ -223,6 +237,8 @@ CHILD_TABLE_ID_COLUMNS = {
     "charts": "chart_id",
     "aichats": "aichat_id",
     "communications": "communication_id",
+    "google": "google_id",
+    "gmail": "gmail_id",
     "articles": "article_id",
     "youtube": "youtube_id",
     "notes": "note_id",
@@ -280,6 +296,32 @@ CHILD_TABLE_EXTRA_COLUMNS = {
         ("has_media INTEGER NOT NULL DEFAULT 0", "has_media"),
         ("transcription_status TEXT NOT NULL DEFAULT 'not_applicable'", "transcription_status"),
         ("voice_note_status TEXT NOT NULL DEFAULT 'not_applicable'", "voice_note_status"),
+    ],
+    "google": [
+        ("service_name TEXT NOT NULL DEFAULT ''", "service_name"),
+        ("google_object_type TEXT NOT NULL DEFAULT ''", "google_object_type"),
+        ("native_object_id TEXT NOT NULL DEFAULT ''", "native_object_id"),
+        ("version_id TEXT NOT NULL DEFAULT ''", "version_id"),
+        ("credential_profile_id TEXT NOT NULL DEFAULT ''", "credential_profile_id"),
+        ("canonical_child_table TEXT NOT NULL DEFAULT ''", "canonical_child_table"),
+        ("canonical_child_id TEXT NOT NULL DEFAULT ''", "canonical_child_id"),
+        ("canonical_palimpsest_id TEXT NOT NULL DEFAULT ''", "canonical_palimpsest_id"),
+        ("permission_state TEXT NOT NULL DEFAULT ''", "permission_state"),
+        ("takeout_export_id TEXT NOT NULL DEFAULT ''", "takeout_export_id"),
+        ("takeout_path TEXT NOT NULL DEFAULT ''", "takeout_path"),
+    ],
+    "gmail": [
+        ("gmail_message_id TEXT NOT NULL DEFAULT ''", "gmail_message_id"),
+        ("gmail_thread_id TEXT NOT NULL DEFAULT ''", "gmail_thread_id"),
+        ("gmail_history_id TEXT NOT NULL DEFAULT ''", "gmail_history_id"),
+        ("internal_date_ms TEXT NOT NULL DEFAULT ''", "internal_date_ms"),
+        ("from_email TEXT NOT NULL DEFAULT ''", "from_email"),
+        ("to_email TEXT NOT NULL DEFAULT ''", "to_email"),
+        ("subject TEXT NOT NULL DEFAULT ''", "subject"),
+        ("label_ids_json TEXT NOT NULL DEFAULT '[]'", "label_ids_json"),
+        ("attachment_count INTEGER NOT NULL DEFAULT 0", "attachment_count"),
+        ("size_estimate INTEGER NOT NULL DEFAULT 0", "size_estimate"),
+        ("cleanup_state TEXT NOT NULL DEFAULT 'unreviewed'", "cleanup_state"),
     ],
     "finances": [
         ("statement_id TEXT NOT NULL DEFAULT ''", "statement_id"),
@@ -483,6 +525,12 @@ CHILD_TYPED_INDEXES = [
     (
         f"ix_{table_name}_row_type_lane",
         f"CREATE INDEX IF NOT EXISTS ix_{table_name}_row_type_lane ON {table_name}(row_type,source_lane_id)",
+    )
+    for table_name in CHILD_TABLE_NAMES
+] + [
+    (
+        f"ix_{table_name}_source_record_row_type",
+        f"CREATE INDEX IF NOT EXISTS ix_{table_name}_source_record_row_type ON {table_name}(source_record_id,row_type,updated_at DESC)",
     )
     for table_name in CHILD_TABLE_NAMES
 ] + [

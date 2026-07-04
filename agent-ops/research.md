@@ -30430,3 +30430,11 @@ Verification:
 - python3 -m py_compile passed for touched backend modules.
 - Active executable/config scan for /Users/p/Desktop now only reports backend/path_policy.py plus one meeting test fixture.
 - Desktop inventory verified clean after moves.
+
+## 2026-07-04T16:16:40+05:30 | Codex
+
+X/Twit recapture latency/heat incident report created: /Users/p/Desktop/suite/agent-ops/reports/2026-07-04-x-recapture-latency-heat-report.md. It records the 2026-07-04 recapture timeline, latencies, redo analysis, failure classes, Chrome renderer/memory evidence, and Claude fix handoff. Activity Monitor screenshot was ingested into Media with source_fact_id=34666ba8e27aed6f, palimpsest_id=item:23638d8da9475eb988e94c305c39ba1e, media_child_id=item:4f3795f1dc3f5ad8b65fbf06d1e97119. Agent Ops proof folder: /Users/p/Desktop/suite/agent-ops/proof/2026-07-04-x-recapture-latency-heat.
+
+## 2026-07-04T23:07:17+05:30 | Codex
+
+Palimpsest RAG product lane decision record created: /Users/p/Desktop/suite/agent-ops/reports/2026-07-04-palimpsest-rag-decision-record.md. Chosen tweet-backed backend is sqlite-vec, grounded in local tweet corpus lines agent-ops/rag/x-corpus.md:3460-3478 and structured metadata line agent-ops/rag/collections/x_text/meta.jsonl:326. Installed sqlite-vec 0.1.9 as embedded SQLite vector backend with no server port; active father collections are palimpsest_text=962 and palimpsest_media=30 at /Users/p/Desktop/suite/agent-ops/rag/collections/<collection>/store.sqlite3. Gemini Embedding 2 remains the text/media model under runtime/secrets/google-gemini.json. Fresh embedding/query calls are blocked by Gemini HTTP 429 RESOURCE_EXHAUSTED quota; RAG search returns a structured vector-backend blocker and does not fall back to keyword search. Proof files: agent-ops/proof/2026-07-04-rag-sqlite-vec/sqlite-vec-vector-search-proof.json, rag-ui-sqlite-vec-status.png/json, mcp-packet-tool-proof.json.

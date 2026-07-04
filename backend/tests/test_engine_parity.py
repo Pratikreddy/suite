@@ -64,7 +64,7 @@ def test_translator() -> None:
 # --------------------------------------------------------------------------- #
 PRODUCT_TABLES = ["palimpsest", "aichats", "communications", "x", "maps", "charts",
                   "switchboard", "agentops", "articles", "finances", "meetings",
-                  "youtube", "media", "notes"]
+                  "youtube", "google", "gmail", "media", "notes"]
 INTERNAL_CHILD_TABLES = ["timeline", "readiness"]
 
 

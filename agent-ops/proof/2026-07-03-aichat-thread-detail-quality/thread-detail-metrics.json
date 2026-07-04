@@ -1,0 +1,21 @@
+{
+  "copyInputOverflow": false,
+  "copyInputValue": "193a8f3e-a04f-46b1-bd15-2f5217c87e78",
+  "copyInputWidth": 393,
+  "haikuBubbleBorder": "color(srgb 0.956863 0.447059 0.713725 / 0.72)",
+  "haikuBubbleFound": true,
+  "haikuChipBorder": "color(srgb 0.956863 0.447059 0.713726 / 0.66)",
+  "haikuChipText": "claude-haiku-4-5-20251001",
+  "sourceBadge": "source: palimpsest father",
+  "tickerItems": [
+    "3 Jul 2026, 10:51 am date",
+    "172 bubbles chat",
+    "328 data rows hidden",
+    "500 + more loaded",
+    "Claude local · Claude Code JSONL source",
+    "claude_code_jsonl provider",
+    "4 seen model",
+    "236 ms latency"
+  ],
+  "tickerScrollable": true
+}

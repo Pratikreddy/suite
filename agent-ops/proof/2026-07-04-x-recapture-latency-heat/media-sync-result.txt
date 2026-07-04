@@ -1,0 +1,22 @@
+{
+  "db_rows_after": 282,
+  "db_rows_before": 281,
+  "errors": [],
+  "inserted": 1,
+  "proof": {
+    "duplicate_id_groups": 0,
+    "missing_required": 0,
+    "orphans": 0
+  },
+  "pruned": 0,
+  "skipped": 0,
+  "source_lanes": [
+    "media_library",
+    "pratikr_proof",
+    "screenshots"
+  ],
+  "source_rows_seen": 282,
+  "status": "ok",
+  "table": "media",
+  "updated": 281
+}

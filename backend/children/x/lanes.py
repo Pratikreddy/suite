@@ -31,6 +31,16 @@ SPEC = {
     "locks": ("existing X extractor behavior locked", "append/upsert only"),
     "source_lanes": [
         source_lane("x_scraper", label="X scraper", mechanism="full_tool", provider="twit_db", storage="twit SQLite posts/comments -> x child rows", current_path="data/children/x/runtime/db/twit.db", target_home="data/children/x/runtime"),
+        source_lane(
+            "x_fx_recapture",
+            label="X lite recapture (fxtwitter HTTP)",
+            mechanism="http_api",
+            provider="fxtwitter",
+            storage="twit post_versions source=fx_recapture (orig images, mp4 videos, quoted posts) + media files <status>.imageN/.videoN",
+            current_path="data/children/x/runtime/db/twit.db",
+            target_home="data/children/x/runtime/media",
+            notes="2026-07-04 browser-free replacement for the Chrome recapture path; tool at agent-ops/onetime/x_recapture_lite.py; campaign 2026-07-04-lite covered 1537/1540 posts.",
+        ),
     ],
     "consumption_lanes": [
         consumption_lane("palimpsest_timeline", label="Timeline", consumer="palimpsest"),

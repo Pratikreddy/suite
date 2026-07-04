@@ -168,6 +168,31 @@ def now_iso() -> str:
     return datetime.now(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
 
+def progress_int(value: Any) -> int:
+    try:
+        return int(value or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def write_action_progress(stage: str, percent: int, **extra: Any) -> None:
+    path = os.environ.get("SUITE_ACTION_PROGRESS", "")
+    if not path:
+        return
+    payload = {
+        "lane": "aichats",
+        "stage": stage,
+        "percent": max(0, min(100, progress_int(percent))),
+        "tool": "aichats_child_sync",
+        "updated_at": now_iso(),
+        **extra,
+    }
+    try:
+        Path(path).write_text(json.dumps(payload, indent=2, sort_keys=True, default=str) + "\n", encoding="utf-8")
+    except OSError:
+        pass
+
+
 def json_text(value: Any) -> str:
     return json.dumps(value if value is not None else {}, ensure_ascii=False, sort_keys=True, default=str)
 
@@ -1454,6 +1479,7 @@ def run_sync(lanes: set[str] | None = None) -> dict[str, Any]:
     started = now_iso()
     before: dict[str, int] = {}
     selected_lanes = lanes or set(PARSERS)
+    active_lanes = [lane for lane in PARSERS if lane in selected_lanes]
     with suite_db.connect_postgres() if suite_db.is_postgres() else sqlite3.connect(ROOT / "runtime" / "db" / "suite-v1.5.sqlite3") as conn:
         if not suite_db.is_postgres():
             conn.row_factory = sqlite3.Row
@@ -1461,20 +1487,65 @@ def run_sync(lanes: set[str] | None = None) -> dict[str, Any]:
         before["aichats"] = int(conn.execute("SELECT COUNT(*) FROM aichats").fetchone()[0])
         ensure_aichat_schema(conn, repair=False)
         runtime_ready = validate_aichat_runtime_ready(conn)
+        write_action_progress(
+            "child sync schema ready",
+            16,
+            current_item="aichats runtime schema checked",
+            sync_db_rows_before=before["aichats"],
+            legacy_backfill_required_rows=progress_int(runtime_ready.get("legacy_backfill_required_rows")),
+            done=0,
+            total=0,
+        )
         chat_map = existing_chat_map(conn)
         known_hashes = existing_aichat_hashes(conn, selected_lanes)
         counts = Counter()
         write_counts = Counter()
-        for lane, parser in PARSERS.items():
-            if lane not in selected_lanes:
-                continue
+        for lane_index, lane in enumerate(active_lanes, start=1):
+            parser = PARSERS[lane]
+            lane_base_pct = 16 + round(44 * (lane_index - 1) / max(len(active_lanes), 1))
+            write_action_progress(
+                f"parse {lane}",
+                lane_base_pct,
+                current_item=lane,
+                parsed_counts=dict(counts),
+                done=progress_int(write_counts.get("deduped_rows_seen")),
+                total=progress_int(write_counts.get("deduped_rows_seen")),
+            )
             rows, parser_counts = parser(conn, chat_map)
             counts.update(parser_counts)
             changed_rows, changed_counts = changed_aichat_rows(rows, known_hashes)
             write_counts.update(changed_counts)
+            total_seen = progress_int(write_counts.get("deduped_rows_seen"))
+            write_action_progress(
+                f"child sync {lane}",
+                lane_base_pct + 6,
+                current_item=lane,
+                parsed_counts=dict(counts),
+                done=total_seen,
+                total=total_seen,
+                sync_inserted=progress_int(write_counts.get("insert_candidates")),
+                sync_updated=progress_int(write_counts.get("update_candidates")),
+                sync_skipped=progress_int(write_counts.get("skipped_unchanged")),
+                sync_source_rows_seen=total_seen,
+            )
+            batch_total = len(changed_rows)
+            batch_written = 0
             while changed_rows:
                 upsert_aichat_rows(conn, changed_rows[:5000])
+                batch_written += min(5000, len(changed_rows))
                 del changed_rows[:5000]
+                write_action_progress(
+                    f"write {lane}",
+                    lane_base_pct + 8,
+                    current_item=f"{lane} {batch_written}/{batch_total}",
+                    parsed_counts=dict(counts),
+                    done=total_seen,
+                    total=total_seen,
+                    sync_inserted=progress_int(write_counts.get("insert_candidates")),
+                    sync_updated=progress_int(write_counts.get("update_candidates")),
+                    sync_skipped=progress_int(write_counts.get("skipped_unchanged")),
+                    sync_source_rows_seen=total_seen,
+                )
         after_p = int(conn.execute("SELECT COUNT(*) FROM palimpsest").fetchone()[0])
         after_a = int(conn.execute("SELECT COUNT(*) FROM aichats").fetchone()[0])
         row_types = {str(r["row_type"]): int(r["n"]) for r in conn.execute("SELECT row_type, COUNT(*) AS n FROM aichats GROUP BY row_type ORDER BY row_type")}

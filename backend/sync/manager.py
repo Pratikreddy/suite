@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import fcntl
+import gzip
 import hashlib
 import json
 import os
@@ -41,7 +42,7 @@ from backend.api import db as suite_db
 from backend.api import read_api as R
 from backend.children.shared import all_child_specs
 from backend.mother.schema import CHILD_TABLE_ID_COLUMNS, CHILD_TABLE_NAMES
-from backend.sync import action_queue
+from backend.sync import action_events, action_queue
 from backend.sync.palimpsest_projection import build_aichat_projection_map, build_x_compressed_projection, json_text as projection_json_text
 
 
@@ -58,6 +59,8 @@ CHILD_TABLES = (
     "notes",
     "media",
     "communications",
+    "google",
+    "gmail",
     "finances",
 )
 
@@ -74,6 +77,8 @@ PARENT_KIND = {
     "notes": "note",
     "media": "media",
     "communications": "communication",
+    "google": "google",
+    "gmail": "gmail",
     "finances": "finance",
 }
 
@@ -90,6 +95,8 @@ DEFAULT_ROW_TYPE = {
     "notes": "note",
     "media": "media",
     "communications": "message",
+    "google": "service_item",
+    "gmail": "message",
     "finances": "transaction",
 }
 
@@ -106,6 +113,8 @@ DEFAULT_SOURCE_LANE = {
     "notes": "notes_ocr",
     "media": "media_library",
     "communications": "matrix_element",
+    "google": "google_oauth_inventory",
+    "gmail": "gmail_api",
     "finances": "unionbank_liteparse",
 }
 
@@ -122,6 +131,8 @@ DEFAULT_CONSUMPTION_LANE = {
     "notes": "note_browser",
     "media": "media_browser",
     "communications": "conversation_browser",
+    "google": "source_inventory",
+    "gmail": "mail_browser",
     "finances": "finance_tool",
 }
 
@@ -178,6 +189,7 @@ X_CONTENT_TYPE_IDS = {
 X_MEDIA_ROOT = ROOT / "data" / "children" / "x" / "runtime" / "media"
 X_MEDIA_MAX_BYTES = 8 * 1024 * 1024
 X_VIDEO_MAX_BYTES = 8 * 1024 * 1024
+X_SYNC_DOWNLOAD_MISSING_MEDIA_ENV = "SUITE_X_SYNC_DOWNLOAD_MISSING_MEDIA"
 X_REQUIRED_ROW_TYPES = (
     "post",
     "comment",
@@ -247,6 +259,11 @@ SOURCE_PATHS = {
     "notes": (),
     "media": (R.MEDIA_INDEX,),
     "communications": (R.MATRIX_EVENTS_INDEX,),
+    "google": (ROOT / "data" / "children" / "google" / "runtime" / "google-api-inventory.json",),
+    "gmail": (
+        ROOT / "data" / "children" / "google" / "runtime" / "gmail" / "gmail-message-ids.jsonl.gz",
+        ROOT / "data" / "children" / "google" / "runtime" / "gmail" / "gmail-messages.jsonl.gz",
+    ),
     "finances": (R.FINANCE_PROVIDER_DB,),
 }
 
@@ -254,6 +271,7 @@ OPENROUTER_MODELS_URL = "https://openrouter.ai/api/v1/models"
 AICHAT_COST_SNAPSHOT = ROOT / "data" / "children" / "aichats" / "runtime" / "openrouter-model-prices.json"
 SYNC_EVENTS_LOG = ROOT / "runtime" / "events" / "sync-events.jsonl"
 SYNC_EVENTS_LOCK = ROOT / "runtime" / "locks" / "sync-events.lock"
+READ_MODEL_MUTATION_MARKER = ROOT / "runtime" / "read-model-mutated-at.json"
 SYNC_FINALIZATION_LOCK = ROOT / "runtime" / "locks" / "sync-finalization.lock"
 SYNC_FINALIZATION_LOCK_KEY = "suite.sync.heavy_db_finalization.v1"
 SYNC_EVENT_TOPIC = "suite.sync.events"
@@ -503,6 +521,18 @@ def emit_sync_event(event_type: str, **fields: Any) -> dict[str, Any]:
     return event["delivery"]
 
 
+def touch_read_model_mutation_marker(reason: str, *, table: str = "") -> None:
+    READ_MODEL_MUTATION_MARKER.parent.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "schema_version": "suite-read-model-mutation-marker-v1",
+        "updated_at": utc_now(),
+        "reason": reason,
+        "table": table,
+        "source": "backend.sync.manager",
+    }
+    READ_MODEL_MUTATION_MARKER.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+
 @contextmanager
 def db_finalization_lock(conn: Any, *, action: str, table: str = ""):
     started = time.perf_counter()
@@ -542,6 +572,10 @@ def db_finalization_lock(conn: Any, *, action: str, table: str = ""):
 
 def action_progress(stage: str, percent: int, **extra: Any) -> None:
     path = os.environ.get("SUITE_ACTION_PROGRESS", "")
+    queue_action_id = os.environ.get("SUITE_QUEUE_ACTION_ID", "")
+    direct_action_id = os.environ.get("SUITE_ACTION_ID", "")
+    action_type = os.environ.get("SUITE_ACTION_TYPE", "")
+    lane = os.environ.get("SUITE_ACTION_LANE", "") or str(extra.get("lane") or "")
     payload = {
         "stage": stage,
         "percent": max(0, min(100, int(percent))),
@@ -557,6 +591,34 @@ def action_progress(stage: str, percent: int, **extra: Any) -> None:
         emit_sync_event("action_progress", progress=payload, progress_path=path)
     except Exception:
         pass
+    if queue_action_id:
+        try:
+            action_events.record_action_event(
+                action_id=queue_action_id,
+                action_type=action_type or str(extra.get("action_type") or "sync"),
+                lane=lane,
+                event_name="action.heartbeat",
+                status="running",
+                payload={
+                    "direct_action_id": direct_action_id,
+                    "progress_path": path,
+                    "completed_count": _aichat_int(extra.get("done") or extra.get("completed")),
+                    "total_count": _aichat_int(extra.get("total")),
+                    "failed_count": _aichat_int(extra.get("failed")),
+                },
+                stage_key=stage,
+                current_item=str(extra.get("current_item") or direct_action_id),
+                completed_count=_aichat_int(extra.get("done") or extra.get("completed")),
+                total_count=_aichat_int(extra.get("total")),
+                failed_count=_aichat_int(extra.get("failed")),
+                metadata={
+                    "component": "backend.sync.manager.action_progress",
+                    "direct_action_id": direct_action_id,
+                    "progress_path": path,
+                },
+            )
+        except Exception:
+            pass
 
 
 def smoke_serialization() -> dict[str, Any]:
@@ -620,6 +682,17 @@ def table_columns(conn: Any, table: str) -> set[str]:
 
 def db_count(conn: Any, table: str) -> int:
     return int(conn.execute(f"SELECT COUNT(*) AS n FROM {quote_ident(table)}").fetchone()["n"] or 0)
+
+
+def ensure_child_sync_lookup_index(conn: Any, table: str) -> None:
+    if table not in CHILD_TABLES:
+        return
+    conn.execute(
+        f"""
+        CREATE INDEX IF NOT EXISTS ix_{table}_source_record_row_type
+        ON {quote_ident(table)}(source_record_id,row_type,updated_at DESC)
+        """
+    )
 
 
 def max_event(conn: Any, table: str) -> str:
@@ -768,6 +841,75 @@ def ensure_row_type_registry(conn: Any, table: str, row_type: str) -> dict[str, 
     return mother_registry_payload(table, str(payload["row_type"]))
 
 
+def ensure_lane_registry(conn: Any, table: str, *, lane_level: str, lane_id: str, provider: str = "") -> dict[str, str]:
+    if table not in CHILD_TABLES:
+        raise ValueError(f"unknown child table: {table}")
+    lane_id = str(lane_id or "").strip()
+    if not lane_id:
+        return {"registry_id": "", "registry_level": lane_level}
+    if lane_level not in {"source_lane", "consumption_lane"}:
+        raise ValueError(f"unknown lane registry level: {lane_level}")
+    registry_id = stable_registry_id(lane_level, table, lane_id)
+    is_source = lane_level == "source_lane"
+    payload = {
+        "registry_id": registry_id,
+        "registry_level": lane_level,
+        "parent_table": "palimpsest",
+        "child_table": table,
+        "row_type": "",
+        "source_lane_id": lane_id if is_source else "",
+        "source_family": table if is_source else "",
+        "source_provider": str(provider or "") if is_source else "",
+        "consumption_lane_id": "" if is_source else lane_id,
+        "consumption_family": "" if is_source else table,
+        "id_field_name": "source_record_id" if is_source else "",
+        "id_prefix": lane_id,
+        "id_level": lane_level,
+        "required_fields_json": json_text(["palimpsest_id", "row_type", "source_lane_id", "source_record_id"] if is_source else ["palimpsest_id", "consumption_lane_id"]),
+        "indexed_fields_json": json_text(["source_lane_id", "source_record_id", "event_at"] if is_source else ["consumption_lane_id", "event_at"]),
+        "allowed_child_table": table,
+        "palimpsest_required": 1,
+        "machine_accessible": 1,
+        "privacy_level": "private",
+        "status": "active",
+        "cardinality": "one_to_many",
+        "parent_link_rule": "palimpsest_parent_required",
+        "row_scope": lane_id,
+        "description": f"{table}.{lane_id} {lane_level}",
+        "metadata_json": json_text({"schema": "suite_lane_registry_v1", "managed_by": "backend.sync.manager"}),
+    }
+    conn.execute(
+        """
+        INSERT INTO suite_data_registry(
+            registry_id,registry_level,parent_table,child_table,row_type,source_lane_id,source_family,source_provider,
+            consumption_lane_id,consumption_family,id_field_name,id_prefix,id_level,required_fields_json,indexed_fields_json,
+            allowed_child_table,palimpsest_required,machine_accessible,privacy_level,status,cardinality,parent_link_rule,row_scope,
+            description,metadata_json
+        )
+        VALUES(
+            :registry_id,:registry_level,:parent_table,:child_table,:row_type,:source_lane_id,:source_family,:source_provider,
+            :consumption_lane_id,:consumption_family,:id_field_name,:id_prefix,:id_level,:required_fields_json,:indexed_fields_json,
+            :allowed_child_table,:palimpsest_required,:machine_accessible,:privacy_level,:status,:cardinality,:parent_link_rule,:row_scope,
+            :description,:metadata_json
+        )
+        ON CONFLICT(registry_id) DO UPDATE SET
+            registry_level=excluded.registry_level,
+            child_table=excluded.child_table,
+            source_lane_id=excluded.source_lane_id,
+            source_provider=excluded.source_provider,
+            consumption_lane_id=excluded.consumption_lane_id,
+            required_fields_json=excluded.required_fields_json,
+            indexed_fields_json=excluded.indexed_fields_json,
+            status=excluded.status,
+            description=excluded.description,
+            metadata_json=excluded.metadata_json,
+            updated_at=CURRENT_TIMESTAMP
+        """,
+        payload,
+    )
+    return {"registry_id": registry_id, "registry_level": lane_level}
+
+
 def ensure_registry_row(
     conn: Any,
     *,
@@ -914,15 +1056,35 @@ def child_metadata_with_mother(record: Mapping[str, Any], palimpsest_id: str, ch
     if not isinstance(metadata, dict):
         metadata = {}
     registry_id = str(registry["registry_id"])
+    source_lane_id = str(record.get("source_lane_id") or "")
+    consumption_lane_id = str(record.get("consumption_lane_id") or "")
+    source_lane_registry_id = stable_registry_id("source_lane", str(record.get("table") or ""), source_lane_id) if source_lane_id else ""
+    consumption_lane_registry_id = stable_registry_id("consumption_lane", str(record.get("table") or ""), consumption_lane_id) if consumption_lane_id else ""
     metadata.update(
         {
             "row_type_registry_id": registry_id,
             "mother_row_type_registry_id": registry_id,
+            "source_lane_registry_id": source_lane_registry_id,
+            "mother_source_lane_registry_id": source_lane_registry_id,
+            "consumption_lane_registry_id": consumption_lane_registry_id,
+            "mother_consumption_lane_registry_id": consumption_lane_registry_id,
             "mother_registry": {
                 "registry_id": registry_id,
                 "registry_level": str(registry["registry_level"]),
                 "child_table": str(registry["child_table"]),
                 "row_type": str(registry["row_type"]),
+            },
+            "mother_source_lane": {
+                "registry_id": source_lane_registry_id,
+                "registry_level": "source_lane",
+                "child_table": str(record.get("table") or ""),
+                "source_lane_id": source_lane_id,
+            },
+            "mother_consumption_lane": {
+                "registry_id": consumption_lane_registry_id,
+                "registry_level": "consumption_lane",
+                "child_table": str(record.get("table") or ""),
+                "consumption_lane_id": consumption_lane_id,
             },
             "parent_palimpsest_id": palimpsest_id,
             "source_fact_id": str(record.get("source_event_id") or record.get("source_record_id") or child_id),
@@ -941,6 +1103,10 @@ def metadata_has_mother(metadata_json: Any, registry_id: str = "") -> bool:
     required = (
         "row_type_registry_id",
         "mother_row_type_registry_id",
+        "source_lane_registry_id",
+        "mother_source_lane_registry_id",
+        "consumption_lane_registry_id",
+        "mother_consumption_lane_registry_id",
         "parent_palimpsest_id",
         "source_fact_id",
     )
@@ -1199,14 +1365,59 @@ def resolve_child_id(conn: Any, record: Mapping[str, Any], palimpsest_id: str) -
     return child_id_for(table, palimpsest_id, record["row_type"], record["source_record_id"])
 
 
+CHILD_EXTRA_CHANGE_COLUMNS = {
+    "google": (
+        "service_name",
+        "google_object_type",
+        "native_object_id",
+        "version_id",
+        "credential_profile_id",
+        "canonical_child_table",
+        "canonical_child_id",
+        "canonical_palimpsest_id",
+        "permission_state",
+        "takeout_export_id",
+        "takeout_path",
+    ),
+    "gmail": (
+        "gmail_message_id",
+        "gmail_thread_id",
+        "gmail_history_id",
+        "internal_date_ms",
+        "from_email",
+        "to_email",
+        "subject",
+        "label_ids_json",
+        "attachment_count",
+        "size_estimate",
+        "cleanup_state",
+    ),
+}
+
+
+def child_extra_columns(table: str) -> list[str]:
+    return list(CHILD_EXTRA_CHANGE_COLUMNS.get(table, ()))
+
+
+def child_extra_unchanged(row: Mapping[str, Any], record: Mapping[str, Any], columns: Iterable[str]) -> bool:
+    for column in columns:
+        if column not in record:
+            continue
+        if str(row.get(column) or "") != str(record.get(column) or ""):
+            return False
+    return True
+
+
 def child_unchanged(conn: Any, record: Mapping[str, Any]) -> bool:
     table = str(record["table"])
     pk = CHILD_TABLE_ID_COLUMNS[table]
+    extra_cols = [column for column in child_extra_columns(table) if column in table_columns(conn, table)]
+    extra_select = "".join(f', "{column}"' for column in extra_cols)
     registry_id = stable_registry_id("row_type", table, str(record.get("row_type") or DEFAULT_ROW_TYPE[table]))
     if record.get("child_id"):
         row = conn.execute(
             f"""
-            SELECT content_hash, metadata_json, row_type, source_lane_id, source_provider, consumption_lane_id
+            SELECT content_hash, metadata_json, row_type, source_lane_id, source_provider, consumption_lane_id{extra_select}
             FROM {quote_ident(table)}
             WHERE "{pk}" = ? LIMIT 1
             """,
@@ -1215,7 +1426,7 @@ def child_unchanged(conn: Any, record: Mapping[str, Any]) -> bool:
     else:
         row = conn.execute(
             f"""
-            SELECT content_hash, metadata_json, row_type, source_lane_id, source_provider, consumption_lane_id
+            SELECT content_hash, metadata_json, row_type, source_lane_id, source_provider, consumption_lane_id{extra_select}
             FROM {quote_ident(table)}
             WHERE source_record_id = ? AND row_type = ?
             ORDER BY updated_at DESC
@@ -1231,7 +1442,76 @@ def child_unchanged(conn: Any, record: Mapping[str, Any]) -> bool:
         and str(row["source_provider"] or "") == str(record.get("source_provider") or "")
         and str(row["consumption_lane_id"] or "") == str(record.get("consumption_lane_id") or "")
         and metadata_has_mother(row["metadata_json"], registry_id)
+        and child_extra_unchanged(row, record, extra_cols)
     )
+
+
+def load_child_existing_lookup(
+    conn: Any,
+    table: str,
+    extra_cols: list[str],
+) -> tuple[dict[tuple[str, str], dict[str, Any]], dict[str, dict[str, Any]]]:
+    pk = CHILD_TABLE_ID_COLUMNS[table]
+    extra_select = "".join(f', "{column}"' for column in extra_cols)
+    by_source: dict[tuple[str, str], dict[str, Any]] = {}
+    by_child_id: dict[str, dict[str, Any]] = {}
+    rows = conn.execute(
+        f"""
+        SELECT "{pk}" AS child_id, source_record_id, content_hash, metadata_json,
+               row_type, source_lane_id, source_provider, consumption_lane_id{extra_select}
+        FROM {quote_ident(table)}
+        ORDER BY updated_at DESC
+        """
+    ).fetchall()
+    for existing in rows:
+        row = dict(existing)
+        child_id = str(row.get("child_id") or "")
+        if child_id and child_id not in by_child_id:
+            by_child_id[child_id] = row
+        key = (str(row.get("source_record_id") or ""), str(row.get("row_type") or ""))
+        if key[0] and key[1] and key not in by_source:
+            by_source[key] = row
+    return by_source, by_child_id
+
+
+def child_unchanged_cached(
+    record: Mapping[str, Any],
+    *,
+    table: str,
+    extra_cols: list[str],
+    existing_by_source: Mapping[tuple[str, str], Mapping[str, Any]],
+    existing_by_child_id: Mapping[str, Mapping[str, Any]],
+) -> bool:
+    if record.get("child_id"):
+        row = existing_by_child_id.get(str(record["child_id"]))
+    else:
+        row = existing_by_source.get((str(record.get("source_record_id") or ""), str(record.get("row_type") or "")))
+    registry_id = stable_registry_id("row_type", table, str(record.get("row_type") or DEFAULT_ROW_TYPE[table]))
+    return bool(
+        row
+        and str(row["content_hash"] or "") == str(record.get("content_hash") or "")
+        and str(row["row_type"] or "") == str(record.get("row_type") or "")
+        and str(row["source_lane_id"] or "") == str(record.get("source_lane_id") or "")
+        and str(row["source_provider"] or "") == str(record.get("source_provider") or "")
+        and str(row["consumption_lane_id"] or "") == str(record.get("consumption_lane_id") or "")
+        and metadata_has_mother(row["metadata_json"], registry_id)
+        and child_extra_unchanged(row, record, extra_cols)
+    )
+
+
+def resolve_child_id_cached(
+    record: Mapping[str, Any],
+    palimpsest_id: str,
+    *,
+    table: str,
+    existing_by_source: Mapping[tuple[str, str], Mapping[str, Any]],
+) -> str:
+    if record.get("child_id"):
+        return str(record["child_id"])
+    row = existing_by_source.get((str(record.get("source_record_id") or ""), str(record.get("row_type") or "")))
+    if row and row.get("child_id"):
+        return str(row["child_id"])
+    return child_id_for(table, palimpsest_id, record["row_type"], record["source_record_id"])
 
 
 def prune_stale_x_generated_rows(conn: Any, records: list[dict[str, Any]]) -> int:
@@ -1321,9 +1601,11 @@ def upsert_child(conn: Any, record: dict[str, Any], palimpsest_id: str, child_id
     registry = ensure_row_type_registry(conn, table, str(record.get("row_type") or DEFAULT_ROW_TYPE[table]))
     record = dict(record)
     record["metadata_json"] = child_metadata_with_mother(record, palimpsest_id, child_id, registry)
+    extra_cols = [column for column in child_extra_columns(table) if column in table_columns(conn, table)]
+    extra_select = "".join(f', "{column}"' for column in extra_cols)
     existing = conn.execute(
         f"""
-        SELECT content_hash, metadata_json, row_type, source_lane_id, source_provider, consumption_lane_id
+        SELECT content_hash, metadata_json, row_type, source_lane_id, source_provider, consumption_lane_id{extra_select}
         FROM {quote_ident(table)}
         WHERE "{pk}" = ? LIMIT 1
         """,
@@ -1340,6 +1622,7 @@ def upsert_child(conn: Any, record: dict[str, Any], palimpsest_id: str, child_id
         and str(existing["source_provider"] or "") == str(row.get("source_provider") or "")
         and str(existing["consumption_lane_id"] or "") == str(row.get("consumption_lane_id") or "")
         and metadata_has_mother(existing["metadata_json"], str(registry["registry_id"]))
+        and child_extra_unchanged(existing, row, extra_cols)
     ):
         return "skipped"
     cols = table_columns(conn, table)
@@ -1432,6 +1715,28 @@ def upsert_child(conn: Any, record: dict[str, Any], palimpsest_id: str, child_id
         "original_size_bytes",
         "stored_size_bytes",
         "compressed",
+        "service_name",
+        "google_object_type",
+        "native_object_id",
+        "version_id",
+        "credential_profile_id",
+        "canonical_child_table",
+        "canonical_child_id",
+        "canonical_palimpsest_id",
+        "permission_state",
+        "takeout_export_id",
+        "takeout_path",
+        "gmail_message_id",
+        "gmail_thread_id",
+        "gmail_history_id",
+        "internal_date_ms",
+        "from_email",
+        "to_email",
+        "subject",
+        "label_ids_json",
+        "attachment_count",
+        "size_estimate",
+        "cleanup_state",
     ):
         if column in cols and column in row and column not in insert_cols:
             insert_cols.append(column)
@@ -1460,6 +1765,9 @@ def sync_table(table: str, *, dry_run: bool = False) -> dict[str, Any]:
         missing_cols = sorted(set(REQUIRED_CHILD_COLUMNS) - table_columns(conn, table))
         if missing_cols:
             raise SyncBlocked(f"{table} missing required typed columns: {', '.join(missing_cols)}")
+        ensure_child_sync_lookup_index(conn, table)
+        extra_cols = [column for column in child_extra_columns(table) if column in table_columns(conn, table)]
+        existing_by_source, existing_by_child_id = load_child_existing_lookup(conn, table, extra_cols)
         before = db_count(conn, table)
         inserted = 0
         updated = 0
@@ -1469,14 +1777,49 @@ def sync_table(table: str, *, dry_run: bool = False) -> dict[str, Any]:
         if not dry_run:
             with db_finalization_lock(conn, action="sync_table", table=table) as lock_info:
                 ensure_all_row_type_registries(conn, table)
+                source_lane_providers: dict[str, str] = {}
+                consumption_lanes: set[str] = set()
+                for record in records:
+                    source_lane = str(record.get("source_lane_id") or DEFAULT_SOURCE_LANE[table])
+                    if source_lane and source_lane not in source_lane_providers:
+                        source_lane_providers[source_lane] = str(record.get("source_provider") or record.get("source_system") or "")
+                    consumption_lane = str(record.get("consumption_lane_id") or DEFAULT_CONSUMPTION_LANE[table])
+                    if consumption_lane:
+                        consumption_lanes.add(consumption_lane)
+                for lane_id, provider in source_lane_providers.items():
+                    ensure_lane_registry(
+                        conn,
+                        table,
+                        lane_level="source_lane",
+                        lane_id=lane_id,
+                        provider=provider,
+                    )
+                for lane_id in consumption_lanes:
+                    ensure_lane_registry(
+                        conn,
+                        table,
+                        lane_level="consumption_lane",
+                        lane_id=lane_id,
+                    )
                 for record in records:
                     try:
-                        if child_unchanged(conn, record):
+                        if child_unchanged_cached(
+                            record,
+                            table=table,
+                            extra_cols=extra_cols,
+                            existing_by_source=existing_by_source,
+                            existing_by_child_id=existing_by_child_id,
+                        ):
                             skipped += 1
                             continue
                         palimpsest_id = existing_parent_id(conn, record) or fallback_parent_id(record)
                         upsert_parent(conn, record, palimpsest_id)
-                        child_id = resolve_child_id(conn, record, palimpsest_id)
+                        child_id = resolve_child_id_cached(
+                            record,
+                            palimpsest_id,
+                            table=table,
+                            existing_by_source=existing_by_source,
+                        )
                         outcome = upsert_child(conn, record, palimpsest_id, child_id)
                         if outcome == "inserted":
                             inserted += 1
@@ -1518,6 +1861,8 @@ def sync_table(table: str, *, dry_run: bool = False) -> dict[str, Any]:
         "proof": proof,
     }
     emit_sync_completion(table, result, dry_run=dry_run, lock=lock_info)
+    if not dry_run and (inserted or updated or pruned):
+        touch_read_model_mutation_marker("sync_table", table=table)
     return result
 
 
@@ -2198,6 +2543,7 @@ def x_domain(url: str) -> str:
 
 def x_github_repos(urls: list[str]) -> list[dict[str, str]]:
     repos: list[dict[str, str]] = []
+    seen: set[str] = set()
     for url in urls:
         url = x_clean_url(url)
         match = X_GITHUB_RE.search(url)
@@ -2206,9 +2552,12 @@ def x_github_repos(urls: list[str]) -> list[dict[str, str]]:
         owner, repo = match.group(1), match.group(2).rstrip(".")
         if len(repo) <= 1:
             continue
+        key = x_repo_key(owner, repo)
+        if key in seen:
+            continue
+        seen.add(key)
         item = {"owner": owner, "repo": repo, "repo_url": f"https://github.com/{owner}/{repo}"}
-        if item not in repos:
-            repos.append(item)
+        repos.append(item)
     return repos
 
 
@@ -2233,6 +2582,7 @@ def x_raw_urls(raw: Mapping[str, Any]) -> list[str]:
 
 def x_raw_images(raw: Mapping[str, Any]) -> list[dict[str, str]]:
     out: list[dict[str, str]] = []
+    seen: set[str] = set()
     images = raw.get("images")
     if isinstance(images, list):
         for image in images:
@@ -2241,26 +2591,68 @@ def x_raw_images(raw: Mapping[str, Any]) -> list[dict[str, str]]:
             src = str(image.get("src") or image.get("url") or image.get("thumbnail_url") or "").strip()
             if not src or src.startswith("data:") or "profile_images" in src:
                 continue
-            item = {"src": src, "alt": str(image.get("alt") or "")}
-            if item not in out:
-                out.append(item)
+            if src in seen:
+                continue
+            seen.add(src)
+            item = {
+                "src": src,
+                "alt": str(image.get("alt") or ""),
+                "width": str(image.get("width") or ""),
+                "height": str(image.get("height") or ""),
+            }
+            out.append(item)
     return out
 
 
 def x_raw_videos(raw: Mapping[str, Any]) -> list[dict[str, str]]:
     out: list[dict[str, str]] = []
+    seen: set[str] = set()
     videos = raw.get("videos")
     if isinstance(videos, list):
         for video in videos:
             if not isinstance(video, Mapping):
                 continue
+            src = str(video.get("src") or video.get("url") or "").strip()
+            poster = str(video.get("poster") or video.get("thumbnail_url") or "").strip()
+            identity = src or poster
+            if not identity or identity in seen:
+                continue
+            seen.add(identity)
             item = {
-                "src": str(video.get("src") or video.get("url") or "").strip(),
-                "poster": str(video.get("poster") or video.get("thumbnail_url") or "").strip(),
+                "src": src,
+                "poster": poster,
                 "aria_label": str(video.get("aria_label") or ""),
+                "width": str(video.get("width") or ""),
+                "height": str(video.get("height") or ""),
+                "duration_seconds": str(video.get("duration_seconds") or video.get("duration") or ""),
             }
-            if (item["src"] or item["poster"]) and item not in out:
-                out.append(item)
+            out.append(item)
+    return out
+
+
+def x_unique_images(images: Iterable[dict[str, str]]) -> list[dict[str, str]]:
+    out: list[dict[str, str]] = []
+    seen: set[str] = set()
+    for image in images:
+        src = str((image or {}).get("src") or "").strip()
+        if not src or src in seen:
+            continue
+        seen.add(src)
+        out.append(image)
+    return out
+
+
+def x_unique_videos(videos: Iterable[dict[str, str]]) -> list[dict[str, str]]:
+    out: list[dict[str, str]] = []
+    seen: set[str] = set()
+    for video in videos:
+        src = str((video or {}).get("src") or "").strip()
+        poster = str((video or {}).get("poster") or "").strip()
+        identity = src or poster
+        if not identity or identity in seen:
+            continue
+        seen.add(identity)
+        out.append(video)
     return out
 
 
@@ -2475,12 +2867,63 @@ def x_best_quality_url(url: str) -> str:
     return urlunparse(parsed._replace(path=path, query=urlencode(query)))
 
 
+_X_LITE_MEDIA_INDEX: dict[str, str] | None = None
+
+
+def _x_lite_media_file(url: str) -> Path | None:
+    """Reuse files already fetched by the 2026-07-04 lite recapture downloader.
+
+    agent-ops/onetime/x_media_download.py stores orig-quality files as
+    <status>.imageN/.videoN/.qimageN/.qvideoN and records url->file in
+    media-files-index.jsonl. Matching by URL means the sync never re-downloads
+    bytes the lite pass already brought home.
+    """
+    global _X_LITE_MEDIA_INDEX
+    if _X_LITE_MEDIA_INDEX is None:
+        _X_LITE_MEDIA_INDEX = {}
+        index_path = X_MEDIA_ROOT / "media-files-index.jsonl"
+        if index_path.exists():
+            for line in index_path.read_text(encoding="utf-8").splitlines():
+                try:
+                    row = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                url_key = str(row.get("url") or "")
+                name = str(row.get("file") or "")
+                if url_key and name:
+                    _X_LITE_MEDIA_INDEX[url_key] = name
+    name = _X_LITE_MEDIA_INDEX.get(url)
+    if not name:
+        return None
+    path = X_MEDIA_ROOT / name
+    return path if path.exists() else None
+
+
 def x_download_image_refs(status_id: str, images: list[dict[str, str]], *, force_refresh: bool = False, max_images: int = 4) -> list[dict[str, Any]]:
     refs: list[dict[str, Any]] = []
     X_MEDIA_ROOT.mkdir(parents=True, exist_ok=True)
+    allow_network_download = force_refresh or os.environ.get(X_SYNC_DOWNLOAD_MISSING_MEDIA_ENV) == "1"
     for image in images[:max_images]:
         url = image.get("src", "")
         if not url.startswith(("http://", "https://")):
+            continue
+        lite = _x_lite_media_file(url) or _x_lite_media_file(x_best_quality_url(url))
+        if lite is not None:
+            refs.append(
+                {
+                    "kind": "image",
+                    "path": str(lite),
+                    "source_url": url,
+                    "fetch_url": url,
+                    "quality": "orig",
+                    "exists": True,
+                    "size_bytes": lite.stat().st_size,
+                    "alt": image.get("alt", ""),
+                    "width": image.get("width", ""),
+                    "height": image.get("height", ""),
+                    "storage": "downloaded_image",
+                }
+            )
             continue
         # digest stays keyed on the scraped URL so existing media_refs paths remain valid
         digest = short_hash(url)
@@ -2489,6 +2932,21 @@ def x_download_image_refs(status_id: str, images: list[dict[str, str]], *, force
             suffix = ".jpg"
         target = X_MEDIA_ROOT / f"{status_id}-{digest}{suffix}"
         fetch_url = x_best_quality_url(url)
+        if not allow_network_download and not target.exists():
+            refs.append(
+                {
+                    "kind": "image",
+                    "source_url": url,
+                    "fetch_url": fetch_url,
+                    "exists": False,
+                    "alt": image.get("alt", ""),
+                    "width": image.get("width", ""),
+                    "height": image.get("height", ""),
+                    "storage": "external_pending_download",
+                    "download_policy": f"disabled_by_default; set {X_SYNC_DOWNLOAD_MISSING_MEDIA_ENV}=1 or run media-quality-backfill",
+                }
+            )
+            continue
         try:
             existing_bytes = target.stat().st_size if target.exists() else 0
             if not target.exists() or force_refresh:
@@ -2518,6 +2976,8 @@ def x_download_image_refs(status_id: str, images: list[dict[str, str]], *, force
                     "exists": target.exists(),
                     "size_bytes": target.stat().st_size if target.exists() else 0,
                     "alt": image.get("alt", ""),
+                    "width": image.get("width", ""),
+                    "height": image.get("height", ""),
                     "storage": "downloaded_image",
                 }
             )
@@ -2527,15 +2987,18 @@ def x_download_image_refs(status_id: str, images: list[dict[str, str]], *, force
 
 
 def x_media_quality_backfill(limit: int = 0, sleep_seconds: float = 0.1) -> dict[str, Any]:
-    """Re-fetch every already-referenced X image at original quality.
+    """Re-fetch every already-referenced X media item at the best local quality.
 
-    Keeps file names stable (digest of the scraped URL), only overwrites when the
-    original-quality download is strictly larger than what is on disk.
+    Image file names stay stable (digest of the scraped URL), only overwriting
+    when the original-quality download is strictly larger than what is on disk.
+    Videos are downloaded when the scraper captured direct HTTP media URLs and
+    the file is within the local size cap.
     """
     source = x_source_snapshot()
     posts = source["rows"]
     comments_by_post = source["comments_by_post"]
     scanned = upgraded = unchanged = failed = 0
+    scanned_videos = downloaded_videos = unchanged_videos = failed_videos = oversized_videos = 0
     bytes_before = bytes_after = 0
     for row in posts:
         status_id = str(row["status_id"] or "")
@@ -2543,36 +3006,74 @@ def x_media_quality_backfill(limit: int = 0, sleep_seconds: float = 0.1) -> dict
             continue
         raw = x_json(row.get("raw_json"), {})
         raw = raw if isinstance(raw, dict) else {}
-        images = x_raw_images(raw)
+        media_batches: list[tuple[str, list[dict[str, str]], list[dict[str, str]]]] = [
+            (status_id, x_raw_images(raw), x_raw_videos(raw))
+        ]
         for comment in comments_by_post.get(int(row["id"] or 0), []):
             comment_raw = x_json(comment.get("raw_json"), {})
             if isinstance(comment_raw, dict):
-                images.extend(x_raw_images(comment_raw))
-        if not images:
+                comment_id = str(comment.get("id") or comment.get("reply_hash") or short_hash(comment.get("comment_url") or comment.get("text") or ""))
+                media_batches.append(
+                    (
+                        f"{status_id}-c{short_hash(comment_id)[:10]}",
+                        x_raw_images(comment_raw),
+                        x_raw_videos(comment_raw),
+                    )
+                )
+        if not any(images or videos for _prefix, images, videos in media_batches):
             continue
-        for image in images:
-            url = image.get("src", "")
-            if not url.startswith(("http://", "https://")):
-                continue
-            digest = short_hash(url)
-            suffix = Path(urlparse(url).path).suffix.lower()
-            if suffix not in {".jpg", ".jpeg", ".png", ".webp"}:
-                suffix = ".jpg"
-            target = X_MEDIA_ROOT / f"{status_id}-{digest}{suffix}"
-            before = target.stat().st_size if target.exists() else 0
-            scanned += 1
-            refs = x_download_image_refs(status_id, [image], force_refresh=True, max_images=1)
-            after = target.stat().st_size if target.exists() else 0
-            bytes_before += before
-            bytes_after += after
-            if refs and refs[0].get("storage") == "download_failed":
-                failed += 1
-            elif after > before:
-                upgraded += 1
-            else:
-                unchanged += 1
-            if sleep_seconds:
-                time.sleep(sleep_seconds)
+        for media_prefix, images, videos in media_batches:
+            poster_images = [{"src": video.get("poster", ""), "alt": "video poster"} for video in videos if video.get("poster")]
+            for image in [*images, *poster_images]:
+                url = image.get("src", "")
+                if not url.startswith(("http://", "https://")):
+                    continue
+                digest = short_hash(url)
+                suffix = Path(urlparse(url).path).suffix.lower()
+                if suffix not in {".jpg", ".jpeg", ".png", ".webp"}:
+                    suffix = ".jpg"
+                target = X_MEDIA_ROOT / f"{media_prefix}-{digest}{suffix}"
+                before = target.stat().st_size if target.exists() else 0
+                scanned += 1
+                refs = x_download_image_refs(media_prefix, [image], force_refresh=True, max_images=1)
+                after = target.stat().st_size if target.exists() else 0
+                bytes_before += before
+                bytes_after += after
+                if refs and refs[0].get("storage") == "download_failed":
+                    failed += 1
+                elif after > before:
+                    upgraded += 1
+                else:
+                    unchanged += 1
+                if sleep_seconds:
+                    time.sleep(sleep_seconds)
+                if limit and scanned >= limit:
+                    break
+            if limit and scanned >= limit:
+                break
+            for video in videos:
+                url = video.get("src", "")
+                if not url.startswith(("http://", "https://")):
+                    continue
+                digest = short_hash(url)
+                suffix = Path(urlparse(url).path).suffix.lower()
+                if suffix not in {".mp4", ".mov", ".m4v", ".webm"}:
+                    suffix = ".mp4"
+                target = X_MEDIA_ROOT / f"{media_prefix}-{digest}{suffix}"
+                before_exists = target.exists()
+                scanned_videos += 1
+                refs = x_download_video_refs(media_prefix, [video], force_refresh=True)
+                ref = refs[0] if refs else {}
+                if ref.get("storage") == "downloaded_video" and target.exists() and not before_exists:
+                    downloaded_videos += 1
+                elif ref.get("storage") == "downloaded_video" and target.exists():
+                    unchanged_videos += 1
+                elif ref.get("storage") == "external_over_size_cap":
+                    oversized_videos += 1
+                else:
+                    failed_videos += 1
+                if sleep_seconds:
+                    time.sleep(sleep_seconds)
         if limit and scanned >= limit:
             break
     return {
@@ -2581,6 +3082,11 @@ def x_media_quality_backfill(limit: int = 0, sleep_seconds: float = 0.1) -> dict
         "upgraded": upgraded,
         "unchanged": unchanged,
         "failed": failed,
+        "scanned_videos": scanned_videos,
+        "downloaded_videos": downloaded_videos,
+        "unchanged_videos": unchanged_videos,
+        "oversized_videos": oversized_videos,
+        "failed_videos": failed_videos,
         "bytes_before": bytes_before,
         "bytes_after": bytes_after,
         "media_root": str(X_MEDIA_ROOT),
@@ -2598,25 +3104,64 @@ def x_video_refs(videos: list[dict[str, str]]) -> list[dict[str, Any]]:
                 "exists": False,
                 "storage": "external_or_blob_pending_size_cap",
                 "aria_label": video.get("aria_label", ""),
+                "width": video.get("width", ""),
+                "height": video.get("height", ""),
+                "duration_seconds": video.get("duration_seconds", ""),
             }
         )
     return refs
 
 
-def x_download_video_refs(status_id: str, videos: list[dict[str, str]]) -> list[dict[str, Any]]:
+def x_download_video_refs(status_id: str, videos: list[dict[str, str]], *, force_refresh: bool = False) -> list[dict[str, Any]]:
     refs: list[dict[str, Any]] = []
     X_MEDIA_ROOT.mkdir(parents=True, exist_ok=True)
+    allow_network_download = force_refresh or os.environ.get(X_SYNC_DOWNLOAD_MISSING_MEDIA_ENV) == "1"
     for video in videos[:2]:
         url = video.get("src", "")
         if not url.startswith(("http://", "https://")):
+            continue
+        lite = _x_lite_media_file(url)
+        if lite is not None:
+            refs.append(
+                {
+                    "kind": "video",
+                    "path": str(lite),
+                    "source_url": url,
+                    "poster_url": video.get("poster", ""),
+                    "exists": True,
+                    "size_bytes": lite.stat().st_size,
+                    "storage": "downloaded_video",
+                    "aria_label": video.get("aria_label", ""),
+                    "width": video.get("width", ""),
+                    "height": video.get("height", ""),
+                    "duration_seconds": video.get("duration_seconds", ""),
+                }
+            )
             continue
         digest = short_hash(url)
         suffix = Path(urlparse(url).path).suffix.lower()
         if suffix not in {".mp4", ".mov", ".m4v", ".webm"}:
             suffix = ".mp4"
         target = X_MEDIA_ROOT / f"{status_id}-{digest}{suffix}"
+        if not allow_network_download and not target.exists():
+            refs.append(
+                {
+                    "kind": "video",
+                    "source_url": url,
+                    "poster_url": video.get("poster", ""),
+                    "exists": False,
+                    "size_cap_bytes": X_VIDEO_MAX_BYTES,
+                    "storage": "external_pending_download",
+                    "aria_label": video.get("aria_label", ""),
+                    "width": video.get("width", ""),
+                    "height": video.get("height", ""),
+                    "duration_seconds": video.get("duration_seconds", ""),
+                    "download_policy": f"disabled_by_default; set {X_SYNC_DOWNLOAD_MISSING_MEDIA_ENV}=1 or run x_media_download.py",
+                }
+            )
+            continue
         try:
-            if not target.exists():
+            if not target.exists() or force_refresh:
                 try:
                     head = Request(url, headers={"User-Agent": "Mozilla/5.0"}, method="HEAD")
                     with urlopen(head, timeout=10) as response:
@@ -2632,6 +3177,9 @@ def x_download_video_refs(status_id: str, videos: list[dict[str, str]]) -> list[
                                 "size_cap_bytes": X_VIDEO_MAX_BYTES,
                                 "storage": "external_over_size_cap",
                                 "aria_label": video.get("aria_label", ""),
+                                "width": video.get("width", ""),
+                                "height": video.get("height", ""),
+                                "duration_seconds": video.get("duration_seconds", ""),
                             }
                         )
                         continue
@@ -2650,6 +3198,9 @@ def x_download_video_refs(status_id: str, videos: list[dict[str, str]]) -> list[
                             "size_cap_bytes": X_VIDEO_MAX_BYTES,
                             "storage": "external_over_size_cap",
                             "aria_label": video.get("aria_label", ""),
+                            "width": video.get("width", ""),
+                            "height": video.get("height", ""),
+                            "duration_seconds": video.get("duration_seconds", ""),
                         }
                     )
                     continue
@@ -2665,6 +3216,9 @@ def x_download_video_refs(status_id: str, videos: list[dict[str, str]]) -> list[
                     "size_cap_bytes": X_VIDEO_MAX_BYTES,
                     "storage": "downloaded_video",
                     "aria_label": video.get("aria_label", ""),
+                    "width": video.get("width", ""),
+                    "height": video.get("height", ""),
+                    "duration_seconds": video.get("duration_seconds", ""),
                 }
             )
         except Exception:
@@ -2677,6 +3231,9 @@ def x_download_video_refs(status_id: str, videos: list[dict[str, str]]) -> list[
                     "size_cap_bytes": X_VIDEO_MAX_BYTES,
                     "storage": "download_failed",
                     "aria_label": video.get("aria_label", ""),
+                    "width": video.get("width", ""),
+                    "height": video.get("height", ""),
+                    "duration_seconds": video.get("duration_seconds", ""),
                 }
             )
     return refs
@@ -2749,13 +3306,110 @@ def x_image_dimensions(path: Path) -> tuple[int, int]:
         return 0, 0
 
 
+def _x_post_url_handle(row: Mapping[str, Any]) -> str:
+    try:
+        parts = urlparse(str(row.get("post_url") or "")).path.strip("/").split("/")
+    except Exception:
+        return ""
+    return parts[0].lower() if len(parts) >= 3 and parts[1] == "status" else ""
+
+
+def _x_dedupe_rows(items: Iterable[dict[str, Any]], *keys: str) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for item in items:
+        identity = "|".join(str(item.get(key) or "") for key in keys).strip("|")
+        if not identity:
+            identity = short_hash(item)
+        if identity in seen:
+            continue
+        seen.add(identity)
+        out.append(item)
+    return out
+
+
+def x_dedupe_source_posts(
+    rows: list[dict[str, Any]],
+    comments_by_post: dict[int, list[dict[str, Any]]],
+    screenshots_by_post: dict[int, list[dict[str, Any]]],
+    thread_chunks_by_post: dict[int, list[dict[str, Any]]],
+) -> tuple[list[dict[str, Any]], dict[int, list[dict[str, Any]]], dict[int, list[dict[str, Any]]], dict[int, list[dict[str, Any]]]]:
+    grouped: dict[str, list[dict[str, Any]]] = {}
+    passthrough: list[dict[str, Any]] = []
+    for row in rows:
+        status_id = str(row.get("status_id") or "")
+        if not status_id:
+            passthrough.append(row)
+            continue
+        grouped.setdefault(status_id, []).append(row)
+
+    deduped: list[dict[str, Any]] = [*passthrough]
+    merged_comments: dict[int, list[dict[str, Any]]] = {}
+    merged_screenshots: dict[int, list[dict[str, Any]]] = {}
+    merged_thread_chunks: dict[int, list[dict[str, Any]]] = {}
+
+    for status_id, group in grouped.items():
+        if len(group) == 1:
+            canonical = group[0]
+            post_id = int(canonical.get("id") or 0)
+            deduped.append(canonical)
+            merged_comments[post_id] = comments_by_post.get(post_id, [])
+            merged_screenshots[post_id] = screenshots_by_post.get(post_id, [])
+            merged_thread_chunks[post_id] = thread_chunks_by_post.get(post_id, [])
+            continue
+
+        def score(row: Mapping[str, Any]) -> tuple[int, int, str, int, int]:
+            handle = str(row.get("author_handle") or "").strip("@").lower()
+            return (
+                1 if _x_post_url_handle(row) == handle and handle else 0,
+                1 if str(row.get("version_source") or "") == "fx_recapture" else 0,
+                str(row.get("first_seen_at") or ""),
+                int(row.get("comment_count") or 0),
+                int(row.get("id") or 0),
+            )
+
+        canonical = dict(max(group, key=score))
+        canonical_id = int(canonical.get("id") or 0)
+        source_ids = [int(row.get("id") or 0) for row in group]
+        all_comments = [comment for post_id in source_ids for comment in comments_by_post.get(post_id, [])]
+        all_screenshots = [shot for post_id in source_ids for shot in screenshots_by_post.get(post_id, [])]
+        all_chunks = [chunk for post_id in source_ids for chunk in thread_chunks_by_post.get(post_id, [])]
+        deduped_comments = _x_dedupe_rows(all_comments, "reply_hash", "comment_url", "text")
+        deduped_screenshots = _x_dedupe_rows(all_screenshots, "image_sha256", "image_path")
+        deduped_chunks = _x_dedupe_rows(all_chunks, "chunk_hash")
+        canonical["duplicate_source_rows"] = [
+            {
+                "post_id": int(row.get("id") or 0),
+                "post_url": str(row.get("post_url") or ""),
+                "first_seen_at": str(row.get("first_seen_at") or ""),
+                "comment_count": int(row.get("comment_count") or 0),
+            }
+            for row in group
+            if int(row.get("id") or 0) != canonical_id
+        ]
+        canonical["comment_count"] = len(deduped_comments)
+        canonical["self_reply_count"] = sum(
+            1
+            for item in deduped_comments
+            if str(item.get("author_handle") or "") == str(canonical.get("author_handle") or "") and bool(canonical.get("author_handle"))
+        )
+        canonical["comment_nsfw_count"] = sum(int(item.get("nsfw_candidate") or 0) for item in deduped_comments)
+        deduped.append(canonical)
+        merged_comments[canonical_id] = deduped_comments
+        merged_screenshots[canonical_id] = deduped_screenshots
+        merged_thread_chunks[canonical_id] = deduped_chunks
+
+    deduped.sort(key=lambda row: (str(row.get("latest_post_timestamp") or row.get("first_seen_at") or ""), int(row.get("id") or 0)), reverse=True)
+    return deduped, merged_comments, merged_screenshots, merged_thread_chunks
+
+
 def x_source_snapshot() -> dict[str, Any]:
     if not R.TWIT_DB.exists():
         raise SyncBlocked("TWIT_DB missing")
     post_sql = """
         SELECT p.id, p.status_id, p.post_url, p.author_handle, p.author_name,
                p.latest_post_timestamp, p.first_seen_at, p.nsfw_candidate, p.tags_json,
-               pv.version_hash, pv.post_timestamp, pv.text, pv.raw_json,
+               pv.version_hash, pv.post_timestamp, pv.text, pv.raw_json, pv.source AS version_source,
                COUNT(c.id) AS comment_count,
                SUM(CASE WHEN c.author_handle = p.author_handle
                          AND COALESCE(c.author_handle, '') <> ''
@@ -2802,11 +3456,36 @@ def x_source_snapshot() -> dict[str, Any]:
             thread_rows = []
         for row in thread_rows:
             thread_chunks_by_post.setdefault(int(row["post_id"] or 0), []).append(dict(row))
+    rows, comments_by_post, screenshots_by_post, thread_chunks_by_post = x_dedupe_source_posts(
+        rows,
+        comments_by_post,
+        screenshots_by_post,
+        thread_chunks_by_post,
+    )
     return {
         "rows": rows,
         "comments_by_post": comments_by_post,
         "screenshots_by_post": screenshots_by_post,
         "thread_chunks_by_post": thread_chunks_by_post,
+    }
+
+
+def x_post_source_provenance(version_source: object) -> dict[str, str]:
+    source = str(version_source or "").strip()
+    if source == "fx_recapture":
+        return {
+            "version_source": source,
+            "source_lane_id": "x_fx_recapture",
+            "source_provider": "fxtwitter",
+            "source_system": "x_fx_recapture",
+            "source_table": "twit.post_versions",
+        }
+    return {
+        "version_source": source or "unknown",
+        "source_lane_id": "x_scraper",
+        "source_provider": "twit_db",
+        "source_system": "x_scraper",
+        "source_table": "twit.posts",
     }
 
 
@@ -2834,8 +3513,8 @@ def x_candidate_material(row: Mapping[str, Any], comments: list[dict[str, Any]])
     ]:
         if url and not x_is_x_url(url) and url not in urls:
             urls.append(url)
-    raw_images = [*x_raw_images(raw), *[image for item in self_comment_raw for image in x_raw_images(item)]]
-    raw_videos = [*x_raw_videos(raw), *[video for item in self_comment_raw for video in x_raw_videos(item)]]
+    raw_images = x_unique_images([*x_raw_images(raw), *[image for item in self_comment_raw for image in x_raw_images(item)]])
+    raw_videos = x_unique_videos([*x_raw_videos(raw), *[video for item in self_comment_raw for video in x_raw_videos(item)]])
     repos = x_github_repos(urls)
     external_links = [url for url in urls if not X_GITHUB_RE.search(url)]
     return {
@@ -3231,6 +3910,11 @@ def adapter_x() -> list[dict[str, Any]]:
         post_id = int(row["id"] or 0)
         event_at = str(row["latest_post_timestamp"] or row["first_seen_at"] or "")
         post_text = str(row.get("text") or "")
+        source_provenance = x_post_source_provenance(row.get("version_source"))
+        post_source_lane_id = source_provenance["source_lane_id"]
+        post_source_provider = source_provenance["source_provider"]
+        post_source_system = source_provenance["source_system"]
+        post_source_table = source_provenance["source_table"]
         raw = x_json(row.get("raw_json"), {})
         raw = raw if isinstance(raw, dict) else {}
         comments = comments_by_post.get(post_id, [])
@@ -3255,8 +3939,8 @@ def adapter_x() -> list[dict[str, Any]]:
         ]:
             if url not in urls:
                 urls.append(url)
-        raw_images = [*x_raw_images(raw), *[image for item in self_comment_raw for image in x_raw_images(item)]]
-        raw_videos = [*x_raw_videos(raw), *[video for item in self_comment_raw for video in x_raw_videos(item)]]
+        raw_images = x_unique_images([*x_raw_images(raw), *[image for item in self_comment_raw for image in x_raw_images(item)]])
+        raw_videos = x_unique_videos([*x_raw_videos(raw), *[video for item in self_comment_raw for video in x_raw_videos(item)]])
         domains = sorted({domain for url in urls if (domain := x_domain(url))})
         github_repos = x_github_repos(urls)
         signal_raw = {**raw, "images": raw_images, "videos": raw_videos}
@@ -3319,10 +4003,15 @@ def adapter_x() -> list[dict[str, Any]]:
             "media_refs": media_refs,
             "image_signal": image_signal,
             "video_signal": video_signal,
+            "version_source": source_provenance["version_source"],
+            "source_lane_id": post_source_lane_id,
+            "source_provider": post_source_provider,
+            "source_provenance": source_provenance,
+            "duplicate_source_rows": row.get("duplicate_source_rows", []),
             "source_tool": "x_pull",
             "storage_structure": {
                 "twit.posts": ["status_id", "post_url", "author_handle", "latest_post_timestamp"],
-                "twit.post_versions": ["text", "raw_json", "version_hash"],
+                "twit.post_versions": ["text", "raw_json", "version_hash", "source"],
                 "twit.comments": ["comment_url", "author_handle", "latest_timestamp"],
                 "twit.post_screenshots": ["image_path", "image_sha256", "captured_at"],
                 "suite.x": ["row_type", "source_record_id", "metadata_json", "post_text", "comments_text"],
@@ -3344,14 +4033,14 @@ def adapter_x() -> list[dict[str, Any]]:
                 source_record_id=status_id,
                 title=parent_title,
                 summary=parent_summary,
-                source_system="x_scraper",
-                source_table="twit.posts",
+                source_system=post_source_system,
+                source_table=post_source_table,
                 source_path=str(R.TWIT_DB),
                 event_at=event_at,
                 captured_at=str(row["first_seen_at"] or event_at),
                 row_type="post",
-                source_lane_id="x_scraper",
-                source_provider="twit_db",
+                source_lane_id=post_source_lane_id,
+                source_provider=post_source_provider,
                 metadata=metadata,
                 content_hash=short_hash({"row_type": "post", "status_id": status_id, "post_text": sha_text(post_text), "metadata": metadata}),
                 parent_metadata=metadata,
@@ -3432,6 +4121,9 @@ def adapter_x() -> list[dict[str, Any]]:
                 "storage": str(ref.get("storage") or ""),
                 "exists": bool(ref.get("exists")),
                 "alt": str(ref.get("alt") or ""),
+                "width": str(ref.get("width") or ""),
+                "height": str(ref.get("height") or ""),
+                "source_provenance": source_provenance,
             }
             out.append(
                 base_record(
@@ -3439,14 +4131,14 @@ def adapter_x() -> list[dict[str, Any]]:
                     source_record_id=f"{status_id}:image:{short_hash(source_url or path_text or index)}",
                     title="X image",
                     summary="downloaded image" if path_text else ", ".join(image_signal["signals"]),
-                    source_system="x_scraper",
+                    source_system=post_source_system,
                     source_table="twit.image_refs",
                     source_path=path_text or str(R.TWIT_DB),
                     event_at=event_at,
                     captured_at=str(row["first_seen_at"] or event_at),
                     row_type="image",
-                    source_lane_id="x_scraper",
-                    source_provider="twit_db",
+                    source_lane_id=post_source_lane_id,
+                    source_provider=post_source_provider,
                     metadata=image_metadata,
                     parent_source_record_id=status_id,
                     parent_title=parent_title,
@@ -3465,6 +4157,7 @@ def adapter_x() -> list[dict[str, Any]]:
                 if ref.get("source_url") in {video_src, poster_url} or ref.get("poster_url") == poster_url
             ]
             local_paths = [str(ref.get("path") or "") for ref in related_refs if ref.get("path")]
+            duration_seconds = str(video.get("duration_seconds") or video.get("duration") or "")
             video_metadata = {
                 "status_id": status_id,
                 "parent_status_id": status_id,
@@ -3473,26 +4166,27 @@ def adapter_x() -> list[dict[str, Any]]:
                 "poster_url": poster_url,
                 "width": str(video.get("width") or ""),
                 "height": str(video.get("height") or ""),
-                "duration_millis": str(video.get("duration_millis") or ""),
+                "duration_seconds": duration_seconds,
                 "aria_label": str(video.get("aria_label") or ""),
                 "refs": related_refs,
                 "local_paths": local_paths,
                 "size_cap_bytes": X_VIDEO_MAX_BYTES,
+                "source_provenance": source_provenance,
             }
             out.append(
                 base_record(
                     "x",
                     source_record_id=f"{status_id}:video:{short_hash(video_src or poster_url or index)}",
                     title="X video",
-                    summary=" · ".join(part for part in (str(video.get("duration_millis") or ""), str(video.get("width") or ""), str(video.get("height") or "")) if part) or "video metadata",
-                    source_system="x_scraper",
+                    summary=" · ".join(part for part in (f"{duration_seconds}s" if duration_seconds else "", str(video.get("width") or ""), str(video.get("height") or "")) if part) or "video metadata",
+                    source_system=post_source_system,
                     source_table="twit.video_refs",
                     source_path=local_paths[0] if local_paths else str(R.TWIT_DB),
                     event_at=event_at,
                     captured_at=str(row["first_seen_at"] or event_at),
                     row_type="video",
-                    source_lane_id="x_scraper",
-                    source_provider="twit_db",
+                    source_lane_id=post_source_lane_id,
+                    source_provider=post_source_provider,
                     metadata=video_metadata,
                     parent_source_record_id=status_id,
                     parent_title=parent_title,
@@ -3513,7 +4207,7 @@ def adapter_x() -> list[dict[str, Any]]:
             comment_videos = x_raw_videos(comment_raw)
             comment_media_refs = (
                 x_download_image_refs(f"{status_id}-c{short_hash(comment_id)[:10]}", comment_images)
-                if comment_images and not is_self_reply
+                if comment_images
                 else []
             )
             comment_metadata = {
@@ -3635,6 +4329,7 @@ def adapter_x() -> list[dict[str, Any]]:
                     content_hash=short_hash({"row_type": "screenshot", "shot": ref}),
                 )
             )
+        emitted_repo_keys: set[str] = set()
         for url in urls[:40]:
             if x_is_x_url(url):
                 continue
@@ -3679,6 +4374,9 @@ def adapter_x() -> list[dict[str, Any]]:
                 repo_name = repo_match.group(2).rstrip(".")
                 repo_url = _x_repo_url(owner, repo_name)
                 repo_key = x_repo_key(owner, repo_name)
+                if repo_key in emitted_repo_keys:
+                    continue
+                emitted_repo_keys.add(repo_key)
                 snapshot = repo_snapshots.get(repo_key, {}) if isinstance(repo_snapshots, Mapping) else {}
                 repo_metadata = {
                     "status_id": status_id,
@@ -3901,6 +4599,13 @@ def adapter_x() -> list[dict[str, Any]]:
             content_types=content_types,
         )
         projection_metadata = projection.get("metadata") if isinstance(projection.get("metadata"), Mapping) else metadata
+        projection_metadata = {
+            **dict(projection_metadata),
+            "version_source": source_provenance["version_source"],
+            "source_lane_id": post_source_lane_id,
+            "source_provider": post_source_provider,
+            "source_provenance": source_provenance,
+        }
         projection_title = str(projection.get("title") or parent_title)
         projection_summary = str(projection.get("summary") or parent_summary)
         projection_hash = short_hash(projection_metadata)
@@ -4142,6 +4847,186 @@ def adapter_youtube() -> list[dict[str, Any]]:
                 source_lane_id="youtube",
                 source_provider="youtube-videos.json",
                 metadata=item,
+            )
+        )
+    return out
+
+
+def _gzip_jsonl_rows(path: Path) -> list[dict[str, Any]]:
+    if not path.exists():
+        return []
+    rows: list[dict[str, Any]] = []
+    try:
+        with gzip.open(path, "rt", encoding="utf-8") as handle:
+            for line in handle:
+                if not line.strip():
+                    continue
+                try:
+                    row = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if isinstance(row, dict):
+                    rows.append(row)
+    except EOFError:
+        return rows
+    return rows
+
+
+def _gmail_internal_date(value: Any) -> str:
+    text = str(value or "").strip()
+    if not text:
+        return ""
+    try:
+        return datetime.fromtimestamp(int(text) / 1000, UTC).isoformat()
+    except (TypeError, ValueError, OSError):
+        return ""
+
+
+def adapter_google() -> list[dict[str, Any]]:
+    path = ROOT / "data" / "children" / "google" / "runtime" / "google-api-inventory.json"
+    payload = load_json(path, {})
+    if not isinstance(payload, dict) or not payload:
+        raise SyncBlocked("blocked_no_source_rows: google-api-inventory.json not found")
+    out: list[dict[str, Any]] = []
+    collected_at = str(payload.get("collected_at") or payload.get("generated_at") or utc_now())
+    calls = payload.get("calls") if isinstance(payload.get("calls"), Mapping) else {}
+    for call_name, call_payload in calls.items():
+        call = call_payload if isinstance(call_payload, Mapping) else {}
+        data = call.get("data") if isinstance(call.get("data"), Mapping) else {}
+        service_name = str(call_name).split("_", 1)[0] or "google"
+        items = data.get("items") if isinstance(data.get("items"), list) else []
+        native_id = str(data.get("id") or data.get("emailAddress") or data.get("resourceName") or call_name)
+        metadata = {
+            "schema": "suite_google_inventory_receipt_v1",
+            "service": service_name,
+            "call_name": str(call_name),
+            "ok": bool(call.get("ok")),
+            "status": call.get("status"),
+            "item_count": len(items),
+            "scopes_requested": payload.get("scopes_requested") or [],
+            "service_payload": safe_metadata(dict(data)),
+        }
+        source_record_id = f"google:{service_name}:inventory:{call_name}:{native_id}"
+        out.append(
+            base_record(
+                "google",
+                source_record_id=source_record_id,
+                title=f"Google {call_name} inventory",
+                summary=f"{service_name} API receipt: {len(items)} sampled items" if items else f"{service_name} API receipt",
+                source_system="google",
+                source_table="google-api-inventory.json",
+                source_path=str(path),
+                event_at=collected_at,
+                captured_at=collected_at,
+                row_type="service_item" if call.get("ok") else "sync_run",
+                source_lane_id=f"{service_name}_api",
+                source_provider="googleapis",
+                metadata=metadata,
+                child_extra={
+                    "service_name": str(service_name),
+                    "google_object_type": str(call_name),
+                    "native_object_id": native_id,
+                    "version_id": short_hash(metadata),
+                    "credential_profile_id": "",
+                    "canonical_child_table": "",
+                    "canonical_child_id": "",
+                    "canonical_palimpsest_id": "",
+                    "permission_state": "oauth_readonly" if call.get("ok") else "error",
+                    "takeout_export_id": "",
+                    "takeout_path": "",
+                },
+            )
+        )
+    out.append(
+        base_record(
+            "google",
+            source_record_id="google:inventory:summary",
+            title="Google API inventory",
+            summary="Google source inventory receipt",
+            source_system="google",
+            source_table="google-api-inventory.json",
+            source_path=str(path),
+            event_at=collected_at,
+            captured_at=collected_at,
+            row_type="sync_run",
+            source_lane_id="google_oauth_inventory",
+            source_provider="googleapis",
+            metadata=safe_metadata(payload),
+            child_extra={
+                "service_name": "google",
+                "google_object_type": "sync_run",
+                "native_object_id": "summary",
+                "version_id": short_hash(payload),
+                "permission_state": "oauth_readonly",
+            },
+        )
+    )
+    return out
+
+
+def adapter_gmail() -> list[dict[str, Any]]:
+    path = ROOT / "data" / "children" / "google" / "runtime" / "gmail" / "gmail-messages.jsonl.gz"
+    rows = _gzip_jsonl_rows(path)
+    if not rows:
+        raise SyncBlocked("blocked_no_source_rows: gmail-messages.jsonl.gz has no pulled message rows")
+    out: list[dict[str, Any]] = []
+    for index, item in enumerate(rows):
+        msg_id = str(item.get("id") or "").strip()
+        if not msg_id:
+            continue
+        headers = item.get("headers") if isinstance(item.get("headers"), Mapping) else {}
+        subject = str(headers.get("Subject") or "").strip()
+        from_email = str(headers.get("From") or "").strip()
+        to_email = str(headers.get("To") or "").strip()
+        event_at = _gmail_internal_date(item.get("internalDate")) or str(headers.get("Date") or "")
+        labels = item.get("labelIds") if isinstance(item.get("labelIds"), list) else []
+        snippet = str(item.get("snippet") or "")
+        metadata = {
+            "schema": "suite_gmail_message_child_v1",
+            "gmail": {
+                "id": msg_id,
+                "threadId": str(item.get("threadId") or ""),
+                "historyId": str(item.get("historyId") or ""),
+                "labelIds": labels,
+                "headers": safe_metadata(dict(headers)),
+                "attachment_count": int(item.get("attachment_count") or 0),
+                "attachments": safe_metadata({"items": item.get("attachments") or []}).get("items", []),
+                "snippet": snippet,
+            },
+            "google_cross_child": {
+                "source_child_table": "google",
+                "source_lane_id": "gmail_api",
+                "source_record_id": f"google:gmail:gmail_api:{msg_id}",
+            },
+        }
+        out.append(
+            base_record(
+                "gmail",
+                source_record_id=f"gmail:{msg_id}",
+                title=subject or f"Gmail message {index + 1}",
+                summary=snippet or f"From {from_email}",
+                source_system="google",
+                source_table="gmail-messages.jsonl.gz",
+                source_path=str(path),
+                event_at=event_at,
+                captured_at=utc_now(),
+                row_type="message",
+                source_lane_id="gmail_api",
+                source_provider="gmail.googleapis.com",
+                metadata=metadata,
+                child_extra={
+                    "gmail_message_id": msg_id,
+                    "gmail_thread_id": str(item.get("threadId") or ""),
+                    "gmail_history_id": str(item.get("historyId") or ""),
+                    "internal_date_ms": str(item.get("internalDate") or ""),
+                    "from_email": from_email[:500],
+                    "to_email": to_email[:500],
+                    "subject": subject[:500],
+                    "label_ids_json": json_text(labels),
+                    "attachment_count": int(item.get("attachment_count") or 0),
+                    "size_estimate": int(item.get("sizeEstimate") or 0),
+                    "cleanup_state": "unreviewed",
+                },
             )
         )
     return out
@@ -4427,6 +5312,8 @@ ADAPTERS: dict[str, Callable[[], list[dict[str, Any]]]] = {
     "charts": adapter_charts,
     "articles": adapter_articles,
     "youtube": adapter_youtube,
+    "google": adapter_google,
+    "gmail": adapter_gmail,
     "notes": adapter_notes,
     "media": adapter_media,
     "communications": adapter_communications,

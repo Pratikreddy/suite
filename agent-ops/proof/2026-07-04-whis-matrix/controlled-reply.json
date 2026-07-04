@@ -1,0 +1,934 @@
+{
+  "matched_log_line": {
+    "address_keywords": [
+      "whis",
+      "rag",
+      "palimpsest"
+    ],
+    "dry_run": false,
+    "kind": "tweet",
+    "next_batch_seen": "s54_12374_8_1_21_1_24_37_0_1_2_1_1",
+    "offline_retrieval": false,
+    "plain_room_ids": [
+      "!EvJWXqlUhjrwfOhLnf:pratiks-macbook-pro.taile325f7.ts.net"
+    ],
+    "replies": [
+      {
+        "event_id": "$JrvzT1Sy7dQvhFxaCe6I6bewBGSfS4WjxvNsN_jvqvI",
+        "kind": "tweet",
+        "query": "Whis controlled proof 2026-07-04T17:08:35Z: find local OCR server notes in Palimpsest",
+        "reply_body": "Whis here. I checked Palimpsest for: Whis controlled proof 2026-07-04T17:08:35Z: find local OCR server notes in Palimpsest\naccess: endpoint:/api/rag/search\n1. @PMOIndia post [item:54daff2315105ba4b45b137b3db08292] score=9.20\n   2026-06-30T06:47:24+00:00 | https://x.com/i/web/status/2071848056782565468\n   India\u2019s pharma exports find a new growth engine in Brazil https://www.moneycontrol.com/news/business/india-s-pharma-exports-find-a-new-growth-engine-in-brazil-13961506.html/amp via NaMo App | 38 comments | 2 media refs | 1 external refs\n2. @0x0SojalSec post [item:2108988e104d5eacbe8e85aeba74df4b] score=9.00\n   2026-06-29T19:12:37+00:00 | https://x.com/i/web/status/2071673209548878315\n   Uncensored version of GLM-5.2 via abliteration easier to run locally, 40B active, 1M context, and zero corporate guardrails. - http://HuggingFace.com/huihui-ai/Huihui-GLM-5.2-abliterated-GGUF | 71 comments | 2 media refs | 1 external refs\n3. @itsolelehmann post [item:96b6e44724305ecea9da99544c31f503] score=8.40\n   2026-06-30T08:51:38+00:00 | https://x.com/i/web/status/2071879321535619222\n   POV: claude traveled 6 months into the future and told you exactly how your next move failed. it's called a premortem. daniel kahneman (nobel prize-winning psychologist behind \"thinking fast and slow\") called it his sin... | 64 comments | 5 media refs | 4 external refs\n4. @CodeByPoonam post [item:9bdeb098316a5b1e8be968f89fca977f] score=8.20\n   2026-06-30T09:58:36+00:00 | https://x.com/i/web/status/2071896173573726679\n   damn.. someone just open-sourced a Gamma alternative. Presenton runs locally, exports to PowerPoint, and works with Claude, GPT, and Gemini. here's what it actually does: \u2192 generates full presentations from a prompt or... | 50 comments | 4 media refs | 2 external refs",
+        "retrieval": {
+          "access_method": "endpoint:/api/rag/search",
+          "collection": "palimpsest_text",
+          "collection_count": 0,
+          "endpoint": "http://127.0.0.1:8790",
+          "limit": 4,
+          "q": "Whis controlled proof 2026-07-04T17:08:35Z: find local OCR server notes in Palimpsest",
+          "query": "Whis controlled proof 2026-07-04T17:08:35Z: find local OCR server notes in Palimpsest",
+          "raw": {
+            "access_method": "father_keyword_fallback",
+            "collection": "palimpsest_text",
+            "collection_count": 0,
+            "fallback": true,
+            "fallback_reason": "palimpsest_text is empty",
+            "kind": "tweet",
+            "limit": 4,
+            "q": "Whis controlled proof 2026-07-04T17:08:35Z: find local OCR server notes in Palimpsest",
+            "results": [
+              {
+                "annotation_state": "annotated",
+                "image_refs": [
+                  {
+                    "exists": true,
+                    "kind": "image",
+                    "path": "/Users/p/Desktop/suite/data/children/x/runtime/media/2071848056782565468.image1.jpg",
+                    "poster_url": "",
+                    "source_url": "https://pbs.twimg.com/media/HMCu0LsWEAA_xtd.jpg?name=orig",
+                    "storage": "downloaded_image"
+                  },
+                  {
+                    "exists": true,
+                    "kind": "image",
+                    "path": "/Users/p/Desktop/suite/data/children/x/runtime/screenshots/2071848056782565468.png",
+                    "poster_url": "",
+                    "source_url": "",
+                    "storage": ""
+                  }
+                ],
+                "kind": "tweet",
+                "media_refs": [
+                  {
+                    "exists": true,
+                    "kind": "image",
+                    "path": "/Users/p/Desktop/suite/data/children/x/runtime/media/2071848056782565468.image1.jpg",
+                    "poster_url": "",
+                    "source_url": "https://pbs.twimg.com/media/HMCu0LsWEAA_xtd.jpg?name=orig",
+                    "storage": "downloaded_image"
+                  },
+                  {
+                    "exists": true,
+                    "kind": "image",
+                    "path": "/Users/p/Desktop/suite/data/children/x/runtime/screenshots/2071848056782565468.png",
+                    "poster_url": "",
+                    "source_url": "",
+                    "storage": ""
+                  }
+                ],
+                "palimpsest_id": "item:54daff2315105ba4b45b137b3db08292",
+                "score": 9.2,
+                "snippet": "Palimpsest ID: item:54daff2315105ba4b45b137b3db08292 Kind: tweet Title: @PMOIndia post Summary: India\u2019s pharma exports find a new growth engine in Brazil https://www.moneycontrol.com/news/business/india-s-pharma-exports-...",
+                "source_record_id": "2071848056782565468",
+                "source_system": "x_scraper",
+                "source_url": "https://x.com/i/web/status/2071848056782565468",
+                "summary": "India\u2019s pharma exports find a new growth engine in Brazil https://www.moneycontrol.com/news/business/india-s-pharma-exports-find-a-new-growth-engine-in-brazil-13961506.html/amp via NaMo App | 38 comments | 2 media refs | 1 external refs",
+                "timestamp": "2026-06-30T06:47:24+00:00",
+                "title": "@PMOIndia post",
+                "video_refs": []
+              },
+              {
+                "annotation_state": "annotated",
+                "image_refs": [
+                  {
+                    "exists": true,
+                    "kind": "image",
+                    "path": "/Users/p/Desktop/suite/data/children/x/runtime/media/2071673209548878315.image1.png",
+                    "poster_url": "",
+                    "source_url": "https://pbs.twimg.com/media/HMAKDoGbIAAjbLU.png?name=orig",
+                    "storage": "downloaded_image"
+                  },
+                  {
+                    "exists": true,
+                    "kind": "image",
+                    "path": "/Users/p/Desktop/suite/data/children/x/runtime/screenshots/2071673209548878315.png",
+                    "poster_url": "",
+                    "source_url": "",
+                    "storage": ""
+                  }
+                ],
+                "kind": "tweet",
+                "media_refs": [
+                  {
+                    "exists": true,
+                    "kind": "image",
+                    "path": "/Users/p/Desktop/suite/data/children/x/runtime/media/2071673209548878315.image1.png",
+                    "poster_url": "",
+                    "source_url": "https://pbs.twimg.com/media/HMAKDoGbIAAjbLU.png?name=orig",
+                    "storage": "downloaded_image"
+                  },
+                  {
+                    "exists": true,
+                    "kind": "image",
+                    "path": "/Users/p/Desktop/suite/data/children/x/runtime/screenshots/2071673209548878315.png",
+                    "poster_url": "",
+                    "source_url": "",
+                    "storage": ""
+                  }
+                ],
+                "palimpsest_id": "item:2108988e104d5eacbe8e85aeba74df4b",
+                "score": 9.0,
+                "snippet": "Palimpsest ID: item:2108988e104d5eacbe8e85aeba74df4b Kind: tweet Title: @0x0SojalSec post Summary: Uncensored version of GLM-5.2 via abliteration easier to run locally, 40B active, 1M context, and zero corporate guardrai...",
+                "source_record_id": "2071673209548878315",
+                "source_system": "x_scraper",
+                "source_url": "https://x.com/i/web/status/2071673209548878315",
+                "summary": "Uncensored version of GLM-5.2 via abliteration easier to run locally, 40B active, 1M context, and zero corporate guardrails. - http://HuggingFace.com/huihui-ai/Huihui-GLM-5.2-abliterated-GGUF | 71 comments | 2 media refs | 1 external refs",
+                "timestamp": "2026-06-29T19:12:37+00:00",
+                "title": "@0x0SojalSec post",
+                "video_refs": []
+              },
+              {
+                "annotation_state": "annotated",
+                "image_refs": [
+                  {
+                    "exists": true,
+                    "kind": "image",
+                    "path": "/Users/p/Desktop/suite/data/children/x/runtime/media/2071879321535619222.image1.jpg",
+                    "poster_url": "",
+                    "source_url": "https://pbs.twimg.com/media/HMDLQ18akAA63_M.jpg?name=orig",
+                    "storage": "downloaded_image"
+                  },
+                  {
+                    "exists": true,
+                    "kind": "image",
+                    "path": "/Users/p/Desktop/suite/data/children/x/runtime/media/2071879321535619222-debbf184b32143d7ce3a34e4.jpg",
+                    "poster_url": "",
+                    "source_url": "https://pbs.twimg.com/card_img/2071879461574684672/Wv74djkb?format=png&name=360x360",
+                    "storage": "downloaded_image"
+                  },
+                  {
+                    "exists": true,
+                    "kind": "image",
+                    "path": "/Users/p/Desktop/suite/data/children/x/runtime/media/2071879321535619222-3dfef08e0a3abc330294af8a.jpg",
+                    "poster_url": "",
+                    "source_url": "https://pbs.twimg.com/card_img/2071879461574684672/Wv74djkb?format=png&name=240x240",
+                    "storage": "downloaded_image"
+                  },
+                  {
+                    "exists": true,
+                    "kind": "image",
+                    "path": "/Users/p/Desktop/suite/data/children/x/runtime/media/2071879321535619222-15de888a922f63f6ffa71a6c.jpg",
+                    "poster_url": "",
+                    "source_url": "https://pbs.twimg.com/card_img/2071604464474099713/F7kxT8Iw?format=png&name=900x900",
+                    "storage": "downloaded_image"
+                  },
+                  {
+                    "exists": true,
+                    "kind": "image",
+                    "path": "/Users/p/Desktop/suite/data/children/x/runtime/screenshots/2071879321535619222.png",
+                    "poster_url": "",
+                    "source_url": "",
+                    "storage": ""
+                  }
+                ],
+                "kind": "tweet",
+                "media_refs": [
+                  {
+                    "exists": true,
+                    "kind": "image",
+                    "path": "/Users/p/Desktop/suite/data/children/x/runtime/media/2071879321535619222.image1.jpg",
+                    "poster_url": "",
+                    "source_url": "https://pbs.twimg.com/media/HMDLQ18akAA63_M.jpg?name=orig",
+                    "storage": "downloaded_image"
+                  },
+                  {
+                    "exists": true,
+                    "kind": "image",
+                    "path": "/Users/p/Desktop/suite/data/children/x/runtime/media/2071879321535619222-debbf184b32143d7ce3a34e4.jpg",
+                    "poster_url": "",
+                    "source_url": "https://pbs.twimg.com/card_img/2071879461574684672/Wv74djkb?format=png&name=360x360",
+                    "storage": "downloaded_image"
+                  },
+                  {
+                    "exists": true,
+                    "kind": "image",
+                    "path": "/Users/p/Desktop/suite/data/children/x/runtime/media/2071879321535619222-3dfef08e0a3abc330294af8a.jpg",
+                    "poster_url": "",
+                    "source_url": "https://pbs.twimg.com/card_img/2071879461574684672/Wv74djkb?format=png&name=240x240",
+                    "storage": "downloaded_image"
+                  },
+                  {
+                    "exists": true,
+                    "kind": "image",
+                    "path": "/Users/p/Desktop/suite/data/children/x/runtime/media/2071879321535619222-15de888a922f63f6ffa71a6c.jpg",
+                    "poster_url": "",
+                    "source_url": "https://pbs.twimg.com/card_img/2071604464474099713/F7kxT8Iw?format=png&name=900x900",
+                    "storage": "downloaded_image"
+                  },
+                  {
+                    "exists": true,
+                    "kind": "image",
+                    "path": "/Users/p/Desktop/suite/data/children/x/runtime/screenshots/2071879321535619222.png",
+                    "poster_url": "",
+                    "source_url": "",
+                    "storage": ""
+                  }
+                ],
+                "palimpsest_id": "item:96b6e44724305ecea9da99544c31f503",
+                "score": 8.4,
+                "snippet": "Palimpsest ID: item:96b6e44724305ecea9da99544c31f503 Kind: tweet Title: @itsolelehmann post Summary: POV: claude traveled 6 months into the future and told you exactly how your next move failed. it's called a premortem. ...",
+                "source_record_id": "2071879321535619222",
+                "source_system": "x_scraper",
+                "source_url": "https://x.com/i/web/status/2071879321535619222",
+                "summary": "POV: claude traveled 6 months into the future and told you exactly how your next move failed. it's called a premortem. daniel kahneman (nobel prize-winning psychologist behind \"thinking fast and slow\") called it his sin... | 64 comments | 5 media refs | 4 external refs",
+                "timestamp": "2026-06-30T08:51:38+00:00",
+                "title": "@itsolelehmann post",
+                "video_refs": []
+              },
+              {
+                "annotation_state": "annotated",
+                "image_refs": [
+                  {
+                    "exists": true,
+                    "kind": "image",
+                    "path": "/Users/p/Desktop/suite/data/children/x/runtime/media/2071896173573726679.image1.jpg",
+                    "poster_url": "",
+                    "source_url": "https://pbs.twimg.com/media/HMDalt1bYAA5uq_.jpg?name=orig",
+                    "storage": "downloaded_image"
+                  },
+                  {
+                    "exists": true,
+                    "kind": "image",
+                    "path": "/Users/p/Desktop/suite/data/children/x/runtime/media/2071896173573726679-f995667a9c7c258640cacce7.jpg",
+                    "poster_url": "",
+                    "source_url": "https://pbs.twimg.com/card_img/2070808564034129920/t6FbDn5r?format=jpg&name=900x900",
+                    "storage": "downloaded_image"
+                  },
+                  {
+                    "exists": true,
+                    "kind": "image",
+                    "path": "/Users/p/Desktop/suite/data/children/x/runtime/media/2071896173573726679-ed6afcd7c7035243a73278c3.jpg",
+                    "poster_url": "",
+                    "source_url": "https://pbs.twimg.com/card_img/2070808564034129920/t6FbDn5r?format=jpg&name=360x360",
+                    "storage": "downloaded_image"
+                  },
+                  {
+                    "exists": true,
+                    "kind": "image",
+                    "path": "/Users/p/Desktop/suite/data/children/x/runtime/screenshots/2071896173573726679.png",
+                    "poster_url": "",
+                    "source_url": "",
+                    "storage": ""
+                  }
+                ],
+                "kind": "tweet",
+                "media_refs": [
+                  {
+                    "exists": true,
+                    "kind": "image",
+                    "path": "/Users/p/Desktop/suite/data/children/x/runtime/media/2071896173573726679.image1.jpg",
+                    "poster_url": "",
+                    "source_url": "https://pbs.twimg.com/media/HMDalt1bYAA5uq_.jpg?name=orig",
+                    "storage": "downloaded_image"
+                  },
+                  {
+                    "exists": true,
+                    "kind": "image",
+                    "path": "/Users/p/Desktop/suite/data/children/x/runtime/media/2071896173573726679-f995667a9c7c258640cacce7.jpg",
+                    "poster_url": "",
+                    "source_url": "https://pbs.twimg.com/card_img/2070808564034129920/t6FbDn5r?format=jpg&name=900x900",
+                    "storage": "downloaded_image"
+                  },
+                  {
+                    "exists": true,
+                    "kind": "image",
+                    "path": "/Users/p/Desktop/suite/data/children/x/runtime/media/2071896173573726679-ed6afcd7c7035243a73278c3.jpg",
+                    "poster_url": "",
+                    "source_url": "https://pbs.twimg.com/card_img/2070808564034129920/t6FbDn5r?format=jpg&name=360x360",
+                    "storage": "downloaded_image"
+                  },
+                  {
+                    "exists": true,
+                    "kind": "image",
+                    "path": "/Users/p/Desktop/suite/data/children/x/runtime/screenshots/2071896173573726679.png",
+                    "poster_url": "",
+                    "source_url": "",
+                    "storage": ""
+                  }
+                ],
+                "palimpsest_id": "item:9bdeb098316a5b1e8be968f89fca977f",
+                "score": 8.2,
+                "snippet": "Palimpsest ID: item:9bdeb098316a5b1e8be968f89fca977f Kind: tweet Title: @CodeByPoonam post Summary: damn.. someone just open-sourced a Gamma alternative. Presenton runs locally, exports to PowerPoint, and works with Clau...",
+                "source_record_id": "2071896173573726679",
+                "source_system": "x_scraper",
+                "source_url": "https://x.com/i/web/status/2071896173573726679",
+                "summary": "damn.. someone just open-sourced a Gamma alternative. Presenton runs locally, exports to PowerPoint, and works with Claude, GPT, and Gemini. here's what it actually does: \u2192 generates full presentations from a prompt or... | 50 comments | 4 media refs | 2 external refs",
+                "timestamp": "2026-06-30T09:58:36+00:00",
+                "title": "@CodeByPoonam post",
+                "video_refs": []
+              }
+            ],
+            "schema_version": "suite-rag-search-v1",
+            "source_contract": {
+              "canonicalization_rule": "Many child facts can collapse into one canonical Palimpsest father row for product and annotation consumption.",
+              "child_surface": "source: child table/internal",
+              "father_table": "palimpsest",
+              "identity_rule": "suite_data_registry controls row types, source lanes, consumption lanes, IDs, privacy, and cardinality; child and father rows use registry-derived identity.",
+              "mother_table": "suite_data_registry",
+              "product_surface": "source: father",
+              "rule": "RAG is a consumption lane over the Palimpsest father table only; source list, transfer, and search never read child tables.",
+              "source_kind": "palimpsest_father",
+              "source_label": "source: father",
+              "surface_kind": "rag search father keyword fallback",
+              "transfer_rule": "Child facts must first be projected into palimpsest before they can be embedded or searched by RAG."
+            },
+            "source_label": "source: father",
+            "status": "ok"
+          },
+          "results": [
+            {
+              "image_refs": [
+                {
+                  "exists": true,
+                  "kind": "image",
+                  "path": "/Users/p/Desktop/suite/data/children/x/runtime/media/2071848056782565468.image1.jpg",
+                  "poster_url": "",
+                  "source_url": "https://pbs.twimg.com/media/HMCu0LsWEAA_xtd.jpg?name=orig",
+                  "storage": "downloaded_image"
+                },
+                {
+                  "exists": true,
+                  "kind": "image",
+                  "path": "/Users/p/Desktop/suite/data/children/x/runtime/screenshots/2071848056782565468.png",
+                  "poster_url": "",
+                  "source_url": "",
+                  "storage": ""
+                }
+              ],
+              "kind": "tweet",
+              "media_refs": [
+                {
+                  "exists": true,
+                  "kind": "image",
+                  "path": "/Users/p/Desktop/suite/data/children/x/runtime/media/2071848056782565468.image1.jpg",
+                  "poster_url": "",
+                  "source_url": "https://pbs.twimg.com/media/HMCu0LsWEAA_xtd.jpg?name=orig",
+                  "storage": "downloaded_image"
+                },
+                {
+                  "exists": true,
+                  "kind": "image",
+                  "path": "/Users/p/Desktop/suite/data/children/x/runtime/screenshots/2071848056782565468.png",
+                  "poster_url": "",
+                  "source_url": "",
+                  "storage": ""
+                }
+              ],
+              "packet_id": "item:54daff2315105ba4b45b137b3db08292",
+              "palimpsest_id": "item:54daff2315105ba4b45b137b3db08292",
+              "raw": {
+                "annotation_state": "annotated",
+                "image_refs": [
+                  {
+                    "exists": true,
+                    "kind": "image",
+                    "path": "/Users/p/Desktop/suite/data/children/x/runtime/media/2071848056782565468.image1.jpg",
+                    "poster_url": "",
+                    "source_url": "https://pbs.twimg.com/media/HMCu0LsWEAA_xtd.jpg?name=orig",
+                    "storage": "downloaded_image"
+                  },
+                  {
+                    "exists": true,
+                    "kind": "image",
+                    "path": "/Users/p/Desktop/suite/data/children/x/runtime/screenshots/2071848056782565468.png",
+                    "poster_url": "",
+                    "source_url": "",
+                    "storage": ""
+                  }
+                ],
+                "kind": "tweet",
+                "media_refs": [
+                  {
+                    "exists": true,
+                    "kind": "image",
+                    "path": "/Users/p/Desktop/suite/data/children/x/runtime/media/2071848056782565468.image1.jpg",
+                    "poster_url": "",
+                    "source_url": "https://pbs.twimg.com/media/HMCu0LsWEAA_xtd.jpg?name=orig",
+                    "storage": "downloaded_image"
+                  },
+                  {
+                    "exists": true,
+                    "kind": "image",
+                    "path": "/Users/p/Desktop/suite/data/children/x/runtime/screenshots/2071848056782565468.png",
+                    "poster_url": "",
+                    "source_url": "",
+                    "storage": ""
+                  }
+                ],
+                "palimpsest_id": "item:54daff2315105ba4b45b137b3db08292",
+                "score": 9.2,
+                "snippet": "Palimpsest ID: item:54daff2315105ba4b45b137b3db08292 Kind: tweet Title: @PMOIndia post Summary: India\u2019s pharma exports find a new growth engine in Brazil https://www.moneycontrol.com/news/business/india-s-pharma-exports-...",
+                "source_record_id": "2071848056782565468",
+                "source_system": "x_scraper",
+                "source_url": "https://x.com/i/web/status/2071848056782565468",
+                "summary": "India\u2019s pharma exports find a new growth engine in Brazil https://www.moneycontrol.com/news/business/india-s-pharma-exports-find-a-new-growth-engine-in-brazil-13961506.html/amp via NaMo App | 38 comments | 2 media refs | 1 external refs",
+                "timestamp": "2026-06-30T06:47:24+00:00",
+                "title": "@PMOIndia post",
+                "video_refs": []
+              },
+              "score": 9.2,
+              "snippet": "Palimpsest ID: item:54daff2315105ba4b45b137b3db08292 Kind: tweet Title: @PMOIndia post Summary: India\u2019s pharma exports find a new growth engine in Brazil https://www.moneycontrol.com/news/business/india-s-pharma-exports-...",
+              "source_record_id": "2071848056782565468",
+              "source_system": "x_scraper",
+              "source_url": "https://x.com/i/web/status/2071848056782565468",
+              "summary": "India\u2019s pharma exports find a new growth engine in Brazil https://www.moneycontrol.com/news/business/india-s-pharma-exports-find-a-new-growth-engine-in-brazil-13961506.html/amp via NaMo App | 38 comments | 2 media refs | 1 external refs",
+              "timestamp": "2026-06-30T06:47:24+00:00",
+              "title": "@PMOIndia post",
+              "video_refs": []
+            },
+            {
+              "image_refs": [
+                {
+                  "exists": true,
+                  "kind": "image",
+                  "path": "/Users/p/Desktop/suite/data/children/x/runtime/media/2071673209548878315.image1.png",
+                  "poster_url": "",
+                  "source_url": "https://pbs.twimg.com/media/HMAKDoGbIAAjbLU.png?name=orig",
+                  "storage": "downloaded_image"
+                },
+                {
+                  "exists": true,
+                  "kind": "image",
+                  "path": "/Users/p/Desktop/suite/data/children/x/runtime/screenshots/2071673209548878315.png",
+                  "poster_url": "",
+                  "source_url": "",
+                  "storage": ""
+                }
+              ],
+              "kind": "tweet",
+              "media_refs": [
+                {
+                  "exists": true,
+                  "kind": "image",
+                  "path": "/Users/p/Desktop/suite/data/children/x/runtime/media/2071673209548878315.image1.png",
+                  "poster_url": "",
+                  "source_url": "https://pbs.twimg.com/media/HMAKDoGbIAAjbLU.png?name=orig",
+                  "storage": "downloaded_image"
+                },
+                {
+                  "exists": true,
+                  "kind": "image",
+                  "path": "/Users/p/Desktop/suite/data/children/x/runtime/screenshots/2071673209548878315.png",
+                  "poster_url": "",
+                  "source_url": "",
+                  "storage": ""
+                }
+              ],
+              "packet_id": "item:2108988e104d5eacbe8e85aeba74df4b",
+              "palimpsest_id": "item:2108988e104d5eacbe8e85aeba74df4b",
+              "raw": {
+                "annotation_state": "annotated",
+                "image_refs": [
+                  {
+                    "exists": true,
+                    "kind": "image",
+                    "path": "/Users/p/Desktop/suite/data/children/x/runtime/media/2071673209548878315.image1.png",
+                    "poster_url": "",
+                    "source_url": "https://pbs.twimg.com/media/HMAKDoGbIAAjbLU.png?name=orig",
+                    "storage": "downloaded_image"
+                  },
+                  {
+                    "exists": true,
+                    "kind": "image",
+                    "path": "/Users/p/Desktop/suite/data/children/x/runtime/screenshots/2071673209548878315.png",
+                    "poster_url": "",
+                    "source_url": "",
+                    "storage": ""
+                  }
+                ],
+                "kind": "tweet",
+                "media_refs": [
+                  {
+                    "exists": true,
+                    "kind": "image",
+                    "path": "/Users/p/Desktop/suite/data/children/x/runtime/media/2071673209548878315.image1.png",
+                    "poster_url": "",
+                    "source_url": "https://pbs.twimg.com/media/HMAKDoGbIAAjbLU.png?name=orig",
+                    "storage": "downloaded_image"
+                  },
+                  {
+                    "exists": true,
+                    "kind": "image",
+                    "path": "/Users/p/Desktop/suite/data/children/x/runtime/screenshots/2071673209548878315.png",
+                    "poster_url": "",
+                    "source_url": "",
+                    "storage": ""
+                  }
+                ],
+                "palimpsest_id": "item:2108988e104d5eacbe8e85aeba74df4b",
+                "score": 9.0,
+                "snippet": "Palimpsest ID: item:2108988e104d5eacbe8e85aeba74df4b Kind: tweet Title: @0x0SojalSec post Summary: Uncensored version of GLM-5.2 via abliteration easier to run locally, 40B active, 1M context, and zero corporate guardrai...",
+                "source_record_id": "2071673209548878315",
+                "source_system": "x_scraper",
+                "source_url": "https://x.com/i/web/status/2071673209548878315",
+                "summary": "Uncensored version of GLM-5.2 via abliteration easier to run locally, 40B active, 1M context, and zero corporate guardrails. - http://HuggingFace.com/huihui-ai/Huihui-GLM-5.2-abliterated-GGUF | 71 comments | 2 media refs | 1 external refs",
+                "timestamp": "2026-06-29T19:12:37+00:00",
+                "title": "@0x0SojalSec post",
+                "video_refs": []
+              },
+              "score": 9.0,
+              "snippet": "Palimpsest ID: item:2108988e104d5eacbe8e85aeba74df4b Kind: tweet Title: @0x0SojalSec post Summary: Uncensored version of GLM-5.2 via abliteration easier to run locally, 40B active, 1M context, and zero corporate guardrai...",
+              "source_record_id": "2071673209548878315",
+              "source_system": "x_scraper",
+              "source_url": "https://x.com/i/web/status/2071673209548878315",
+              "summary": "Uncensored version of GLM-5.2 via abliteration easier to run locally, 40B active, 1M context, and zero corporate guardrails. - http://HuggingFace.com/huihui-ai/Huihui-GLM-5.2-abliterated-GGUF | 71 comments | 2 media refs | 1 external refs",
+              "timestamp": "2026-06-29T19:12:37+00:00",
+              "title": "@0x0SojalSec post",
+              "video_refs": []
+            },
+            {
+              "image_refs": [
+                {
+                  "exists": true,
+                  "kind": "image",
+                  "path": "/Users/p/Desktop/suite/data/children/x/runtime/media/2071879321535619222.image1.jpg",
+                  "poster_url": "",
+                  "source_url": "https://pbs.twimg.com/media/HMDLQ18akAA63_M.jpg?name=orig",
+                  "storage": "downloaded_image"
+                },
+                {
+                  "exists": true,
+                  "kind": "image",
+                  "path": "/Users/p/Desktop/suite/data/children/x/runtime/media/2071879321535619222-debbf184b32143d7ce3a34e4.jpg",
+                  "poster_url": "",
+                  "source_url": "https://pbs.twimg.com/card_img/2071879461574684672/Wv74djkb?format=png&name=360x360",
+                  "storage": "downloaded_image"
+                },
+                {
+                  "exists": true,
+                  "kind": "image",
+                  "path": "/Users/p/Desktop/suite/data/children/x/runtime/media/2071879321535619222-3dfef08e0a3abc330294af8a.jpg",
+                  "poster_url": "",
+                  "source_url": "https://pbs.twimg.com/card_img/2071879461574684672/Wv74djkb?format=png&name=240x240",
+                  "storage": "downloaded_image"
+                },
+                {
+                  "exists": true,
+                  "kind": "image",
+                  "path": "/Users/p/Desktop/suite/data/children/x/runtime/media/2071879321535619222-15de888a922f63f6ffa71a6c.jpg",
+                  "poster_url": "",
+                  "source_url": "https://pbs.twimg.com/card_img/2071604464474099713/F7kxT8Iw?format=png&name=900x900",
+                  "storage": "downloaded_image"
+                },
+                {
+                  "exists": true,
+                  "kind": "image",
+                  "path": "/Users/p/Desktop/suite/data/children/x/runtime/screenshots/2071879321535619222.png",
+                  "poster_url": "",
+                  "source_url": "",
+                  "storage": ""
+                }
+              ],
+              "kind": "tweet",
+              "media_refs": [
+                {
+                  "exists": true,
+                  "kind": "image",
+                  "path": "/Users/p/Desktop/suite/data/children/x/runtime/media/2071879321535619222.image1.jpg",
+                  "poster_url": "",
+                  "source_url": "https://pbs.twimg.com/media/HMDLQ18akAA63_M.jpg?name=orig",
+                  "storage": "downloaded_image"
+                },
+                {
+                  "exists": true,
+                  "kind": "image",
+                  "path": "/Users/p/Desktop/suite/data/children/x/runtime/media/2071879321535619222-debbf184b32143d7ce3a34e4.jpg",
+                  "poster_url": "",
+                  "source_url": "https://pbs.twimg.com/card_img/2071879461574684672/Wv74djkb?format=png&name=360x360",
+                  "storage": "downloaded_image"
+                },
+                {
+                  "exists": true,
+                  "kind": "image",
+                  "path": "/Users/p/Desktop/suite/data/children/x/runtime/media/2071879321535619222-3dfef08e0a3abc330294af8a.jpg",
+                  "poster_url": "",
+                  "source_url": "https://pbs.twimg.com/card_img/2071879461574684672/Wv74djkb?format=png&name=240x240",
+                  "storage": "downloaded_image"
+                },
+                {
+                  "exists": true,
+                  "kind": "image",
+                  "path": "/Users/p/Desktop/suite/data/children/x/runtime/media/2071879321535619222-15de888a922f63f6ffa71a6c.jpg",
+                  "poster_url": "",
+                  "source_url": "https://pbs.twimg.com/card_img/2071604464474099713/F7kxT8Iw?format=png&name=900x900",
+                  "storage": "downloaded_image"
+                },
+                {
+                  "exists": true,
+                  "kind": "image",
+                  "path": "/Users/p/Desktop/suite/data/children/x/runtime/screenshots/2071879321535619222.png",
+                  "poster_url": "",
+                  "source_url": "",
+                  "storage": ""
+                }
+              ],
+              "packet_id": "item:96b6e44724305ecea9da99544c31f503",
+              "palimpsest_id": "item:96b6e44724305ecea9da99544c31f503",
+              "raw": {
+                "annotation_state": "annotated",
+                "image_refs": [
+                  {
+                    "exists": true,
+                    "kind": "image",
+                    "path": "/Users/p/Desktop/suite/data/children/x/runtime/media/2071879321535619222.image1.jpg",
+                    "poster_url": "",
+                    "source_url": "https://pbs.twimg.com/media/HMDLQ18akAA63_M.jpg?name=orig",
+                    "storage": "downloaded_image"
+                  },
+                  {
+                    "exists": true,
+                    "kind": "image",
+                    "path": "/Users/p/Desktop/suite/data/children/x/runtime/media/2071879321535619222-debbf184b32143d7ce3a34e4.jpg",
+                    "poster_url": "",
+                    "source_url": "https://pbs.twimg.com/card_img/2071879461574684672/Wv74djkb?format=png&name=360x360",
+                    "storage": "downloaded_image"
+                  },
+                  {
+                    "exists": true,
+                    "kind": "image",
+                    "path": "/Users/p/Desktop/suite/data/children/x/runtime/media/2071879321535619222-3dfef08e0a3abc330294af8a.jpg",
+                    "poster_url": "",
+                    "source_url": "https://pbs.twimg.com/card_img/2071879461574684672/Wv74djkb?format=png&name=240x240",
+                    "storage": "downloaded_image"
+                  },
+                  {
+                    "exists": true,
+                    "kind": "image",
+                    "path": "/Users/p/Desktop/suite/data/children/x/runtime/media/2071879321535619222-15de888a922f63f6ffa71a6c.jpg",
+                    "poster_url": "",
+                    "source_url": "https://pbs.twimg.com/card_img/2071604464474099713/F7kxT8Iw?format=png&name=900x900",
+                    "storage": "downloaded_image"
+                  },
+                  {
+                    "exists": true,
+                    "kind": "image",
+                    "path": "/Users/p/Desktop/suite/data/children/x/runtime/screenshots/2071879321535619222.png",
+                    "poster_url": "",
+                    "source_url": "",
+                    "storage": ""
+                  }
+                ],
+                "kind": "tweet",
+                "media_refs": [
+                  {
+                    "exists": true,
+                    "kind": "image",
+                    "path": "/Users/p/Desktop/suite/data/children/x/runtime/media/2071879321535619222.image1.jpg",
+                    "poster_url": "",
+                    "source_url": "https://pbs.twimg.com/media/HMDLQ18akAA63_M.jpg?name=orig",
+                    "storage": "downloaded_image"
+                  },
+                  {
+                    "exists": true,
+                    "kind": "image",
+                    "path": "/Users/p/Desktop/suite/data/children/x/runtime/media/2071879321535619222-debbf184b32143d7ce3a34e4.jpg",
+                    "poster_url": "",
+                    "source_url": "https://pbs.twimg.com/card_img/2071879461574684672/Wv74djkb?format=png&name=360x360",
+                    "storage": "downloaded_image"
+                  },
+                  {
+                    "exists": true,
+                    "kind": "image",
+                    "path": "/Users/p/Desktop/suite/data/children/x/runtime/media/2071879321535619222-3dfef08e0a3abc330294af8a.jpg",
+                    "poster_url": "",
+                    "source_url": "https://pbs.twimg.com/card_img/2071879461574684672/Wv74djkb?format=png&name=240x240",
+                    "storage": "downloaded_image"
+                  },
+                  {
+                    "exists": true,
+                    "kind": "image",
+                    "path": "/Users/p/Desktop/suite/data/children/x/runtime/media/2071879321535619222-15de888a922f63f6ffa71a6c.jpg",
+                    "poster_url": "",
+                    "source_url": "https://pbs.twimg.com/card_img/2071604464474099713/F7kxT8Iw?format=png&name=900x900",
+                    "storage": "downloaded_image"
+                  },
+                  {
+                    "exists": true,
+                    "kind": "image",
+                    "path": "/Users/p/Desktop/suite/data/children/x/runtime/screenshots/2071879321535619222.png",
+                    "poster_url": "",
+                    "source_url": "",
+                    "storage": ""
+                  }
+                ],
+                "palimpsest_id": "item:96b6e44724305ecea9da99544c31f503",
+                "score": 8.4,
+                "snippet": "Palimpsest ID: item:96b6e44724305ecea9da99544c31f503 Kind: tweet Title: @itsolelehmann post Summary: POV: claude traveled 6 months into the future and told you exactly how your next move failed. it's called a premortem. ...",
+                "source_record_id": "2071879321535619222",
+                "source_system": "x_scraper",
+                "source_url": "https://x.com/i/web/status/2071879321535619222",
+                "summary": "POV: claude traveled 6 months into the future and told you exactly how your next move failed. it's called a premortem. daniel kahneman (nobel prize-winning psychologist behind \"thinking fast and slow\") called it his sin... | 64 comments | 5 media refs | 4 external refs",
+                "timestamp": "2026-06-30T08:51:38+00:00",
+                "title": "@itsolelehmann post",
+                "video_refs": []
+              },
+              "score": 8.4,
+              "snippet": "Palimpsest ID: item:96b6e44724305ecea9da99544c31f503 Kind: tweet Title: @itsolelehmann post Summary: POV: claude traveled 6 months into the future and told you exactly how your next move failed. it's called a premortem. ...",
+              "source_record_id": "2071879321535619222",
+              "source_system": "x_scraper",
+              "source_url": "https://x.com/i/web/status/2071879321535619222",
+              "summary": "POV: claude traveled 6 months into the future and told you exactly how your next move failed. it's called a premortem. daniel kahneman (nobel prize-winning psychologist behind \"thinking fast and slow\") called it his sin... | 64 comments | 5 media refs | 4 external refs",
+              "timestamp": "2026-06-30T08:51:38+00:00",
+              "title": "@itsolelehmann post",
+              "video_refs": []
+            },
+            {
+              "image_refs": [
+                {
+                  "exists": true,
+                  "kind": "image",
+                  "path": "/Users/p/Desktop/suite/data/children/x/runtime/media/2071896173573726679.image1.jpg",
+                  "poster_url": "",
+                  "source_url": "https://pbs.twimg.com/media/HMDalt1bYAA5uq_.jpg?name=orig",
+                  "storage": "downloaded_image"
+                },
+                {
+                  "exists": true,
+                  "kind": "image",
+                  "path": "/Users/p/Desktop/suite/data/children/x/runtime/media/2071896173573726679-f995667a9c7c258640cacce7.jpg",
+                  "poster_url": "",
+                  "source_url": "https://pbs.twimg.com/card_img/2070808564034129920/t6FbDn5r?format=jpg&name=900x900",
+                  "storage": "downloaded_image"
+                },
+                {
+                  "exists": true,
+                  "kind": "image",
+                  "path": "/Users/p/Desktop/suite/data/children/x/runtime/media/2071896173573726679-ed6afcd7c7035243a73278c3.jpg",
+                  "poster_url": "",
+                  "source_url": "https://pbs.twimg.com/card_img/2070808564034129920/t6FbDn5r?format=jpg&name=360x360",
+                  "storage": "downloaded_image"
+                },
+                {
+                  "exists": true,
+                  "kind": "image",
+                  "path": "/Users/p/Desktop/suite/data/children/x/runtime/screenshots/2071896173573726679.png",
+                  "poster_url": "",
+                  "source_url": "",
+                  "storage": ""
+                }
+              ],
+              "kind": "tweet",
+              "media_refs": [
+                {
+                  "exists": true,
+                  "kind": "image",
+                  "path": "/Users/p/Desktop/suite/data/children/x/runtime/media/2071896173573726679.image1.jpg",
+                  "poster_url": "",
+                  "source_url": "https://pbs.twimg.com/media/HMDalt1bYAA5uq_.jpg?name=orig",
+                  "storage": "downloaded_image"
+                },
+                {
+                  "exists": true,
+                  "kind": "image",
+                  "path": "/Users/p/Desktop/suite/data/children/x/runtime/media/2071896173573726679-f995667a9c7c258640cacce7.jpg",
+                  "poster_url": "",
+                  "source_url": "https://pbs.twimg.com/card_img/2070808564034129920/t6FbDn5r?format=jpg&name=900x900",
+                  "storage": "downloaded_image"
+                },
+                {
+                  "exists": true,
+                  "kind": "image",
+                  "path": "/Users/p/Desktop/suite/data/children/x/runtime/media/2071896173573726679-ed6afcd7c7035243a73278c3.jpg",
+                  "poster_url": "",
+                  "source_url": "https://pbs.twimg.com/card_img/2070808564034129920/t6FbDn5r?format=jpg&name=360x360",
+                  "storage": "downloaded_image"
+                },
+                {
+                  "exists": true,
+                  "kind": "image",
+                  "path": "/Users/p/Desktop/suite/data/children/x/runtime/screenshots/2071896173573726679.png",
+                  "poster_url": "",
+                  "source_url": "",
+                  "storage": ""
+                }
+              ],
+              "packet_id": "item:9bdeb098316a5b1e8be968f89fca977f",
+              "palimpsest_id": "item:9bdeb098316a5b1e8be968f89fca977f",
+              "raw": {
+                "annotation_state": "annotated",
+                "image_refs": [
+                  {
+                    "exists": true,
+                    "kind": "image",
+                    "path": "/Users/p/Desktop/suite/data/children/x/runtime/media/2071896173573726679.image1.jpg",
+                    "poster_url": "",
+                    "source_url": "https://pbs.twimg.com/media/HMDalt1bYAA5uq_.jpg?name=orig",
+                    "storage": "downloaded_image"
+                  },
+                  {
+                    "exists": true,
+                    "kind": "image",
+                    "path": "/Users/p/Desktop/suite/data/children/x/runtime/media/2071896173573726679-f995667a9c7c258640cacce7.jpg",
+                    "poster_url": "",
+                    "source_url": "https://pbs.twimg.com/card_img/2070808564034129920/t6FbDn5r?format=jpg&name=900x900",
+                    "storage": "downloaded_image"
+                  },
+                  {
+                    "exists": true,
+                    "kind": "image",
+                    "path": "/Users/p/Desktop/suite/data/children/x/runtime/media/2071896173573726679-ed6afcd7c7035243a73278c3.jpg",
+                    "poster_url": "",
+                    "source_url": "https://pbs.twimg.com/card_img/2070808564034129920/t6FbDn5r?format=jpg&name=360x360",
+                    "storage": "downloaded_image"
+                  },
+                  {
+                    "exists": true,
+                    "kind": "image",
+                    "path": "/Users/p/Desktop/suite/data/children/x/runtime/screenshots/2071896173573726679.png",
+                    "poster_url": "",
+                    "source_url": "",
+                    "storage": ""
+                  }
+                ],
+                "kind": "tweet",
+                "media_refs": [
+                  {
+                    "exists": true,
+                    "kind": "image",
+                    "path": "/Users/p/Desktop/suite/data/children/x/runtime/media/2071896173573726679.image1.jpg",
+                    "poster_url": "",
+                    "source_url": "https://pbs.twimg.com/media/HMDalt1bYAA5uq_.jpg?name=orig",
+                    "storage": "downloaded_image"
+                  },
+                  {
+                    "exists": true,
+                    "kind": "image",
+                    "path": "/Users/p/Desktop/suite/data/children/x/runtime/media/2071896173573726679-f995667a9c7c258640cacce7.jpg",
+                    "poster_url": "",
+                    "source_url": "https://pbs.twimg.com/card_img/2070808564034129920/t6FbDn5r?format=jpg&name=900x900",
+                    "storage": "downloaded_image"
+                  },
+                  {
+                    "exists": true,
+                    "kind": "image",
+                    "path": "/Users/p/Desktop/suite/data/children/x/runtime/media/2071896173573726679-ed6afcd7c7035243a73278c3.jpg",
+                    "poster_url": "",
+                    "source_url": "https://pbs.twimg.com/card_img/2070808564034129920/t6FbDn5r?format=jpg&name=360x360",
+                    "storage": "downloaded_image"
+                  },
+                  {
+                    "exists": true,
+                    "kind": "image",
+                    "path": "/Users/p/Desktop/suite/data/children/x/runtime/screenshots/2071896173573726679.png",
+                    "poster_url": "",
+                    "source_url": "",
+                    "storage": ""
+                  }
+                ],
+                "palimpsest_id": "item:9bdeb098316a5b1e8be968f89fca977f",
+                "score": 8.2,
+                "snippet": "Palimpsest ID: item:9bdeb098316a5b1e8be968f89fca977f Kind: tweet Title: @CodeByPoonam post Summary: damn.. someone just open-sourced a Gamma alternative. Presenton runs locally, exports to PowerPoint, and works with Clau...",
+                "source_record_id": "2071896173573726679",
+                "source_system": "x_scraper",
+                "source_url": "https://x.com/i/web/status/2071896173573726679",
+                "summary": "damn.. someone just open-sourced a Gamma alternative. Presenton runs locally, exports to PowerPoint, and works with Claude, GPT, and Gemini. here's what it actually does: \u2192 generates full presentations from a prompt or... | 50 comments | 4 media refs | 2 external refs",
+                "timestamp": "2026-06-30T09:58:36+00:00",
+                "title": "@CodeByPoonam post",
+                "video_refs": []
+              },
+              "score": 8.2,
+              "snippet": "Palimpsest ID: item:9bdeb098316a5b1e8be968f89fca977f Kind: tweet Title: @CodeByPoonam post Summary: damn.. someone just open-sourced a Gamma alternative. Presenton runs locally, exports to PowerPoint, and works with Clau...",
+              "source_record_id": "2071896173573726679",
+              "source_system": "x_scraper",
+              "source_url": "https://x.com/i/web/status/2071896173573726679",
+              "summary": "damn.. someone just open-sourced a Gamma alternative. Presenton runs locally, exports to PowerPoint, and works with Claude, GPT, and Gemini. here's what it actually does: \u2192 generates full presentations from a prompt or... | 50 comments | 4 media refs | 2 external refs",
+              "timestamp": "2026-06-30T09:58:36+00:00",
+              "title": "@CodeByPoonam post",
+              "video_refs": []
+            }
+          ],
+          "schema_version": "suite-palimpsest-retrieval-result-v1",
+          "source": "palimpsest",
+          "source_contract": {
+            "canonicalization_rule": "Many child facts can collapse into one canonical Palimpsest father row for product and annotation consumption.",
+            "child_surface": "source: child table/internal",
+            "father_table": "palimpsest",
+            "identity_rule": "suite_data_registry controls row types, source lanes, consumption lanes, IDs, privacy, and cardinality; child and father rows use registry-derived identity.",
+            "mother_table": "suite_data_registry",
+            "product_surface": "source: father",
+            "rule": "RAG is a consumption lane over the Palimpsest father table only; source list, transfer, and search never read child tables.",
+            "source_kind": "palimpsest_father",
+            "source_label": "source: father",
+            "surface_kind": "rag search father keyword fallback",
+            "transfer_rule": "Child facts must first be projected into palimpsest before they can be embedded or searched by RAG."
+          },
+          "source_label": "source: father",
+          "status": "ok"
+        },
+        "room_id": "!EvJWXqlUhjrwfOhLnf:pratiks-macbook-pro.taile325f7.ts.net",
+        "send_result": {
+          "event_id": "$cLB5BbAHaun9EqC4X0F99FwBSV-tRhN4JPuuQicoxkM"
+        }
+      }
+    ],
+    "reply_count": 1,
+    "reply_mode": "addressed",
+    "reply_name": "Whis",
+    "schema_version": "suite-matrix-palimpsest-rag-bot-once-v1",
+    "send_enabled": true,
+    "state_updated": true
+  },
+  "reply_body": "Whis here. I checked Palimpsest for: Whis controlled proof 2026-07-04T17:08:35Z: find local OCR server notes in Palimpsest\naccess: endpoint:/api/rag/search\n1. @PMOIndia post [item:54daff2315105ba4b45b137b3db08292] score=9.20\n   2026-06-30T06:47:24+00:00 | https://x.com/i/web/status/2071848056782565468\n   India\u2019s pharma exports find a new growth engine in Brazil https://www.moneycontrol.com/news/business/india-s-pharma-exports-find-a-new-growth-engine-in-brazil-13961506.html/amp via NaMo App | 38 comments | 2 media refs | 1 external refs\n2. @0x0SojalSec post [item:2108988e104d5eacbe8e85aeba74df4b] score=9.00\n   2026-06-29T19:12:37+00:00 | https://x.com/i/web/status/2071673209548878315\n   Uncensored version of GLM-5.2 via abliteration easier to run locally, 40B active, 1M context, and zero corporate guardrails. - http://HuggingFace.com/huihui-ai/Huihui-GLM-5.2-abliterated-GGUF | 71 comments | 2 media refs | 1 external refs\n3. @itsolelehmann post [item:96b6e44724305ecea9da99544c31f503] score=8.40\n   2026-06-30T08:51:38+00:00 | https://x.com/i/web/status/2071879321535619222\n   POV: claude traveled 6 months into the future and told you exactly how your next move failed. it's called a premortem. daniel kahneman (nobel prize-winning psychologist behind \"thinking fast and slow\") called it his sin... | 64 comments | 5 media refs | 4 external refs\n4. @CodeByPoonam post [item:9bdeb098316a5b1e8be968f89fca977f] score=8.20\n   2026-06-30T09:58:36+00:00 | https://x.com/i/web/status/2071896173573726679\n   damn.. someone just open-sourced a Gamma alternative. Presenton runs locally, exports to PowerPoint, and works with Claude, GPT, and Gemini. here's what it actually does: \u2192 generates full presentations from a prompt or... | 50 comments | 4 media refs | 2 external refs",
+  "reply_event_id": "$cLB5BbAHaun9EqC4X0F99FwBSV-tRhN4JPuuQicoxkM",
+  "room_id": "!EvJWXqlUhjrwfOhLnf:pratiks-macbook-pro.taile325f7.ts.net",
+  "sent_event_id": "$JrvzT1Sy7dQvhFxaCe6I6bewBGSfS4WjxvNsN_jvqvI"
+}

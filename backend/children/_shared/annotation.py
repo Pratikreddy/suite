@@ -2180,7 +2180,7 @@ def annotate(
                 "type": type_key, "run_id": run_id}
     api_key = _openrouter_api_key()
     gemini_key = _gemini_api_key()
-    gemini_model = _gemini_model()
+    gemini_model = _gemini_model(type_key)
     if not api_key and not gemini_key:
         _append_run_log({"ts": _now(), "event": "run_blocked", "run_id": run_id,
                          "type": type_key, "mode": mode,
@@ -2876,11 +2876,41 @@ def _gemini_api_key() -> str:
     return str(_gemini_config().get("api_key") or "").strip()
 
 
-def _gemini_model() -> str:
+def _gemini_model(type_key: str = "") -> str:
+    """Per-lane override (models_by_type[type_key]) beats the global default.
+    GEMINI_MODEL env var is a hard override for everything (ops escape hatch)."""
     env_model = os.environ.get("GEMINI_MODEL", "").strip()
     if env_model:
         return env_model
-    return str(_gemini_config().get("model") or "").strip() or GEMINI_DEFAULT_MODEL
+    cfg = _gemini_config()
+    by_type = cfg.get("models_by_type") if isinstance(cfg.get("models_by_type"), dict) else {}
+    if type_key:
+        per_lane = str(by_type.get(type_key) or "").strip()
+        if per_lane:
+            return per_lane
+    return str(cfg.get("model") or "").strip() or GEMINI_DEFAULT_MODEL
+
+
+# Curated for our JSON-annotation use case (excludes TTS/image-gen/audio/robotics models,
+# which don't return the JSON envelope this pipeline needs). "tested" = actually called
+# successfully against the CEO's key on 2026-07-03; everything else is available on the
+# key's model list but unverified for this pipeline.
+GEMINI_ANNOTATION_MODELS: tuple[dict[str, Any], ...] = (
+    {"id": "gemini-2.5-flash", "label": "2.5 Flash", "tested": "ok"},
+    {"id": "gemini-2.5-flash-lite", "label": "2.5 Flash-Lite", "tested": "ok"},
+    {"id": "gemini-3.1-flash-lite", "label": "3.1 Flash-Lite", "tested": "ok"},
+    {"id": "gemini-2.5-pro", "label": "2.5 Pro", "tested": "quota_exhausted"},
+    {"id": "gemini-2.0-flash", "label": "2.0 Flash", "tested": "quota_exhausted"},
+    {"id": "gemini-2.0-flash-lite", "label": "2.0 Flash-Lite", "tested": "untested"},
+    {"id": "gemini-flash-latest", "label": "Flash (latest alias)", "tested": "untested"},
+    {"id": "gemini-flash-lite-latest", "label": "Flash-Lite (latest alias)", "tested": "untested"},
+    {"id": "gemini-pro-latest", "label": "Pro (latest alias)", "tested": "untested"},
+    {"id": "gemini-3-flash-preview", "label": "3 Flash (preview)", "tested": "untested"},
+    {"id": "gemini-3-pro-preview", "label": "3 Pro (preview)", "tested": "untested"},
+    {"id": "gemini-3.1-flash-lite-preview", "label": "3.1 Flash-Lite (preview)", "tested": "untested"},
+    {"id": "gemini-3.1-pro-preview", "label": "3.1 Pro (preview)", "tested": "untested"},
+    {"id": "gemini-3.5-flash", "label": "3.5 Flash (preview)", "tested": "untested"},
+)
 
 
 def _gemini_image_parts(paths: list[Any]) -> list[dict[str, Any]]:
@@ -2993,6 +3023,8 @@ def gemini_config_payload() -> dict[str, Any]:
         "file_present": bool(file_key),
         "model": _gemini_model(),
         "default_model": GEMINI_DEFAULT_MODEL,
+        "models_by_type": file_cfg.get("models_by_type") if isinstance(file_cfg.get("models_by_type"), dict) else {},
+        "available_models": list(GEMINI_ANNOTATION_MODELS),
         "priority": "gemini_first_openrouter_fallback",
     }
 

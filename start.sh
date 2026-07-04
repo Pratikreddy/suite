@@ -12,6 +12,7 @@ PID_DIR="${SUITE_PID_DIR:-$ROOT/runtime/pids}"
 LOG_DIR="${SUITE_LOG_DIR:-$ROOT/runtime/logs}"
 # Switchboard is now served by the read-api at /switchboard (plain HTML, no Streamlit).
 MATRIX_ENABLED="${SUITE_MATRIX_ENABLED:-1}"
+MATRIX_WHIS_RAG_ENABLED="${SUITE_MATRIX_WHIS_RAG_ENABLED:-1}"
 METABASE_ENABLED="${SUITE_METABASE_ENABLED:-0}"
 ACTION_CONSUMER_ENABLED="${SUITE_ACTION_CONSUMER_ENABLED:-1}"
 POSTGRES_MANAGED="${SUITE_POSTGRES_MANAGED:-1}"
@@ -24,12 +25,17 @@ fi
 if [[ "$MATRIX_ENABLED" == "1" ]]; then
   MANAGED_SERVICES+=(matrix-collector)
   STATUS_SERVICES+=(matrix-collector matrix-synapse)
+  if [[ "$MATRIX_WHIS_RAG_ENABLED" == "1" ]]; then
+    MANAGED_SERVICES+=(matrix-whis-rag)
+    STATUS_SERVICES+=(matrix-whis-rag)
+  fi
 fi
 if [[ "$METABASE_ENABLED" == "1" ]]; then
   MANAGED_SERVICES+=(metabase)
   STATUS_SERVICES+=(metabase)
 fi
 MATRIX_COLLECTOR="$ROOT/backend/children/communications/tools.py"
+MATRIX_WHIS_RAG="$ROOT/backend/children/communications/matrix_rag_bot.py"
 MATRIX_COMPOSE_DIR="$ROOT/data/children/communications/matrix"
 MATRIX_COMPOSE="$MATRIX_COMPOSE_DIR/docker-compose.yml"
 INFRA_COMPOSE="$ROOT/docker-compose.infra.yml"
@@ -88,6 +94,7 @@ service_port() {
     switchboard) printf '%s\n' "$API_PORT" ;;
     palimpsest-ui) printf '%s\n' "$PALIMPSEST_PORT" ;;
     matrix-collector) printf '%s\n' "-" ;;
+    matrix-whis-rag) printf '%s\n' "-" ;;
     action-consumer) printf '%s\n' "-" ;;
     metabase) printf '%s\n' "$METABASE_PORT" ;;
     postgres) printf '%s\n' "$POSTGRES_PORT" ;;
@@ -113,6 +120,7 @@ service_url() {
     switchboard) printf 'http://%s:%s/switchboard\n' "$SERVICE_HOST" "$API_PORT" ;;
     palimpsest-ui) printf 'http://%s:%s\n' "$SERVICE_HOST" "$PALIMPSEST_PORT" ;;
     matrix-collector) printf '%s/runtime/logs/matrix-collector.log\n' "$ROOT" ;;
+    matrix-whis-rag) printf '%s/runtime/logs/matrix-whis-rag.log\n' "$ROOT" ;;
     action-consumer) printf '%s/runtime/logs/action-consumer.log\n' "$ROOT" ;;
     metabase) printf 'http://%s:%s/api/health\n' "$SERVICE_HOST" "$METABASE_PORT" ;;
     postgres) printf 'postgresql://%s:%s/suite\n' "$SERVICE_HOST" "$POSTGRES_PORT" ;;
@@ -155,6 +163,9 @@ pid_matches_service() {
       ;;
     matrix-collector)
       [[ "$cmd" == *"$MATRIX_COLLECTOR"* && "$cmd" == *" watch "* ]]
+      ;;
+    matrix-whis-rag)
+      [[ "$cmd" == *"$MATRIX_WHIS_RAG"* && "$cmd" == *" watch "* && "$cmd" == *"--send"* ]]
       ;;
     action-consumer)
       [[ "$cmd" == *"$ACTION_CONSUMER"* || "$cmd" == *"backend/sync/action_consumer.py"* ]]
@@ -209,6 +220,15 @@ tracked_pid() {
       ;;
     action-consumer)
       for listener in $(pgrep -f "$ACTION_CONSUMER" 2>/dev/null || true); do
+        if [[ -n "$listener" && "$listener" != "$$" ]] && pid_alive "$listener" && pid_matches_service "$service" "$listener"; then
+          printf '%s\n' "$listener" > "$file"
+          printf '%s\n' "$listener"
+          return 0
+        fi
+      done
+      ;;
+    matrix-whis-rag)
+      for listener in $(pgrep -f "$MATRIX_WHIS_RAG watch" 2>/dev/null || true); do
         if [[ -n "$listener" && "$listener" != "$$" ]] && pid_alive "$listener" && pid_matches_service "$service" "$listener"; then
           printf '%s\n' "$listener" > "$file"
           printf '%s\n' "$listener"
@@ -298,6 +318,22 @@ start_service() {
       stop_orphan_matrix_collectors
       nohup "$PYTHON" "$MATRIX_COLLECTOR" watch --materialize --transcribe --interval "${MATRIX_COLLECT_INTERVAL:-10}" >>"$log" 2>&1 &
       ;;
+    matrix-whis-rag)
+      local whis_args=(
+        "$MATRIX_WHIS_RAG"
+        watch
+        --kind "${MATRIX_WHIS_RAG_KIND:-tweet}"
+        --reply-mode "${MATRIX_WHIS_RAG_REPLY_MODE:-plain}"
+        --send
+        --start-from-now
+        --interval "${MATRIX_WHIS_RAG_INTERVAL:-8}"
+        --limit "${MATRIX_WHIS_RAG_LIMIT:-20}"
+      )
+      if [[ -n "${MATRIX_WHIS_RAG_ROOM_IDS:-}" ]]; then
+        whis_args+=(--room-id "$MATRIX_WHIS_RAG_ROOM_IDS")
+      fi
+      nohup "$PYTHON" "${whis_args[@]}" >>"$log" 2>&1 &
+      ;;
     action-consumer)
       if ! tcp_listening "127.0.0.1" "$REDPANDA_PORT"; then
         printf 'action-consumer skipped; Redpanda is not listening on 127.0.0.1:%s\n' "$REDPANDA_PORT" >&2
@@ -348,6 +384,9 @@ wait_for_service() {
     if [[ "$service" == "matrix-collector" && -n "$pid" ]]; then
       return 0
     fi
+    if [[ "$service" == "matrix-whis-rag" && -n "$pid" ]]; then
+      return 0
+    fi
     if [[ -n "$pid" ]] && is_port_listening "$port"; then
       return 0
     fi
@@ -368,6 +407,9 @@ wait_for_all() {
   wait_for_service palimpsest-ui
   if [[ "$MATRIX_ENABLED" == "1" ]]; then
     wait_for_service matrix-collector
+    if [[ "$MATRIX_WHIS_RAG_ENABLED" == "1" ]]; then
+      wait_for_service matrix-whis-rag
+    fi
   fi
   if [[ "$METABASE_ENABLED" == "1" && -f "$METABASE_JAR" ]]; then
     wait_for_service metabase
@@ -521,6 +563,9 @@ cmd_start() {
   start_service palimpsest-ui
   if [[ "$MATRIX_ENABLED" == "1" ]]; then
     start_service matrix-collector
+    if [[ "$MATRIX_WHIS_RAG_ENABLED" == "1" ]]; then
+      start_service matrix-whis-rag
+    fi
   fi
   if [[ "$METABASE_ENABLED" == "1" ]]; then
     start_service metabase
@@ -584,6 +629,7 @@ cmd_stop() {
   stop_service read-api
   stop_service palimpsest-ui
   stop_service action-consumer
+  stop_service matrix-whis-rag
   stop_service matrix-collector
   stop_service metabase
   stop_service portchecker
@@ -598,9 +644,13 @@ cmd_reload() {
 cmd_restart_service() {
   local service="${1:-}"
   case "$service" in
-    matrix-collector)
+    matrix-collector|matrix-whis-rag)
       if [[ "$MATRIX_ENABLED" != "1" ]]; then
-        printf 'matrix-collector is optional and disabled. Set SUITE_MATRIX_ENABLED=1 to restart it.\n' >&2
+        printf '%s is optional and disabled. Set SUITE_MATRIX_ENABLED=1 to restart it.\n' "$service" >&2
+        return 2
+      fi
+      if [[ "$service" == "matrix-whis-rag" && "$MATRIX_WHIS_RAG_ENABLED" != "1" ]]; then
+        printf 'matrix-whis-rag is optional and disabled. Set SUITE_MATRIX_WHIS_RAG_ENABLED=1 to restart it.\n' >&2
         return 2
       fi
       stop_service "$service"
@@ -649,7 +699,7 @@ status_row() {
     pid="-"
     alive="no"
   fi
-  if [[ "$service" == "portchecker" || "$service" == "matrix-collector" || "$service" == "action-consumer" ]]; then
+  if [[ "$service" == "portchecker" || "$service" == "matrix-collector" || "$service" == "matrix-whis-rag" || "$service" == "action-consumer" ]]; then
     listening="n/a"
   elif [[ "$service" == "matrix-synapse" ]] && tcp_listening "$host" "$port"; then
     listening="yes"

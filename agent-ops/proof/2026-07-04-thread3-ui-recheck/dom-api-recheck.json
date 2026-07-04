@@ -1,0 +1,139 @@
+{
+  "toolsState2": {
+    "activePage": "tools",
+    "heading": "",
+    "toolRects": [
+      {
+        "h": 36,
+        "tool": "agentops",
+        "w": 218
+      },
+      {
+        "h": 36,
+        "tool": "aichat",
+        "w": 218
+      },
+      {
+        "h": 36,
+        "tool": "bots",
+        "w": 218
+      },
+      {
+        "h": 36,
+        "tool": "communications",
+        "w": 218
+      },
+      {
+        "h": 36,
+        "tool": "finance",
+        "w": 218
+      },
+      {
+        "h": 36,
+        "tool": "gmail",
+        "w": 218
+      },
+      {
+        "h": 36,
+        "tool": "google",
+        "w": 218
+      },
+      {
+        "h": 36,
+        "tool": "media",
+        "w": 218
+      },
+      {
+        "h": 36,
+        "tool": "meeting",
+        "w": 218
+      },
+      {
+        "h": 36,
+        "tool": "notes",
+        "w": 218
+      },
+      {
+        "h": 36,
+        "tool": "x",
+        "w": 218
+      },
+      {
+        "h": 36,
+        "tool": "switchboard",
+        "w": 218
+      },
+      {
+        "h": 36,
+        "tool": "youtube",
+        "w": 218
+      }
+    ]
+  },
+  "aiState2": {
+    "activeCards": 0,
+    "cards": 0,
+    "modelChips": [],
+    "readerRect": null,
+    "sourceBadges": [],
+    "titles": []
+  },
+  "mediaState2": {
+    "activeLane": [
+      "screenshots 250"
+    ],
+    "allLaneButtons": [
+      "All 282",
+      "media_library 24",
+      "pratikr_proof 8",
+      "screenshots 250"
+    ],
+    "cardCount": 250,
+    "metrics": "🖼️ Mediasource: child table/internal\n    282media rows250shown3source lanespalimpsestfather linked\n    All 282media_library 24pratikr_proof 8screenshots 250\n    \n    \n    suite-overview-global-ledger.png\n    image 1600x2874\n    image · 136 KB · screenshots\n    suite-trust-gap · ui-proof · global-le"
+  },
+  "gmailState2": {
+    "activeTab": "attachments",
+    "attachmentText": "\n    \n      Your account verification is in progress\n      Google Cloud Platform <CloudPlatform-noreply@google.com> → ps41066@gmail.com · 03-07-26\n      UNREADCATEGORY_UPDATESINBOX\n    \n    \n      \n        19f2804bdcb789d2Gmail message id\n        19f2804bdcb789d2Thread id\n        unreviewedCleanup state\n        gmail_apiSource lane\n        item:1ce6942d2adb50198262ffc299a6cc27Father\n        0Attachments\n      \n      \n        Local tags\n        No local tags yet.\n        Add\n      \n      BodyHeadersAttachmentsLabelsSource\n      No attachments in pulled metadata.\n    \n  ",
+    "freshPullText": "⇣ Fresh pull",
+    "hasFreshPull": true,
+    "sourceBadges": [
+      "source: gmail child table/internal"
+    ]
+  },
+  "ragState2": {
+    "activePage": "rag",
+    "hasPalSourceLabel": false,
+    "rowCount": 80,
+    "sourceBadges": [
+      "source: father",
+      "source: RAG collections"
+    ],
+    "statusChips": [
+      "palimpsest_text · 962 · sqlite-vec · no port · active",
+      "palimpsest_media · 30 · sqlite-vec · no port · active",
+      "x_text · 965 · sqlite-vec · no port · legacy",
+      "x_media · 30 · sqlite-vec · no port · legacy",
+      "source: father",
+      "ok",
+      "sqlite-vec v0.1.9",
+      "vector backend on",
+      "no port: sqlite-vec is embedded in the Suite Python process",
+      "text model gemini-embedding-2",
+      "media model gemini-embedding-2",
+      "key runtime/secrets/google-gemini.json",
+      "collections palimpsest_text:962 palimpsest_media:30",
+      "search sqlite_vec_vector",
+      "28,641 father rows",
+      "2 collections",
+      "992 vectors",
+      "last 4 Jul 2026, 10:50 pm",
+      "no keyword fallback"
+    ]
+  },
+  "screenshots": [
+    "/Users/p/Desktop/suite/agent-ops/proof/2026-07-04-thread3-ui-recheck/ai-chat-selected-thread-recheck.jpg",
+    "/Users/p/Desktop/suite/agent-ops/proof/2026-07-04-thread3-ui-recheck/media-screenshots-lane-recheck.jpg",
+    "/Users/p/Desktop/suite/agent-ops/proof/2026-07-04-thread3-ui-recheck/gmail-attachments-recheck.jpg",
+    "/Users/p/Desktop/suite/agent-ops/proof/2026-07-04-thread3-ui-recheck/rag-status-recheck.jpg"
+  ]
+}

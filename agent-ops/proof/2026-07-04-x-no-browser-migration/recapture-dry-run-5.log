@@ -1,0 +1,7 @@
+[lite] campaign=2026-07-04-lite pending_this_run=5 dry_run=True
+[1/5] DRY ok 1790396782200987662 imgs=0 vids=2 quote=False
+[2/5] DRY ok 2060768042347372865 imgs=0 vids=1 quote=True
+[3/5] DRY ok 2067313679951941686 imgs=0 vids=1 quote=True
+[4/5] DRY ok 2071934532178337884 imgs=1 vids=0 quote=True
+[5/5] DRY ok 2072644084242784435 imgs=1 vids=0 quote=False
+[lite] done=0 new_versions=0 quotes=0 unavailable=0 failed=0 elapsed=7.4s avg=7.41s/post

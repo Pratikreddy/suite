@@ -1,0 +1,10 @@
+{
+  "console_errors": [],
+  "failed_requests": [],
+  "has_gemini_model": true,
+  "has_no_keyword_fallback": true,
+  "has_palimpsest_media": true,
+  "has_palimpsest_text": true,
+  "has_sqlite_vec": true,
+  "screenshot": "/Users/p/Desktop/suite/agent-ops/proof/2026-07-04-rag-sqlite-vec/rag-ui-sqlite-vec-status.png"
+}

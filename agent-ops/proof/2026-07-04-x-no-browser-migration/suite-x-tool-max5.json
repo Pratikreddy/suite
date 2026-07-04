@@ -1,0 +1,73 @@
+{
+  "browser_discovery": false,
+  "collect": {
+    "reason": "browser discovery disabled; Suite action must not open X tabs",
+    "returncode": 0,
+    "skipped": true
+  },
+  "media": {
+    "command": [
+      "/Users/p/Desktop/suite/runtime/venv/bin/python",
+      "/Users/p/Desktop/suite/agent-ops/onetime/x_media_download.py",
+      "--limit",
+      "5"
+    ],
+    "returncode": 0,
+    "stderr_tail": "",
+    "stdout_tail": "[media] posts=5 saved=0 skipped=6 failed=0 downloaded=0.00GB\n",
+    "summary": {
+      "downloaded": "0.00GB",
+      "failed": 0,
+      "line": "posts=5 saved=0 skipped=6 failed=0 downloaded=0.00GB",
+      "posts": 5,
+      "saved": 0,
+      "skipped": 6
+    },
+    "warning": false
+  },
+  "mode": "no_browser",
+  "recapture": {
+    "command": [
+      "/Users/p/Desktop/suite/runtime/venv/bin/python",
+      "/Users/p/Desktop/suite/agent-ops/onetime/x_recapture_lite.py",
+      "--limit",
+      "5"
+    ],
+    "returncode": 1,
+    "stderr_tail": "",
+    "stdout_tail": "[lite] campaign=2026-07-04-lite pending_this_run=1 dry_run=False\n[1/1] FAIL 1822988911255097485 fxtwitter 401 (protected/NSFW-gated?)\n[lite] done=0 new_versions=0 quotes=0 unavailable=0 failed=1 elapsed=2.1s avg=2.07s/post\n",
+    "summary": {
+      "avg": "2.07s/post",
+      "done": 0,
+      "elapsed": 2.1,
+      "failed": 1,
+      "line": "done=0 new_versions=0 quotes=0 unavailable=0 failed=1 elapsed=2.1s avg=2.07s/post",
+      "new_versions": 0,
+      "quotes": 0,
+      "unavailable": 0
+    },
+    "warning": true
+  },
+  "status": "ok_with_warnings",
+  "sync": {
+    "db_rows_after": 47695,
+    "db_rows_before": 47695,
+    "errors": [],
+    "inserted": 0,
+    "proof": {
+      "duplicate_id_groups": 0,
+      "missing_required": 0,
+      "orphans": 0
+    },
+    "pruned": 0,
+    "skipped": 46281,
+    "source_lanes": [
+      "x_fx_recapture",
+      "x_scraper"
+    ],
+    "source_rows_seen": 46281,
+    "status": "ok",
+    "table": "x",
+    "updated": 0
+  }
+}

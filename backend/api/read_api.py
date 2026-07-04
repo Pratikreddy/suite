@@ -16,6 +16,7 @@ import http.client
 import io
 import importlib.util
 import json
+import mimetypes
 import os
 import re
 import shlex
@@ -32,7 +33,7 @@ from collections import Counter
 from datetime import UTC, date, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any
+from typing import Any, Mapping
 from urllib.parse import parse_qs, quote, unquote, urlparse
 from zoneinfo import ZoneInfo
 
@@ -95,7 +96,7 @@ DOWNLOADS_MEDIA_ROOTS = (
     Path("/Users/p/Downloads/Charts"),
     Path("/Users/p/Downloads/Maps"),
 )
-PRODUCT_SOURCE_LABEL = "source: palimpsest father"
+PRODUCT_SOURCE_LABEL = "source: father"
 CHILD_SOURCE_LABEL = "source: child table/internal"
 LOCAL_ANNOTATION_LEDGER_SOURCE_LABEL = "source: local annotation ledger"
 PROVIDER_LIVE_SOURCE_LABEL = "source: provider live"
@@ -378,6 +379,11 @@ SUITE_DATA_SYNC = ROOT / "backend" / "sync" / "manager.py"
 SUITE_X_COLLECT_SYNC = ROOT / "backend" / "children" / "x" / "tools.py"
 PALIMPSEST_PRIVATE_ROOT = DATA_ROOT / "father" / "palimpsest" / "private" / "palimpsest-rag"
 PALIMPSEST_PRIVATE_ROOT = _existing_or_live(PALIMPSEST_PRIVATE_ROOT)
+RAG_ROOT = ROOT / "agent-ops" / "rag"
+RAG_TEXT_COLLECTION = "palimpsest_text"
+RAG_MEDIA_COLLECTION = "palimpsest_media"
+RAG_DEFAULT_TEXT_DIM = 3072
+RAG_DEFAULT_MEDIA_DIM = 3072
 ASSISTANT_TIMELINE_RECORDS = PALIMPSEST_PRIVATE_ROOT / "timeline" / "assistant_ingestion_records.jsonl"
 ASSISTANT_USAGE_INDEX_ROOT = PALIMPSEST_PRIVATE_ROOT / "index" / "assistant-usage" / "v2"
 ASSISTANT_USAGE_LATEST = ASSISTANT_USAGE_INDEX_ROOT / "latest.json"
@@ -532,6 +538,24 @@ PALIMPSEST_ACTIVITY_STREAMS = {
         "lane_key": "communications",
         "record_kind": "communication_activity",
         "plain_name": "Communications",
+        "mode": "dated",
+        "sidebar": True,
+    },
+    "google": {
+        "kind": "google",
+        "root_key": "palimpsest",
+        "lane_key": "google",
+        "record_kind": "google_activity",
+        "plain_name": "Google",
+        "mode": "dated",
+        "sidebar": True,
+    },
+    "gmail": {
+        "kind": "gmail",
+        "root_key": "palimpsest",
+        "lane_key": "gmail",
+        "record_kind": "gmail_activity",
+        "plain_name": "Gmail",
         "mode": "dated",
         "sidebar": True,
     },
@@ -4729,13 +4753,21 @@ def gemini_config_post(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
         return 200, ann.gemini_config_verify(key, model)
     key = str(body.get("api_key") or body.get("key") or "").strip()
     model = str(body.get("model") or "").strip()
+    lane_type = str(body.get("type") or "").strip()
     if not key and not model:
         return 400, {"error": "missing api_key (and/or model)"}
+    if lane_type and lane_type not in ann.LANES:
+        return 400, {"error": f"unknown type: {lane_type}"}
     payload = dict(ann._gemini_config())
     if key:
         payload["api_key"] = key
     if model:
-        payload["model"] = model
+        if lane_type:
+            by_type = dict(payload.get("models_by_type") or {}) if isinstance(payload.get("models_by_type"), dict) else {}
+            by_type[lane_type] = model
+            payload["models_by_type"] = by_type
+        else:
+            payload["model"] = model
     ann.GEMINI_SECRET_PATH.parent.mkdir(parents=True, exist_ok=True)
     ann.GEMINI_SECRET_PATH.write_text(json.dumps(payload, indent=1) + "\n", encoding="utf-8")
     try:
@@ -7232,6 +7264,76 @@ def _finance_source_payload(preview_limit: int = FINANCE_PREVIEW_LIMIT_DEFAULT) 
     return payload
 
 
+def _finance_provider_default_password() -> str:
+    """Reads DEFAULT_ACCOUNT_NUMBER from the provider's own .env (outside Suite)
+    as a fallback when no password is typed for a one-off extract run. This is
+    the pre-existing default the provider's Validate flow already tries — Suite
+    itself still stores nothing new."""
+    env_path = FINANCE_PROVIDER_ROOT / ".env"
+    if not env_path.exists():
+        return ""
+    try:
+        for line in env_path.read_text().splitlines():
+            line = line.strip()
+            if line.startswith("DEFAULT_ACCOUNT_NUMBER="):
+                return line.split("=", 1)[1].strip()
+    except OSError:
+        pass
+    return ""
+
+
+FINANCE_DOWNLOADS_ROOT = Path.home() / "Downloads"
+FINANCE_DOWNLOADS_NAME_HINTS: tuple[tuple[str, str], ...] = (
+    ("phonepe", "phonepe"),
+    ("account statement", "unionbank"),
+    ("statement_", "unionbank"),
+)
+
+
+def finance_downloads_scan_payload(_params: dict[str, list[str]] | None = None) -> tuple[int, dict[str, Any]]:
+    """Read-only listing of candidate statement PDFs sitting in ~/Downloads.
+    Never reads or stores passwords; never writes anything. Purely a picker
+    for the UI's extract form so paths don't have to be typed by hand."""
+    known_filenames: set[str] = set()
+    if FINANCE_PROVIDER_DB.exists():
+        try:
+            with sqlite3.connect(f"file:{FINANCE_PROVIDER_DB.resolve()}?mode=ro", uri=True) as conn:
+                for row in conn.execute("SELECT DISTINCT filename FROM statements WHERE filename IS NOT NULL"):
+                    name = str(row[0] or "").strip()
+                    if name:
+                        known_filenames.add(name.lower())
+        except sqlite3.Error:
+            pass
+    candidates: list[dict[str, Any]] = []
+    if FINANCE_DOWNLOADS_ROOT.exists():
+        for entry in FINANCE_DOWNLOADS_ROOT.glob("*.pdf"):
+            lower = entry.name.lower()
+            provider = next((kind for hint, kind in FINANCE_DOWNLOADS_NAME_HINTS if hint in lower), "")
+            if not provider:
+                continue
+            try:
+                stat = entry.stat()
+            except OSError:
+                continue
+            candidates.append(
+                {
+                    "name": entry.name,
+                    "path": str(entry),
+                    "provider": provider,
+                    "size_bytes": int(stat.st_size),
+                    "modified_at": datetime.fromtimestamp(stat.st_mtime, tz=UTC).isoformat(),
+                    "already_ingested": lower in known_filenames,
+                }
+            )
+    candidates.sort(key=lambda c: c["modified_at"], reverse=True)
+    return 200, {
+        "schema_version": "suite-finance-downloads-scan-v1",
+        "root": str(FINANCE_DOWNLOADS_ROOT),
+        "candidates": candidates,
+        "new_count": sum(1 for c in candidates if not c["already_ingested"]),
+    }
+
+
 def _finance_suite_row_count(conn: Any | None) -> int:
     if conn is None:
         return 0
@@ -7428,6 +7530,57 @@ def _media_tool_payload(conn: Any, *, preview_limit: int = 24) -> dict[str, Any]
     }
 
 
+def _child_table_tool_payload(
+    conn: Any,
+    *,
+    table: str,
+    plain_what: str,
+    action_ids: list[str] | None = None,
+    held_action_ids: list[str] | None = None,
+) -> dict[str, Any]:
+    try:
+        total = int(conn.execute(f"SELECT COUNT(*) AS c FROM {_quote_identifier(table)}").fetchone()["c"] or 0)
+        latest_row = conn.execute(
+            f"SELECT MAX(COALESCE(NULLIF(event_at,''), NULLIF(happened_at,''), NULLIF(captured_at,''), NULLIF(created_at,''))) AS latest FROM {_quote_identifier(table)}"
+        ).fetchone()
+        latest = str(latest_row["latest"] or "") if latest_row else ""
+        by_type = [
+            {"row_type": str(row["row_type"] or ""), "count": int(row["c"] or 0)}
+            for row in conn.execute(
+                f"SELECT COALESCE(NULLIF(row_type,''),'unknown') AS row_type, COUNT(*) AS c FROM {_quote_identifier(table)} GROUP BY COALESCE(NULLIF(row_type,''),'unknown') ORDER BY c DESC LIMIT 12"
+            ).fetchall()
+        ]
+        by_lane = [
+            {"source_lane_id": str(row["source_lane_id"] or ""), "count": int(row["c"] or 0)}
+            for row in conn.execute(
+                f"SELECT COALESCE(NULLIF(source_lane_id,''),'unknown') AS source_lane_id, COUNT(*) AS c FROM {_quote_identifier(table)} GROUP BY COALESCE(NULLIF(source_lane_id,''),'unknown') ORDER BY c DESC LIMIT 12"
+            ).fetchall()
+        ]
+    except Exception as exc:
+        return {
+            "plain_what": plain_what,
+            "metrics": [{"label": "Status", "value": "not ready"}],
+            "breakdown": {"error": str(exc)[:300], "table": table},
+            "actions": _held_actions(held_action_ids or []),
+        }
+    return {
+        "plain_what": plain_what,
+        "metrics": [
+            {"label": "Rows", "value": total},
+            {"label": "Latest", "value": _human_datetime(latest) or "none"},
+            {"label": "Row types", "value": len(by_type)},
+            {"label": "Source lanes", "value": len(by_lane)},
+        ],
+        "breakdown": {
+            "table": table,
+            "by_type": by_type,
+            "by_lane": by_lane,
+            "latest": latest,
+        },
+        "actions": _actions(action_ids or []) + _held_actions(held_action_ids or []),
+    }
+
+
 def tool_payload(tool: str, params: dict[str, list[str]] | None = None) -> dict[str, Any]:
     started = time.perf_counter()
     params = params or {}
@@ -7493,6 +7646,24 @@ def tool_payload(tool: str, params: dict[str, list[str]] | None = None) -> dict[
                 "actions": _held_actions(["notes_ocr"]),
             },
             "media": lambda: _media_tool_payload(conn),
+            "youtube": lambda: _child_table_tool_payload(conn, table="youtube", plain_what="YouTube child rows. Private watch history needs Google Takeout; API rows are metadata/source detail.", action_ids=["youtube_sync"], held_action_ids=["youtube_takeout_watch_history"]),
+            "maps": lambda: _child_table_tool_payload(conn, table="maps", plain_what="Map child rows and source annotations projected to Palimpsest.", held_action_ids=["maps_sync"]),
+            "charts": lambda: _child_table_tool_payload(conn, table="charts", plain_what="Chart child rows and source annotations projected to Palimpsest.", held_action_ids=["charts_sync"]),
+            "articles": lambda: _child_table_tool_payload(conn, table="articles", plain_what="Article child rows and source feed entries projected to Palimpsest.", held_action_ids=["articles_sync"]),
+            "google": lambda: _child_table_tool_payload(
+                conn,
+                table="google",
+                plain_what="Google source receipts, OAuth/API inventory, Takeout manifests, and cross-child reconciliation state.",
+                action_ids=["google_inventory"],
+                held_action_ids=["google_reconcile"],
+            ),
+            "gmail": lambda: _child_table_tool_payload(
+                conn,
+                table="gmail",
+                plain_what="Gmail message metadata for local tagging, search, and cleanup review. Cleanup actions are held until explicitly approved.",
+                action_ids=["gmail_pull"],
+                held_action_ids=["gmail_cleanup"],
+            ),
             "finance": lambda: _finance_tool_payload(conn, preview_limit_info=finance_limit_info),
         }
         if tool not in tools:
@@ -7569,6 +7740,24 @@ def _tool_payload_postgres(
                 "actions": _held_actions(["notes_ocr"]),
             },
             "media": lambda: _media_tool_payload(conn),
+            "youtube": lambda: _child_table_tool_payload(conn, table="youtube", plain_what="YouTube child rows. Private watch history needs Google Takeout; API rows are metadata/source detail.", action_ids=["youtube_sync"], held_action_ids=["youtube_takeout_watch_history"]),
+            "maps": lambda: _child_table_tool_payload(conn, table="maps", plain_what="Map child rows and source annotations projected to Palimpsest.", held_action_ids=["maps_sync"]),
+            "charts": lambda: _child_table_tool_payload(conn, table="charts", plain_what="Chart child rows and source annotations projected to Palimpsest.", held_action_ids=["charts_sync"]),
+            "articles": lambda: _child_table_tool_payload(conn, table="articles", plain_what="Article child rows and source feed entries projected to Palimpsest.", held_action_ids=["articles_sync"]),
+            "google": lambda: _child_table_tool_payload(
+                conn,
+                table="google",
+                plain_what="Google source receipts, OAuth/API inventory, Takeout manifests, and cross-child reconciliation state.",
+                action_ids=["google_inventory"],
+                held_action_ids=["google_reconcile"],
+            ),
+            "gmail": lambda: _child_table_tool_payload(
+                conn,
+                table="gmail",
+                plain_what="Gmail message metadata for local tagging, search, and cleanup review. Cleanup actions are held until explicitly approved.",
+                action_ids=["gmail_pull"],
+                held_action_ids=["gmail_cleanup"],
+            ),
             "finance": lambda: _finance_tool_payload(conn, preview_limit_info=finance_limit_info),
         }
         if tool not in tools:
@@ -8117,6 +8306,216 @@ def finance_tags_post(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
         return 200, {
             "status": "saved",
             "finance_id": row["finance_id"],
+            "palimpsest_id": row["palimpsest_id"],
+            "source_record_id": row["source_record_id"],
+            "tags": tags,
+        }
+
+
+def _gmail_metadata_tags(metadata_json: Any) -> list[str]:
+    meta = _json_payload(metadata_json, {})
+    raw = meta.get("user_tags") if isinstance(meta, dict) else []
+    if not isinstance(raw, list):
+        return []
+    return sorted({str(tag).strip() for tag in raw if str(tag).strip()}, key=str.lower)
+
+
+def _gmail_fetch_packet(msg_id: str) -> dict[str, Any]:
+    """Fetch one message (format=full) via the existing gmail_pull machinery."""
+    from backend.children.google.gmail_pull import fetch_compact_message
+    from backend.children.google.oauth_inventory import refresh_if_needed
+
+    token = refresh_if_needed()
+    return fetch_compact_message(token, msg_id, include_body_text=True)
+
+
+def gmail_pull_body_post(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+    """On-demand body+attachments pull for one gmail child row."""
+    gmail_message_id = str(body.get("gmail_message_id") or "").strip()
+    gmail_id = str(body.get("gmail_id") or "").strip()
+    source_record_id = str(body.get("source_record_id") or "").strip()
+    if not any((gmail_message_id, gmail_id, source_record_id)):
+        return 400, {"error": "gmail_message_id, gmail_id, or source_record_id is required"}
+    where = []
+    values: list[Any] = []
+    if gmail_message_id:
+        where.append("gmail_message_id = ?")
+        values.append(gmail_message_id)
+    if gmail_id:
+        where.append("gmail_id = ?")
+        values.append(gmail_id)
+    if source_record_id:
+        where.append("source_record_id = ?")
+        values.append(source_record_id)
+    now = datetime.now(UTC).isoformat()
+    with db_connect() as conn:
+        row = conn.execute(
+            f"SELECT gmail_id, gmail_message_id, palimpsest_id, source_record_id, metadata_json FROM gmail WHERE {' OR '.join(where)} LIMIT 1",
+            values,
+        ).fetchone()
+        if row is None:
+            return 404, {"error": "gmail row not found"}
+        msg_id = str(row["gmail_message_id"] or "").strip()
+        if not msg_id:
+            return 400, {"error": "row has no gmail_message_id to pull"}
+        try:
+            packet = _gmail_fetch_packet(msg_id)
+        except Exception as error:  # noqa: BLE001 - surface token/network failure to the UI
+            return 502, {"error": f"gmail pull failed: {error}"}
+        meta = _json_payload(row["metadata_json"], {})
+        if not isinstance(meta, dict):
+            meta = {}
+        existing = meta.get("gmail") if isinstance(meta.get("gmail"), dict) else {}
+        meta["gmail"] = {**existing, **packet}
+        meta["body_pulled_at"] = now
+        conn.execute(
+            "UPDATE gmail SET metadata_json = ?, updated_at = ? WHERE gmail_id = ?",
+            (json.dumps(meta, sort_keys=True), now, row["gmail_id"]),
+        )
+        conn.commit()
+        _touch_read_model_mutation_marker("gmail_body_pulled", lane="gmail", action_id=str(row["gmail_id"] or ""))
+        return 200, {
+            "status": "pulled",
+            "gmail_id": row["gmail_id"],
+            "gmail_message_id": msg_id,
+            "body_chars": len(str(packet.get("body_text_sample") or "")),
+            "attachment_count": int(packet.get("attachment_count") or 0),
+            "metadata_json": json.dumps(meta, sort_keys=True),
+        }
+
+
+def gmail_refresh_post(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+    """Fresh pull: fetch the newest N inbox message packets and update matching child rows."""
+    import urllib.parse as _urlparse
+
+    from backend.children.google.gmail_pull import api_get, fetch_compact_message
+    from backend.children.google.oauth_inventory import refresh_if_needed
+
+    limit = max(1, min(int(body.get("limit") or 25), 50))
+    try:
+        token = refresh_if_needed()
+        listing = api_get(
+            token,
+            "https://gmail.googleapis.com/gmail/v1/users/me/messages?"
+            + _urlparse.urlencode({"maxResults": str(limit)}),
+        )
+    except Exception as error:  # noqa: BLE001
+        return 502, {"error": f"gmail list failed: {error}"}
+    ids = [str(item.get("id") or "") for item in listing.get("messages", []) or [] if item.get("id")]
+    now = datetime.now(UTC).isoformat()
+    updated = 0
+    missing_rows = 0
+    failed = 0
+    with db_connect() as conn:
+        for msg_id in ids:
+            row = conn.execute(
+                "SELECT gmail_id, metadata_json FROM gmail WHERE gmail_message_id = ? LIMIT 1",
+                (msg_id,),
+            ).fetchone()
+            if row is None:
+                missing_rows += 1
+                continue
+            try:
+                packet = fetch_compact_message(token, msg_id, include_body_text=True)
+            except Exception:  # noqa: BLE001 - keep refreshing the rest
+                failed += 1
+                continue
+            meta = _json_payload(row["metadata_json"], {})
+            if not isinstance(meta, dict):
+                meta = {}
+            existing = meta.get("gmail") if isinstance(meta.get("gmail"), dict) else {}
+            meta["gmail"] = {**existing, **packet}
+            meta["body_pulled_at"] = now
+            conn.execute(
+                "UPDATE gmail SET metadata_json = ?, updated_at = ? WHERE gmail_id = ?",
+                (json.dumps(meta, sort_keys=True), now, row["gmail_id"]),
+            )
+            updated += 1
+        conn.commit()
+    if updated:
+        _touch_read_model_mutation_marker("gmail_refreshed", lane="gmail", action_id=f"refresh-{updated}")
+    return 200, {
+        "status": "refreshed",
+        "listed": len(ids),
+        "updated": updated,
+        "not_in_child_table": missing_rows,
+        "failed": failed,
+    }
+
+
+def gmail_tags_post(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+    source_record_id = str(body.get("source_record_id") or "").strip()
+    gmail_id = str(body.get("gmail_id") or "").strip()
+    palimpsest_id = str(body.get("palimpsest_id") or "").strip()
+    action = str(body.get("action") or "add").strip().lower()
+    tag = str(body.get("tag") or "").strip()
+    incoming_tags = body.get("tags") if isinstance(body.get("tags"), list) else None
+    if not any((source_record_id, gmail_id, palimpsest_id)):
+        return 400, {"error": "gmail_id, palimpsest_id, or source_record_id is required"}
+    if action == "add" and not tag:
+        return 400, {"error": "tag is required"}
+    where = []
+    values: list[Any] = []
+    if gmail_id:
+        where.append("gmail_id = ?")
+        values.append(gmail_id)
+    if palimpsest_id:
+        where.append("palimpsest_id = ?")
+        values.append(palimpsest_id)
+    if source_record_id:
+        where.append("source_record_id = ?")
+        values.append(source_record_id)
+    now = datetime.now(UTC).isoformat()
+    with db_connect() as conn:
+        row = conn.execute(
+            f"SELECT gmail_id, palimpsest_id, source_record_id, metadata_json FROM gmail WHERE {' OR '.join(where)} LIMIT 1",
+            values,
+        ).fetchone()
+        if row is None:
+            return 404, {"error": "gmail row not found"}
+        meta = _json_payload(row["metadata_json"], {})
+        if not isinstance(meta, dict):
+            meta = {}
+        current = _gmail_metadata_tags(row["metadata_json"])
+        if action == "clear":
+            tags: list[str] = []
+        elif action == "set" and incoming_tags is not None:
+            tags = sorted({str(x).strip() for x in incoming_tags if str(x).strip()}, key=str.lower)
+        else:
+            tags = sorted({*current, tag}, key=str.lower)
+        meta["user_tags"] = tags
+        meta["user_tags_updated_at"] = now
+        conn.execute(
+            "UPDATE gmail SET metadata_json = ?, updated_at = ? WHERE gmail_id = ?",
+            (json.dumps(meta, sort_keys=True), now, row["gmail_id"]),
+        )
+        parent = conn.execute("SELECT tags_json FROM palimpsest WHERE palimpsest_id = ? LIMIT 1", (row["palimpsest_id"],)).fetchone()
+        if parent is not None:
+            parent_tags = _json_payload(parent["tags_json"], [])
+            if not isinstance(parent_tags, list):
+                parent_tags = []
+            parent_tags = [
+                item for item in parent_tags
+                if not (isinstance(item, dict) and item.get("source_system") == "suite_gmail_manual" and item.get("tag_key") == "tag")
+            ]
+            parent_tags.extend(
+                {
+                    "tag_key": "tag",
+                    "tag_value": value[:240],
+                    "tag_version": "v1",
+                    "source_system": "suite_gmail_manual",
+                }
+                for value in tags
+            )
+            conn.execute(
+                "UPDATE palimpsest SET tags_json = ?, updated_at = ? WHERE palimpsest_id = ?",
+                (json.dumps(parent_tags, sort_keys=True), now, row["palimpsest_id"]),
+            )
+        conn.commit()
+        _touch_read_model_mutation_marker("gmail_tags_saved", lane="gmail", action_id=str(row["gmail_id"] or ""))
+        return 200, {
+            "status": "saved",
+            "gmail_id": row["gmail_id"],
             "palimpsest_id": row["palimpsest_id"],
             "source_record_id": row["source_record_id"],
             "tags": tags,
@@ -8696,8 +9095,16 @@ def action_post_payload(path: str, body: dict[str, Any]) -> tuple[int, dict[str,
         return openrouter_config_post(body)
     if path == "/api/gemini/config":
         return gemini_config_post(body)
+    if path == "/api/rag/transfer":
+        return rag_transfer_post(body)
     if path == "/api/finance/tags":
         return finance_tags_post(body)
+    if path == "/api/gmail/tags":
+        return gmail_tags_post(body)
+    if path == "/api/gmail/pull-body":
+        return gmail_pull_body_post(body)
+    if path == "/api/gmail/refresh":
+        return gmail_refresh_post(body)
     if path == "/api/annotation/profile":
         return annotation_profile_post(body)
     if path == "/api/annotation/run":
@@ -8782,6 +9189,10 @@ def action_post_payload(path: str, body: dict[str, Any]) -> tuple[int, dict[str,
     if path == "/api/palimpsest/actions/finance/extract":
         source = str(body.get("path") or "").strip()
         password = str(body.get("password") or "").strip()
+        password_source = "typed"
+        if not password:
+            password = _finance_provider_default_password()
+            password_source = "provider_default" if password else "typed"
         if not source:
             return 400, {"error": "path is required"}
         if not password:
@@ -8801,7 +9212,7 @@ def action_post_payload(path: str, body: dict[str, Any]) -> tuple[int, dict[str,
                 "--json",
             ],
             ROOT,
-            {"source": source, "tool_root": str(FINANCE_PROVIDER_ROOT), "active_extractor": "liteparse_v2", "password_stored": False},
+            {"source": source, "tool_root": str(FINANCE_PROVIDER_ROOT), "active_extractor": "liteparse_v2", "password_stored": False, "password_source": password_source},
             env={"FINANCE_PDF_PASSWORD": password},
         )
     if path == "/api/palimpsest/actions/aichat/local-pull":
@@ -8816,6 +9227,23 @@ def action_post_payload(path: str, body: dict[str, Any]) -> tuple[int, dict[str,
         return _start_ai_chat_action(root)
     if path == "/api/palimpsest/actions/aichat/dot47-pull":
         return 403, {"status": "blocked", "reason": ".47 pull is human-gated; local pull is open."}
+    if path == "/api/palimpsest/actions/gmail/pull-sync":
+        limit = max(1, min(int(body.get("limit") or 1000), 10000))
+        body_text_flag = "" if bool(body.get("include_body_text")) else " --no-body-text"
+        workers = max(1, min(int(body.get("workers") or 8), 16))
+        cmd_text = (
+            f"{shlex.quote(str(SUITE_PYTHON if SUITE_PYTHON.exists() else 'python3'))} "
+            f"{shlex.quote(str(ROOT / 'backend' / 'children' / 'google' / 'gmail_pull.py'))} messages "
+            f"--limit {limit}{body_text_flag} --workers {workers} && "
+            f"{shlex.quote(str(SUITE_PYTHON if SUITE_PYTHON.exists() else 'python3'))} "
+            f"{shlex.quote(str(ROOT / 'backend' / 'sync' / 'manager.py'))} sync --table gmail"
+        )
+        return _start_action(
+            "gmail-pull-sync",
+            ["bash", "-lc", cmd_text],
+            ROOT,
+            {"source": "gmail_api", "limit": limit, "workers": workers, "include_body_text": bool(body.get("include_body_text"))},
+        )
     if path == "/api/palimpsest/actions/media/ingest":
         return _media_ingest_action(body)
     return 404, {"error": "not found", "path": path}
@@ -11815,7 +12243,8 @@ def _compact_registry_lane(lane: dict[str, Any]) -> dict[str, Any]:
 def _compact_registry_child(child: dict[str, Any]) -> dict[str, Any]:
     source_lanes = child.get("source_lanes") if isinstance(child.get("source_lanes"), list) else []
     consumption_lanes = child.get("consumption_lanes") if isinstance(child.get("consumption_lanes"), list) else []
-    row_types = child.get("row_types") if isinstance(child.get("row_types"), list) else []
+    raw_row_types = child.get("row_types")
+    row_types = list(raw_row_types) if isinstance(raw_row_types, (list, tuple)) else []
     tools = child.get("tools") if isinstance(child.get("tools"), list) else []
     locks = child.get("locks") if isinstance(child.get("locks"), list) else []
     return {
@@ -12006,6 +12435,12 @@ def _action_mutates_read_models(action_type: str) -> bool:
         or action_type.startswith("aichat")
         or action_type.startswith("finance")
         or action_type.startswith("media")
+        or action_type.startswith("google")
+        or action_type.startswith("gmail")
+        or action_type.startswith("youtube")
+        or action_type.startswith("maps")
+        or action_type.startswith("charts")
+        or action_type.startswith("articles")
         or action_type in {"x-collect-fresh", "twitter-collect-fresh", "xscrapin-export-existing"}
     )
 
@@ -12023,6 +12458,9 @@ def _redis_freshness_token(label: str, *paths: Path) -> str:
 
 def _cache_freshness_paths(route: str, params: dict[str, list[str]]) -> tuple[Path, ...]:
     paths: list[Path] = [READ_MODEL_MUTATION_MARKER, GATE_PATH, PG_BUILD_MARKER]
+    google_inventory = ROOT / "data" / "children" / "google" / "runtime" / "google-api-inventory.json"
+    gmail_ids = ROOT / "data" / "children" / "google" / "runtime" / "gmail" / "gmail-message-ids.jsonl.gz"
+    gmail_messages = ROOT / "data" / "children" / "google" / "runtime" / "gmail" / "gmail-messages.jsonl.gz"
     table = _single_param(params, "table")
     meeting_contract_paths = _contract_freshness_paths("meetings")
     if route == "/api/data/table":
@@ -12034,6 +12472,10 @@ def _cache_freshness_paths(route: str, params: dict[str, list[str]]) -> tuple[Pa
             paths.extend(meeting_contract_paths)
         elif table == "finances":
             paths.append(FINANCE_PROVIDER_DB)
+        elif table == "google":
+            paths.append(google_inventory)
+        elif table == "gmail":
+            paths.extend([gmail_ids, gmail_messages])
     if route in {
         "/api/palimpsest/fast-home",
         "/api/palimpsest/activities",
@@ -12047,7 +12489,7 @@ def _cache_freshness_paths(route: str, params: dict[str, list[str]]) -> tuple[Pa
         "/api/items",
         "/api/search/items",
     }:
-        paths.extend([MEDIA_INDEX, ASSISTANT_TIMELINE_RECORDS, MEETING_INDEX_PATH, FINANCE_PROVIDER_DB, TWIT_DB])
+        paths.extend([MEDIA_INDEX, ASSISTANT_TIMELINE_RECORDS, MEETING_INDEX_PATH, FINANCE_PROVIDER_DB, TWIT_DB, google_inventory, gmail_ids, gmail_messages])
     if route in {"/api/annotation/overview", "/api/annotation/rows"}:
         paths.extend([MEDIA_INDEX, ASSISTANT_TIMELINE_RECORDS, MEETING_INDEX_PATH, FINANCE_PROVIDER_DB, TWIT_DB, ann.RUN_LEDGER_PATH, ann.LEDGER_PATH])
     if route in {"/api/palimpsest/ai-usage", "/api/palimpsest/aichat/recent-threads", "/api/palimpsest/aichat/thread"}:
@@ -12607,7 +13049,7 @@ def aichat_recent_threads_payload(params: dict[str, list[str]]) -> dict[str, Any
         item.pop("_user_title_seen", None)
         filtered_threads.append(item)
     threads = sorted(filtered_threads, key=lambda item: str(item.get("latest_at") or ""), reverse=True)[:limit]
-    return with_child_source_metadata(
+    payload = with_product_source_metadata(
         {
         "schema_version": "suite-aichat-recent-threads-v1",
         "generated_at": datetime.now(UTC).isoformat(),
@@ -12617,9 +13059,12 @@ def aichat_recent_threads_payload(params: dict[str, list[str]]) -> dict[str, Any
         "threads": threads,
         "latency": {"total_ms": _elapsed_ms(started), "sample_rows": sample, "thread_count": len(threads), "source_preview": source_preview, "source": "read_api.aichat_recent_threads_payload"},
         },
-        "assistant chat child thread index",
-        AICHAT_SOURCE_EXCEPTION,
+        "assistant chat product thread index",
+        source_detail="aichats child rows are used as the current projection source for grouped thread facts",
     )
+    payload["detail_source_label"] = CHILD_SOURCE_LABEL
+    payload["detail_exception_reason"] = AICHAT_SOURCE_EXCEPTION
+    return payload
 
 
 def aichat_thread_payload(thread_id: str, params: dict[str, list[str]] | None = None) -> tuple[int, dict[str, Any]]:
@@ -12759,7 +13204,7 @@ def aichat_thread_payload(thread_id: str, params: dict[str, list[str]] | None = 
     source_provider = next((str(row.get("source_provider") or "") for row in rows if row.get("source_provider")), "")
     models = sorted({model_name for row in rows for model_name in _aichat_model_names(row.get("model"))})
     model = models[0] if models else ""
-    return 200, with_child_source_metadata(
+    payload = with_product_source_metadata(
         {
         "schema_version": "suite-aichat-thread-v1",
         "generated_at": datetime.now(UTC).isoformat(),
@@ -12777,9 +13222,12 @@ def aichat_thread_payload(thread_id: str, params: dict[str, list[str]] | None = 
         "messages": messages,
         "latency": {"total_ms": _elapsed_ms(started), "query_mode": query_mode, "row_count": len(rows), "source": "read_api.aichat_thread_payload"},
         },
-        "assistant chat child thread detail",
-        AICHAT_SOURCE_EXCEPTION,
+        "assistant chat product thread detail",
+        source_detail="raw message rows are read from aichats child detail for this drilldown",
     )
+    payload["detail_source_label"] = CHILD_SOURCE_LABEL
+    payload["detail_exception_reason"] = AICHAT_SOURCE_EXCEPTION
+    return 200, payload
 
 
 def observability_payload(params: dict[str, list[str]] | None = None) -> dict[str, Any]:
@@ -15641,7 +16089,9 @@ def annotation_packet_preview_payload(params: dict[str, list[str]]) -> tuple[int
     mother_ok = bool(str(packet.get("mother_registry_id") or "").strip()) and (not raw_refs or refs_with_mother == len(raw_refs))
     child_counts = Counter(str(r.get("row_type") or "unknown") for r in raw_refs if isinstance(r, dict))
     # --- pre-data check (must pass before any paid run) -------------------------------
-    key_present = bool(ann._openrouter_api_key())
+    openrouter_key_present = bool(ann._openrouter_api_key())
+    gemini_key_present = bool(ann._gemini_api_key())
+    provider_key_present = bool(openrouter_key_present or gemini_key_present)
     estimated_next_usd = ann._estimate_openrouter_cost(  # type: ignore[attr-defined]
         str(profile.get("model") or L["model"] or ""),
         {
@@ -15675,8 +16125,13 @@ def annotation_packet_preview_payload(params: dict[str, list[str]]) -> tuple[int
         {"check": "media_resolves", "ok": media_ok, "detail": media_detail},
         {"check": "prompt_present", "ok": bool(prompt_text), "detail": f"{len(prompt_text)} chars"},
         {"check": "output_fields_lane_owned", "ok": fields_ok, "detail": ", ".join(lane_fields)},
-        {"check": "openrouter_key_present", "ok": key_present,
-         "detail": "configured" if key_present else "runtime/secrets/openrouter.json missing"},
+        {"check": "annotation_provider_present", "ok": provider_key_present,
+         "detail": (
+             "Gemini configured" if gemini_key_present and not openrouter_key_present
+             else "OpenRouter configured" if openrouter_key_present and not gemini_key_present
+             else "Gemini + OpenRouter configured" if provider_key_present
+             else "set a Gemini or OpenRouter key"
+         )},
         {"check": "spend_cap_ok", "ok": cap_under,
          "detail": f"cap ${ann.spend_cap_usd():.2f} · spent ${float(spend_summary.get('total') or 0):.6f} · next estimate ${estimated_next_usd:.6f}"},
         {"check": "real_only_writer", "ok": True, "detail": "mock/dry_run disabled; by:mock never written"},
@@ -16650,8 +17105,9 @@ def _stale_canonical_action_row(canonical_row: dict[str, Any]) -> dict[str, Any]
 
 def _reconcile_action_row_with_legacy(canonical_row: dict[str, Any], legacy_by_id: dict[str, dict[str, Any]]) -> dict[str, Any]:
     """Canonical queue rows prove orchestration, but the direct JSON row proves
-    direct-process completion until the full executor exists. If the direct row
-    has reached a terminal state, surface that terminal truth in the UI row.
+    direct-process runtime until the full executor exists. Surface the direct
+    row whenever it has live progress or terminal truth so UI polling does not
+    fall back to generic canonical stages like source_scan.
     """
     subject_id = str(canonical_row.get("queue_subject_action_id") or canonical_row.get("action_id") or "")
     legacy = legacy_by_id.get(subject_id)
@@ -16659,15 +17115,21 @@ def _reconcile_action_row_with_legacy(canonical_row: dict[str, Any], legacy_by_i
         return canonical_row
     legacy_status = str(legacy.get("status") or "")
     legacy_result = str(legacy.get("result") or "")
+    legacy_progress = legacy.get("progress") if isinstance(legacy.get("progress"), dict) else {}
+    legacy_action_progress = legacy.get("action_progress") if isinstance(legacy.get("action_progress"), dict) else {}
     terminal = legacy_status and legacy_status != "running"
     terminal = terminal or legacy_result in {"ok", "failed", "blocked", "completed_with_warnings"}
-    if not terminal:
+    has_runtime_progress = bool(legacy_progress or legacy_action_progress or legacy.get("resource_summary"))
+    if not terminal and not has_runtime_progress:
         return canonical_row
     merged = dict(legacy)
     merged["canonical_action_id"] = canonical_row.get("canonical_action_id") or ""
     merged["queue_subject_action_id"] = subject_id
     merged["canonical_status_before_reconcile"] = canonical_row.get("status") or ""
-    merged["canonical_action_progress"] = canonical_row.get("action_progress") if isinstance(canonical_row.get("action_progress"), dict) else {}
+    canonical_progress = canonical_row.get("action_progress") if isinstance(canonical_row.get("action_progress"), dict) else {}
+    if legacy_result in {"ok", "completed_with_warnings"}:
+        canonical_progress = _terminal_queue_progress_view(canonical_progress, result=legacy_result)
+    merged["canonical_action_progress"] = canonical_progress
     merged["action_source"] = "postgres_action_event_reconciled_with_action_json"
     return merged
 
@@ -16738,6 +17200,52 @@ def _action_counts_from_payload(payload: dict[str, Any], progress: dict[str, Any
     return counts
 
 
+def _terminal_queue_progress_view(queue_progress: dict[str, Any] | None, *, result: str) -> dict[str, Any]:
+    """Present the queue ledger as terminal when the direct action JSON proves
+    a terminal result. The queue event remains orchestration evidence; stale
+    pid-death markers are not the runtime truth for completed direct actions.
+    """
+    if not queue_progress:
+        return {}
+
+    def scrub(value: Any) -> Any:
+        if isinstance(value, dict):
+            out: dict[str, Any] = {}
+            for key, item in value.items():
+                text = str(item or "")
+                if key in {"stage", "stage_key", "raw_stage_key"} and text == "stale/blocked":
+                    out[key] = "done"
+                elif key == "status" and text in {"blocked", "stale/blocked"}:
+                    out[key] = "completed"
+                elif key == "current_item" and text == "pid_dead":
+                    out[key] = "complete"
+                elif key == "stale_running":
+                    out[key] = False
+                elif key == "stale_reason":
+                    out[key] = ""
+                else:
+                    out[key] = scrub(item)
+            return out
+        if isinstance(value, list):
+            return [scrub(item) for item in value]
+        return value
+
+    out = scrub(queue_progress)
+    out.update({
+        "status": "completed",
+        "stage": "done",
+        "stage_key": "done",
+        "raw_stage_key": "done",
+        "current_item": "complete",
+        "result_summary": result or "ok",
+        "auto_refresh": False,
+        "stale_running": False,
+        "stale_reason": "",
+        "presentation_note": "direct action JSON/log result is terminal; queue ledger is orchestration-only evidence",
+    })
+    return out
+
+
 def _normal_action_progress(payload: dict[str, Any], queue_progress: dict[str, Any] | None = None) -> dict[str, Any]:
     action_id = str(payload.get("action_id") or "")
     action_type = str(payload.get("action_type") or "action")
@@ -16747,6 +17255,11 @@ def _normal_action_progress(payload: dict[str, Any], queue_progress: dict[str, A
     status = str(payload.get("status") or "")
     result = str(payload.get("result") or "")
     result_detail = str(payload.get("result_detail") or "")
+    terminal_ok = status == "finished" and result in {"ok", "completed_with_warnings"}
+    if terminal_ok:
+        stage = "done"
+        progress = {**progress, "stage": "done", "percent": 100, "current_item": "complete"}
+        queue_progress = _terminal_queue_progress_view(queue_progress, result=result)
     blocked = progress.get("blocked_stages") if isinstance(progress.get("blocked_stages"), list) else []
     failures = _intish((_action_counts_from_payload(payload, progress)).get("failures"))
     if blocked and failures == 0:
@@ -16759,6 +17272,14 @@ def _normal_action_progress(payload: dict[str, Any], queue_progress: dict[str, A
         pct = None
     elif pct is None and status == "finished":
         pct = 100
+    current_item = str(progress.get("current_item") or progress.get("last_log_line") or "")
+    stale_running = bool(payload.get("stale_running"))
+    stale_reason = str(payload.get("stale_reason") or "")
+    if terminal_ok:
+        current_item = "complete"
+        error_summary = ""
+        stale_running = False
+        stale_reason = ""
     return {
         "schema_version": "suite-action-progress-v1",
         "action_id": action_id,
@@ -16772,7 +17293,7 @@ def _normal_action_progress(payload: dict[str, Any], queue_progress: dict[str, A
         "progress_pct": pct,
         "counts": _action_counts_from_payload(payload, progress),
         "failures": {"count": failures, "items": blocked, "summary": error_summary[:300]},
-        "current_item": str(progress.get("current_item") or progress.get("last_log_line") or ""),
+        "current_item": current_item,
         "resource_summary": payload.get("resource_summary") if isinstance(payload.get("resource_summary"), dict) else {},
         "queued_at": str((queue_progress or {}).get("queued_at") or payload.get("created_at") or ""),
         "started_at": str(payload.get("created_at") or ""),
@@ -16781,8 +17302,8 @@ def _normal_action_progress(payload: dict[str, Any], queue_progress: dict[str, A
         "result_summary": result or ("running" if status == "running" else ""),
         "error_summary": error_summary[:500],
         "auto_refresh": bool(payload.get("auto_refresh", status == "running")),
-        "stale_running": bool(payload.get("stale_running")),
-        "stale_reason": str(payload.get("stale_reason") or ""),
+        "stale_running": stale_running,
+        "stale_reason": stale_reason,
         "orchestration": {
             "scope": "direct_process_action_with_optional_queue_event" if queue_progress else "direct_process_action_no_queue_event_recorded",
             "queue": queue_progress or {},
@@ -17361,6 +17882,893 @@ def cached_ui_read(route: str, params: dict[str, list[str]], builder: Any, *, ke
     return 200, payload
 
 
+def _rag_collection_dim(collection: str, components: Mapping[str, Any]) -> int:
+    if collection == RAG_MEDIA_COLLECTION or collection.endswith("_media"):
+        return int(components.get("MEDIA_DIM") or RAG_DEFAULT_MEDIA_DIM)
+    return int(components.get("TEXT_DIM") or RAG_DEFAULT_TEXT_DIM)
+
+
+def _rag_collection(collection: str) -> Any:
+    components = _rag_components()
+    Collection = components["Collection"]
+    return Collection(collection, _rag_collection_dim(collection, components))
+
+
+def _rag_metadata_rows(collection: str) -> list[dict[str, Any]]:
+    path = RAG_ROOT / "collections" / collection / "meta.jsonl"
+    if not path.exists():
+        return []
+    rows: list[dict[str, Any]] = []
+    try:
+        with path.open(encoding="utf-8", errors="replace") as fh:
+            for line in fh:
+                if not line.strip():
+                    continue
+                try:
+                    payload = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if isinstance(payload, dict):
+                    rows.append(payload)
+    except OSError:
+        return rows
+    return rows
+
+
+def _rag_existing_keys(collection: str, key: str = "doc_id") -> set[str]:
+    try:
+        return _rag_collection(collection).existing_keys(key)
+    except Exception:  # noqa: BLE001 - source list should still render setup diagnostics
+        pass
+    keys: set[str] = set()
+    for payload in _rag_metadata_rows(collection):
+        value = payload.get(key)
+        if value:
+            keys.add(str(value))
+    return keys
+
+
+def _rag_collection_count(collection: str) -> int:
+    try:
+        return int(_rag_collection(collection).count())
+    except Exception:  # noqa: BLE001
+        pass
+    return len(_rag_metadata_rows(collection))
+
+
+def _rag_collection_info(collection: str) -> dict[str, Any]:
+    try:
+        return dict(_rag_collection(collection).info())
+    except Exception as error:  # noqa: BLE001
+        components: dict[str, Any] = {}
+        try:
+            components = _rag_components()
+        except Exception:
+            pass
+        return {
+            "name": collection,
+            "backend": "unavailable",
+            "backend_error": str(error),
+            "vector_backend": False,
+            "port": None,
+            "persistence_path": str(RAG_ROOT / "collections" / collection / "store.sqlite3"),
+            "metadata_path": str(RAG_ROOT / "collections" / collection / "meta.jsonl"),
+            "count": len(_rag_metadata_rows(collection)),
+            "dim": _rag_collection_dim(collection, components) if components else 0,
+            "last_inserted_at": "",
+        }
+
+
+def _rag_backend_info() -> dict[str, Any]:
+    info = _rag_collection_info(RAG_TEXT_COLLECTION)
+    return {
+        "backend": info.get("backend") or "sqlite-vec",
+        "backend_version": info.get("backend_version") or "",
+        "vector_backend": bool(info.get("vector_backend")),
+        "port": info.get("port"),
+        "port_note": "no port: sqlite-vec is embedded in the Suite Python process",
+        "persistence_root": str(RAG_ROOT / "collections"),
+    }
+
+
+def _rag_collection_last_embed_time(collections: list[dict[str, Any]]) -> str:
+    timestamps = [str(item.get("last_inserted_at") or "") for item in collections if item.get("last_inserted_at")]
+    return max(timestamps) if timestamps else ""
+
+
+def _rag_collection_count_total(collections: list[dict[str, Any]]) -> int:
+    return int(sum(int(item.get("count") or 0) for item in collections))
+
+
+def _rag_collection_count_nonempty(collections: list[dict[str, Any]]) -> int:
+    return int(sum(1 for item in collections if int(item.get("count") or 0) > 0))
+
+
+def _rag_collection_count_all(collections: list[dict[str, Any]]) -> int:
+    return len(collections)
+
+
+def _rag_collection_key_counts(collection: str, key: str) -> Counter[str]:
+    try:
+        return Counter(_rag_collection(collection).key_counts(key))
+    except Exception:  # noqa: BLE001
+        pass
+    counts: Counter[str] = Counter()
+    for payload in _rag_metadata_rows(collection):
+        if payload.get(key):
+            counts[str(payload[key])] += 1
+    return counts
+
+
+def _rag_legacy_collection_count(collection: str) -> int:
+    try:
+        return len(_rag_metadata_rows(collection))
+    except Exception:
+        return 0
+
+
+def _rag_source_contract(surface_kind: str) -> dict[str, Any]:
+    return {
+        **PRODUCT_READ_CONTRACT,
+        "source_label": PRODUCT_SOURCE_LABEL,
+        "source_kind": PRODUCT_SOURCE_KIND,
+        "surface_kind": surface_kind,
+        "rule": "RAG is a consumption lane over the Palimpsest father table only; source list, transfer, and search never read child tables.",
+        "transfer_rule": "Child facts must first be projected into palimpsest before they can be embedded or searched by RAG.",
+    }
+
+
+def _rag_components() -> dict[str, Any]:
+    if not RAG_ROOT.exists():
+        raise RuntimeError(f"RAG root missing: {RAG_ROOT}")
+    if str(RAG_ROOT) not in sys.path:
+        sys.path.insert(0, str(RAG_ROOT))
+    from common import EMBED_MODEL, MEDIA_DIM, TEXT_DIM, embed_image, embed_texts, gemini_key, gemini_key_source  # type: ignore
+    from store import Collection  # type: ignore
+
+    return {
+        "Collection": Collection,
+        "EMBED_MODEL": EMBED_MODEL,
+        "MEDIA_DIM": int(MEDIA_DIM or RAG_DEFAULT_MEDIA_DIM),
+        "TEXT_DIM": int(TEXT_DIM or RAG_DEFAULT_TEXT_DIM),
+        "embed_image": embed_image,
+        "embed_texts": embed_texts,
+        "gemini_key": gemini_key,
+        "gemini_key_source": gemini_key_source,
+    }
+
+
+def _rag_key_or_error(components: Mapping[str, Any]) -> tuple[str, str]:
+    try:
+        key = str(components["gemini_key"]() or "")
+    except SystemExit as error:
+        return "", str(error.code or error)
+    except Exception as error:  # noqa: BLE001 - API must surface key/config failures as JSON
+        return "", str(error)
+    if not key:
+        return "", "Gemini key is empty"
+    return key, ""
+
+
+def _rag_annotation_count(annotation: Any) -> int:
+    if isinstance(annotation, dict):
+        return sum(1 for value in annotation.values() if value not in ("", None, [], {}))
+    if isinstance(annotation, list):
+        return len(annotation)
+    return 0
+
+
+def _rag_media_refs(metadata: Any) -> list[dict[str, Any]]:
+    meta = metadata if isinstance(metadata, dict) else {}
+    refs = meta.get("media_refs") if isinstance(meta.get("media_refs"), list) else []
+    return [item for item in refs if isinstance(item, dict)]
+
+
+def _rag_trim_media_ref(ref: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "kind": str(ref.get("kind") or ""),
+        "storage": str(ref.get("storage") or ""),
+        "path": str(ref.get("path") or ""),
+        "source_url": str(ref.get("source_url") or ""),
+        "poster_url": str(ref.get("poster_url") or ""),
+        "exists": bool(ref.get("exists")) if "exists" in ref else bool(str(ref.get("path") or "")),
+    }
+
+
+def _rag_resolve_media_path(path_value: Any) -> Path | None:
+    text = str(path_value or "").strip()
+    if not text:
+        return None
+    path = Path(text).expanduser()
+    if not path.is_absolute():
+        path = ROOT / path
+    if path.exists():
+        return path
+    live = _existing_or_live(path)
+    return live if live.exists() else None
+
+
+def _rag_annotation_state(annotation: Any) -> str:
+    return "annotated" if _rag_annotation_count(annotation) else "unannotated"
+
+
+def _rag_source_url_for_row(row: Mapping[str, Any], metadata: Mapping[str, Any]) -> str:
+    for key in ("source_url", "post_url", "url", "canonical_url"):
+        value = str(metadata.get(key) or "").strip()
+        if value.startswith(("http://", "https://")):
+            return value
+    source_system = str(row.get("source_system") or "").lower()
+    source_record_id = str(row.get("source_record_id") or "").strip()
+    if source_system in {"x", "twitter", "twit", "x_scraper"} and source_record_id:
+        return f"https://x.com/i/web/status/{source_record_id}"
+    return ""
+
+
+def _rag_metadata_text_parts(metadata: Mapping[str, Any]) -> list[str]:
+    parts: list[str] = []
+    for key in ("post_text", "comments_text", "body_text", "search_text", "full_text", "thread_text", "content_text", "transcript_text", "ocr_text"):
+        value = str(metadata.get(key) or "").strip()
+        if value and not value.startswith("<redacted:"):
+            parts.append(f"{key}: {value[:4000]}")
+    human = metadata.get("human_readable_fields")
+    if isinstance(human, dict):
+        for key, value in human.items():
+            if isinstance(value, str) and value.strip() and not value.strip().startswith("<redacted:"):
+                parts.append(f"{key}: {value.strip()[:2000]}")
+    refs = metadata.get("external_refs") if isinstance(metadata.get("external_refs"), list) else []
+    for ref in refs[:12]:
+        if isinstance(ref, dict):
+            label = str(ref.get("label") or ref.get("title") or ref.get("content_type") or "external_ref")
+            url = str(ref.get("url") or ref.get("source_url") or "")
+            if url:
+                parts.append(f"{label}: {url}")
+    return parts
+
+
+def _rag_doc_for_palimpsest_row(row: Mapping[str, Any]) -> dict[str, Any]:
+    metadata = _json_payload(row.get("metadata_json"), {})
+    metadata = metadata if isinstance(metadata, dict) else {}
+    annotation = _json_payload(row.get("annotation_json"), {})
+    annotation = annotation if isinstance(annotation, dict) else {}
+    media_refs = [_rag_trim_media_ref(ref) for ref in _rag_media_refs(metadata)]
+    text_parts = [
+        f"Palimpsest ID: {row.get('palimpsest_id')}",
+        f"Kind: {row.get('kind')}",
+        f"Title: {row.get('title') or ''}",
+        f"Summary: {row.get('summary') or ''}",
+        f"Happened at: {row.get('happened_at') or ''}",
+        f"Source: {row.get('source_system') or ''} {row.get('source_record_id') or ''}",
+        "",
+        str(row.get("full_text") or row.get("body_text") or row.get("search_text") or row.get("body_preview") or ""),
+    ]
+    metadata_text = _rag_metadata_text_parts(metadata)
+    if metadata_text:
+        text_parts.extend(["", "METADATA_TEXT:", *metadata_text])
+    thread_text = str(row.get("thread_text") or "").strip()
+    if thread_text:
+        text_parts.extend(["", "THREAD:", thread_text])
+    if annotation:
+        text_parts.extend(["", "ANNOTATION_JSON:", json.dumps(annotation, ensure_ascii=False, sort_keys=True)[:5000]])
+    if media_refs:
+        media_lines = [
+            " | ".join(
+                part
+                for part in (
+                    ref.get("kind"),
+                    ref.get("storage"),
+                    ref.get("path") or ref.get("source_url"),
+                )
+                if part
+            )
+            for ref in media_refs[:24]
+        ]
+        text_parts.extend(["", "ATTACHED_MEDIA:", *media_lines])
+    text = "\n".join(part for part in text_parts if part is not None).strip()
+    if len(text) > 16000:
+        text = text[:16000].rstrip()
+    return {
+        "doc_id": str(row.get("palimpsest_id") or ""),
+        "palimpsest_id": str(row.get("palimpsest_id") or ""),
+        "kind": str(row.get("kind") or ""),
+        "title": str(row.get("title") or ""),
+        "summary": str(row.get("summary") or ""),
+        "timestamp": str(row.get("happened_at") or row.get("captured_at") or ""),
+        "source_system": str(row.get("source_system") or ""),
+        "source_record_id": str(row.get("source_record_id") or ""),
+        "source_url": _rag_source_url_for_row(row, metadata),
+        "source_path": str(row.get("source_path") or ""),
+        "annotation_state": _rag_annotation_state(annotation),
+        "annotation_count": _rag_annotation_count(annotation),
+        "media_refs": media_refs,
+        "image_refs": [ref for ref in media_refs if "image" in str(ref.get("kind") or ref.get("storage") or "").lower()],
+        "video_refs": [ref for ref in media_refs if "video" in str(ref.get("kind") or ref.get("storage") or ref.get("path") or "").lower()],
+        "text": text,
+    }
+
+
+def _rag_media_docs_for_palimpsest_row(row: Mapping[str, Any], *, max_items: int = 6) -> list[dict[str, Any]]:
+    metadata = _json_payload(row.get("metadata_json"), {})
+    media_docs: list[dict[str, Any]] = []
+    image_suffixes = {".jpg", ".jpeg", ".png", ".webp"}
+    for ref in _rag_media_refs(metadata):
+        path = _rag_resolve_media_path(ref.get("path"))
+        if not path or path.suffix.lower() not in image_suffixes:
+            continue
+        basis = str(path) or str(ref.get("source_url") or "")
+        digest = hashlib.sha1(basis.encode("utf-8")).hexdigest()[:20]
+        media_docs.append(
+            {
+                "doc_id": f"{row.get('palimpsest_id')}:media:{digest}",
+                "palimpsest_id": str(row.get("palimpsest_id") or ""),
+                "kind": str(row.get("kind") or ""),
+                "title": str(row.get("title") or ""),
+                "timestamp": str(row.get("happened_at") or row.get("captured_at") or ""),
+                "media_kind": str(ref.get("kind") or ""),
+                "storage": str(ref.get("storage") or ""),
+                "path": str(path),
+                "source_url": str(ref.get("source_url") or ""),
+                "mime_type": mimetypes.guess_type(path.name)[0] or "image/jpeg",
+                "embedding_type": "image",
+                "text": "\n".join(
+                    part
+                    for part in (
+                        f"Palimpsest ID: {row.get('palimpsest_id')}",
+                        f"Title: {row.get('title') or ''}",
+                        f"Summary: {row.get('summary') or ''}",
+                        f"Media kind: {ref.get('kind') or ''}",
+                        f"Storage: {ref.get('storage') or ''}",
+                        f"Path: {path}",
+                        f"Source URL: {ref.get('source_url') or ''}",
+                    )
+                    if part
+                ),
+            }
+        )
+        if len(media_docs) >= max_items:
+            break
+    return media_docs
+
+
+def _rag_media_metadata_doc_for_palimpsest_row(row: Mapping[str, Any]) -> dict[str, Any] | None:
+    doc = _rag_doc_for_palimpsest_row(row)
+    media_refs = doc.get("media_refs") or []
+    if not media_refs:
+        return None
+    media_lines = []
+    for ref in media_refs[:40]:
+        if not isinstance(ref, Mapping):
+            continue
+        media_lines.append(
+            " | ".join(
+                part
+                for part in (
+                    str(ref.get("kind") or ""),
+                    str(ref.get("storage") or ""),
+                    str(ref.get("path") or ref.get("source_url") or ""),
+                    str(ref.get("poster_url") or ""),
+                )
+                if part
+            )
+        )
+    text = "\n".join(
+        part
+        for part in (
+            f"Palimpsest ID: {doc.get('palimpsest_id')}",
+            f"Kind: {doc.get('kind')}",
+            f"Title: {doc.get('title')}",
+            f"Summary: {doc.get('summary')}",
+            f"Timestamp: {doc.get('timestamp')}",
+            f"Source: {doc.get('source_system')} {doc.get('source_record_id')}",
+            "MEDIA_REFS:",
+            *media_lines,
+            "FATHER_TEXT:",
+            str(doc.get("text") or "")[:6000],
+        )
+        if part
+    )
+    return {
+        "doc_id": f"{doc.get('palimpsest_id')}:media:metadata",
+        "palimpsest_id": str(doc.get("palimpsest_id") or ""),
+        "kind": str(doc.get("kind") or ""),
+        "title": str(doc.get("title") or ""),
+        "summary": str(doc.get("summary") or ""),
+        "timestamp": str(doc.get("timestamp") or ""),
+        "source_system": str(doc.get("source_system") or ""),
+        "source_record_id": str(doc.get("source_record_id") or ""),
+        "source_url": str(doc.get("source_url") or ""),
+        "media_kind": "metadata",
+        "embedding_type": "metadata_text",
+        "media_ref_count": len(media_refs),
+        "text": text[:12000],
+    }
+
+
+def rag_status_payload(_params: dict[str, list[str]] | None = None) -> dict[str, Any]:
+    try:
+        components = _rag_components()
+        model = str(components.get("EMBED_MODEL") or "")
+        text_dim = int(components.get("TEXT_DIM") or RAG_DEFAULT_TEXT_DIM)
+        media_dim = int(components.get("MEDIA_DIM") or RAG_DEFAULT_MEDIA_DIM)
+        configured = True
+        key, key_error = _rag_key_or_error(components)
+        key_present = bool(key)
+        key_source = str(components.get("gemini_key_source", lambda: "unknown")())
+    except Exception as error:  # noqa: BLE001 - status endpoint should explain local setup failures
+        model = "gemini-embedding-2"
+        text_dim = RAG_DEFAULT_TEXT_DIM
+        media_dim = RAG_DEFAULT_MEDIA_DIM
+        configured = False
+        key_present = False
+        setup_error = str(error)
+        key_error = setup_error
+        key_source = "unknown"
+    else:
+        setup_error = ""
+    collections = [
+        {**_rag_collection_info(RAG_TEXT_COLLECTION), "kind": "father_text", "active": True, "model": model},
+        {**_rag_collection_info(RAG_MEDIA_COLLECTION), "kind": "father_media_multimodal", "active": True, "model": model},
+        {**_rag_collection_info("x_text"), "kind": "legacy_x_text_direct", "active": False, "model": model},
+        {**_rag_collection_info("x_media"), "kind": "legacy_x_media_direct", "active": False, "model": model},
+    ]
+    active_collections = [item for item in collections if item.get("active")]
+    backend_info = _rag_backend_info()
+    with db_connect() as conn:
+        by_kind = [
+            {"kind": str(row["kind"] or ""), "count": int(row["c"] or 0)}
+            for row in conn.execute(
+                "SELECT kind, COUNT(*) AS c FROM palimpsest WHERE status='active' GROUP BY kind ORDER BY c DESC"
+            ).fetchall()
+        ]
+        father_total = int(sum(item["count"] for item in by_kind))
+    return {
+        "schema_version": "suite-rag-status-v1",
+        "source_contract": _rag_source_contract("rag status/source/search/transfer"),
+        **backend_info,
+        "status": "ok" if configured and key_present and backend_info.get("vector_backend") else "setup_error",
+        "model": model,
+        "text_model": model,
+        "media_model": model,
+        "text_dim": text_dim,
+        "media_dim": media_dim,
+        "gemini_key_present": key_present,
+        "key_source": key_source,
+        "configured": configured and key_present,
+        "key_error": key_error,
+        "setup_error": setup_error,
+        "keyword_fallback_enabled": False,
+        "search_access_method": "sqlite_vec_vector",
+        "collection_count": _rag_collection_count_all(active_collections),
+        "nonempty_collection_count": _rag_collection_count_nonempty(active_collections),
+        "index_count": _rag_collection_count_total(active_collections),
+        "total_collection_count_including_legacy": _rag_collection_count_all(collections),
+        "total_index_count_including_legacy": _rag_collection_count_total(collections),
+        "last_embed_time": _rag_collection_last_embed_time(collections),
+        "collections": collections,
+        "father": {"total": father_total, "by_kind": by_kind},
+        "source_count": father_total,
+        "rag_root": str(RAG_ROOT),
+        "source_label": PRODUCT_SOURCE_LABEL,
+    }
+
+
+def rag_sources_payload(params: dict[str, list[str]]) -> dict[str, Any]:
+    limit = min(max(_int_param(params, "limit", 80), 1), 300)
+    kind = str((params.get("kind") or [""])[0] or "").strip()
+    query = str((params.get("q") or [""])[0] or "").strip()
+    where = ["status='active'"]
+    values: list[Any] = []
+    if kind:
+        where.append("kind = ?")
+        values.append(kind)
+    if query:
+        needle = f"%{query}%"
+        where.append(
+            "(title LIKE ? OR summary LIKE ? OR COALESCE(search_text,'') LIKE ? "
+            "OR COALESCE(body_text,'') LIKE ? OR COALESCE(full_text,'') LIKE ? "
+            "OR COALESCE(annotation_json,'') LIKE ? OR COALESCE(metadata_json,'') LIKE ?)"
+        )
+        values.extend([needle] * 7)
+    text_keys = _rag_existing_keys(RAG_TEXT_COLLECTION)
+    media_key_counts = _rag_collection_key_counts(RAG_MEDIA_COLLECTION, "palimpsest_id")
+    sql = (
+        "SELECT palimpsest_id, kind, title, summary, status, source_system, source_record_id, source_path, "
+        "happened_at, captured_at, privacy_level, body_preview, body_text, search_text, full_text, thread_text, "
+        "metadata_json, annotation_json, word_count "
+        "FROM palimpsest WHERE "
+        + " AND ".join(where)
+        + " ORDER BY COALESCE(captured_at, happened_at, updated_at, created_at) DESC LIMIT ?"
+    )
+    rows: list[dict[str, Any]] = []
+    with db_connect() as conn:
+        for row in conn.execute(sql, (*values, limit)).fetchall():
+            item = dict(row)
+            metadata = _json_payload(item.get("metadata_json"), {})
+            annotation = _json_payload(item.get("annotation_json"), {})
+            refs = _rag_media_refs(metadata)
+            annotation_count = _rag_annotation_count(annotation)
+            palimpsest_id = str(item.get("palimpsest_id") or "")
+            rows.append(
+                {
+                    "palimpsest_id": palimpsest_id,
+                    "kind": str(item.get("kind") or ""),
+                    "title": str(item.get("title") or ""),
+                    "summary": str(item.get("summary") or item.get("body_preview") or ""),
+                    "date": str(item.get("happened_at") or item.get("captured_at") or ""),
+                    "source_system": str(item.get("source_system") or ""),
+                    "source_record_id": str(item.get("source_record_id") or ""),
+                    "privacy_level": str(item.get("privacy_level") or ""),
+                    "word_count": int(item.get("word_count") or 0),
+                    "text_chars": len(str(item.get("full_text") or item.get("body_text") or item.get("search_text") or item.get("body_preview") or "")),
+                    "annotation_state": _rag_annotation_state(annotation),
+                    "annotation_count": annotation_count,
+                    "media_count": len(refs),
+                    "image_count": sum(1 for ref in refs if "image" in str(ref.get("kind") or ref.get("storage") or "").lower()),
+                    "video_count": sum(1 for ref in refs if "video" in str(ref.get("kind") or ref.get("storage") or ref.get("path") or "").lower()),
+                    "indexed": palimpsest_id in text_keys,
+                    "indexed_text": palimpsest_id in text_keys,
+                    "indexed_media_count": int(media_key_counts.get(palimpsest_id, 0)),
+                }
+            )
+    return {
+        "schema_version": "suite-rag-sources-v1",
+        "source_label": PRODUCT_SOURCE_LABEL,
+        "source_kind": PRODUCT_SOURCE_KIND,
+        "source_contract": _rag_source_contract("rag source list"),
+        "limit": limit,
+        "kind": kind,
+        "q": query,
+        "rows": rows,
+    }
+
+
+def _rag_ids_from_body(body: Mapping[str, Any]) -> list[str]:
+    raw = body.get("palimpsest_ids")
+    if raw is None:
+        raw = body.get("ids")
+    if isinstance(raw, str):
+        raw_items = [item.strip() for item in raw.split(",")]
+    elif isinstance(raw, list):
+        raw_items = [str(item or "").strip() for item in raw]
+    else:
+        raw_items = []
+    return list(dict.fromkeys(item for item in raw_items if item))
+
+
+def rag_transfer_post(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+    ids = _rag_ids_from_body(body)
+    if not ids:
+        return 400, {"error": "palimpsest_ids required", "accepted_fields": ["palimpsest_ids", "ids"]}
+    if len(ids) > 200:
+        return 400, {"error": "too many ids", "max": 200}
+    try:
+        media_limit = min(max(int(body.get("media_limit") or 24), 0), 500)
+    except (TypeError, ValueError):
+        return 400, {"error": "media_limit must be an integer"}
+    placeholders = ",".join("?" for _ in ids)
+    sql = (
+        "SELECT palimpsest_id, kind, title, summary, status, source_system, source_record_id, source_path, "
+        "happened_at, captured_at, privacy_level, body_preview, body_text, search_text, full_text, thread_text, "
+        "metadata_json, annotation_json, word_count FROM palimpsest "
+        f"WHERE status='active' AND palimpsest_id IN ({placeholders})"
+    )
+    with db_connect() as conn:
+        rows_by_id = {str(row["palimpsest_id"]): dict(row) for row in conn.execute(sql, tuple(ids)).fetchall()}
+    rows = [rows_by_id[item] for item in ids if item in rows_by_id]
+    if not rows:
+        return 404, {"error": "no active father rows found", "ids": ids}
+    try:
+        components = _rag_components()
+    except Exception as error:  # noqa: BLE001
+        return 503, {"error": "rag config error", "detail": str(error), "source_contract": _rag_source_contract("rag transfer")}
+    key, key_error = _rag_key_or_error(components)
+    if not key:
+        return 503, {"error": "gemini key not configured", "detail": key_error, "source_contract": _rag_source_contract("rag transfer")}
+    Collection = components["Collection"]
+    text_collection = Collection(RAG_TEXT_COLLECTION, int(components["TEXT_DIM"]))
+    media_collection = Collection(RAG_MEDIA_COLLECTION, int(components["MEDIA_DIM"]))
+    text_existing = _rag_existing_keys(RAG_TEXT_COLLECTION)
+    media_existing = _rag_existing_keys(RAG_MEDIA_COLLECTION)
+    text_docs = [_rag_doc_for_palimpsest_row(row) for row in rows]
+    new_text_docs = [doc for doc in text_docs if doc["doc_id"] and doc["doc_id"] not in text_existing]
+    if new_text_docs:
+        try:
+            vectors = components["embed_texts"]([doc["text"] or " " for doc in new_text_docs], key)
+        except Exception as error:  # noqa: BLE001
+            return 503, {
+                "schema_version": "suite-rag-transfer-v1",
+                "status": "error",
+                "error": f"text embedding failed: {str(error)[:220]}",
+                "access_method": "sqlite_vec_insert",
+                "backend": "sqlite-vec",
+                "vector_backend": True,
+                "fallback": False,
+                "keyword_fallback": False,
+                "source_label": PRODUCT_SOURCE_LABEL,
+                "source_contract": _rag_source_contract("rag transfer"),
+                "model": str(components.get("EMBED_MODEL") or ""),
+                "key_source": str(components.get("gemini_key_source", lambda: "unknown")()),
+                "requested": len(ids),
+                "found": len(rows),
+                "inserted_text": 0,
+                "skipped_text": len(text_docs) - len(new_text_docs),
+            }
+        text_collection.insert(vectors, new_text_docs)
+    media_docs: list[dict[str, Any]] = []
+    media_text_docs: list[dict[str, Any]] = []
+    seen_media_doc_ids = set(media_existing)
+    video_refs_attached = 0
+    total_media_candidates = 0
+    for row in rows:
+        doc = _rag_doc_for_palimpsest_row(row)
+        video_refs_attached += len(doc.get("video_refs") or [])
+        media_meta_doc = _rag_media_metadata_doc_for_palimpsest_row(row) if media_limit > 0 else None
+        if media_meta_doc and media_meta_doc["doc_id"] not in seen_media_doc_ids:
+            media_text_docs.append(media_meta_doc)
+            seen_media_doc_ids.add(media_meta_doc["doc_id"])
+        row_media = _rag_media_docs_for_palimpsest_row(row)
+        total_media_candidates += len(row_media)
+        for media_doc in row_media:
+            if media_doc["doc_id"] not in seen_media_doc_ids:
+                media_docs.append(media_doc)
+                seen_media_doc_ids.add(media_doc["doc_id"])
+            if len(media_docs) >= media_limit:
+                break
+        if len(media_docs) >= media_limit:
+            break
+    inserted_media_text = 0
+    failed_media_text = ""
+    if media_text_docs:
+        try:
+            vectors = components["embed_texts"]([doc.get("text") or " " for doc in media_text_docs], key)
+            media_collection.insert(vectors, media_text_docs)
+            inserted_media_text = len(media_text_docs)
+        except Exception as error:  # noqa: BLE001
+            failed_media_text = str(error)[:180]
+    inserted_media = 0
+    failed_media: list[dict[str, str]] = []
+    for media_doc in media_docs:
+        path = Path(str(media_doc.get("path") or ""))
+        try:
+            vector = components["embed_image"](path.read_bytes(), str(media_doc.get("mime_type") or "image/jpeg"), key)
+            media_collection.insert([vector], [media_doc])
+            inserted_media += 1
+        except Exception as error:  # noqa: BLE001 - a single missing/bad image must not fail text transfer
+            failed_media.append({"path": str(path), "error": str(error)[:180]})
+    return 200, {
+        "schema_version": "suite-rag-transfer-v1",
+        "status": "ok",
+        "access_method": "sqlite_vec_insert",
+        "backend": "sqlite-vec",
+        "vector_backend": True,
+        "fallback": False,
+        "keyword_fallback": False,
+        "source_label": PRODUCT_SOURCE_LABEL,
+        "source_contract": _rag_source_contract("rag transfer"),
+        "model": str(components.get("EMBED_MODEL") or ""),
+        "text_model": str(components.get("EMBED_MODEL") or ""),
+        "media_model": str(components.get("EMBED_MODEL") or ""),
+        "key_source": str(components.get("gemini_key_source", lambda: "unknown")()),
+        "palimpsest_ids": [str(row.get("palimpsest_id") or "") for row in rows],
+        "requested": len(ids),
+        "found": len(rows),
+        "inserted_text": len(new_text_docs),
+        "skipped_text": len(text_docs) - len(new_text_docs),
+        "inserted_media": inserted_media + inserted_media_text,
+        "inserted_media_images": inserted_media,
+        "inserted_media_metadata": inserted_media_text,
+        "skipped_media": max(0, total_media_candidates - len(media_docs)),
+        "failed_media": failed_media,
+        "failed_media_metadata": failed_media_text,
+        "video_refs_attached": video_refs_attached,
+        "collections": {
+            RAG_TEXT_COLLECTION: _rag_collection_count(RAG_TEXT_COLLECTION),
+            RAG_MEDIA_COLLECTION: _rag_collection_count(RAG_MEDIA_COLLECTION),
+        },
+    }
+
+
+def rag_search_payload(params: dict[str, list[str]]) -> tuple[int, dict[str, Any]]:
+    query = str((params.get("q") or params.get("query") or [""])[0] or "").strip()
+    if not query:
+        return 400, {"error": "q is required", "source_contract": _rag_source_contract("rag search")}
+    limit = min(max(_int_param(params, "limit", _int_param(params, "k", 8)), 1), 50)
+    kind = str((params.get("kind") or [""])[0] or "").strip()
+    collection_scope = str((params.get("collection") or ["all"])[0] or "all").strip().lower()
+    try:
+        components = _rag_components()
+    except Exception as error:  # noqa: BLE001
+        return 503, {
+            "schema_version": "suite-rag-search-v1",
+            "status": "error",
+            "error": f"rag config error: {error}",
+            "q": query,
+            "kind": kind,
+            "limit": limit,
+            "access_method": "sqlite_vec_vector_unavailable",
+            "vector_backend": False,
+            "fallback": False,
+            "keyword_fallback": False,
+            "source_label": PRODUCT_SOURCE_LABEL,
+            "source_contract": _rag_source_contract("rag search"),
+            "results": [],
+        }
+    Collection = components["Collection"]
+    text_collection = Collection(RAG_TEXT_COLLECTION, int(components["TEXT_DIM"]))
+    media_collection = Collection(RAG_MEDIA_COLLECTION, int(components["MEDIA_DIM"]))
+    text_collection_count = text_collection.count()
+    media_collection_count = media_collection.count()
+    collection_count = text_collection_count + media_collection_count
+    if not collection_count:
+        return 200, {
+            "schema_version": "suite-rag-search-v1",
+            "status": "empty",
+            "q": query,
+            "kind": kind,
+            "limit": limit,
+            "collection": collection_scope,
+            "collection_count": 0,
+            "text_collection_count": text_collection_count,
+            "media_collection_count": media_collection_count,
+            "access_method": "sqlite_vec_vector",
+            "backend": "sqlite-vec",
+            "vector_backend": True,
+            "fallback": False,
+            "keyword_fallback": False,
+            "empty_reason": "palimpsest_text and palimpsest_media are empty; use /api/rag/transfer first",
+            "source_label": PRODUCT_SOURCE_LABEL,
+            "source_contract": _rag_source_contract("rag search"),
+            "results": [],
+        }
+    key, key_error = _rag_key_or_error(components)
+    if not key:
+        return 503, {
+            "schema_version": "suite-rag-search-v1",
+            "status": "error",
+            "error": f"gemini key not configured: {key_error}",
+            "q": query,
+            "kind": kind,
+            "limit": limit,
+            "collection_count": collection_count,
+            "text_collection_count": text_collection_count,
+            "media_collection_count": media_collection_count,
+            "access_method": "sqlite_vec_vector",
+            "backend": "sqlite-vec",
+            "vector_backend": True,
+            "fallback": False,
+            "keyword_fallback": False,
+            "source_label": PRODUCT_SOURCE_LABEL,
+            "source_contract": _rag_source_contract("rag search"),
+            "results": [],
+        }
+    try:
+        vector = components["embed_texts"]([query], key)[0]
+    except Exception as error:  # noqa: BLE001
+        return 503, {
+            "schema_version": "suite-rag-search-v1",
+            "status": "error",
+            "error": f"gemini embedding failed: {str(error)[:180]}",
+            "q": query,
+            "kind": kind,
+            "limit": limit,
+            "collection_count": collection_count,
+            "text_collection_count": text_collection_count,
+            "media_collection_count": media_collection_count,
+            "access_method": "sqlite_vec_vector",
+            "backend": "sqlite-vec",
+            "vector_backend": True,
+            "fallback": False,
+            "keyword_fallback": False,
+            "source_label": PRODUCT_SOURCE_LABEL,
+            "source_contract": _rag_source_contract("rag search"),
+            "results": [],
+        }
+    hits: list[dict[str, Any]] = []
+    search_top_k = max(limit * 8, 64)
+    if collection_scope in {"all", "text", RAG_TEXT_COLLECTION} and text_collection_count:
+        hits.extend(text_collection.search(vector, top_k=search_top_k))
+    if collection_scope in {"all", "media", RAG_MEDIA_COLLECTION} and media_collection_count:
+        hits.extend(media_collection.search(vector, top_k=search_top_k))
+    hits.sort(key=lambda hit: float(hit.get("score") or 0.0), reverse=True)
+    palimpsest_ids = [str(hit.get("palimpsest_id") or hit.get("doc_id") or "") for hit in hits]
+    palimpsest_ids = list(dict.fromkeys(pid for pid in palimpsest_ids if pid))
+    placeholders = ",".join("?" for _ in palimpsest_ids)
+    father_rows: dict[str, dict[str, Any]] = {}
+    if placeholders:
+        sql = (
+            "SELECT palimpsest_id, kind, title, summary, status, source_system, source_record_id, source_path, "
+            "happened_at, captured_at, privacy_level, body_preview, body_text, search_text, full_text, thread_text, "
+            "metadata_json, annotation_json, word_count FROM palimpsest "
+            f"WHERE status='active' AND palimpsest_id IN ({placeholders})"
+        )
+        with db_connect() as conn:
+            father_rows = {str(row["palimpsest_id"]): dict(row) for row in conn.execute(sql, tuple(palimpsest_ids)).fetchall()}
+    results: list[dict[str, Any]] = []
+    for hit in hits:
+        palimpsest_id = str(hit.get("palimpsest_id") or hit.get("doc_id") or "")
+        row = father_rows.get(palimpsest_id)
+        if not row:
+            continue
+        if kind and str(row.get("kind") or "") != kind:
+            continue
+        doc = _rag_doc_for_palimpsest_row(row)
+        text = str(doc.get("text") or hit.get("text") or "")
+        collection_name = str(hit.get("collection") or RAG_TEXT_COLLECTION)
+        if collection_name == RAG_MEDIA_COLLECTION:
+            text = str(hit.get("text") or text)
+        results.append(
+            {
+                "palimpsest_id": palimpsest_id,
+                "score": float(hit.get("score") or 0.0),
+                "distance": float(hit.get("distance") or 0.0),
+                "collection": collection_name,
+                "backend": str(hit.get("backend") or "sqlite-vec"),
+                "vector_backend": True,
+                "embedding_type": str(hit.get("embedding_type") or ("media" if collection_name == RAG_MEDIA_COLLECTION else "text")),
+                "kind": str(doc.get("kind") or ""),
+                "title": str(doc.get("title") or ""),
+                "summary": str(doc.get("summary") or ""),
+                "timestamp": str(doc.get("timestamp") or ""),
+                "source_system": str(doc.get("source_system") or ""),
+                "source_record_id": str(doc.get("source_record_id") or ""),
+                "source_url": str(doc.get("source_url") or ""),
+                "snippet": _plain_snippet(text, query, 180),
+                "media_refs": doc.get("media_refs") or [],
+                "image_refs": doc.get("image_refs") or [],
+                "video_refs": doc.get("video_refs") or [],
+                "media_kind": str(hit.get("media_kind") or ""),
+                "media_path": str(hit.get("path") or ""),
+                "annotation_state": str(doc.get("annotation_state") or ""),
+            }
+        )
+        if len(results) >= limit:
+            break
+    if not results:
+        return 200, {
+            "schema_version": "suite-rag-search-v1",
+            "status": "empty",
+            "q": query,
+            "kind": kind,
+            "limit": limit,
+            "collection": collection_scope,
+            "collection_count": collection_count,
+            "text_collection_count": text_collection_count,
+            "media_collection_count": media_collection_count,
+            "model": str(components.get("EMBED_MODEL") or ""),
+            "access_method": "sqlite_vec_vector",
+            "backend": "sqlite-vec",
+            "vector_backend": True,
+            "fallback": False,
+            "keyword_fallback": False,
+            "empty_reason": "vector search returned no active father rows for the requested filters",
+            "source_label": PRODUCT_SOURCE_LABEL,
+            "source_contract": _rag_source_contract("rag search"),
+            "results": [],
+        }
+    return 200, {
+        "schema_version": "suite-rag-search-v1",
+        "status": "ok",
+        "q": query,
+        "kind": kind,
+        "limit": limit,
+        "collection": collection_scope,
+        "collection_count": collection_count,
+        "text_collection_count": text_collection_count,
+        "media_collection_count": media_collection_count,
+        "access_method": "sqlite_vec_vector",
+        "backend": "sqlite-vec",
+        "vector_backend": True,
+        "fallback": False,
+        "keyword_fallback": False,
+        "model": str(components.get("EMBED_MODEL") or ""),
+        "text_model": str(components.get("EMBED_MODEL") or ""),
+        "media_model": str(components.get("EMBED_MODEL") or ""),
+        "key_source": str(components.get("gemini_key_source", lambda: "unknown")()),
+        "source_label": PRODUCT_SOURCE_LABEL,
+        "source_contract": _rag_source_contract("rag search"),
+        "results": results,
+    }
+
+
 def build_response(path: str, params: dict[str, list[str]] | None = None) -> tuple[int, dict[str, Any]]:
     params = params or {}
     if path in {"/api", "/api/health"}:
@@ -17407,6 +18815,12 @@ def build_response(path: str, params: dict[str, list[str]] | None = None) -> tup
         return 200, cached_global_telemetry_ledger_payload(params)
     if path == "/api/read-contract":
         return 200, child_read_contract_audit()
+    if path == "/api/rag/status":
+        return 200, rag_status_payload(params)
+    if path == "/api/rag/sources":
+        return 200, rag_sources_payload(params)
+    if path == "/api/rag/search":
+        return rag_search_payload(params)
     if path == "/api/registry":
         return cached_ui_read(path, params, registry_api_payload)
     if path == "/api/tools":
@@ -17488,6 +18902,8 @@ def build_response(path: str, params: dict[str, list[str]] | None = None) -> tup
         return cached_ui_read("/api/palimpsest/meeting", params, lambda _p: meeting_detail_payload(path.rsplit("/", 1)[-1]), key_path=path)
     if path == "/api/palimpsest/actions":
         return 200, action_status_payload(params)
+    if path == "/api/palimpsest/finance/downloads-scan":
+        return finance_downloads_scan_payload(params)
     return 404, {"error": "not found", "path": path}
 
 
@@ -18197,14 +19613,26 @@ def _parse_x_pull_output(text: str) -> dict[str, Any]:
         return {}
     collect = payload.get("collect") if isinstance(payload.get("collect"), dict) else payload
     sync = payload.get("sync") if isinstance(payload.get("sync"), dict) else {}
+    recapture = payload.get("recapture") if isinstance(payload.get("recapture"), dict) else {}
+    media = payload.get("media") if isinstance(payload.get("media"), dict) else {}
     run = collect.get("run") if isinstance(collect.get("run"), dict) else {}
     stats = collect.get("stats") if isinstance(collect.get("stats"), dict) else {}
     inserted = sync.get("inserted")
+    recapture_summary = recapture.get("summary") if isinstance(recapture.get("summary"), dict) else {}
+    media_summary = media.get("summary") if isinstance(media.get("summary"), dict) else {}
     return {
         "status": str(payload.get("status") or collect.get("status") or run.get("status") or ""),
+        "mode": str(payload.get("mode") or ""),
+        "browser_discovery": bool(payload.get("browser_discovery")),
         "posts_saved": _intish(collect.get("posts_saved") or run.get("completed_items")),
         "duplicates": _intish(collect.get("duplicates") or run.get("duplicate_items")),
         "failures": _intish(collect.get("failures") or run.get("failed_items")),
+        "recapture_failed": _intish(recapture_summary.get("failed")),
+        "recapture_done": _intish(recapture_summary.get("done")),
+        "media_saved": _intish(media_summary.get("saved")),
+        "media_skipped": _intish(media_summary.get("skipped")),
+        "media_failed": _intish(media_summary.get("failed")),
+        "sync_status": str(sync.get("status") or ""),
         "replies_saved": _intish(collect.get("replies_saved") or run.get("comments_saved")),
         "latest_post_timestamp": str(stats.get("latest_post_timestamp") or ""),
         "sync_inserted": _intish(inserted) if inserted is not None else None,
@@ -18214,11 +19642,70 @@ def _parse_x_pull_output(text: str) -> dict[str, Any]:
     }
 
 
+def _x_latest_pull_batch(limit: int = 120) -> dict[str, Any]:
+    """Return status IDs from the latest observed X source batch.
+
+    The source DB defines pull membership; Palimpsest father rows still define
+    the product records consumed by the UI.
+    """
+    if not TWIT_DB.exists():
+        return {}
+    try:
+        with sqlite3.connect(TWIT_DB, factory=ClosingConnection) as x_conn:
+            x_conn.row_factory = sqlite3.Row
+            batch = x_conn.execute(
+                """
+                SELECT pv.source AS source,
+                       substr(pv.observed_at, 1, 10) AS observed_date,
+                       COUNT(DISTINCT p.status_id) AS total,
+                       MAX(pv.observed_at) AS latest_observed_at
+                FROM post_versions pv
+                JOIN posts p ON p.id = pv.post_id
+                WHERE COALESCE(p.status_id, '') <> ''
+                  AND COALESCE(pv.observed_at, '') <> ''
+                GROUP BY pv.source, substr(pv.observed_at, 1, 10)
+                ORDER BY latest_observed_at DESC
+                LIMIT 1
+                """
+            ).fetchone()
+            if not batch:
+                return {}
+            source = str(batch["source"] or "")
+            observed_date = str(batch["observed_date"] or "")
+            rows = x_conn.execute(
+                """
+                SELECT p.status_id AS status_id,
+                       MAX(pv.observed_at) AS observed_at
+                FROM post_versions pv
+                JOIN posts p ON p.id = pv.post_id
+                WHERE COALESCE(p.status_id, '') <> ''
+                  AND pv.source IS ?
+                  AND substr(pv.observed_at, 1, 10) = ?
+                GROUP BY p.status_id
+                ORDER BY observed_at DESC
+                LIMIT ?
+                """,
+                (source if source else None, observed_date, int(limit)),
+            ).fetchall()
+    except sqlite3.Error:
+        return {}
+    ordered_ids = [str(row["status_id"] or "") for row in rows if row["status_id"]]
+    observed_by_id = {str(row["status_id"] or ""): str(row["observed_at"] or "") for row in rows if row["status_id"]}
+    return {
+        "source": source,
+        "observed_date": observed_date,
+        "latest_observed_at": str(batch["latest_observed_at"] or ""),
+        "total": int(batch["total"] or 0),
+        "ordered_ids": ordered_ids,
+        "observed_by_id": observed_by_id,
+    }
+
+
 def _x_breakdown(conn: sqlite3.Connection | None = None) -> dict[str, Any]:
     """X/Twitter view: total posts, how many the latest collection pulled (the green
     'new' number, parallel to AI chats), and that latest-collection batch of posts for
-    the 'last pulled only' viewer. Pull batch = the most recent captured_at date. All live
-    from `palimpsest` tweet rows; returns {} on any error so the view falls back cleanly."""
+    the 'last pulled only' viewer. Pull batch membership comes from the X source
+    DB's latest observed batch, then resolves through Palimpsest father rows."""
     close_conn = False
     if conn is None:
         conn = db_connect()
@@ -18233,12 +19720,37 @@ def _x_breakdown(conn: sqlite3.Connection | None = None) -> dict[str, Any]:
         new_count = int(latest["c"] or 0) if latest else 0
         posts = []
         latest_posts_limit = 120
-        if latest_date:
-            for row in conn.execute(
+        latest_posts_basis = "palimpsest_captured_at"
+        latest_pull_batch = _x_latest_pull_batch(latest_posts_limit)
+        latest_pull_ids = latest_pull_batch.get("ordered_ids") if latest_pull_batch else []
+        if latest_pull_ids:
+            latest_posts_basis = "latest_pull_observed_at"
+            latest_date = str(latest_pull_batch.get("observed_date") or latest_date)
+            new_count = int(latest_pull_batch.get("total") or len(latest_pull_ids))
+            placeholders = ",".join("?" for _ in latest_pull_ids)
+            rows = conn.execute(
+                f"""
+                SELECT title, summary, body_text, happened_at, source_record_id, metadata_json
+                FROM palimpsest
+                WHERE kind = 'tweet'
+                  AND source_record_id IN ({placeholders})
+                """,
+                tuple(latest_pull_ids),
+            ).fetchall()
+            by_source = {str(row["source_record_id"] or ""): row for row in rows}
+            observed_by_id = latest_pull_batch.get("observed_by_id") if isinstance(latest_pull_batch.get("observed_by_id"), dict) else {}
+            ordered_rows = [by_source[status_id] for status_id in latest_pull_ids if status_id in by_source]
+        elif latest_date:
+            ordered_rows = conn.execute(
                 "SELECT title, summary, body_text, happened_at, source_record_id, metadata_json FROM palimpsest "
                 "WHERE kind = 'tweet' AND substr(captured_at,1,10) = ? ORDER BY happened_at DESC LIMIT ?",
                 (latest_date, latest_posts_limit),
-            ).fetchall():
+            ).fetchall()
+            observed_by_id = {}
+        else:
+            ordered_rows = []
+            observed_by_id = {}
+        for row in ordered_rows:
                 source_id = str(row["source_record_id"] or "")
                 text = str(row["body_text"] or "") or _clean_x_post_text(_x_post_text(source_id, ""))
                 metadata = _json_payload(row["metadata_json"], {})
@@ -18247,6 +19759,8 @@ def _x_breakdown(conn: sqlite3.Connection | None = None) -> dict[str, Any]:
                     "title": str(row["title"] or ""),
                     "text": (text or str(row["summary"] or ""))[:400],
                     "date": str(row["happened_at"] or ""),
+                    "post_date": str(row["happened_at"] or ""),
+                    "pulled_at": str(observed_by_id.get(source_id) or ""),
                     "id": source_id,
                     "media_refs": metadata.get("media_refs", []),
                     "content_types": metadata.get("content_types", []),
@@ -18316,6 +19830,10 @@ def _x_breakdown(conn: sqlite3.Connection | None = None) -> dict[str, Any]:
             "latest_posts_shown": len(posts),
             "latest_posts_limit": latest_posts_limit,
             "latest_posts_has_more": bool(new_count > len(posts)),
+            "latest_posts_basis": latest_posts_basis,
+            "latest_pull_observed_date": str(latest_pull_batch.get("observed_date") or "") if latest_pull_batch else "",
+            "latest_pull_observed_at": str(latest_pull_batch.get("latest_observed_at") or "") if latest_pull_batch else "",
+            "latest_pull_source": str(latest_pull_batch.get("source") or "") if latest_pull_batch else "",
             "last_pull_date": last_pull_date,
             "last_pull_new": last_pull_new,
             "last_pull": latest_pull_stats,
@@ -18741,6 +20259,10 @@ def _start_action(
     progress_path = ACTIONS_DIR / f"{action_id}.progress.json"
     resource_path = _action_resource_sample_path(action_id)
     process_env["SUITE_ACTION_ID"] = action_id
+    process_env["SUITE_ACTION_TYPE"] = action_type
+    process_env["SUITE_ACTION_LANE"] = lane
+    if queue_action_id:
+        process_env["SUITE_QUEUE_ACTION_ID"] = queue_action_id
     process_env["SUITE_ACTION_PROGRESS"] = str(progress_path)
     process_env["SUITE_ACTION_RESOURCE_SAMPLES"] = str(resource_path)
     if env:
@@ -18953,7 +20475,7 @@ def _action_status(
             payload["result"] = "failed"
             payload["result_detail"] = "terminated before assistant pull completed"
     if action_type == "x-collect-fresh":
-        stats = _parse_x_pull_output(payload.get("stdout_tail") or "") if detail else {}
+        stats = _parse_x_pull_output(payload.get("stdout_tail") or "")
         if not stats and isinstance(payload.get("x_pull_stats"), dict):
             stats = payload["x_pull_stats"]
         if stats:
@@ -18961,6 +20483,14 @@ def _action_status(
             if stats.get("status") in {"completed", "ok", "success", "done"} and not int(stats.get("failures") or 0):
                 payload["result"] = "ok"
                 payload["result_detail"] = ""
+            elif stats.get("status") == "ok_with_warnings" and stats.get("sync_status") == "ok":
+                payload["result"] = "completed_with_warnings"
+                warnings = []
+                if int(stats.get("recapture_failed") or 0):
+                    warnings.append(f"{int(stats.get('recapture_failed') or 0)} recapture failure(s)")
+                if int(stats.get("media_failed") or 0):
+                    warnings.append(f"{int(stats.get('media_failed') or 0)} media failure(s)")
+                payload["result_detail"] = "; ".join(warnings) or "completed with warnings"
     # --- generic enrichment for EVERY action type (not just meeting) ---
     # Non-stagnant activity timestamp: logs keep moving while the JSON updated_at is
     # frozen, so surface the freshest of {updated_at, stdout/stderr mtime}.
@@ -18977,13 +20507,26 @@ def _action_status(
         payload["live_updated_at"] = live.isoformat()
         payload["live_updated_seconds_ago"] = int((datetime.now(UTC) - live).total_seconds())
     # Terminal state + failure reason always visible once a run ends.
-    if payload.get("status") == "finished":
+    if payload.get("status") == "finished" and payload.get("result") not in {"ok", "completed_with_warnings"}:
         reason = _detect_action_failure(str(payload.get("stderr_tail") or ""), str(payload.get("stdout_tail") or ""))
         if reason:
             payload["result"] = "failed"
             payload["result_detail"] = reason
         elif "result" not in payload:
             payload["result"] = "ok"
+    if payload.get("status") == "finished" and payload.get("result") in {"ok", "completed_with_warnings"}:
+        progress = payload.get("progress") if isinstance(payload.get("progress"), dict) else {}
+        progress = dict(progress)
+        progress.update({"stage": "done", "phase": "done", "status": "finished", "percent": 100, "current_item": "complete"})
+        if str(progress.get("failures") or "").startswith("stale running"):
+            progress["failures"] = {"count": 0, "items": [], "summary": ""}
+        if isinstance(progress.get("failures"), dict) and "stale" in str(progress.get("failures", {}).get("summary") or "").lower():
+            progress["failures"] = {"count": 0, "items": [], "summary": ""}
+        progress.pop("blocked_stages", None)
+        payload["progress"] = progress
+        payload["stale_running"] = False
+        payload["stale_reason"] = ""
+        payload["auto_refresh"] = False
     # Generic live progress for any still-running action.
     if payload.get("status") == "running" and "progress" not in payload:
         last_line = next((ln for ln in str(payload.get("stdout_tail") or "").splitlines()[::-1] if ln.strip()), "")
@@ -19009,6 +20552,8 @@ def _action_status(
             terminal_progress = _normal_action_progress(payload, None)
             terminal_counts = terminal_progress.get("counts") if isinstance(terminal_progress.get("counts"), dict) else {}
             progress_payload = payload.get("progress") if isinstance(payload.get("progress"), dict) else {}
+            terminal_stage_key = "failed" if failed else "complete"
+            terminal_current_item = direct_action_id if failed else "complete"
             try:
                 action_events.record_action_event(
                     action_id=queue_action_id,
@@ -19022,8 +20567,8 @@ def _action_status(
                         "total_count": _intish(terminal_counts.get("total")),
                         "failed_count": _intish(terminal_counts.get("failures") or terminal_counts.get("failed")),
                     },
-                    stage_key=str(progress_payload.get("stage") or ("failed" if failed else "complete")),
-                    current_item=str(progress_payload.get("current_item") or direct_action_id),
+                    stage_key=terminal_stage_key,
+                    current_item=str(progress_payload.get("current_item") or terminal_current_item) if failed else terminal_current_item,
                     completed_count=_intish(terminal_counts.get("completed")),
                     total_count=_intish(terminal_counts.get("total")),
                     failed_count=_intish(terminal_counts.get("failures") or terminal_counts.get("failed")),
