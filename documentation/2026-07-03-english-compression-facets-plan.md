@@ -88,3 +88,14 @@ top facets: llm 266 · developer-tools 221 · github 173 · india 158 · open-so
 - Whether machine-readable restructuring (tables per facet) is wanted — CEO said "idk, no use
   yet"; only `visual_data` + `metrics[]` exist, nothing new built for it.
 - Which custom topics he wants first — topics.json seeded with examples he can edit.
+
+## 2026-07-04 addendum — CEO ask: suite-wide activity metrics (NOT YET BUILT)
+CEO (pre-server-migration): collect fine-grained activity metrics per job / task / tool /
+source lane — wall time, CPU, memory, disk consumed, ideally power — "so easily collected to
+such a fine-tuned level". First piece shipped: recapture now reports per-phase latency
+(goto/extract/scroll/db) per post and in run events (commit 0a74814). Next agent: a thin
+`backend/_shared/activity_metrics.py` decorator/context-manager (start/stop → wall_ms, cpu_ms
+via resource.getrusage, rss delta, bytes written) that every tool entrypoint wraps, appending
+to `runtime/activity-metrics.jsonl` with {job, lane, tool, run_id} keys; suite_telemetry_ledger
+table already exists as a candidate sink. Disk-per-lane is one `du` sweep per run of
+data/children/<lane>. Keep it boring and append-only.
