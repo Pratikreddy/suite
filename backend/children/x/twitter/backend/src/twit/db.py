@@ -137,6 +137,10 @@ class TwitDB:
         conn = sqlite3.connect(self.path)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys = ON")
+        # WAL + busy_timeout so parallel recapture workers can interleave writes
+        # instead of failing fast with 'database is locked'.
+        conn.execute("PRAGMA journal_mode = WAL")
+        conn.execute("PRAGMA busy_timeout = 15000")
         return conn
 
     def init(self) -> None:

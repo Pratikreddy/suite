@@ -99,6 +99,7 @@ def build_parser() -> argparse.ArgumentParser:
     recapture.add_argument("--max-reply-scrolls", type=int, default=6)
     recapture.add_argument("--max-replies-per-post", type=int, default=80)
     recapture.add_argument("--oldest-first", action="store_true")
+    recapture.add_argument("--workers", type=int, default=4, help="Parallel pages against the same headless browser (1-8).")
     recapture.add_argument("--headless", action="store_true", help="Open the dedicated Chrome headless if not already running.")
     recapture.add_argument("--keep-browser-open", action="store_true")
 
@@ -295,6 +296,7 @@ def main(argv: list[str] | None = None) -> int:
                 max_reply_scrolls=args.max_reply_scrolls,
                 max_replies_per_post=args.max_replies_per_post,
                 newest_first=not args.oldest_first,
+                workers=args.workers,
             ) | result
             result["report"] = write_run_report(db, str(result["run_id"]), config.runs_dir, extra={"command": "collect recapture"})
         finally:

@@ -32,6 +32,73 @@ def _leading_count(label: str) -> int | None:
 
 
 HANDLE_PATTERN = re.compile(r"@[A-Za-z0-9_]{1,15}")
+
+# One JS pass extracts EVERYTHING from an article node. This replaces ~130
+# per-node CDP round-trips (links/images/videos/stats each cost a network hop)
+# with a single evaluate call — the dominant latency in scraping was here.
+_ARTICLE_JS_BODY = """
+(article) => {
+  const links = [];
+  for (const a of article.querySelectorAll('a[href]')) {
+    const href = a.getAttribute('href') || '';
+    if (!href || href.startsWith('#') || href.startsWith('javascript:')) continue;
+    links.push({url: href.startsWith('/') ? 'https://x.com' + href : href,
+                text: (a.innerText || '').trim(),
+                aria_label: a.getAttribute('aria-label') || ''});
+    if (links.length >= 80) break;
+  }
+  const imagesOf = (root) => {
+    const out = [];
+    for (const img of root.querySelectorAll('img[src]')) {
+      const src = img.getAttribute('src') || '';
+      if (!src || src.includes('profile_images') || src.includes('emoji')) continue;
+      out.push({src, alt: img.getAttribute('alt') || ''});
+      if (out.length >= 40) break;
+    }
+    return out;
+  };
+  const videosOf = (root) => {
+    const out = [];
+    for (const v of root.querySelectorAll('video')) {
+      out.push({src: v.getAttribute('src') || '', poster: v.getAttribute('poster') || '',
+                aria_label: v.getAttribute('aria-label') || ''});
+      if (out.length >= 12) break;
+    }
+    return out;
+  };
+  const stats = {};
+  const statMap = {replies: ['reply'], retweets: ['retweet', 'unretweet'],
+                   likes: ['like', 'unlike'], bookmarks: ['bookmark', 'removeBookmark']};
+  for (const [key, ids] of Object.entries(statMap)) {
+    for (const id of ids) {
+      const el = article.querySelector('[data-testid="' + id + '"]');
+      if (el) { stats[key] = el.getAttribute('aria-label') || ''; break; }
+    }
+  }
+  const analytics = article.querySelector('a[href*="/analytics"]');
+  if (analytics) stats.views = analytics.getAttribute('aria-label') || '';
+  const sc = article.querySelector('[data-testid="socialContext"]');
+  const t = article.querySelector('time');
+  let quoted = null;
+  for (const q of article.querySelectorAll('div[role="link"]')) {
+    const qhrefs = [];
+    for (const a of q.querySelectorAll('a[href*="/status/"]')) qhrefs.push(a.getAttribute('href') || '');
+    const qtext = (q.innerText || '').trim();
+    // real quoted posts carry a status link or a time element;
+    // external link-preview cards (also div[role=link]) carry neither.
+    if (!qhrefs.length && !q.querySelector('time')) continue;
+    quoted = {status_hrefs: qhrefs, text: qtext, images: imagesOf(q), videos: videosOf(q)};
+    break;
+  }
+  const statusHrefs = [];
+  for (const a of article.querySelectorAll('a[href*="/status/"]')) statusHrefs.push(a.getAttribute('href') || '');
+  return {text: article.innerText || '', links, images: imagesOf(article), videos: videosOf(article),
+          stats, social_context: sc ? (sc.innerText || '').trim() : '',
+          timestamp: t ? t.getAttribute('datetime') : null, quoted, status_hrefs: statusHrefs};
+}
+"""
+_ARTICLE_JS_ONE = _ARTICLE_JS_BODY
+_ARTICLE_JS_ALL = "(articles) => articles.map(" + _ARTICLE_JS_BODY.strip() + ")"
 STOP_TEXT_PATTERNS = (
     "log in to x",
     "sign in to x",
@@ -319,114 +386,168 @@ class TwitCollector:
         max_reply_scrolls: int = 6,
         max_replies_per_post: int = 80,
         newest_first: bool = True,
-        page_settle_seconds: float = 1.5,
+        page_settle_seconds: float = 0.8,
+        workers: int = 4,
     ) -> dict[str, Any]:
         """One-time equalizer: re-visit EVERY stored post and re-extract it with the
         current (richest) extractor — stats, repost/quote structure, full media and
         links, plus replies and their media. Old raw_json versions are kept; a new
         version row is written whenever anything changed.
+
+        Runs `workers` parallel pages against the same CDP browser; per-phase
+        latency (goto/extract/scroll/db) is accumulated and reported so slow spots
+        are measurable, not guessed.
         """
         try:
             from playwright.sync_api import sync_playwright
         except ImportError as error:
             raise RuntimeError("Playwright is not installed. Run: pip install -e . && playwright install chromium") from error
+        import threading
 
         self.db.init()
         rows = self.db.all_posts(newest_first=newest_first)
         if max_posts:
             rows = rows[:max_posts]
-        run_id = self.db.create_run("twit-recapture", total_items=len(rows), metadata={"max_posts": max_posts})
-        recaptured = 0
-        new_versions = 0
-        replies_saved = 0
-        quotes_found = 0
-        stats_found = 0
-        failures = 0
-        status = "completed"
-        error_message = None
-        try:
+        workers = max(1, min(int(workers or 1), 8, len(rows) or 1))
+        run_id = self.db.create_run("twit-recapture", total_items=len(rows),
+                                    metadata={"max_posts": max_posts, "workers": workers})
+        lock = threading.Lock()
+        state = {
+            "recaptured": 0, "new_versions": 0, "replies_saved": 0, "quotes_found": 0,
+            "stats_found": 0, "failures": 0, "stopped": "",
+            "ms": {"goto": 0.0, "extract": 0.0, "scroll": 0.0, "db": 0.0},
+        }
+
+        def process_post(page: Any, db: TwitDB, row: dict[str, Any]) -> None:
+            post_url = canonical_status_url(str(row["post_url"]))
+            t0 = time.perf_counter()
+            page.goto(post_url, wait_until="domcontentloaded", timeout=60_000)
+            self._soft_wait_for_articles(page)
+            if page_settle_seconds:
+                time.sleep(page_settle_seconds)
+            t1 = time.perf_counter()
+            records = self._extract_articles(page, source="recapture")
+            t2 = time.perf_counter()
+            main = next((r for r in records if r.get("post_url") == post_url), None)
+            if main is None and records:
+                main = records[0]
+            if main is None:
+                raise RuntimeError("no articles extracted")
+            main["post_url"] = post_url  # never trust DOM-order status links over the known URL
+            seen_replies: set[str] = {post_url}
+            reply_records: list[dict[str, Any]] = []
+
+            def collect_replies(batch: list[dict[str, Any]]) -> None:
+                for record in batch:
+                    reply_url = record.get("post_url")
+                    if not reply_url or reply_url in seen_replies:
+                        continue
+                    seen_replies.add(str(reply_url))
+                    record["parent_post_url"] = post_url
+                    reply_records.append(record)
+
+            collect_replies(records)
+            t3 = time.perf_counter()
+            for _scroll in range(max_reply_scrolls):
+                if len(reply_records) >= max_replies_per_post:
+                    break
+                page.mouse.wheel(0, 1600)
+                time.sleep(0.6)
+                collect_replies(self._extract_articles(page, source="recapture-reply"))
+            t4 = time.perf_counter()
+            before_hash = str(row.get("latest_version_hash") or "")
+            post_id, _ = db.upsert_post(main)
+            saved = 0
+            for record in reply_records[:max_replies_per_post]:
+                _cid, inserted = db.upsert_comment(record, rebuild_chunk=False)
+                saved += int(inserted)
+            db.rebuild_thread_chunk(post_id)
+            after = db.get_post_by_url(post_url) or {}
+            t5 = time.perf_counter()
+            with lock:
+                state["recaptured"] += 1
+                state["replies_saved"] += saved
+                if str(after.get("latest_version_hash") or "") != before_hash:
+                    state["new_versions"] += 1
+                if main.get("quoted_post"):
+                    state["quotes_found"] += 1
+                if main.get("stats"):
+                    state["stats_found"] += 1
+                state["ms"]["goto"] += (t1 - t0) * 1000
+                state["ms"]["extract"] += (t2 - t1) * 1000 + (t3 - t2) * 1000
+                state["ms"]["scroll"] += (t4 - t3) * 1000
+                state["ms"]["db"] += (t5 - t4) * 1000
+                done = state["recaptured"]
+                if done % 25 == 0 or done == len(rows):
+                    db.update_run(run_id, stage="recapture", completed_items=done,
+                                  failed_items=state["failures"],
+                                  comments_saved=state["replies_saved"], current_item=post_url)
+                    db.add_event(run_id, "recapture_progress", f"{done}/{len(rows)}",
+                                 metadata={"new_versions": state["new_versions"],
+                                           "quotes": state["quotes_found"],
+                                           "replies_saved": state["replies_saved"],
+                                           "failures": state["failures"],
+                                           "avg_ms": {k: round(v / max(1, done), 1) for k, v in state["ms"].items()}})
+
+        def worker(shard: list[dict[str, Any]]) -> None:
+            db = TwitDB(self.db.path)
             with sync_playwright() as pw:
                 browser = pw.chromium.connect_over_cdp(self.cdp_url)
                 context = browser.contexts[0]
                 page = context.new_page()
                 try:
-                    for index, row in enumerate(rows):
-                        post_url = canonical_status_url(str(row["post_url"]))
+                    for row in shard:
+                        with lock:
+                            if state["stopped"]:
+                                return
                         try:
-                            self._raise_on_stop(page) if index else None
-                            page.goto(post_url, wait_until="domcontentloaded", timeout=60_000)
-                            self._soft_wait_for_articles(page)
-                            if page_settle_seconds:
-                                time.sleep(page_settle_seconds)
-                            article = self._matching_article(page, post_url)
-                            record = self._record_from_article(article, source="recapture")
-                            record["post_url"] = post_url  # never trust DOM-order status links over the known URL
-                            before_hash = str(row.get("latest_version_hash") or "")
-                            post_id, _ = self.db.upsert_post(record)
-                            after = self.db.get_post_by_url(post_url) or {}
-                            if str(after.get("latest_version_hash") or "") != before_hash:
-                                new_versions += 1
-                            if record.get("quoted_post"):
-                                quotes_found += 1
-                            if record.get("stats"):
-                                stats_found += 1
-                            saved = 0
-                            for scroll in range(max_reply_scrolls + 1):
-                                for reply_article in self._extract_articles(page, source="recapture-reply"):
-                                    reply_url = reply_article.get("post_url")
-                                    if not reply_url or canonical_status_url(reply_url) == post_url:
-                                        continue
-                                    reply_article["parent_post_url"] = post_url
-                                    _cid, inserted = self.db.upsert_comment(reply_article, rebuild_chunk=False)
-                                    saved += int(inserted)
-                                    if saved >= max_replies_per_post:
-                                        break
-                                if saved >= max_replies_per_post:
-                                    break
-                                page.mouse.wheel(0, 1400)
-                                time.sleep(0.9)
-                            replies_saved += saved
-                            self.db.rebuild_thread_chunk(post_id)
-                            recaptured += 1
-                            self.db.update_run(
-                                run_id, stage="recapture", completed_items=recaptured,
-                                failed_items=failures, comments_saved=replies_saved, current_item=post_url,
-                            )
-                            if recaptured % 25 == 0:
-                                self.db.add_event(run_id, "recapture_progress", f"{recaptured}/{len(rows)}",
-                                                  metadata={"new_versions": new_versions, "quotes": quotes_found,
-                                                            "replies_saved": replies_saved, "failures": failures})
-                        except StopStateError:
-                            raise
+                            process_post(page, db, row)
+                        except StopStateError as error:
+                            with lock:
+                                state["stopped"] = str(error)
+                            return
                         except Exception as error:
-                            failures += 1
-                            self.db.add_event(run_id, "recapture_failed", str(error)[:300], level="error",
-                                              metadata={"post_url": post_url})
+                            with lock:
+                                state["failures"] += 1
+                            db.add_event(run_id, "recapture_failed", str(error)[:300], level="error",
+                                         metadata={"post_url": str(row.get("post_url") or "")})
                 finally:
-                    page.close()
-        except StopStateError as error:
-            status = "stopped"
-            error_message = str(error)
-            self.db.add_event(run_id, "stopped", error_message, level="error")
-        except Exception as error:
-            status = "failed"
-            error_message = str(error)
-            self.db.add_event(run_id, "failed", error_message, level="error")
-        self.db.update_run(run_id, status=status, stage="done", completed_items=recaptured,
-                           failed_items=failures, comments_saved=replies_saved,
+                    try:
+                        page.close()
+                    except Exception:
+                        pass
+
+        threads = [threading.Thread(target=worker, args=(rows[i::workers],), daemon=True, name=f"recapture-{i}")
+                   for i in range(workers)]
+        started = time.perf_counter()
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        elapsed = time.perf_counter() - started
+
+        status = "stopped" if state["stopped"] else ("completed" if state["failures"] < max(1, len(rows)) else "failed")
+        done = state["recaptured"]
+        self.db.update_run(run_id, status=status, stage="done", completed_items=done,
+                           failed_items=state["failures"], comments_saved=state["replies_saved"],
                            message="recapture complete")
         return {
             "run_id": run_id,
             "status": status,
+            "workers": workers,
             "posts_total": len(rows),
-            "recaptured": recaptured,
-            "new_versions": new_versions,
-            "quotes_found": quotes_found,
-            "stats_found": stats_found,
-            "replies_saved": replies_saved,
-            "failures": failures,
-            "error": error_message,
+            "recaptured": done,
+            "new_versions": state["new_versions"],
+            "quotes_found": state["quotes_found"],
+            "stats_found": state["stats_found"],
+            "replies_saved": state["replies_saved"],
+            "failures": state["failures"],
+            "elapsed_seconds": round(elapsed, 1),
+            "avg_seconds_per_post": round(elapsed / max(1, done), 2),
+            "avg_phase_ms": {k: round(v / max(1, done), 1) for k, v in state["ms"].items()},
+            "error": state["stopped"] or None,
         }
+
 
     def _fetch_vxtwitter_payload(self, status: str) -> dict[str, Any]:
         status = status.rstrip("/").rsplit("/", 1)[-1]
@@ -607,190 +728,98 @@ class TwitCollector:
                     return article
         return articles.first
 
-    def _article_links(self, article: Any) -> list[dict[str, str]]:
-        out: list[dict[str, str]] = []
-        links = article.locator("a[href]")
-        for index in range(min(links.count(), 80)):
-            link = links.nth(index)
-            href = link.get_attribute("href") or ""
-            if not href or href.startswith(("#", "javascript:")):
-                continue
-            url = "https://x.com" + href if href.startswith("/") else href
-            text = ""
-            try:
-                text = link.inner_text(timeout=500).strip()
-            except Exception:
-                pass
-            item = {"url": url, "text": text, "aria_label": link.get_attribute("aria-label") or ""}
-            if item not in out:
-                out.append(item)
-        return out
+    def _assemble_record(self, data: dict[str, Any], source: str) -> dict[str, Any]:
+        """Turn the one-shot JS extraction payload into a scrape record.
 
-    def _article_images(self, article: Any) -> list[dict[str, str]]:
-        out: list[dict[str, str]] = []
-        images = article.locator("img[src]")
-        for index in range(min(images.count(), 40)):
-            image = images.nth(index)
-            src = image.get_attribute("src") or ""
-            if not src or "profile_images" in src or "emoji" in src:
-                continue
-            item = {"src": src, "alt": image.get_attribute("alt") or ""}
-            if item not in out:
-                out.append(item)
-        return out
-
-    def _article_videos(self, article: Any) -> list[dict[str, str]]:
-        out: list[dict[str, str]] = []
-        videos = article.locator("video")
-        for index in range(min(videos.count(), 12)):
-            video = videos.nth(index)
-            item = {
-                "src": video.get_attribute("src") or "",
-                "poster": video.get_attribute("poster") or "",
-                "aria_label": video.get_attribute("aria-label") or "",
-            }
-            if item not in out:
-                out.append(item)
-        return out
-
-    def _article_stats(self, article: Any) -> dict[str, Any]:
-        """Engagement counts from the stable data-testid buttons' aria-labels.
-
-        Verified live (2026-07-04): aria-labels look like '120 Likes. Like',
-        '124 reposts. Reposted', '0 Replies. Reply'. `unretweet` replaces
-        `retweet` on posts the account already reposted. Views come from the
-        analytics link when X renders one; otherwise stays absent.
+        Pure Python, no CDP round-trips: stats aria-labels become counts, quoted
+        containers become structured quoted_post fields, and the real post_url is
+        chosen so a quoted status link can't shadow the outer post's own id.
         """
-        stats: dict[str, Any] = {}
-        for key, testids in (
-            ("replies", ("reply",)),
-            ("retweets", ("retweet", "unretweet")),
-            ("likes", ("like", "unlike")),
-            ("bookmarks", ("bookmark", "removeBookmark")),
-        ):
-            for testid in testids:
-                node = article.locator(f'[data-testid="{testid}"]')
-                if not node.count():
-                    continue
-                label = node.first.get_attribute("aria-label") or ""
-                count = _leading_count(label)
-                if count is not None:
-                    stats[key] = count
-                break
-        analytics = article.locator('a[href*="/analytics"]')
-        if analytics.count():
-            label = analytics.first.get_attribute("aria-label") or ""
-            views = _leading_count(label)
-            if views is not None:
-                stats["views"] = views
-        return stats
+        def canon(href: str) -> str:
+            return canonical_status_url("https://x.com" + href if href.startswith("/") else href)
 
-    def _social_context(self, article: Any) -> str:
-        node = article.locator('[data-testid="socialContext"]')
-        if not node.count():
-            return ""
-        try:
-            return node.first.inner_text(timeout=800).strip()
-        except Exception:
-            return ""
+        status_urls: list[str] = []
+        for href in data.get("status_hrefs") or []:
+            if "/status/" in (href or ""):
+                url = canon(href)
+                if url not in status_urls:
+                    status_urls.append(url)
 
-    def _quoted_post(self, article: Any, own_post_url: str | None) -> dict[str, Any] | None:
-        """Quote-tweets nest the quoted post in a div[role=link] inside the article.
-
-        Verified live (2026-07-04): the container holds the quoted author, text,
-        its own media, and status links whose id differs from the outer post's.
-        We keep the quoted content as separate structured fields; the flat
-        text/images lists still include it, so downloads keep working unchanged.
-        """
-        containers = article.locator('div[role="link"]')
-        own_id = status_id(own_post_url or "") if own_post_url else None
-        for index in range(min(containers.count(), 6)):
-            container = containers.nth(index)
-            quoted_url = None
-            links = container.locator('a[href*="/status/"]')
-            for link_index in range(links.count()):
-                href = links.nth(link_index).get_attribute("href") or ""
-                if "/status/" not in href:
-                    continue
-                url = canonical_status_url("https://x.com" + href if href.startswith("/") else href)
-                if status_id(url) and status_id(url) != own_id:
-                    quoted_url = url
-                    break
-            try:
-                text = container.inner_text(timeout=1_000).strip()
-            except Exception:
-                text = ""
-            if not quoted_url and len(text) < 30:
-                continue
-            handles = HANDLE_PATTERN.findall(text)
-            return {
-                "post_url": quoted_url,
-                "author_handle": handles[0] if handles else None,
-                "text": text,
-                "images": self._article_images(container),
-                "videos": self._article_videos(container),
+        quoted_raw = data.get("quoted")
+        quoted = None
+        if isinstance(quoted_raw, dict):
+            quoted_urls = []
+            for href in quoted_raw.get("status_hrefs") or []:
+                if "/status/" in (href or ""):
+                    url = canon(href)
+                    if url not in quoted_urls:
+                        quoted_urls.append(url)
+            quoted_text = str(quoted_raw.get("text") or "").strip()
+            quoted_handles = HANDLE_PATTERN.findall(quoted_text)
+            quoted = {
+                "post_url": quoted_urls[0] if quoted_urls else None,
+                "author_handle": quoted_handles[0] if quoted_handles else None,
+                "text": quoted_text,
+                "images": quoted_raw.get("images") or [],
+                "videos": quoted_raw.get("videos") or [],
             }
-        return None
 
-    def _record_from_article(self, article: Any, source: str) -> dict[str, Any]:
-        text = article.inner_text(timeout=2_000)
-        links = article.locator('a[href*="/status/"]')
+        quoted_id = status_id(quoted["post_url"]) if quoted and quoted.get("post_url") else None
         post_url = None
-        for link_index in range(links.count()):
-            href = links.nth(link_index).get_attribute("href")
-            if href and "/status/" in href:
-                post_url = canonical_status_url("https://x.com" + href if href.startswith("/") else href)
+        for url in status_urls:
+            sid = status_id(url)
+            if sid and sid != quoted_id:
+                post_url = url
                 break
-        timestamp = None
-        times = article.locator("time")
-        if times.count():
-            timestamp = times.first.get_attribute("datetime")
+        if not post_url and status_urls:
+            post_url = status_urls[0]
+        if quoted and quoted.get("post_url") and post_url and status_id(post_url) == quoted_id:
+            quoted = None
+
+        stats: dict[str, int] = {}
+        for key, label in (data.get("stats") or {}).items():
+            count = _leading_count(str(label or ""))
+            if count is not None:
+                stats[key] = count
+
+        text = str(data.get("text") or "")
         handles = HANDLE_PATTERN.findall(text)
         lines = [line.strip() for line in text.splitlines() if line.strip()]
-        social_context = self._social_context(article)
-        quoted = self._quoted_post(article, post_url)
-        if quoted and quoted.get("post_url") and post_url and status_id(post_url) == status_id(quoted["post_url"]):
-            quoted = None
-        # A quote-tweet's own URL can be shadowed by the quoted status link in DOM
-        # order; if we detected a quote and the first status link belongs to it,
-        # take the next distinct status id as the real post url.
-        if quoted and quoted.get("post_url") and post_url == quoted["post_url"]:
-            for link_index in range(links.count()):
-                href = links.nth(link_index).get_attribute("href")
-                if href and "/status/" in href:
-                    url = canonical_status_url("https://x.com" + href if href.startswith("/") else href)
-                    if url != quoted["post_url"]:
-                        post_url = url
-                        break
+        social_context = str(data.get("social_context") or "")
         return {
             "source": source,
             "post_url": post_url,
             "text": text,
             "author_handle": handles[0] if handles else None,
             "author_name": lines[0] if lines else None,
-            "timestamp": timestamp,
-            "stats": self._article_stats(article),
+            "timestamp": data.get("timestamp"),
+            "stats": stats,
             "social_context": social_context,
             "is_repost": "reposted" in social_context.lower(),
             "quoted_post": quoted,
-            "links": self._article_links(article),
-            "images": self._article_images(article),
-            "videos": self._article_videos(article),
+            "links": data.get("links") or [],
+            "images": data.get("images") or [],
+            "videos": data.get("videos") or [],
             "captured_at": utc_now(),
         }
 
+    def _record_from_article(self, article: Any, source: str) -> dict[str, Any]:
+        return self._assemble_record(article.evaluate(_ARTICLE_JS_ONE), source)
+
     def _extract_articles(self, page: Any, source: str) -> list[dict[str, Any]]:
-        articles = page.locator("article")
+        # One CDP call extracts every article on the page at once.
+        try:
+            payloads = page.eval_on_selector_all("article", _ARTICLE_JS_ALL)
+        except Exception:
+            return []
         records: list[dict[str, Any]] = []
-        for index in range(articles.count()):
-            article = articles.nth(index)
+        for payload in payloads if isinstance(payloads, list) else []:
             try:
-                record = self._record_from_article(article, source=source)
+                record = self._assemble_record(payload, source=source)
             except Exception:
                 continue
-            if not record.get("post_url"):
-                continue
-            records.append(record)
+            if record.get("post_url"):
+                records.append(record)
         return records
 
     def _raise_on_stop(self, page: Any) -> None:
