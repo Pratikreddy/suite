@@ -390,19 +390,22 @@ class TwitCollector:
         workers: int = 4,
     ) -> dict[str, Any]:
         """One-time equalizer: re-visit EVERY stored post and re-extract it with the
-        current (richest) extractor — stats, repost/quote structure, full media and
-        links, plus replies and their media. Old raw_json versions are kept; a new
-        version row is written whenever anything changed.
+        current (richest) extractor. Old raw_json versions are kept; a new version
+        row is written whenever anything changed.
 
-        Runs `workers` parallel pages against the same CDP browser; per-phase
-        latency (goto/extract/scroll/db) is accumulated and reported so slow spots
-        are measurable, not guessed.
+        Concurrency: N threads, each with its OWN sync_playwright instance and CDP
+        connection (empirically the fast path: separate websockets parallelize CDP
+        traffic; a single shared connection serializes it ~6x slower). Connects are
+        staggered; callers must start from a FRESH Chrome — killed clients leave
+        Chrome's CDP wedged and every later connect times out.
         """
+        import queue as queue_module
+        import threading
+
         try:
             from playwright.sync_api import sync_playwright
         except ImportError as error:
             raise RuntimeError("Playwright is not installed. Run: pip install -e . && playwright install chromium") from error
-        import threading
 
         self.db.init()
         rows = self.db.all_posts(newest_first=newest_first)
@@ -412,11 +415,12 @@ class TwitCollector:
         run_id = self.db.create_run("twit-recapture", total_items=len(rows),
                                     metadata={"max_posts": max_posts, "workers": workers})
         lock = threading.Lock()
-        state = {
-            "recaptured": 0, "new_versions": 0, "replies_saved": 0, "quotes_found": 0,
-            "stats_found": 0, "failures": 0, "stopped": "",
-            "ms": {"goto": 0.0, "extract": 0.0, "scroll": 0.0, "db": 0.0},
-        }
+        state = {"recaptured": 0, "new_versions": 0, "replies_saved": 0, "quotes_found": 0,
+                 "stats_found": 0, "failures": 0, "unavailable": 0, "stopped": "",
+                 "ms": {"goto": 0.0, "extract": 0.0, "scroll": 0.0, "db": 0.0}}
+        work: queue_module.Queue = queue_module.Queue()
+        for row in rows:
+            work.put(row)
 
         def process_post(page: Any, db: TwitDB, row: dict[str, Any]) -> None:
             post_url = canonical_status_url(str(row["post_url"]))
@@ -427,38 +431,60 @@ class TwitCollector:
                 time.sleep(page_settle_seconds)
             t1 = time.perf_counter()
             records = self._extract_articles(page, source="recapture")
+            if not records:
+                page.reload(wait_until="domcontentloaded", timeout=60_000)
+                try:
+                    page.wait_for_selector("article", timeout=20_000)
+                except Exception:
+                    pass
+                time.sleep(max(page_settle_seconds, 1.0))
+                records = self._extract_articles(page, source="recapture")
             t2 = time.perf_counter()
             main = next((r for r in records if r.get("post_url") == post_url), None)
             if main is None and records:
                 main = records[0]
             if main is None:
-                raise RuntimeError("no articles extracted")
-            main["post_url"] = post_url  # never trust DOM-order status links over the known URL
-            seen_replies: set[str] = {post_url}
-            reply_records: list[dict[str, Any]] = []
+                body = ""
+                try:
+                    body = page.locator("body").inner_text(timeout=2_000).lower()
+                except Exception:
+                    pass
+                gone_markers = ("page doesn’t exist", "page doesn't exist", "post was deleted",
+                                "account doesn’t exist", "account doesn't exist", "account suspended",
+                                "post is unavailable", "posts are protected")
+                if any(marker in body for marker in gone_markers):
+                    with lock:
+                        state["unavailable"] += 1
+                    db.add_event(run_id, "post_unavailable", "post/account gone on X",
+                                 metadata={"post_url": post_url})
+                    return
+                raise RuntimeError("no articles extracted after retry")
+            main["post_url"] = post_url
+            seen: set[str] = {post_url}
+            replies: list[dict[str, Any]] = []
 
-            def collect_replies(batch: list[dict[str, Any]]) -> None:
+            def collect(batch: list[dict[str, Any]]) -> None:
                 for record in batch:
                     reply_url = record.get("post_url")
-                    if not reply_url or reply_url in seen_replies:
+                    if not reply_url or reply_url in seen:
                         continue
-                    seen_replies.add(str(reply_url))
+                    seen.add(str(reply_url))
                     record["parent_post_url"] = post_url
-                    reply_records.append(record)
+                    replies.append(record)
 
-            collect_replies(records)
+            collect(records)
             t3 = time.perf_counter()
             for _scroll in range(max_reply_scrolls):
-                if len(reply_records) >= max_replies_per_post:
+                if len(replies) >= max_replies_per_post:
                     break
                 page.mouse.wheel(0, 1600)
                 time.sleep(0.6)
-                collect_replies(self._extract_articles(page, source="recapture-reply"))
+                collect(self._extract_articles(page, source="recapture-reply"))
             t4 = time.perf_counter()
             before_hash = str(row.get("latest_version_hash") or "")
             post_id, _ = db.upsert_post(main)
             saved = 0
-            for record in reply_records[:max_replies_per_post]:
+            for record in replies[:max_replies_per_post]:
                 _cid, inserted = db.upsert_comment(record, rebuild_chunk=False)
                 saved += int(inserted)
             db.rebuild_thread_chunk(post_id)
@@ -478,46 +504,58 @@ class TwitCollector:
                 state["ms"]["scroll"] += (t4 - t3) * 1000
                 state["ms"]["db"] += (t5 - t4) * 1000
                 done = state["recaptured"]
-                if done % 25 == 0 or done == len(rows):
-                    db.update_run(run_id, stage="recapture", completed_items=done,
-                                  failed_items=state["failures"],
-                                  comments_saved=state["replies_saved"], current_item=post_url)
-                    db.add_event(run_id, "recapture_progress", f"{done}/{len(rows)}",
-                                 metadata={"new_versions": state["new_versions"],
-                                           "quotes": state["quotes_found"],
-                                           "replies_saved": state["replies_saved"],
-                                           "failures": state["failures"],
-                                           "avg_ms": {k: round(v / max(1, done), 1) for k, v in state["ms"].items()}})
+            if done % 25 == 0 or done == len(rows):
+                db.update_run(run_id, stage="recapture", completed_items=done,
+                              failed_items=state["failures"],
+                              comments_saved=state["replies_saved"], current_item=post_url)
+                db.add_event(run_id, "recapture_progress", f"{done}/{len(rows)}",
+                             metadata={"new_versions": state["new_versions"],
+                                       "quotes": state["quotes_found"],
+                                       "replies_saved": state["replies_saved"],
+                                       "failures": state["failures"],
+                                       "unavailable": state["unavailable"],
+                                       "avg_ms": {k: round(v / max(1, done), 1)
+                                                  for k, v in state["ms"].items()}})
 
-        def worker(shard: list[dict[str, Any]]) -> None:
+        def worker(index: int) -> None:
+            time.sleep(index * 0.75)  # stagger CDP handshakes
             db = TwitDB(self.db.path)
-            with sync_playwright() as pw:
-                browser = pw.chromium.connect_over_cdp(self.cdp_url)
-                context = browser.contexts[0]
-                page = context.new_page()
-                try:
-                    for row in shard:
-                        with lock:
-                            if state["stopped"]:
-                                return
-                        try:
-                            process_post(page, db, row)
-                        except StopStateError as error:
-                            with lock:
-                                state["stopped"] = str(error)
-                            return
-                        except Exception as error:
-                            with lock:
-                                state["failures"] += 1
-                            db.add_event(run_id, "recapture_failed", str(error)[:300], level="error",
-                                         metadata={"post_url": str(row.get("post_url") or "")})
-                finally:
+            try:
+                with sync_playwright() as pw:
+                    browser = pw.chromium.connect_over_cdp(self.cdp_url, timeout=30_000)
+                    context = browser.contexts[0]
+                    page = context.new_page()
                     try:
-                        page.close()
-                    except Exception:
-                        pass
+                        while True:
+                            with lock:
+                                if state["stopped"]:
+                                    return
+                            try:
+                                row = work.get_nowait()
+                            except queue_module.Empty:
+                                return
+                            try:
+                                process_post(page, db, row)
+                            except StopStateError as error:
+                                with lock:
+                                    state["stopped"] = str(error)
+                                return
+                            except Exception as error:  # noqa: BLE001 - one bad post must not kill the worker.
+                                with lock:
+                                    state["failures"] += 1
+                                db.add_event(run_id, "recapture_failed", str(error)[:300], level="error",
+                                             metadata={"post_url": str(row.get("post_url") or "")})
+                    finally:
+                        try:
+                            page.close()
+                        except Exception:
+                            pass
+            except Exception as error:  # noqa: BLE001 - connect failures surface as stopped state.
+                with lock:
+                    if not state["stopped"]:
+                        state["stopped"] = f"worker {index} could not connect: {error}"
 
-        threads = [threading.Thread(target=worker, args=(rows[i::workers],), daemon=True, name=f"recapture-{i}")
+        threads = [threading.Thread(target=worker, args=(i,), daemon=True, name=f"recapture-{i}")
                    for i in range(workers)]
         started = time.perf_counter()
         for thread in threads:
@@ -526,8 +564,8 @@ class TwitCollector:
             thread.join()
         elapsed = time.perf_counter() - started
 
-        status = "stopped" if state["stopped"] else ("completed" if state["failures"] < max(1, len(rows)) else "failed")
         done = state["recaptured"]
+        status = "stopped" if (state["stopped"] and done < len(rows) - state["failures"] - state["unavailable"]) else "completed"
         self.db.update_run(run_id, status=status, stage="done", completed_items=done,
                            failed_items=state["failures"], comments_saved=state["replies_saved"],
                            message="recapture complete")
@@ -542,6 +580,7 @@ class TwitCollector:
             "stats_found": state["stats_found"],
             "replies_saved": state["replies_saved"],
             "failures": state["failures"],
+            "unavailable": state["unavailable"],
             "elapsed_seconds": round(elapsed, 1),
             "avg_seconds_per_post": round(elapsed / max(1, done), 2),
             "avg_phase_ms": {k: round(v / max(1, done), 1) for k, v in state["ms"].items()},

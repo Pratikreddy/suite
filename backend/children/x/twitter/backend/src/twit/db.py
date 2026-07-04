@@ -236,6 +236,17 @@ class TwitDB:
             inserted = cur.rowcount > 0
         return post_id, inserted
 
+    def increment_run_counters(self, run_id: str, completed: int = 0, failed: int = 0, comments: int = 0) -> None:
+        """Atomic additive update so parallel recapture workers never clobber each other."""
+        with self.connect() as conn:
+            conn.execute(
+                "UPDATE runs SET completed_items = COALESCE(completed_items,0) + ?, "
+                "failed_items = COALESCE(failed_items,0) + ?, "
+                "comments_saved = COALESCE(comments_saved,0) + ? "
+                "WHERE id = ?",
+                (int(completed), int(failed), int(comments), run_id),
+            )
+
     def all_posts(self, newest_first: bool = True) -> list[dict[str, Any]]:
         order = "DESC" if newest_first else "ASC"
         with self.connect() as conn:

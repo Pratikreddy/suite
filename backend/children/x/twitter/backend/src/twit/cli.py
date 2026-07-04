@@ -280,15 +280,17 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "collect" and args.collect_command == "recapture":
         ensure_runtime_dirs(config)
         result = {}
-        opened_here = False
+        # Always start from a FRESH Chrome: killed CDP clients leave the old
+        # instance wedged, and every later connect times out at 180s.
+        result["browser_restart"] = close_browser(config)
+        time.sleep(1.5)
+        result["browser_open"] = open_browser(config, headless=args.headless)
+        opened_here = True
         if not cdp_reachable(args.cdp_url):
-            result["browser_open"] = open_browser(config, headless=args.headless)
-            opened_here = True
-            if not cdp_reachable(args.cdp_url):
-                result["status"] = "failed"
-                result["error"] = "CDP did not become reachable"
-                print_json(result)
-                return 1
+            result["status"] = "failed"
+            result["error"] = "CDP did not become reachable"
+            print_json(result)
+            return 1
         collector = TwitCollector(db, cdp_url=args.cdp_url, profile_url=args.profile_url)
         try:
             result = collector.recapture_posts(
