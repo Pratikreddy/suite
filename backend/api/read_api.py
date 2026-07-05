@@ -16,6 +16,7 @@ import http.client
 import io
 import importlib.util
 import json
+import logging
 import mimetypes
 import os
 import re
@@ -28,6 +29,7 @@ import subprocess
 import sys
 import threading
 import time
+import traceback
 import uuid
 from collections import Counter
 from datetime import UTC, date, datetime, timedelta
@@ -40,6 +42,21 @@ from zoneinfo import ZoneInfo
 ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+
+# Real structured logging: every unhandled request exception used to vanish
+# (do_GET/do_POST had no except clause and log_message() was overridden to a
+# no-op), so a crash left zero diagnostic trail beyond a broken client
+# connection. logger.error(..., exc_info=True) below is the fix; other
+# backend modules should get their logger the same way (logging.getLogger(__name__)
+# after this basicConfig call has run once via import of this module).
+_LOG_DIR = ROOT / "runtime" / "logs"
+_LOG_DIR.mkdir(parents=True, exist_ok=True)
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+    handlers=[logging.FileHandler(_LOG_DIR / "read-api-errors.log")],
+)
+logger = logging.getLogger("suite.read_api")
 
 from backend.api import db as suite_db
 from backend.api import runtime_optional
@@ -4328,7 +4345,13 @@ def kafka_status_payload() -> dict[str, Any]:
         "config_source": source,
         "role": "event orchestration log for concurrent Suite actions; not a source-of-truth store",
         "full_kafka_executor": False,
-        "executor_scope": "consumer proves broker delivery and locking only; existing workers still execute the actual action logic",
+        "executor_scope": (
+            "consumer proves broker delivery and locking for every action type. For action types in "
+            "backend/sync/action_consumer.py ACTION_EXECUTORS (currently annotation.run only) the consumer "
+            "also performs real execution as a lock-safe backup to the direct-call path; other action types "
+            "remain delivery/locking proof only, with execution still owned by their existing direct-call paths."
+        ),
+        "executed_action_types": ["annotation.run"],
         "bootstrap_servers": effective_brokers,
         "probe_host": host,
         "probe_port": port,
@@ -10475,6 +10498,18 @@ def _newspaper_card_summary(row: dict[str, Any], article_text: str) -> str:
     if str(row.get("root_key") or "") == "agent_ops":
         return _agent_ops_plain_summary(row)
     if article_text:
+        root_key = str(row.get("root_key") or "")
+        lane_key = str(row.get("lane_key") or "")
+        if root_key == "palimpsest" and lane_key == "x_scraper":
+            # The headline already used the first ~140 chars of article_text
+            # (see _newspaper_card_title). The deck must continue past that
+            # point, not restart at char 0 -- found live 2026-07-05: every X
+            # card's summary was just the headline repeated verbatim with a
+            # few extra words, which reads as a fake/duplicated newspaper card
+            # rather than a real headline+deck.
+            compact = " ".join(article_text.split())
+            continuation = compact[140:].strip()
+            return _plain_snippet(continuation, "", 190) if continuation else ""
         return _plain_snippet(article_text, "", 190)
     return str(row.get("summary") or "")
 
@@ -19064,6 +19099,9 @@ class SuiteReadApiHandler(BaseHTTPRequestHandler):
         _t0 = time.perf_counter()
         try:
             self._route_get()
+        except Exception:
+            logger.error("unhandled GET %s", self.path, exc_info=True)
+            self._safe_write_error()
         finally:
             _log_request("GET", self.path, time.perf_counter() - _t0)
 
@@ -19107,8 +19145,20 @@ class SuiteReadApiHandler(BaseHTTPRequestHandler):
         _t0 = time.perf_counter()
         try:
             self._route_post()
+        except Exception:
+            logger.error("unhandled POST %s", self.path, exc_info=True)
+            self._safe_write_error()
         finally:
             _log_request("POST", self.path, time.perf_counter() - _t0)
+
+    def _safe_write_error(self) -> None:
+        """Best-effort 500 response. Headers may already be partially sent by
+        the failing handler, in which case this just gives up quietly rather
+        than raising a second exception on top of the first."""
+        try:
+            self._write_json(500, {"error": "internal_error", "detail": "see runtime/logs/read-api-errors.log"})
+        except Exception:
+            pass
 
     def _route_post(self) -> None:
         parsed = urlparse(self.path)

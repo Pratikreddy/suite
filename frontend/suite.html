@@ -64,6 +64,7 @@
     @media(max-width:700px){.rag-layout{grid-template-columns:minmax(0,1fr);min-height:0}.rag-transfer{grid-auto-flow:column;justify-content:center;padding:8px 0}.rag-controls{grid-template-columns:minmax(0,1fr);gap:6px}.rag-controls.right{grid-template-columns:minmax(0,1fr)}.rag-collection-row{grid-template-columns:minmax(0,1fr);gap:2px;padding:8px 4px}.rag-collection-path{white-space:normal;overflow-wrap:anywhere}}
     .split{display:grid;grid-template-columns:210px minmax(0,1fr);gap:12px;align-items:start}.split [data-tool]{height:36px;min-height:36px}.split>.list{align-self:start;position:sticky;top:0}.tool-btn{display:grid!important;grid-template-columns:auto minmax(0,1fr);align-items:center}.tool-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tool-reason{display:none}
     .tools-toggle{width:30px;padding:0;justify-self:start}.split.tools-collapsed{grid-template-columns:42px minmax(0,1fr)}.split.tools-collapsed>.list{padding:6px;align-content:start}.split.tools-collapsed .tool-sort-strip,.split.tools-collapsed .tool-label,.split.tools-collapsed .tool-reason,.split.tools-collapsed .prov{display:none}.split.tools-collapsed [data-tool],.split.tools-collapsed [data-suite]{width:30px;min-height:30px;padding:0;display:grid!important;grid-template-columns:1fr;place-items:center;text-align:center}
+    .tool-group{display:grid;gap:6px;margin-bottom:10px}.tool-group-label{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);padding:6px 6px 0}.split.tools-collapsed .tool-group{margin-bottom:4px}.split.tools-collapsed .tool-group-label{display:none}
     .brk{display:grid;gap:9px}.brkrow{display:grid;grid-template-columns:170px minmax(0,1fr) 168px;gap:12px;align-items:center}.brkrow .lab{overflow:hidden}.brkrow .lab b{font-weight:720;display:block;overflow-wrap:anywhere}.prov{font:11px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--muted)}.track{position:relative;height:20px;background:#0d130f;border:1px solid var(--line);border-radius:5px;overflow:hidden}.track .fill{position:absolute;left:0;top:0;bottom:0;background:rgba(34,197,94,.28)}.brkrow .stat{text-align:right;font-variant-numeric:tabular-nums;min-width:0;overflow-wrap:anywhere}.brkrow .stat b{font-weight:720;display:block}.delta{color:#4ade80;font-weight:800}.brkrow .web-path{margin-top:6px;width:100%;height:28px;font-size:12px;padding:0 8px}.brkrow .lab b[title]{cursor:help;border-bottom:1px dotted var(--line)}
     .collsec .card-head{cursor:pointer;user-select:none}.collsec .caret{display:inline-block;transition:transform .15s;color:var(--muted);font-size:11px}.collsec.collapsed .caret{transform:rotate(-90deg)}.collsec.collapsed .secbody{display:none}.collsec .brkrow{grid-template-columns:130px minmax(0,1fr) 116px;gap:8px}
     .ann-media{display:flex;gap:6px;flex-wrap:wrap}.ann-thumb{width:112px;height:78px;object-fit:cover;object-position:top left;border:1px solid var(--line);border-radius:6px;cursor:zoom-in;background:#07100d}.media-overlay{position:fixed;inset:0;background:rgba(0,0,0,.82);z-index:40;display:flex;align-items:center;justify-content:center;padding:24px}.media-overlay img{max-width:94vw;max-height:88vh;border:1px solid var(--line);border-radius:8px;background:#07100d}.media-overlay button{position:fixed;top:16px;right:18px}
@@ -872,14 +873,31 @@ function toolActionInfo(page){
   });
   return best;
 }
+const TOOL_GROUP_KEY={aichat:"conversations",meeting:"conversations",x:"conversations",communications:"productivity",google:"productivity",gmail:"productivity",youtube:"media",finance:"finance",notes:"productivity",media:"media",switchboard:"productivity",agentops:"productivity",bots:"productivity"};
 function orderedToolItems(reg){
   const byTable=Object.fromEntries(((reg&&reg.children)||[]).map(c=>[c.table,c]));
   const activityCounts=Object.fromEntries((st.streams||[]).map(s=>[s.key,Number(s.count||0)]));
   const streamByPage={meeting:"meeting",x:"x",communications:"communications",google:"google",gmail:"gmail",youtube:"youtube",finance:"finance",media:"media",aichat:"ai_chat"};
+  const groupOrder=Object.keys(CARD_GROUPS);
   return Object.entries(TOOL_PAGE).map(([table,def],idx)=>{
     const page=def[0], activity=Number(activityCounts[streamByPage[page]]||0), action=toolActionInfo(page);
-    return {table,page,icon:def[1],label:def[2],status:(byTable[table]||{}).status||"active",lanes:(byTable[table]||{}).source_lane_count||0,idx,activity,action,current:normalizeTool(st.tool)===page};
-  }).sort((a,b)=>a.label.localeCompare(b.label,undefined,{sensitivity:"base"})||a.idx-b.idx);
+    const groupKey=TOOL_GROUP_KEY[page]||"productivity";
+    return {table,page,icon:def[1],label:def[2],status:(byTable[table]||{}).status||"active",lanes:(byTable[table]||{}).source_lane_count||0,idx,activity,action,current:normalizeTool(st.tool)===page,groupKey,groupLabel:CARD_GROUPS[groupKey]?.label||"Other",groupIcon:CARD_GROUPS[groupKey]?.icon||"🗂️"};
+  }).sort((a,b)=>{
+    const gi=groupOrder.indexOf(a.groupKey)-groupOrder.indexOf(b.groupKey);
+    if(gi) return gi;
+    return a.label.localeCompare(b.label,undefined,{sensitivity:"base"})||a.idx-b.idx;
+  });
+}
+function groupedToolItems(reg){
+  const items=orderedToolItems(reg);
+  const groups=[];
+  const byKey={};
+  items.forEach(item=>{
+    if(!byKey[item.groupKey]){byKey[item.groupKey]={key:item.groupKey,label:item.groupLabel,icon:item.groupIcon,items:[]};groups.push(byKey[item.groupKey]);}
+    byKey[item.groupKey].items.push(item);
+  });
+  return groups;
 }
 function toolReason(t){
   if(t.action?.time) return `${t.action.status||"action"} · ${humanDate(new Date(t.action.time).toISOString())}`;
@@ -888,8 +906,9 @@ function toolReason(t){
   return t.status||"";
 }
 function renderToolsShell(reg){
-  const items=orderedToolItems(reg||{});
-  setContent(`<div class="split${st.toolsCollapsed?" tools-collapsed":""}"><div class="card card-pad list"><button id="toolsToggle" class="tools-toggle" title="${st.toolsCollapsed?"Expand tools":"Collapse tools"}">☰</button>${items.map(t=>`<button data-tool="${t.page}" class="tool-btn ${st.tool===t.page?"active":""}" aria-label="${esc(t.label)}" title="${esc(t.label)}"><span class="tool-icon" aria-hidden="true">${t.icon}</span><span class="tool-label">${esc(t.label)}</span></button>`).join("")}</div><div id="toolBody"><div class="card card-pad"><div class="empty" style="min-height:140px">Loading ${esc((TOOL_LABELS[st.tool]||["",st.tool])[1])}...</div></div></div></div>`);
+  const groups=groupedToolItems(reg||{});
+  const groupHtml=groups.map(g=>`<div class="tool-group"><div class="tool-group-label">${g.icon} ${esc(g.label)}</div>${g.items.map(t=>`<button data-tool="${t.page}" class="tool-btn ${st.tool===t.page?"active":""}" aria-label="${esc(t.label)}" title="${esc(t.label)}"><span class="tool-icon" aria-hidden="true">${t.icon}</span><span class="tool-label">${esc(t.label)}</span></button>`).join("")}</div>`).join("");
+  setContent(`<div class="split${st.toolsCollapsed?" tools-collapsed":""}"><div class="card card-pad list"><button id="toolsToggle" class="tools-toggle" title="${st.toolsCollapsed?"Expand tools":"Collapse tools"}">☰</button>${groupHtml}</div><div id="toolBody"><div class="card card-pad"><div class="empty" style="min-height:140px">Loading ${esc((TOOL_LABELS[st.tool]||["",st.tool])[1])}...</div></div></div></div>`);
   $("toolsToggle").onclick=()=>{st.toolsCollapsed=!st.toolsCollapsed;const s=document.querySelector(".split");s.classList.toggle("tools-collapsed",st.toolsCollapsed);$("toolsToggle").title=st.toolsCollapsed?"Expand tools":"Collapse tools"};
   document.querySelectorAll("[data-tool]").forEach(b=>b.onclick=()=>{st.tool=normalizeTool(b.dataset.tool);st.drill=null;rememberTool(st.tool);renderToolsShell(st.toolsRegistry);renderSelectedTool();});
 }
@@ -3412,7 +3431,7 @@ function newspaperSection(section, sectionIndex){
 
 function newspaperCard(section, card, lead=false, entering=false){
   const article = encodeURIComponent(JSON.stringify({section: section.title || section.key, card}));
-  const summary = card.summary || card.status || card.source_ref || "";
+  const summary = card.summary || "";
   const meta = [card.date ? humanDate(card.date) : "", card.lane_key, card.kind].filter(Boolean);
   const side = newspaperCardSide(card);
   const kindClass = paperCardKind(card);
@@ -3446,7 +3465,7 @@ function paperTitleLimit(kind, lead=false, size="medium"){
 }
 
 function paperCardSize(card, kind=paperCardKind(card)){
-  const summary=String(card?.summary||card?.status||card?.source_ref||"");
+  const summary=String(card?.summary||"");
   const title=String(card?.title||"");
   const total=summary.length+title.length;
   if(kind==="meeting") return total>240 ? "large" : "medium";
@@ -3457,7 +3476,7 @@ function paperCardSize(card, kind=paperCardKind(card)){
 }
 
 function paperCardKind(card){
-  const summary=String(card?.summary||card?.status||card?.source_ref||"");
+  const summary=String(card?.summary||"");
   const title=String(card?.title||"");
   const lane=String(card?.lane_key||card?.feature_key||card?.kind||"").toLowerCase();
   const types=Array.isArray(card?.content_types) ? card.content_types.map(x=>String(x).toLowerCase()) : [];
@@ -3646,6 +3665,24 @@ function renderAnnotation(){
   setTitle("Enrichment","Prepare packets → enrich rows → review results → relationships later.");
   const a=st.annotation;
   if(!a){ setContent(annotationSkeleton()); ensureAnnotationLoad(); return; }
+  const page=st.annPage||"";
+  const types=a.types||[];
+  setContent(`<div class="split${st.annMenuCollapsed?" tools-collapsed":""}">
+    <div class="card card-pad list">
+      <button id="annMenuToggle" class="tools-toggle" title="${st.annMenuCollapsed?"Expand":"Collapse"}">☰</button>
+      <button data-annpage="" class="${!page?"active":""}">🗂️ <span class="suite-label">Overview</span></button>
+      <button data-annpage="consumption" class="${page==="consumption"?"active":""}">💳 <span class="suite-label">Consumption</span></button>
+      ${types.map(t=>`<button data-annlane="${esc(t.type)}" class="${page===""&&st.annViewer?.ty===t.type?"active":""}" title="${esc(t.label||t.type)}">${t.icon||"📄"} <span class="suite-label">${esc(t.label||t.type)}</span></button>`).join("")}
+    </div>
+    <div id="annBody"></div>
+  </div>`);
+  document.querySelectorAll("[data-annpage]").forEach(b=>b.onclick=()=>{st.annPage=b.dataset.annpage;renderAnnotation();});
+  document.querySelectorAll("[data-annlane]").forEach(b=>b.onclick=()=>{st.annPage="";renderAnnotation();setTimeout(async()=>{const ty=b.dataset.annlane;await showAnnViewer(ty);document.getElementById("annViewer")?.scrollIntoView({behavior:"instant",block:"start"});},0);});
+  $("annMenuToggle").onclick=()=>{st.annMenuCollapsed=!st.annMenuCollapsed;document.querySelector(".split")?.classList.toggle("tools-collapsed",st.annMenuCollapsed);$("annMenuToggle").title=st.annMenuCollapsed?"Expand":"Collapse";};
+  if(page==="consumption") return renderAnnotationConsumption(a);
+  return renderAnnotationOverview(a);
+}
+function renderAnnotationConsumption(a){
   const cap=firstFiniteNumber(a.cap_usd,a.spend_config?.cap_usd);
   const spent=firstFiniteNumber(a.spend_total_usd,st.annotationSpend?.total_usd);
   const capForMath=cap!==null&&cap>0?cap:1;
@@ -3656,26 +3693,34 @@ function renderAnnotation(){
   const paidBlockReason=annotationPaidRunBlockReason();
   const providerLimit=annotationProviderLimit();
   const lat=a.latency||{}, wlat=(st.openrouterWallet&&st.openrouterWallet.latency)||{};
+  const remaining=cap!==null&&spent!==null?Math.max(0,cap-spent):null;
   const spendBar=`<div class="track" style="height:14px"><div class="fill" style="width:${Math.min(100,100*spentForMath/capForMath)}%;background:${over?'rgba(239,68,68,.55)':'rgba(34,197,94,.3)'}"></div></div>`;
-  setContent(`
-    <div class="card card-pad ann-spend-card" style="margin-bottom:12px;display:grid;gap:8px">
-	      <div class="ann-spend-head"><strong>Enrichment spend</strong>
-	        <div class="ann-spend-actions">${annotationVersionDropdown()}<button data-annv2all type="button" class="primary" ${providerReady&&!paidBlocked?"":"disabled"} title="${providerReady?(paidBlocked?paidBlockReason:`Re-annotate every already annotated stale row to ${annotationTargetLabel()} under a $${ANNOTATION_REANNOTATION_BUDGET_USD} run budget. Pending/unannotated rows are not included.`):"Blocked: set the Suite OpenRouter key first."}">↻ Re-annotate all</button><button data-ann-compact type="button" class="${st.annCardsCompact?'primary':''}">${st.annCardsCompact?'Compact cards':'Full cards'}</button>${geminiConfigDropdown(st.geminiConfig)}${openRouterWalletDropdown(st.openrouterWallet)}<span class="prov">${providerLimit.blocked?'PROVIDER LIMIT':over?'CAP REACHED':'local cap'}</span></div></div>
-	      ${spendBar}
-	      <div class="meta-strip" style="gap:8px">
-	        <span class="mini-badge warn" title="${esc(st.geminiConfig?.note||"Direct Gemini/Google is disabled for Suite AI usage.")}">🔒 Gemini disabled by policy</span>
-	        <span class="mini-badge ${st.openrouterWallet?.configured?"live":"warn"}" title="Stored at runtime/secrets/openrouter.json via the OpenRouter dropdown here. Used by Suite annotation, chat, text embeddings, and multimodal embeddings.">🔑 OpenRouter ${st.openrouterWallet?.configured?"✓":"✗ not saved — paste key in dropdown"} → all Suite AI</span>
-	        ${providerLimit.blocked?`<span class="mini-badge warn" title="${esc(providerLimit.reason||"Provider/key limit recorded in annotation run ledger.")}">⛔ provider limit ${esc(providerLimit.ts||"recent")}</span>`:""}
-	      </div>
-	      <details>
-	        <summary style="cursor:pointer;font-size:12px">Performance details</summary>
-	        <div class="prov" style="margin-top:6px">overview ${fmtMs(lat.total_ms)} · db ${fmtMs(lat.db_connect_ms)} · query ${fmtMs(lat.overview_query_ms)} · wallet ${fmtMs(wlat.total_ms||st.openrouterWallet?.client_latency_ms)} · spend ${fmtMs(st.annotationSpend?.client_latency_ms)} · runs ${fmtMs(st.annRunsLatencyMs)} · page ${fmtMs(a.page_client_latency_ms)}</div>
-	      </details>
-	      ${annotationTokenFlowPanel(st.annotationSpend)}
-    </div>
-    ${initialAnnView?`<div id="annViewer" style="margin-top:14px"></div>`:""}
-    ${annotationKanban(a.types||[])}
-    ${initialAnnView?"":`<div id="annViewer" style="margin-top:14px"></div>`}`);
+  const byType=(a.types||[]).map(t=>({type:t.type,label:t.label,spend:firstFiniteNumber(t.spend_usd)||0})).filter(t=>t.spend>0).sort((x,y)=>y.spend-x.spend);
+  $("annBody").innerHTML=`<div class="card card-pad ann-spend-card" style="display:grid;gap:8px">
+      <div class="ann-spend-head"><strong>💳 Consumption wallet</strong>
+        <div class="ann-spend-actions">${annotationVersionDropdown()}<button data-annv2all type="button" class="primary" ${providerReady&&!paidBlocked?"":"disabled"} title="${providerReady?(paidBlocked?paidBlockReason:`Re-annotate every already annotated stale row to ${annotationTargetLabel()} under a $${ANNOTATION_REANNOTATION_BUDGET_USD} run budget. Pending/unannotated rows are not included.`):"Blocked: set the Suite OpenRouter key first."}">↻ Re-annotate all</button>${geminiConfigDropdown(st.geminiConfig)}${openRouterWalletDropdown(st.openrouterWallet)}<span class="prov">${providerLimit.blocked?'PROVIDER LIMIT':over?'CAP REACHED':'local cap'}</span></div></div>
+      ${spendBar}
+      <div class="grid3">
+        <div class="metric"><b>${moneyFixed(spent,4)}</b><span>spent of $${moneyFixed(cap,2)} cap</span></div>
+        <div class="metric"><b>${remaining===null?"n/a":moneyFixed(remaining,4)}</b><span>remaining budget</span></div>
+        <div class="metric"><b>${over?"AT CAP":providerLimit.blocked?"PROVIDER LIMIT":"OK"}</b><span>gate status</span></div>
+      </div>
+      <div class="meta-strip" style="gap:8px">
+        <span class="mini-badge warn" title="${esc(st.geminiConfig?.note||"Direct Gemini/Google is disabled for Suite AI usage.")}">🔒 Gemini disabled by policy</span>
+        <span class="mini-badge ${st.openrouterWallet?.configured?"live":"warn"}" title="Stored at runtime/secrets/openrouter.json via the OpenRouter dropdown here. Used by Suite annotation, chat, text embeddings, and multimodal embeddings.">🔑 OpenRouter ${st.openrouterWallet?.configured?"✓":"✗ not saved — paste key in dropdown"} → all Suite AI</span>
+        ${providerLimit.blocked?`<span class="mini-badge warn" title="${esc(providerLimit.reason||"Provider/key limit recorded in annotation run ledger.")}">⛔ provider limit ${esc(providerLimit.ts||"recent")}</span>`:""}
+      </div>
+      <details>
+        <summary style="cursor:pointer;font-size:12px">Performance details</summary>
+        <div class="prov" style="margin-top:6px">overview ${fmtMs(lat.total_ms)} · db ${fmtMs(lat.db_connect_ms)} · query ${fmtMs(lat.overview_query_ms)} · wallet ${fmtMs(wlat.total_ms||st.openrouterWallet?.client_latency_ms)} · spend ${fmtMs(st.annotationSpend?.client_latency_ms)} · runs ${fmtMs(st.annRunsLatencyMs)} · page ${fmtMs(a.page_client_latency_ms)}</div>
+      </details>
+      ${byType.length?`<div class="card-head" style="margin:4px -14px 0;padding:9px 14px"><strong>Spend by lane</strong></div><div class="brk">${byType.map(t=>`<div class="brkrow"><div class="lab"><b>${esc(t.label||t.type)}</b></div><div class="track"><div class="fill" style="width:${Math.min(100,100*t.spend/(byType[0].spend||1))}%"></div></div><div class="stat"><b>${moneyFixed(t.spend,4)}</b></div></div>`).join("")}</div>`:""}
+      ${annotationTokenFlowPanel(st.annotationSpend)}
+    </div>`;
+  bindAnnotation();
+}
+function renderAnnotationOverview(a){
+  $("annBody").innerHTML=`${annotationKanban(a.types||[])}<div id="annViewer" style="margin-top:14px"></div>`;
   bindAnnotation();
   if(initialAnnView && !$("annViewer")?.dataset.initialLoaded){
     $("annViewer").dataset.initialLoaded="1";

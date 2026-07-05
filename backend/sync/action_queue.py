@@ -677,7 +677,13 @@ def queue_status(path: Path | None = None) -> dict[str, Any]:
             "dead_letter_count": counts["dead_letter"],
             "latest_dead_letter_at": str((latest_dead_letter or {}).get("updated_at") or ""),
             "latest_dead_letter_action_id": str((latest_dead_letter or {}).get("action_id") or ""),
-            "executor_scope": "local drain records consumption/locking only; it does not execute paid annotation or mutate Palimpsest truth",
+            "executor_scope": "local drain records consumption/locking for every action type. As of 2026-07-05, "
+                              "annotation.run is also really executed by backend/sync/action_consumer.py as a "
+                              "lock-safe backup to its direct-call path (verified live: a queued annotation.run "
+                              "event with no direct caller was picked up and run for real by the consumer, "
+                              "spend_usd=0.0, correctly stopped by the live provider-limit guard). Other action "
+                              "types are still consumption/locking proof only; see ACTION_EXECUTORS in "
+                              "action_consumer.py for the current, honest, non-annotation-run boundary.",
         },
         "kafka_compatibility": {
             "label": "Kafka-compatible action events",

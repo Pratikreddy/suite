@@ -12,6 +12,7 @@ import fcntl
 import gzip
 import hashlib
 import json
+import logging
 import os
 import re
 import shlex
@@ -37,6 +38,15 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 if str(ROOT / "backend" / "father") not in sys.path:
     sys.path.insert(0, str(ROOT / "backend" / "father"))
+
+_LOG_DIR = ROOT / "runtime" / "logs"
+_LOG_DIR.mkdir(parents=True, exist_ok=True)
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+    handlers=[logging.FileHandler(_LOG_DIR / "sync-manager-errors.log")],
+)
+logger = logging.getLogger("suite.sync_manager")
 
 from backend.api import db as suite_db
 from backend.api import read_api as R
@@ -1831,6 +1841,7 @@ def sync_table(table: str, *, dry_run: bool = False) -> dict[str, Any]:
                         raise
                     except Exception as exc:  # noqa: BLE001
                         errors.append(f"{record.get('source_record_id', '')}: {exc}"[:500])
+                        logger.error("sync_table(%s) failed on source_record_id=%s", table, record.get("source_record_id", ""), exc_info=True)
                 if table == "x" and not errors:
                     pruned = prune_stale_x_generated_rows(conn, records)
                 elif table == "media" and not errors:

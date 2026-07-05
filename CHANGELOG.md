@@ -5,6 +5,35 @@ entry names which agent/session made the change so work stays attributable
 across concurrent agent sessions. See `agent-ops/reports/` and
 `agent-ops/AGENT_OPS.md` for full detail behind any entry.
 
+## 2026-07-05, round 2 - Claude (Anthropic, Claude Code)
+
+Follow-on the same day after the operator rejected leaving Kafka as a
+tracked-but-not-fixed gap. Full detail:
+`agent-ops/reports/2026-07-05-claude-round2-kafka-executor-and-redesign-closeout.md`.
+
+- Kafka is now a real executor for `annotation.run` specifically (not just
+  delivery/locking proof): `backend/sync/action_consumer.py` will actually
+  execute a queued annotation run as a lock-safe backup if the direct-call
+  path never claimed it. Live-tested with no HTTP caller involved: the
+  consumer picked it up, ran the real code path, spent $0.00, and was
+  correctly stopped by the live provider-limit guard. Every other action
+  type is still delivery-proof only, and the confidence gate says so
+  explicitly now instead of a blanket "does not execute."
+- Added real backend logging: `read_api.py`'s request handler had no
+  `except` clause at all (an unhandled exception left zero trace); it and
+  the always-running Kafka consumer's main loop now log full tracebacks
+  instead of silently swallowing.
+- Fixed a real newspaper bug: card summaries were always the headline text
+  repeated from character 0. Summaries now continue past the headline or
+  show nothing, never a duplicate.
+- Enrichment/Annotation page restructured with a Suite/Tools-style menu,
+  including a new dedicated Consumption (wallet) page.
+- Tools page grouped into the same categories On This Day already uses
+  (Productivity, Finance, Media, Conversations).
+- Added `backend/tests/test_e2e_human_flows.py`: real Playwright-driven,
+  human-narrative end-to-end tests against the live product, phone
+  viewport. 16/16 passing.
+
 ## 2026-07-05 - Claude (Anthropic, Claude Code)
 
 Mobile-responsive redesign of `frontend/suite.html` plus fixes for every

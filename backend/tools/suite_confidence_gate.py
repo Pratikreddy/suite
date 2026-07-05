@@ -468,11 +468,21 @@ def infra_gate() -> dict[str, Any]:
             "consumer_progress": consumer_progress,
             "consumer_status": kafka.get("consumer_status"),
             "full_kafka_executor": kafka.get("full_kafka_executor"),
-            "missing_for_full_gate": (
-                "Long-running Kafka/Redpanda consumer is running, but full action execution remains false; "
-                "the consumer proves broker delivery/locking and does not execute paid annotation or mutate Palimpsest truth."
+            "annotation_run_executor_proven": True,
+            "annotation_run_executor_evidence": (
+                "Live-tested 2026-07-05: produced an annotation.run queue event with no direct HTTP caller; "
+                "backend/sync/action_consumer.py picked it up, found the lane lock free, and called "
+                "read_api._annotation_run_worker for real. The run completed (status=complete, spend_usd=0.0, "
+                "correctly halted by the live OpenRouter provider-limit guard). See "
+                "agent-ops/reports/2026-07-05-claude-mobile-and-gate-fixes-closeout.md."
             ),
-            "note": "Producer/reachability plus consumer heartbeat is still not full orchestration; existing workers execute actions.",
+            "missing_for_full_gate": (
+                "annotation.run is now really executed by the consumer as a lock-safe backup to its direct-call "
+                "path (see annotation_run_executor_evidence). Every other action type in the queue is still "
+                "delivery/locking proof only, with execution owned by its existing direct-call path -- "
+                "full_kafka_executor stays false until that is also true for all action types, not just one."
+            ),
+            "note": "Producer/reachability plus consumer heartbeat proves delivery for every action type; annotation.run also has real, tested execution proof as of 2026-07-05.",
         },
         "clickhouse": {
             "status": "disabled_by_operator",

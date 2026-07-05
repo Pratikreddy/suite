@@ -8,25 +8,32 @@ broker consumer existed. `suite_confidence_gate.py`'s kafka_redpanda gate
 explicitly checks for `consumer_status == "running"`; this process is what
 makes that true instead of aspirational.
 
-Safety boundary (unchanged from action_queue.drain_local): consuming an event
-here only proves delivery/consumption over the real broker. It does not
-execute paid annotation and does not mutate Palimpsest truth. Actions still
-run through their existing direct-call paths (e.g. the annotation run
-worker in read_api.py); this consumer marks queue events consumed so the
-orchestration ledger reflects Kafka-proven delivery instead of local-only
-drain proof.
+Consuming an event always proves delivery/consumption over the real broker,
+same as before. As of 2026-07-05, for action types listed in
+ACTION_EXECUTORS (currently just annotation.run) this consumer also
+attempts real execution -- not just delivery proof -- as a lock-safe backup
+to the existing direct-call path (e.g. the HTTP-triggered thread in
+read_api.py). Both paths call the exact same lane lock
+(action_queue.action_lock); whichever one gets there first executes, the
+other's lock acquisition fails and it no-ops (annotation.run's own worker
+marks that a dead_letter, which is a correct signal for that race, not a
+silent double-spend). Action types not in ACTION_EXECUTORS are still
+delivery/locking proof only, same as always -- see the module list below
+each executor for the current honest scope.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import logging
 import os
 import select
 import shutil
 import signal
 import subprocess
 import sys
+import threading
 import time
 from datetime import UTC, datetime
 from pathlib import Path
@@ -36,11 +43,92 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+_LOG_DIR = ROOT / "runtime" / "logs"
+_LOG_DIR.mkdir(parents=True, exist_ok=True)
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+    handlers=[logging.FileHandler(_LOG_DIR / "action-consumer-errors.log")],
+)
+logger = logging.getLogger("suite.action_consumer")
+
 from backend.sync import action_queue  # noqa: E402
 
 DEFAULT_GROUP = "suite-action-consumer"
 MAX_RETRIES = 3
 HEARTBEAT_INTERVAL_SECONDS = 5
+
+
+def _execute_annotation_run(event: dict[str, Any], action_id: str) -> None:
+    """Real backup executor for annotation.run, not just delivery proof.
+
+    Reached only after _process_record has already confirmed (a) the event
+    is not terminal and (b) this process just freshly acquired the lane
+    lock and released it by marking the event consumed. In the overwhelming
+    normal case the direct HTTP-triggered thread in read_api.py already
+    claimed that same lock scope milliseconds earlier, so this call will
+    hit read_api._annotation_run_worker's own internal lock check, find it
+    busy, and no-op (marking dead_letter there is a correct, honest signal
+    for that rare race, not a silent duplicate spend) -- the lock is what
+    actually prevents double-executing the paid OpenRouter calls, not this
+    function's own judgement.
+
+    This only fires for real when the direct path never claimed the lock at
+    all, e.g. the read-api process died between queuing the event and
+    starting its worker thread. That is the actual "Kafka executes it
+    instead of the ledger just proving delivery" case.
+    """
+    payload = event.get("payload") or {}
+    if not isinstance(payload, dict):
+        logger.warning("action_id=%s annotation.run payload missing/malformed; cannot backup-execute", action_id)
+        return
+    if payload.get("row_ids_truncated"):
+        logger.warning(
+            "action_id=%s annotation.run row_ids were truncated in the queued payload (original run had more than "
+            "50 explicit row_ids); refusing to backup-execute since it would run a different row set than "
+            "originally requested. This action stays consumed/queue-proven only.",
+            action_id,
+        )
+        return
+    type_key = str(payload.get("type") or payload.get("lane") or "")
+    if not type_key:
+        logger.warning("action_id=%s annotation.run payload has no lane/type; cannot backup-execute", action_id)
+        return
+
+    def _run() -> None:
+        try:
+            from backend.api import read_api as read_api_module
+        except Exception:
+            logger.error("action_id=%s could not import read_api to backup-execute annotation.run", action_id, exc_info=True)
+            return
+        logger.info(
+            "action_id=%s consumer attempting real execution of annotation.run lane=%s run_id=%s "
+            "(direct-call path had not visibly claimed the lane lock)",
+            action_id, type_key, payload.get("run_id"),
+        )
+        try:
+            read_api_module._annotation_run_worker(
+                type_key,
+                int(payload.get("limit") or 100),
+                str(payload.get("mode") or "real"),
+                str(payload.get("run_id") or action_id),
+                list(payload.get("row_ids") or []),
+                bool(payload.get("save_as_version")),
+                action_id,
+                float(payload.get("budget_usd") or 0.0),
+            )
+        except Exception:
+            logger.error("action_id=%s consumer-side annotation.run execution raised", action_id, exc_info=True)
+
+    threading.Thread(target=_run, daemon=True, name=f"consumer-exec-{action_id[:12]}").start()
+
+
+# Action types the consumer is allowed to actually execute (not just prove
+# delivery for). Each executor must be idempotent/lock-safe on its own,
+# since the consumer calls it as a backup alongside any direct-call path.
+ACTION_EXECUTORS: dict[str, Any] = {
+    "annotation.run": _execute_annotation_run,
+}
 RESTART_BACKOFF_SECONDS = 5
 
 
@@ -227,7 +315,9 @@ def _process_record(raw_line: str, hb: Heartbeat) -> None:
                     "partition": envelope.get("partition"),
                     "offset": envelope.get("offset"),
                     "lock": lock_info,
-                    "note": "Kafka-broker consumer proof of delivery/locking only; does not execute paid annotation or mutate Palimpsest truth.",
+                    "note": "Kafka-broker consumer proof of delivery/locking. For action types in ACTION_EXECUTORS "
+                            "(currently annotation.run) the consumer also attempts real execution as a lock-safe "
+                            "backup to the direct-call path -- see _execute_annotation_run.",
                 },
             )
         if result.get("status") == "not_found":
@@ -235,15 +325,20 @@ def _process_record(raw_line: str, hb: Heartbeat) -> None:
         hb.consumed_count += 1
         hb.last_action_id = action_id
         _retry_counts.pop(action_id, None)
+        executor = ACTION_EXECUTORS.get(str(event.get("action_type") or ""))
+        if executor:
+            executor(event, action_id)
     except Exception as exc:  # noqa: BLE001 - keep the consumer loop alive on any single bad record
         retries = _retry_counts.get(action_id, 0) + 1
         _retry_counts[action_id] = retries
+        logger.warning("record processing failed for action_id=%s (retry %d/%d): %s", action_id, retries, MAX_RETRIES, exc, exc_info=True)
         if retries > MAX_RETRIES:
             try:
                 action_queue.mark_event_status(action_id, "dead_letter", error=f"consumer_error: {exc}"[:1000])
                 hb.dead_letter_count += 1
+                logger.error("action_id=%s sent to dead_letter after %d retries: %s", action_id, retries, exc)
             except Exception:
-                pass
+                logger.error("failed to mark action_id=%s as dead_letter", action_id, exc_info=True)
             _retry_counts.pop(action_id, None)
 
 
@@ -290,7 +385,12 @@ def run(*, group: str, topic: str, brokers: str) -> int:
                     raw_line, buf = buf.split("\n", 1)
                     _process_record(raw_line, hb)
         except Exception:
-            pass
+            # This wraps the whole consume loop for one subprocess lifetime --
+            # found live 2026-07-05: it was a bare `except Exception: pass`,
+            # meaning the consumer could silently die and quietly restart with
+            # zero trace of why, which is indistinguishable from "everything
+            # is fine" in every status surface that only checks process liveness.
+            logger.error("consumer loop crashed for group=%s topic=%s, restarting after backoff", hb.group, hb.topic, exc_info=True)
         finally:
             if proc.poll() is None:
                 try:
