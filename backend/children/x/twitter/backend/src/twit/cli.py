@@ -99,9 +99,24 @@ def build_parser() -> argparse.ArgumentParser:
     recapture.add_argument("--max-reply-scrolls", type=int, default=6)
     recapture.add_argument("--max-replies-per-post", type=int, default=80)
     recapture.add_argument("--oldest-first", action="store_true")
-    recapture.add_argument("--workers", type=int, default=4, help="Parallel pages against the same headless browser (1-8).")
+    recapture.add_argument("--workers", type=int, default=2,
+                            help="Parallel pages against the same headless browser (1-8). "
+                                 "Default lowered from 4 to 2 after the 2026-07-04 incident: "
+                                 "an 8GB laptop under 4 workers hit heavy Chrome renderer churn "
+                                 "and browser/context death mid-run.")
     recapture.add_argument("--headless", action="store_true", help="Open the dedicated Chrome headless if not already running.")
     recapture.add_argument("--keep-browser-open", action="store_true")
+    recapture.add_argument("--force-full", action="store_true",
+                            help="Re-queue every stored post regardless of when it was last recaptured. "
+                                 "Without this, only posts never recaptured (or last recaptured more than "
+                                 "--resume-max-age-hours ago) are queued, so a stopped/restarted run does not "
+                                 "redo already-completed posts.")
+    recapture.add_argument("--resume-max-age-hours", type=float, default=12.0,
+                            help="With resume (default), skip posts recaptured within this many hours.")
+    recapture.add_argument("--max-consecutive-failures", type=int, default=8,
+                            help="Abort the run if this many post attempts fail in a row without a success "
+                                 "in between -- treats systemic breakage (e.g. browser/context closed) as a "
+                                 "run-level stop instead of silently counting thousands of per-post failures.")
 
     status = sub.add_parser("status", help="Show current run and database status.")
     status.add_argument("--json", action="store_true")
@@ -299,6 +314,9 @@ def main(argv: list[str] | None = None) -> int:
                 max_replies_per_post=args.max_replies_per_post,
                 newest_first=not args.oldest_first,
                 workers=args.workers,
+                resume=not args.force_full,
+                resume_max_age_hours=args.resume_max_age_hours,
+                max_consecutive_failures=args.max_consecutive_failures,
             ) | result
             result["report"] = write_run_report(db, str(result["run_id"]), config.runs_dir, extra={"command": "collect recapture"})
         finally:

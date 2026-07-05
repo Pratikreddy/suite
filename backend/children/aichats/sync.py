@@ -21,6 +21,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from backend.api import db as suite_db
+from backend.sync import manager as sync_manager
 from backend.mother.schema import (
     AICHATS_TYPED_COLUMNS,
     CHILD_TABLE_ID_COLUMNS,
@@ -1061,6 +1062,28 @@ def changed_aichat_rows(
     return changed, counts
 
 
+def attach_mother_metadata(conn: Any, rows: list[dict[str, Any]]) -> None:
+    """This lane writes directly via upsert_aichat_rows and bypasses
+    manager.upsert_child, so it must attach the same mother-registry linkage
+    that path attaches, or verify_mother_metadata flags every row here as
+    missing (found live 2026-07-05: 31,531 rows regressed after this lane
+    kept writing without it)."""
+    registries: dict[str, dict[str, str]] = {}
+    for row in rows:
+        row_type = str(row.get("row_type") or "chat")
+        registry = registries.get(row_type)
+        if registry is None:
+            registry = sync_manager.ensure_row_type_registry(conn, "aichats", row_type)
+            registries[row_type] = registry
+        record = {**row, "table": "aichats"}
+        row["metadata_json"] = sync_manager.child_metadata_with_mother(
+            record,
+            str(row.get("palimpsest_id") or ""),
+            str(row.get("aichat_id") or ""),
+            registry,
+        )
+
+
 def upsert_aichat_rows(conn: Any, rows: list[dict[str, Any]]) -> None:
     if not rows:
         return
@@ -1528,6 +1551,7 @@ def run_sync(lanes: set[str] | None = None) -> dict[str, Any]:
                 sync_skipped=progress_int(write_counts.get("skipped_unchanged")),
                 sync_source_rows_seen=total_seen,
             )
+            attach_mother_metadata(conn, changed_rows)
             batch_total = len(changed_rows)
             batch_written = 0
             while changed_rows:

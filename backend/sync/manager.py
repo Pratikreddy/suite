@@ -1863,7 +1863,26 @@ def sync_table(table: str, *, dry_run: bool = False) -> dict[str, Any]:
     emit_sync_completion(table, result, dry_run=dry_run, lock=lock_info)
     if not dry_run and (inserted or updated or pruned):
         touch_read_model_mutation_marker("sync_table", table=table)
+        result["search_text_backfill"] = refresh_father_search_text(table)
     return result
+
+
+def refresh_father_search_text(table: str) -> dict[str, Any]:
+    """Keep palimpsest.search_text compressed from real child content on every
+    sync, not just when someone remembers to run the standalone backfill CLI.
+    Found live 2026-07-05: father_search_compression regressed for finances and
+    communications purely because new rows landed after the last manual run of
+    suite_father_search_backfill.py -- this makes that a write-time invariant."""
+    try:
+        from backend.tools import suite_father_search_backfill as backfill
+    except Exception as exc:  # noqa: BLE001 - never let a reporting refresh break a sync
+        return {"status": "skipped", "reason": str(exc)}
+    if table not in backfill.TABLE_BACKFILLS:
+        return {"status": "not_applicable"}
+    try:
+        return {"status": "ok", **backfill.run_one(table)}
+    except Exception as exc:  # noqa: BLE001
+        return {"status": "failed", "reason": str(exc)}
 
 
 def sync_all(*, dry_run: bool = False) -> dict[str, Any]:

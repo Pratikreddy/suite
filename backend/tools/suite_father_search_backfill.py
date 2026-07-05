@@ -163,6 +163,42 @@ def backfill_switchboard(conn: Any) -> dict[str, Any]:
     return {"table": "switchboard", "rows_updated": _run(conn, sql)}
 
 
+def backfill_gmail(conn: Any) -> dict[str, Any]:
+    sql = f"""
+        UPDATE palimpsest p
+        SET search_text = LEFT(agg.txt, {CAP})
+        FROM (
+            SELECT palimpsest_id,
+                   STRING_AGG(DISTINCT COALESCE(subject, '') || ' | ' || COALESCE(from_email, '') || E'\\n' || COALESCE(summary, ''), E'\\n')
+                   AS txt
+            FROM gmail
+            GROUP BY palimpsest_id
+        ) agg
+        WHERE agg.palimpsest_id = p.palimpsest_id
+          AND p.kind = 'gmail'
+          AND COALESCE(length(p.search_text), 0) < length(agg.txt)
+    """
+    return {"table": "gmail", "rows_updated": _run(conn, sql)}
+
+
+def backfill_google(conn: Any) -> dict[str, Any]:
+    sql = f"""
+        UPDATE palimpsest p
+        SET search_text = LEFT(agg.txt, {CAP})
+        FROM (
+            SELECT palimpsest_id,
+                   STRING_AGG(DISTINCT COALESCE(title, '') || ' | ' || COALESCE(service_name, '') || ' ' || COALESCE(google_object_type, '') || ' | ' || COALESCE(summary, ''), E'\\n')
+                   AS txt
+            FROM google
+            GROUP BY palimpsest_id
+        ) agg
+        WHERE agg.palimpsest_id = p.palimpsest_id
+          AND p.kind = 'google'
+          AND COALESCE(length(p.search_text), 0) < length(agg.txt)
+    """
+    return {"table": "google", "rows_updated": _run(conn, sql)}
+
+
 TABLE_BACKFILLS = {
     "finances": backfill_finances,
     "aichats": backfill_aichats,
@@ -171,6 +207,8 @@ TABLE_BACKFILLS = {
     "agentops": backfill_agentops,
     "switchboard": backfill_switchboard,
     "x": backfill_x,
+    "gmail": backfill_gmail,
+    "google": backfill_google,
 }
 
 

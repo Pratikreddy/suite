@@ -4439,23 +4439,22 @@ def _openrouter_file_key() -> str:
 
 
 def openrouter_config_payload() -> dict[str, Any]:
-    env_key = str(os.environ.get("OPENROUTER_API_KEY") or "").strip()
-    file_key = _openrouter_file_key()
-    source = "env" if env_key else ("runtime_file" if file_key else "")
-    key = env_key or file_key
+    key, source = ann._openrouter_api_key_with_source()  # type: ignore[attr-defined]
+    configured = bool(key)
     return {
         "schema_version": "suite-openrouter-config-v1",
-        "configured": bool(key),
-        "source": source,
+        "configured": configured,
+        "source": source if configured else "",
+        "canonical_source": "annotation_wallet",
         "masked": _mask_secret(key),
         "path": _relative(OPENROUTER_SECRET_PATH),
-        "env_present": bool(env_key),
-        "file_present": bool(file_key),
+        "env_present": source == "annotation_wallet:env:OPENROUTER_API_KEY",
+        "file_present": source == "annotation_wallet:runtime/secrets/openrouter.json",
     }
 
 
 def _openrouter_api_key() -> str:
-    return str(os.environ.get("OPENROUTER_API_KEY") or "").strip() or _openrouter_file_key()
+    return ann._openrouter_api_key()
 
 
 def _openrouter_get(url: str, api_key: str) -> tuple[dict[str, Any] | None, str]:
@@ -4746,35 +4745,8 @@ def gemini_config_post(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
             return 500, {"error": f"failed to clear Gemini key: {exc}"}
         return 200, ann.gemini_config_payload()
     if action == "verify":
-        key = str(body.get("api_key") or body.get("key") or "").strip() or ann._gemini_api_key()
-        model = str(body.get("model") or "").strip() or ann._gemini_model()
-        if not key:
-            return 400, {"error": "no api_key supplied or configured to verify"}
-        return 200, ann.gemini_config_verify(key, model)
-    key = str(body.get("api_key") or body.get("key") or "").strip()
-    model = str(body.get("model") or "").strip()
-    lane_type = str(body.get("type") or "").strip()
-    if not key and not model:
-        return 400, {"error": "missing api_key (and/or model)"}
-    if lane_type and lane_type not in ann.LANES:
-        return 400, {"error": f"unknown type: {lane_type}"}
-    payload = dict(ann._gemini_config())
-    if key:
-        payload["api_key"] = key
-    if model:
-        if lane_type:
-            by_type = dict(payload.get("models_by_type") or {}) if isinstance(payload.get("models_by_type"), dict) else {}
-            by_type[lane_type] = model
-            payload["models_by_type"] = by_type
-        else:
-            payload["model"] = model
-    ann.GEMINI_SECRET_PATH.parent.mkdir(parents=True, exist_ok=True)
-    ann.GEMINI_SECRET_PATH.write_text(json.dumps(payload, indent=1) + "\n", encoding="utf-8")
-    try:
-        ann.GEMINI_SECRET_PATH.chmod(0o600)
-    except OSError:
-        pass
-    return 200, ann.gemini_config_payload()
+        return 403, {"error": "policy_blocked", "detail": "Direct Gemini/Google verification is disabled for Suite; use OpenRouter."}
+    return 403, {"error": "policy_blocked", "detail": "Direct Gemini/Google credentials are disabled for Suite; use OpenRouter."}
 
 
 def _date_from_slug(value: str) -> str:
@@ -9168,7 +9140,7 @@ def action_post_payload(path: str, body: dict[str, Any]) -> tuple[int, dict[str,
     if path == "/api/palimpsest/actions/x/sync":
         return _start_action(
             "x-collect-fresh",
-            [str(SUITE_PYTHON if SUITE_PYTHON.exists() else "python3"), str(SUITE_X_COLLECT_SYNC), "--max-posts", "100"],
+            [str(SUITE_PYTHON if SUITE_PYTHON.exists() else "python3"), str(SUITE_X_COLLECT_SYNC), "--max-posts", "100", "--no-discover"],
             ROOT,
             {"source": "twit", "tool_root": str(TWIT_ROOT)},
         )
@@ -12009,6 +11981,29 @@ def data_model_payload(*, compact: bool = False, include_counts: bool = True) ->
                     row_count = int(conn.execute(f"SELECT COUNT(*) AS n FROM {_quote_identifier(table_name)}").fetchone()["n"] or 0)
                 except suite_db.db_errors():
                     row_count = 0
+                compression: dict[str, Any] | None = None
+                if table_name != "palimpsest":
+                    try:
+                        father_rows = int(
+                            conn.execute(
+                                f"SELECT COUNT(DISTINCT palimpsest_id) AS n FROM {_quote_identifier(table_name)} "
+                                "WHERE COALESCE(palimpsest_id,'')<>''"
+                            ).fetchone()["n"]
+                            or 0
+                        )
+                    except suite_db.db_errors():
+                        father_rows = 0
+                    compression = {
+                        "child_rows": row_count,
+                        "father_rows": father_rows,
+                        "child_rows_per_father": round(row_count / father_rows, 2) if father_rows else None,
+                        "shape": (
+                            "empty" if row_count == 0
+                            else "one_to_one" if row_count == father_rows
+                            else "compressed_many_to_one"
+                        ),
+                        "note": "How many of this child table's rows compress into how many distinct palimpsest father rows.",
+                    }
                 tables.append(
                     {
                         "name": table_name,
@@ -12018,6 +12013,7 @@ def data_model_payload(*, compact: bool = False, include_counts: bool = True) ->
                         "child_read_exception": "" if table_name == "palimpsest" else "Child rows are internal ingest/source detail; product UI should prefer the palimpsest father row.",
                         "row_count": row_count,
                         "row_count_basis": "count(*) compact",
+                        "compression": compression,
                         "size_bytes": 0,
                         "joins_to": "" if table_name == "palimpsest" else "palimpsest.palimpsest_id",
                         "join_column": "" if table_name == "palimpsest" else "palimpsest_id",
@@ -16091,7 +16087,7 @@ def annotation_packet_preview_payload(params: dict[str, list[str]]) -> tuple[int
     # --- pre-data check (must pass before any paid run) -------------------------------
     openrouter_key_present = bool(ann._openrouter_api_key())
     gemini_key_present = bool(ann._gemini_api_key())
-    provider_key_present = bool(openrouter_key_present or gemini_key_present)
+    provider_key_present = bool(openrouter_key_present)
     estimated_next_usd = ann._estimate_openrouter_cost(  # type: ignore[attr-defined]
         str(profile.get("model") or L["model"] or ""),
         {
@@ -16127,10 +16123,8 @@ def annotation_packet_preview_payload(params: dict[str, list[str]]) -> tuple[int
         {"check": "output_fields_lane_owned", "ok": fields_ok, "detail": ", ".join(lane_fields)},
         {"check": "annotation_provider_present", "ok": provider_key_present,
          "detail": (
-             "Gemini configured" if gemini_key_present and not openrouter_key_present
-             else "OpenRouter configured" if openrouter_key_present and not gemini_key_present
-             else "Gemini + OpenRouter configured" if provider_key_present
-             else "set a Gemini or OpenRouter key"
+             "OpenRouter configured" if openrouter_key_present
+             else "set a Suite OpenRouter key"
          )},
         {"check": "spend_cap_ok", "ok": cap_under,
          "detail": f"cap ${ann.spend_cap_usd():.2f} · spent ${float(spend_summary.get('total') or 0):.6f} · next estimate ${estimated_next_usd:.6f}"},
@@ -16475,7 +16469,10 @@ def annotation_run_status_payload(params: dict[str, list[str]]) -> tuple[int, di
 def annotation_reannotation_candidates_payload(params: dict[str, list[str]]) -> tuple[int, dict[str, Any]]:
     type_key = (params.get("type") or [""])[0].strip()
     mode = (params.get("mode") or ["stale"])[0].strip()
-    limit = max(0, min(5000, _int_param(params, "limit", 200)))
+    limit = max(0, _int_param(params, "limit", 200))
+    if limit and limit > 5000:
+        limit = 5000
+    target_version = (params.get("target_version") or params.get("annotation_version") or [ann.X_PROMPT_VERSION])[0].strip()
     try:
         confidence_below = float((params.get("confidence_below") or [str(ann.WEAK_CONFIDENCE_DEFAULT)])[0])
     except ValueError:
@@ -16483,7 +16480,12 @@ def annotation_reannotation_candidates_payload(params: dict[str, list[str]]) -> 
     try:
         with db_connect() as conn:
             payload = ann.select_reannotation_candidates(
-                conn, type_key, mode=mode, limit=limit, confidence_below=confidence_below,
+                conn,
+                type_key,
+                mode=mode,
+                limit=limit,
+                confidence_below=confidence_below,
+                target_version=target_version,
             )
     except ValueError as exc:
         return 400, {"error": str(exc)}
@@ -16921,6 +16923,8 @@ def _annotation_action_payload(
     limit: int,
     row_ids: list[str],
     save_as_version: bool,
+    target_version: str,
+    budget_usd: float,
 ) -> dict[str, Any]:
     return {
         "run_id": run_id,
@@ -16930,8 +16934,12 @@ def _annotation_action_payload(
         "limit": int(limit),
         "target_mode": "row_ids" if row_ids else "pending",
         "row_ids": row_ids[:50],
+        "row_ids_preview_count": min(len(row_ids), 50),
+        "row_ids_truncated": len(row_ids) > 50,
         "row_count": len(row_ids),
         "save_as_version": bool(save_as_version),
+        "target_version": target_version,
+        "budget_usd": round(float(budget_usd or 0.0), 6),
         "paid_calls_planned": True,
         "source": "read_api.annotation_run_post",
         "notes": "Action intent only; annotation rows are written by the existing lane worker after the queue event is durable.",
@@ -17151,8 +17159,9 @@ def _action_counts_from_payload(payload: dict[str, Any], progress: dict[str, Any
         counts["failures"] = len(blocked)
     if action_type == "x-collect-fresh" and isinstance(payload.get("x_pull_stats"), dict):
         stats = payload["x_pull_stats"]
+        posts_saved = _intish(stats.get("posts_saved"))
         counts.update({
-            "posts_saved": _intish(stats.get("posts_saved")),
+            "posts_saved": posts_saved,
             "replies_saved": _intish(stats.get("replies_saved")),
             "duplicates": _intish(stats.get("duplicates")),
             "sync_inserted": _intish(stats.get("sync_inserted")),
@@ -17161,6 +17170,9 @@ def _action_counts_from_payload(payload: dict[str, Any], progress: dict[str, Any
             "db_rows_after": _intish(stats.get("db_rows_after")),
             "failures": _intish(stats.get("failures")),
         })
+        if posts_saved:
+            counts["completed"] = posts_saved
+            counts["total"] = posts_saved
     elif action_type == "aichat-local-pull" and isinstance(payload.get("pull_stats"), dict):
         stats = payload["pull_stats"]
         counts.update({
@@ -17381,31 +17393,59 @@ def annotation_run_post(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
     row_ids_raw = body.get("row_ids")
     row_ids = [str(x).strip() for x in row_ids_raw if str(x or "").strip()] if isinstance(row_ids_raw, list) else []
     select_mode = str(body.get("select") or "").strip()
+    selected_by_server = False
+    target_version = str(body.get("target_version") or body.get("annotation_version") or ann.X_PROMPT_VERSION).strip()
+    if not target_version:
+        target_version = ann.X_PROMPT_VERSION
+    try:
+        budget_usd = float(body.get("budget_usd") or 0.0)
+    except (TypeError, ValueError):
+        return 400, {"error": "budget_usd must be a positive number when provided"}
+    if budget_usd < 0:
+        return 400, {"error": "budget_usd must be positive"}
     if select_mode:
         # One-call re-annotation: pick stale/weak annotated rows and rerun them as a new version.
         if select_mode not in ann.REANNOTATION_MODES:
             return 400, {"error": f"unknown select mode: {select_mode}", "allowed": list(ann.REANNOTATION_MODES)}
         if row_ids:
             return 400, {"error": "pass either row_ids or select, not both"}
-        batch = min(50, max(1, int(body["limit"]) if "limit" in body else 50))
+        try:
+            requested_limit = int(body["limit"]) if "limit" in body else 0
+        except (TypeError, ValueError):
+            requested_limit = 0
+        batch = 0 if body.get("all") or requested_limit <= 0 else max(1, requested_limit)
         try:
             confidence_below = float(body.get("confidence_below") or ann.WEAK_CONFIDENCE_DEFAULT)
         except (TypeError, ValueError):
             confidence_below = ann.WEAK_CONFIDENCE_DEFAULT
         with db_connect() as conn:
             picked = ann.select_reannotation_candidates(
-                conn, type_key, mode=select_mode, limit=batch, confidence_below=confidence_below,
+                conn,
+                type_key,
+                mode=select_mode,
+                limit=batch,
+                confidence_below=confidence_below,
+                target_version=target_version,
             )
         row_ids = [str(c["palimpsest_id"]) for c in picked["candidates"]]
         if not row_ids:
             return 200, {"status": "nothing_to_reannotate", "type": type_key, "select": select_mode,
-                         "annotated_scanned": picked["annotated_scanned"]}
+                         "annotated_scanned": picked["annotated_scanned"], "target_version": target_version}
         body["save_as_version"] = True
-    if row_ids and len(row_ids) > 50:
+        selected_by_server = True
+    if row_ids and len(row_ids) > 50 and not selected_by_server and not body.get("allow_large_row_ids"):
         return 400, {"error": "row_ids run is capped at 50 rows", "row_count": len(row_ids)}
-    limit = min(5000, max(1, int(body["limit"]) if "limit" in body else (len(row_ids) or 100)))
+    try:
+        raw_limit = int(body["limit"]) if "limit" in body else (len(row_ids) or 100)
+    except (TypeError, ValueError):
+        raw_limit = len(row_ids) or 100
+    if row_ids and selected_by_server and (body.get("all") or raw_limit <= 0):
+        raw_limit = len(row_ids)
+    limit = max(1, raw_limit)
     if row_ids:
         limit = min(limit, len(row_ids))
+    else:
+        limit = min(5000, limit)
     save_as_version = bool(body.get("save_as_version") or body.get("retry_existing"))
     if body.get("validate_only"):
         try:
@@ -17424,9 +17464,45 @@ def annotation_run_post(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
         return 200, {"status": "validated", "mode": mode, "type": type_key,
                      "target_mode": "row_ids" if row_ids else "pending",
                      "limit": limit, "row_ids": selected,
+                     "row_ids_preview": selected[:50],
+                     "row_ids_truncated": len(selected) > 50,
                      "planned_rows": len(selected),
+                     "target_version": target_version,
+                     "budget_usd": round(float(budget_usd or 0.0), 6),
+                     "provider_limit": ann.provider_limit_status(),
+                     "spend_summary": ann.ledger_summary(),
                      "save_as_version": save_as_version,
                      "writes": False, "paid_calls": False}
+    spend_summary = ann.ledger_summary()
+    if not ann.cap_ok(0.0):
+        return 200, {
+            "status": "blocked",
+            "mode": mode,
+            "type": type_key,
+            "target_mode": "row_ids" if row_ids else "pending",
+            "limit": limit,
+            "row_count": len(row_ids),
+            "target_version": target_version,
+            "reason": "local annotation spend cap reached; no paid work started",
+            "spend_summary": spend_summary,
+            "paid_calls": False,
+            "writes": False,
+        }
+    provider_limit = ann.provider_limit_status()
+    if provider_limit.get("blocked") and not body.get("override_provider_limit"):
+        return 200, {
+            "status": "blocked",
+            "mode": mode,
+            "type": type_key,
+            "target_mode": "row_ids" if row_ids else "pending",
+            "limit": limit,
+            "row_count": len(row_ids),
+            "target_version": target_version,
+            "reason": "recent provider/key limit detected; no paid work started",
+            "provider_limit": provider_limit,
+            "paid_calls": False,
+            "writes": False,
+        }
     run_id = str(body.get("run_id") or "")[:96] or None
     if not run_id:
         run_id = f"ann-{type_key}-{int(time.time())}-{uuid.uuid4().hex[:6]}"
@@ -17449,6 +17525,8 @@ def annotation_run_post(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
             limit=limit,
             row_ids=row_ids,
             save_as_version=save_as_version,
+            target_version=target_version,
+            budget_usd=budget_usd,
         )
         lock_scope = _annotation_action_lock_scope(type_key)
         try:
@@ -17471,7 +17549,7 @@ def annotation_run_post(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
         action_id = str(queue_result.get("action_id") or "")
         thread = threading.Thread(
             target=_annotation_run_worker,
-            args=(type_key, limit, mode, run_id, row_ids, save_as_version, action_id),
+            args=(type_key, limit, mode, run_id, row_ids, save_as_version, action_id, budget_usd),
             daemon=True,
             name=lane_thread_name,
         )
@@ -17481,6 +17559,11 @@ def annotation_run_post(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
                  "limit": limit, "run_id": run_id,
                  "target_mode": "row_ids" if row_ids else "pending",
                  "row_ids": row_ids[:50],
+                 "row_ids_preview_count": min(len(row_ids), 50),
+                 "row_ids_truncated": len(row_ids) > 50,
+                 "row_count": len(row_ids),
+                 "target_version": target_version,
+                 "budget_usd": round(float(budget_usd or 0.0), 6),
                  "save_as_version": save_as_version,
                  "queue": _compact_queue_delivery(queue_result)}
 
@@ -17736,6 +17819,7 @@ def _annotation_run_worker(
     row_ids: list[str] | None = None,
     save_as_version: bool = False,
     action_id: str = "",
+    budget_usd: float = 0.0,
 ) -> None:
     lock_scope = _annotation_action_lock_scope(type_key)
     try:
@@ -17772,6 +17856,7 @@ def _annotation_run_worker(
                     run_id=run_id,
                     target_ids=row_ids or None,
                     save_as_version=save_as_version,
+                    budget_usd=budget_usd,
                 )
             if action_id:
                 action_queue.record_progress_event(
@@ -18023,30 +18108,42 @@ def _rag_components() -> dict[str, Any]:
         raise RuntimeError(f"RAG root missing: {RAG_ROOT}")
     if str(RAG_ROOT) not in sys.path:
         sys.path.insert(0, str(RAG_ROOT))
-    from common import EMBED_MODEL, MEDIA_DIM, TEXT_DIM, embed_image, embed_texts, gemini_key, gemini_key_source  # type: ignore
+    from common import (  # type: ignore
+        MEDIA_DIM,
+        MULTIMODAL_EMBED_MODEL,
+        TEXT_DIM,
+        TEXT_EMBED_MODEL,
+        embed_image,
+        embed_multimodal_texts,
+        embed_texts,
+        openrouter_key,
+        openrouter_key_source,
+    )
     from store import Collection  # type: ignore
 
     return {
         "Collection": Collection,
-        "EMBED_MODEL": EMBED_MODEL,
+        "TEXT_EMBED_MODEL": TEXT_EMBED_MODEL,
+        "MULTIMODAL_EMBED_MODEL": MULTIMODAL_EMBED_MODEL,
         "MEDIA_DIM": int(MEDIA_DIM or RAG_DEFAULT_MEDIA_DIM),
         "TEXT_DIM": int(TEXT_DIM or RAG_DEFAULT_TEXT_DIM),
         "embed_image": embed_image,
+        "embed_multimodal_texts": embed_multimodal_texts,
         "embed_texts": embed_texts,
-        "gemini_key": gemini_key,
-        "gemini_key_source": gemini_key_source,
+        "openrouter_key": openrouter_key,
+        "openrouter_key_source": openrouter_key_source,
     }
 
 
 def _rag_key_or_error(components: Mapping[str, Any]) -> tuple[str, str]:
     try:
-        key = str(components["gemini_key"]() or "")
+        key = str(components["openrouter_key"]() or "")
     except SystemExit as error:
         return "", str(error.code or error)
     except Exception as error:  # noqa: BLE001 - API must surface key/config failures as JSON
         return "", str(error)
     if not key:
-        return "", "Gemini key is empty"
+        return "", "OpenRouter key is empty"
     return key, ""
 
 
@@ -18286,15 +18383,17 @@ def _rag_media_metadata_doc_for_palimpsest_row(row: Mapping[str, Any]) -> dict[s
 def rag_status_payload(_params: dict[str, list[str]] | None = None) -> dict[str, Any]:
     try:
         components = _rag_components()
-        model = str(components.get("EMBED_MODEL") or "")
+        text_model = str(components.get("TEXT_EMBED_MODEL") or "")
+        media_model = str(components.get("MULTIMODAL_EMBED_MODEL") or "")
         text_dim = int(components.get("TEXT_DIM") or RAG_DEFAULT_TEXT_DIM)
         media_dim = int(components.get("MEDIA_DIM") or RAG_DEFAULT_MEDIA_DIM)
         configured = True
         key, key_error = _rag_key_or_error(components)
         key_present = bool(key)
-        key_source = str(components.get("gemini_key_source", lambda: "unknown")())
+        key_source = str(components.get("openrouter_key_source", lambda: "unknown")())
     except Exception as error:  # noqa: BLE001 - status endpoint should explain local setup failures
-        model = "gemini-embedding-2"
+        text_model = "qwen/qwen3-embedding-8b"
+        media_model = "google/gemini-embedding-2"
         text_dim = RAG_DEFAULT_TEXT_DIM
         media_dim = RAG_DEFAULT_MEDIA_DIM
         configured = False
@@ -18305,10 +18404,10 @@ def rag_status_payload(_params: dict[str, list[str]] | None = None) -> dict[str,
     else:
         setup_error = ""
     collections = [
-        {**_rag_collection_info(RAG_TEXT_COLLECTION), "kind": "father_text", "active": True, "model": model},
-        {**_rag_collection_info(RAG_MEDIA_COLLECTION), "kind": "father_media_multimodal", "active": True, "model": model},
-        {**_rag_collection_info("x_text"), "kind": "legacy_x_text_direct", "active": False, "model": model},
-        {**_rag_collection_info("x_media"), "kind": "legacy_x_media_direct", "active": False, "model": model},
+        {**_rag_collection_info(RAG_TEXT_COLLECTION), "kind": "father_text", "active": True, "model": text_model},
+        {**_rag_collection_info(RAG_MEDIA_COLLECTION), "kind": "father_media_multimodal", "active": True, "model": media_model},
+        {**_rag_collection_info("x_text"), "kind": "legacy_x_text_direct", "active": False, "model": text_model},
+        {**_rag_collection_info("x_media"), "kind": "legacy_x_media_direct", "active": False, "model": media_model},
     ]
     active_collections = [item for item in collections if item.get("active")]
     backend_info = _rag_backend_info()
@@ -18325,12 +18424,13 @@ def rag_status_payload(_params: dict[str, list[str]] | None = None) -> dict[str,
         "source_contract": _rag_source_contract("rag status/source/search/transfer"),
         **backend_info,
         "status": "ok" if configured and key_present and backend_info.get("vector_backend") else "setup_error",
-        "model": model,
-        "text_model": model,
-        "media_model": model,
+        "model": text_model,
+        "text_model": text_model,
+        "media_model": media_model,
         "text_dim": text_dim,
         "media_dim": media_dim,
-        "gemini_key_present": key_present,
+        "openrouter_key_present": key_present,
+        "gemini_key_present": False,
         "key_source": key_source,
         "configured": configured and key_present,
         "key_error": key_error,
@@ -18441,7 +18541,9 @@ def rag_transfer_post(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
     if len(ids) > 200:
         return 400, {"error": "too many ids", "max": 200}
     try:
-        media_limit = min(max(int(body.get("media_limit") or 24), 0), 500)
+        # explicit 0 must mean "text only" - `or 24` would swallow it
+        raw_media_limit = body.get("media_limit")
+        media_limit = min(max(int(24 if raw_media_limit is None else raw_media_limit), 0), 500)
     except (TypeError, ValueError):
         return 400, {"error": "media_limit must be an integer"}
     placeholders = ",".join("?" for _ in ids)
@@ -18462,7 +18564,7 @@ def rag_transfer_post(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
         return 503, {"error": "rag config error", "detail": str(error), "source_contract": _rag_source_contract("rag transfer")}
     key, key_error = _rag_key_or_error(components)
     if not key:
-        return 503, {"error": "gemini key not configured", "detail": key_error, "source_contract": _rag_source_contract("rag transfer")}
+        return 503, {"error": "OpenRouter key not configured", "detail": key_error, "source_contract": _rag_source_contract("rag transfer")}
     Collection = components["Collection"]
     text_collection = Collection(RAG_TEXT_COLLECTION, int(components["TEXT_DIM"]))
     media_collection = Collection(RAG_MEDIA_COLLECTION, int(components["MEDIA_DIM"]))
@@ -18485,8 +18587,10 @@ def rag_transfer_post(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
                 "keyword_fallback": False,
                 "source_label": PRODUCT_SOURCE_LABEL,
                 "source_contract": _rag_source_contract("rag transfer"),
-                "model": str(components.get("EMBED_MODEL") or ""),
-                "key_source": str(components.get("gemini_key_source", lambda: "unknown")()),
+                "model": str(components.get("TEXT_EMBED_MODEL") or ""),
+                "text_model": str(components.get("TEXT_EMBED_MODEL") or ""),
+                "media_model": str(components.get("MULTIMODAL_EMBED_MODEL") or ""),
+                "key_source": str(components.get("openrouter_key_source", lambda: "unknown")()),
                 "requested": len(ids),
                 "found": len(rows),
                 "inserted_text": 0,
@@ -18505,21 +18609,22 @@ def rag_transfer_post(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
         if media_meta_doc and media_meta_doc["doc_id"] not in seen_media_doc_ids:
             media_text_docs.append(media_meta_doc)
             seen_media_doc_ids.add(media_meta_doc["doc_id"])
-        row_media = _rag_media_docs_for_palimpsest_row(row)
-        total_media_candidates += len(row_media)
-        for media_doc in row_media:
-            if media_doc["doc_id"] not in seen_media_doc_ids:
-                media_docs.append(media_doc)
-                seen_media_doc_ids.add(media_doc["doc_id"])
+        if media_limit > 0:
+            row_media = _rag_media_docs_for_palimpsest_row(row)
+            total_media_candidates += len(row_media)
+            for media_doc in row_media:
+                if media_doc["doc_id"] not in seen_media_doc_ids:
+                    media_docs.append(media_doc)
+                    seen_media_doc_ids.add(media_doc["doc_id"])
+                if len(media_docs) >= media_limit:
+                    break
             if len(media_docs) >= media_limit:
                 break
-        if len(media_docs) >= media_limit:
-            break
     inserted_media_text = 0
     failed_media_text = ""
     if media_text_docs:
         try:
-            vectors = components["embed_texts"]([doc.get("text") or " " for doc in media_text_docs], key)
+            vectors = components["embed_multimodal_texts"]([doc.get("text") or " " for doc in media_text_docs], key)
             media_collection.insert(vectors, media_text_docs)
             inserted_media_text = len(media_text_docs)
         except Exception as error:  # noqa: BLE001
@@ -18544,10 +18649,10 @@ def rag_transfer_post(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
         "keyword_fallback": False,
         "source_label": PRODUCT_SOURCE_LABEL,
         "source_contract": _rag_source_contract("rag transfer"),
-        "model": str(components.get("EMBED_MODEL") or ""),
-        "text_model": str(components.get("EMBED_MODEL") or ""),
-        "media_model": str(components.get("EMBED_MODEL") or ""),
-        "key_source": str(components.get("gemini_key_source", lambda: "unknown")()),
+        "model": str(components.get("TEXT_EMBED_MODEL") or ""),
+        "text_model": str(components.get("TEXT_EMBED_MODEL") or ""),
+        "media_model": str(components.get("MULTIMODAL_EMBED_MODEL") or ""),
+        "key_source": str(components.get("openrouter_key_source", lambda: "unknown")()),
         "palimpsest_ids": [str(row.get("palimpsest_id") or "") for row in rows],
         "requested": len(ids),
         "found": len(rows),
@@ -18624,29 +18729,7 @@ def rag_search_payload(params: dict[str, list[str]]) -> tuple[int, dict[str, Any
         return 503, {
             "schema_version": "suite-rag-search-v1",
             "status": "error",
-            "error": f"gemini key not configured: {key_error}",
-            "q": query,
-            "kind": kind,
-            "limit": limit,
-            "collection_count": collection_count,
-            "text_collection_count": text_collection_count,
-            "media_collection_count": media_collection_count,
-            "access_method": "sqlite_vec_vector",
-            "backend": "sqlite-vec",
-            "vector_backend": True,
-            "fallback": False,
-            "keyword_fallback": False,
-            "source_label": PRODUCT_SOURCE_LABEL,
-            "source_contract": _rag_source_contract("rag search"),
-            "results": [],
-        }
-    try:
-        vector = components["embed_texts"]([query], key)[0]
-    except Exception as error:  # noqa: BLE001
-        return 503, {
-            "schema_version": "suite-rag-search-v1",
-            "status": "error",
-            "error": f"gemini embedding failed: {str(error)[:180]}",
+            "error": f"OpenRouter key not configured: {key_error}",
             "q": query,
             "kind": kind,
             "limit": limit,
@@ -18665,9 +18748,55 @@ def rag_search_payload(params: dict[str, list[str]]) -> tuple[int, dict[str, Any
     hits: list[dict[str, Any]] = []
     search_top_k = max(limit * 8, 64)
     if collection_scope in {"all", "text", RAG_TEXT_COLLECTION} and text_collection_count:
-        hits.extend(text_collection.search(vector, top_k=search_top_k))
+        try:
+            text_vector = components["embed_texts"]([query], key)[0]
+        except Exception as error:  # noqa: BLE001
+            return 503, {
+                "schema_version": "suite-rag-search-v1",
+                "status": "error",
+                "error": f"OpenRouter text embedding failed: {str(error)[:180]}",
+                "q": query,
+                "kind": kind,
+                "limit": limit,
+                "collection": collection_scope,
+                "collection_count": collection_count,
+                "text_collection_count": text_collection_count,
+                "media_collection_count": media_collection_count,
+                "access_method": "sqlite_vec_vector",
+                "backend": "sqlite-vec",
+                "vector_backend": True,
+                "fallback": False,
+                "keyword_fallback": False,
+                "source_label": PRODUCT_SOURCE_LABEL,
+                "source_contract": _rag_source_contract("rag search"),
+                "results": [],
+            }
+        hits.extend(text_collection.search(text_vector, top_k=search_top_k))
     if collection_scope in {"all", "media", RAG_MEDIA_COLLECTION} and media_collection_count:
-        hits.extend(media_collection.search(vector, top_k=search_top_k))
+        try:
+            media_vector = components["embed_multimodal_texts"]([query], key)[0]
+        except Exception as error:  # noqa: BLE001
+            return 503, {
+                "schema_version": "suite-rag-search-v1",
+                "status": "error",
+                "error": f"OpenRouter multimodal text embedding failed: {str(error)[:180]}",
+                "q": query,
+                "kind": kind,
+                "limit": limit,
+                "collection": collection_scope,
+                "collection_count": collection_count,
+                "text_collection_count": text_collection_count,
+                "media_collection_count": media_collection_count,
+                "access_method": "sqlite_vec_vector",
+                "backend": "sqlite-vec",
+                "vector_backend": True,
+                "fallback": False,
+                "keyword_fallback": False,
+                "source_label": PRODUCT_SOURCE_LABEL,
+                "source_contract": _rag_source_contract("rag search"),
+                "results": [],
+            }
+        hits.extend(media_collection.search(media_vector, top_k=search_top_k))
     hits.sort(key=lambda hit: float(hit.get("score") or 0.0), reverse=True)
     palimpsest_ids = [str(hit.get("palimpsest_id") or hit.get("doc_id") or "") for hit in hits]
     palimpsest_ids = list(dict.fromkeys(pid for pid in palimpsest_ids if pid))
@@ -18733,7 +18862,9 @@ def rag_search_payload(params: dict[str, list[str]]) -> tuple[int, dict[str, Any
             "collection_count": collection_count,
             "text_collection_count": text_collection_count,
             "media_collection_count": media_collection_count,
-            "model": str(components.get("EMBED_MODEL") or ""),
+            "model": str(components.get("TEXT_EMBED_MODEL") or ""),
+            "text_model": str(components.get("TEXT_EMBED_MODEL") or ""),
+            "media_model": str(components.get("MULTIMODAL_EMBED_MODEL") or ""),
             "access_method": "sqlite_vec_vector",
             "backend": "sqlite-vec",
             "vector_backend": True,
@@ -18759,10 +18890,10 @@ def rag_search_payload(params: dict[str, list[str]]) -> tuple[int, dict[str, Any
         "vector_backend": True,
         "fallback": False,
         "keyword_fallback": False,
-        "model": str(components.get("EMBED_MODEL") or ""),
-        "text_model": str(components.get("EMBED_MODEL") or ""),
-        "media_model": str(components.get("EMBED_MODEL") or ""),
-        "key_source": str(components.get("gemini_key_source", lambda: "unknown")()),
+        "model": str(components.get("TEXT_EMBED_MODEL") or ""),
+        "text_model": str(components.get("TEXT_EMBED_MODEL") or ""),
+        "media_model": str(components.get("MULTIMODAL_EMBED_MODEL") or ""),
+        "key_source": str(components.get("openrouter_key_source", lambda: "unknown")()),
         "source_label": PRODUCT_SOURCE_LABEL,
         "source_contract": _rag_source_contract("rag search"),
         "results": results,
@@ -19620,13 +19751,20 @@ def _parse_x_pull_output(text: str) -> dict[str, Any]:
     inserted = sync.get("inserted")
     recapture_summary = recapture.get("summary") if isinstance(recapture.get("summary"), dict) else {}
     media_summary = media.get("summary") if isinstance(media.get("summary"), dict) else {}
+    discovery = payload.get("discovery") if isinstance(payload.get("discovery"), dict) else {}
+    discovery_summary = discovery.get("summary") if isinstance(discovery.get("summary"), dict) else {}
     return {
         "status": str(payload.get("status") or collect.get("status") or run.get("status") or ""),
         "mode": str(payload.get("mode") or ""),
         "browser_discovery": bool(payload.get("browser_discovery")),
-        "posts_saved": _intish(collect.get("posts_saved") or run.get("completed_items")),
+        "posts_saved": _intish(discovery_summary.get("new") or collect.get("posts_saved") or run.get("completed_items")),
         "duplicates": _intish(collect.get("duplicates") or run.get("duplicate_items")),
-        "failures": _intish(collect.get("failures") or run.get("failed_items")),
+        "failures": _intish(discovery_summary.get("failed") or collect.get("failures") or run.get("failed_items")),
+        "discovery_seen": _intish(discovery_summary.get("seen")),
+        "discovery_new": _intish(discovery_summary.get("new")),
+        "discovery_duplicates": _intish(discovery_summary.get("duplicates")),
+        "discovery_enriched": _intish(discovery_summary.get("enriched")),
+        "discovery_ids": str(discovery_summary.get("ids") or ""),
         "recapture_failed": _intish(recapture_summary.get("failed")),
         "recapture_done": _intish(recapture_summary.get("done")),
         "media_saved": _intish(media_summary.get("saved")),
@@ -19643,61 +19781,118 @@ def _parse_x_pull_output(text: str) -> dict[str, Any]:
 
 
 def _x_latest_pull_batch(limit: int = 120) -> dict[str, Any]:
-    """Return status IDs from the latest observed X source batch.
+    """Return status IDs newly added by the latest X pull action.
 
-    The source DB defines pull membership; Palimpsest father rows still define
-    the product records consumed by the UI.
+    Recapture/media enrichment touches old posts and must not populate the
+    "recent pull" card. New tweet membership is defined by posts first seen
+    during the latest x-collect-fresh action.
     """
     if not TWIT_DB.exists():
         return {}
+    pulls = sorted(
+        (_action_status(path) for path in ACTIONS_DIR.glob("x-collect-fresh-*.json")),
+        key=lambda action: str(action.get("updated_at") or action.get("created_at") or ""),
+        reverse=True,
+    )
+    if not pulls:
+        return {}
+    latest = pulls[0]
+    stats = latest.get("x_pull_stats") if isinstance(latest.get("x_pull_stats"), dict) else {}
+    if not stats:
+        stats = _parse_x_pull_output(str(latest.get("stdout_tail") or ""))
+    started_at = str(latest.get("created_at") or "")
+    finished_at = str(latest.get("updated_at") or started_at)
+    posts_saved = int(stats.get("posts_saved") or 0)
+    discovery_ids = [part.strip() for part in str(stats.get("discovery_ids") or "").split(",") if part.strip()]
+    if discovery_ids and started_at:
+        try:
+            with sqlite3.connect(TWIT_DB, factory=ClosingConnection) as x_conn:
+                x_conn.row_factory = sqlite3.Row
+                placeholders = ",".join("?" for _ in discovery_ids)
+                rows = x_conn.execute(
+                    f"""
+                    SELECT p.status_id AS status_id,
+                           p.first_seen_at AS observed_at
+                    FROM posts p
+                    WHERE COALESCE(p.status_id, '') IN ({placeholders})
+                    """,
+                    discovery_ids,
+                ).fetchall()
+        except sqlite3.Error:
+            return {}
+        observed_by_id = {str(row["status_id"] or ""): str(row["observed_at"] or "") for row in rows if row["status_id"]}
+        ordered_ids = [status_id for status_id in discovery_ids if status_id in observed_by_id]
+        return {
+            "source": "x_http_discovery",
+            "observed_date": finished_at[:10],
+            "latest_observed_at": max(observed_by_id.values(), default=finished_at),
+            "total": int(stats.get("posts_saved") or len(ordered_ids)),
+            "ordered_ids": ordered_ids[: int(limit)],
+            "observed_by_id": observed_by_id,
+            "action_id": str(latest.get("action_id") or ""),
+            "basis": "latest_action_new_posts",
+        }
+    if posts_saved <= 0 or not started_at:
+        return {
+            "source": "twit",
+            "observed_date": finished_at[:10],
+            "latest_observed_at": finished_at,
+            "total": 0,
+            "ordered_ids": [],
+            "observed_by_id": {},
+            "action_id": str(latest.get("action_id") or ""),
+            "basis": "latest_action_new_posts",
+        }
     try:
         with sqlite3.connect(TWIT_DB, factory=ClosingConnection) as x_conn:
             x_conn.row_factory = sqlite3.Row
-            batch = x_conn.execute(
+            total_row = x_conn.execute(
                 """
-                SELECT pv.source AS source,
-                       substr(pv.observed_at, 1, 10) AS observed_date,
-                       COUNT(DISTINCT p.status_id) AS total,
-                       MAX(pv.observed_at) AS latest_observed_at
-                FROM post_versions pv
-                JOIN posts p ON p.id = pv.post_id
+                SELECT COUNT(DISTINCT p.status_id) AS total,
+                       MAX(p.first_seen_at) AS latest_observed_at
+                FROM posts p
                 WHERE COALESCE(p.status_id, '') <> ''
-                  AND COALESCE(pv.observed_at, '') <> ''
-                GROUP BY pv.source, substr(pv.observed_at, 1, 10)
-                ORDER BY latest_observed_at DESC
-                LIMIT 1
-                """
+                  AND p.first_seen_at >= ?
+                  AND p.first_seen_at <= ?
+                  AND EXISTS (
+                    SELECT 1 FROM post_versions pv
+                    WHERE pv.post_id = p.id AND pv.source IN ('twit', 'x_http_discovery')
+                  )
+                """,
+                (started_at, finished_at),
             ).fetchone()
-            if not batch:
-                return {}
-            source = str(batch["source"] or "")
-            observed_date = str(batch["observed_date"] or "")
             rows = x_conn.execute(
                 """
                 SELECT p.status_id AS status_id,
-                       MAX(pv.observed_at) AS observed_at
-                FROM post_versions pv
-                JOIN posts p ON p.id = pv.post_id
+                       p.first_seen_at AS observed_at
+                FROM posts p
                 WHERE COALESCE(p.status_id, '') <> ''
-                  AND pv.source IS ?
-                  AND substr(pv.observed_at, 1, 10) = ?
-                GROUP BY p.status_id
-                ORDER BY observed_at DESC
+                  AND p.first_seen_at >= ?
+                  AND p.first_seen_at <= ?
+                  AND EXISTS (
+                    SELECT 1 FROM post_versions pv
+                    WHERE pv.post_id = p.id AND pv.source IN ('twit', 'x_http_discovery')
+                  )
+                ORDER BY p.first_seen_at ASC, p.id ASC
                 LIMIT ?
                 """,
-                (source if source else None, observed_date, int(limit)),
+                (started_at, finished_at, int(limit)),
             ).fetchall()
     except sqlite3.Error:
         return {}
     ordered_ids = [str(row["status_id"] or "") for row in rows if row["status_id"]]
     observed_by_id = {str(row["status_id"] or ""): str(row["observed_at"] or "") for row in rows if row["status_id"]}
+    total = int(total_row["total"] or 0) if total_row else 0
+    latest_observed_at = str(total_row["latest_observed_at"] or "") if total_row else ""
     return {
-        "source": source,
-        "observed_date": observed_date,
-        "latest_observed_at": str(batch["latest_observed_at"] or ""),
-        "total": int(batch["total"] or 0),
+        "source": "twit",
+        "observed_date": finished_at[:10],
+        "latest_observed_at": latest_observed_at or finished_at,
+        "total": total,
         "ordered_ids": ordered_ids,
         "observed_by_id": observed_by_id,
+        "action_id": str(latest.get("action_id") or ""),
+        "basis": "latest_action_new_posts",
     }
 
 
@@ -19723,23 +19918,26 @@ def _x_breakdown(conn: sqlite3.Connection | None = None) -> dict[str, Any]:
         latest_posts_basis = "palimpsest_captured_at"
         latest_pull_batch = _x_latest_pull_batch(latest_posts_limit)
         latest_pull_ids = latest_pull_batch.get("ordered_ids") if latest_pull_batch else []
-        if latest_pull_ids:
-            latest_posts_basis = "latest_pull_observed_at"
+        if latest_pull_batch:
+            latest_posts_basis = "latest_action_new_posts"
             latest_date = str(latest_pull_batch.get("observed_date") or latest_date)
             new_count = int(latest_pull_batch.get("total") or len(latest_pull_ids))
-            placeholders = ",".join("?" for _ in latest_pull_ids)
-            rows = conn.execute(
-                f"""
-                SELECT title, summary, body_text, happened_at, source_record_id, metadata_json
-                FROM palimpsest
-                WHERE kind = 'tweet'
-                  AND source_record_id IN ({placeholders})
-                """,
-                tuple(latest_pull_ids),
-            ).fetchall()
-            by_source = {str(row["source_record_id"] or ""): row for row in rows}
             observed_by_id = latest_pull_batch.get("observed_by_id") if isinstance(latest_pull_batch.get("observed_by_id"), dict) else {}
-            ordered_rows = [by_source[status_id] for status_id in latest_pull_ids if status_id in by_source]
+            if latest_pull_ids:
+                placeholders = ",".join("?" for _ in latest_pull_ids)
+                rows = conn.execute(
+                    f"""
+                    SELECT title, summary, body_text, happened_at, source_record_id, metadata_json
+                    FROM palimpsest
+                    WHERE kind = 'tweet'
+                      AND source_record_id IN ({placeholders})
+                    """,
+                    tuple(latest_pull_ids),
+                ).fetchall()
+                by_source = {str(row["source_record_id"] or ""): row for row in rows}
+                ordered_rows = [by_source[status_id] for status_id in latest_pull_ids if status_id in by_source]
+            else:
+                ordered_rows = []
         elif latest_date:
             ordered_rows = conn.execute(
                 "SELECT title, summary, body_text, happened_at, source_record_id, metadata_json FROM palimpsest "
@@ -19812,10 +20010,10 @@ def _x_breakdown(conn: sqlite3.Connection | None = None) -> dict[str, Any]:
         latest_pull_stats = pulls[0].get("x_pull_stats") if pulls and isinstance(pulls[0].get("x_pull_stats"), dict) else {}
         prev_ts = str(pulls[1].get("updated_at") or "") if len(pulls) > 1 else ""
         last_pull_new = 0
-        if latest_pull_stats.get("sync_inserted") is not None:
-            last_pull_new = int(latest_pull_stats.get("sync_inserted") or 0)
-        elif latest_pull_stats.get("posts_saved"):
+        if latest_pull_stats.get("posts_saved") is not None:
             last_pull_new = int(latest_pull_stats.get("posts_saved") or 0)
+        elif latest_pull_stats.get("sync_inserted") is not None:
+            last_pull_new = int(latest_pull_stats.get("sync_inserted") or 0)
         elif prev_ts:
             last_pull_new = int(conn.execute(
                 "SELECT COUNT(*) AS c FROM palimpsest WHERE kind = 'tweet' AND captured_at > ?",
@@ -20408,7 +20606,7 @@ def _action_status(
     if detail:
         payload["resource_samples"] = resource_samples[-50:]
     is_meeting = action_type.startswith("meeting")
-    wants_full_stdout = detail and (is_meeting or action_type == "aichat-local-pull")
+    wants_full_stdout = detail and (is_meeting or action_type in {"aichat-local-pull", "x-collect-fresh"})
     if detail:
         for key in ("stdout", "stderr"):
             log_path = Path(str(payload.get(key) or ""))
@@ -20475,14 +20673,27 @@ def _action_status(
             payload["result"] = "failed"
             payload["result_detail"] = "terminated before assistant pull completed"
     if action_type == "x-collect-fresh":
-        stats = _parse_x_pull_output(payload.get("stdout_tail") or "")
+        x_stdout = payload.get("_stdout_full_for_enrichment") or payload.get("stdout_tail") or ""
+        if not payload.get("_stdout_full_for_enrichment"):
+            log_path = Path(str(payload.get("stdout") or ""))
+            if log_path.exists():
+                try:
+                    x_stdout = log_path.read_text(encoding="utf-8", errors="replace")
+                except OSError:
+                    pass
+        stats = _parse_x_pull_output(x_stdout)
+        payload.pop("_stdout_full_for_enrichment", None)
         if not stats and isinstance(payload.get("x_pull_stats"), dict):
             stats = payload["x_pull_stats"]
         if stats:
             payload["x_pull_stats"] = stats
+            new_tweets = int(stats.get("posts_saved") or 0)
+            summary_bits = [f"{new_tweets} new tweet{'s' if new_tweets != 1 else ''}"]
+            if stats.get("sync_status"):
+                summary_bits.append(f"sync {stats.get('sync_status')}")
             if stats.get("status") in {"completed", "ok", "success", "done"} and not int(stats.get("failures") or 0):
                 payload["result"] = "ok"
-                payload["result_detail"] = ""
+                payload["result_detail"] = "; ".join(summary_bits)
             elif stats.get("status") == "ok_with_warnings" and stats.get("sync_status") == "ok":
                 payload["result"] = "completed_with_warnings"
                 warnings = []
@@ -20490,7 +20701,7 @@ def _action_status(
                     warnings.append(f"{int(stats.get('recapture_failed') or 0)} recapture failure(s)")
                 if int(stats.get("media_failed") or 0):
                     warnings.append(f"{int(stats.get('media_failed') or 0)} media failure(s)")
-                payload["result_detail"] = "; ".join(warnings) or "completed with warnings"
+                payload["result_detail"] = "; ".join([*summary_bits, *warnings]) or "completed with warnings"
     # --- generic enrichment for EVERY action type (not just meeting) ---
     # Non-stagnant activity timestamp: logs keep moving while the JSON updated_at is
     # frozen, so surface the freshest of {updated_at, stdout/stderr mtime}.

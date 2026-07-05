@@ -164,6 +164,9 @@ class TwitDB:
                 conn.execute(f"ALTER TABLE {table} ADD COLUMN nsfw_candidate INTEGER NOT NULL DEFAULT 0")
             if "nsfw_reasons_json" not in columns:
                 conn.execute(f"ALTER TABLE {table} ADD COLUMN nsfw_reasons_json TEXT NOT NULL DEFAULT '[]'")
+        post_columns = {row["name"] for row in conn.execute("PRAGMA table_info(posts)").fetchall()}
+        if "last_recaptured_at" not in post_columns:
+            conn.execute("ALTER TABLE posts ADD COLUMN last_recaptured_at TEXT")
 
     def upsert_post(self, record: dict[str, Any]) -> tuple[int, bool]:
         post_url = canonical_status_url(str(record["post_url"]))
@@ -247,17 +250,34 @@ class TwitDB:
                 (int(completed), int(failed), int(comments), run_id),
             )
 
-    def all_posts(self, newest_first: bool = True) -> list[dict[str, Any]]:
+    def all_posts(self, newest_first: bool = True, *, recaptured_before: str | None = None) -> list[dict[str, Any]]:
+        """recaptured_before: only rows never recaptured, or last recaptured
+        before this ISO cutoff -- this is the resume filter. Without it, a
+        stopped-and-restarted recapture run re-queues the full corpus every
+        time (found live 2026-07-04: two consecutive runs covered only 31.7%
+        combined distinct posts because 86% of the second run's work was redo
+        of the first run's already-done posts)."""
         order = "DESC" if newest_first else "ASC"
+        query = f"""
+            SELECT id, post_url, status_id, latest_version_hash, last_recaptured_at
+            FROM posts
+            WHERE 1=1
+        """
+        params: list[Any] = []
+        if recaptured_before:
+            query += " AND (last_recaptured_at IS NULL OR last_recaptured_at < ?)"
+            params.append(recaptured_before)
+        query += f" ORDER BY COALESCE(latest_post_timestamp, first_seen_at) {order}, id {order}"
         with self.connect() as conn:
-            rows = conn.execute(
-                f"""
-                SELECT id, post_url, status_id, latest_version_hash
-                FROM posts
-                ORDER BY COALESCE(latest_post_timestamp, first_seen_at) {order}, id {order}
-                """
-            ).fetchall()
+            rows = conn.execute(query, params).fetchall()
         return [dict(row) for row in rows]
+
+    def mark_recaptured(self, post_url: str, *, at: str | None = None) -> None:
+        with self.connect() as conn:
+            conn.execute(
+                "UPDATE posts SET last_recaptured_at = ? WHERE post_url = ?",
+                (at or utc_now(), canonical_status_url(post_url)),
+            )
 
     def get_post_by_url(self, post_url: str) -> dict[str, Any] | None:
         canonical_url = canonical_status_url(post_url)

@@ -4,7 +4,7 @@ import json
 import re
 import time
 import hashlib
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 from urllib.request import Request, urlopen
@@ -111,6 +111,28 @@ REFRESH_PATTERNS = ("something went wrong", "try reloading", "retry")
 
 class StopStateError(RuntimeError):
     pass
+
+
+class BrowserDiedError(RuntimeError):
+    """The Chrome browser/context died mid-run. This is a run-level failure,
+    not a per-post failure: found live 2026-07-04, a browser/context death
+    produced 1,136 'failed' posts that were actually one systemic event."""
+
+
+# Substrings Playwright raises when the underlying browser/context/page is
+# gone -- these must never be counted as an individual post's fault.
+BROWSER_DEATH_MARKERS = (
+    "target page, context or browser has been closed",
+    "target closed",
+    "browser has been closed",
+    "connection closed",
+    "websocket connection closed",
+)
+
+
+def _is_browser_death(error: BaseException) -> bool:
+    text = str(error).lower()
+    return any(marker in text for marker in BROWSER_DEATH_MARKERS)
 
 
 def cdp_reachable(cdp_url: str) -> bool:
@@ -388,16 +410,27 @@ class TwitCollector:
         newest_first: bool = True,
         page_settle_seconds: float = 0.8,
         workers: int = 4,
+        resume: bool = True,
+        resume_max_age_hours: float = 12.0,
+        max_consecutive_failures: int = 8,
     ) -> dict[str, Any]:
-        """One-time equalizer: re-visit EVERY stored post and re-extract it with the
-        current (richest) extractor. Old raw_json versions are kept; a new version
-        row is written whenever anything changed.
+        """Re-visit stored posts and re-extract them with the current (richest)
+        extractor. Old raw_json versions are kept; a new version row is written
+        whenever anything changed.
 
         Concurrency: N threads, each with its OWN sync_playwright instance and CDP
         connection (empirically the fast path: separate websockets parallelize CDP
         traffic; a single shared connection serializes it ~6x slower). Connects are
         staggered; callers must start from a FRESH Chrome — killed clients leave
         Chrome's CDP wedged and every later connect times out.
+
+        resume=True (default) skips posts already recaptured within
+        resume_max_age_hours, so a stopped/restarted run does not redo work --
+        found live 2026-07-04, without this a second run redid 86% of a first
+        run's posts. max_consecutive_failures aborts the whole run (not just
+        one post) once that many attempts fail back-to-back with no success in
+        between, since a systemic cause (browser/context death) otherwise gets
+        miscounted as hundreds/thousands of independent post failures.
         """
         import queue as queue_module
         import threading
@@ -408,15 +441,30 @@ class TwitCollector:
             raise RuntimeError("Playwright is not installed. Run: pip install -e . && playwright install chromium") from error
 
         self.db.init()
-        rows = self.db.all_posts(newest_first=newest_first)
+        cutoff = None
+        if resume and resume_max_age_hours > 0:
+            cutoff = (datetime.now(timezone.utc) - timedelta(hours=resume_max_age_hours)).isoformat()
+        rows = self.db.all_posts(newest_first=newest_first, recaptured_before=cutoff)
+        skipped_recent = 0
+        if not rows and cutoff:
+            # Everything is within the resume window -- fall back to the full
+            # corpus rather than silently doing nothing.
+            rows = self.db.all_posts(newest_first=newest_first)
+        elif cutoff:
+            all_rows = self.db.all_posts(newest_first=newest_first)
+            skipped_recent = len(all_rows) - len(rows)
         if max_posts:
             rows = rows[:max_posts]
         workers = max(1, min(int(workers or 1), 8, len(rows) or 1))
         run_id = self.db.create_run("twit-recapture", total_items=len(rows),
-                                    metadata={"max_posts": max_posts, "workers": workers})
+                                    metadata={"max_posts": max_posts, "workers": workers,
+                                              "resume": resume, "resume_max_age_hours": resume_max_age_hours,
+                                              "skipped_recently_recaptured": skipped_recent,
+                                              "max_consecutive_failures": max_consecutive_failures})
         lock = threading.Lock()
         state = {"recaptured": 0, "new_versions": 0, "replies_saved": 0, "quotes_found": 0,
                  "stats_found": 0, "failures": 0, "unavailable": 0, "stopped": "",
+                 "consecutive_failures": 0,
                  "ms": {"goto": 0.0, "extract": 0.0, "scroll": 0.0, "db": 0.0}}
         work: queue_module.Queue = queue_module.Queue()
         for row in rows:
@@ -490,9 +538,11 @@ class TwitCollector:
             db.rebuild_thread_chunk(post_id)
             after = db.get_post_by_url(post_url) or {}
             t5 = time.perf_counter()
+            db.mark_recaptured(post_url)
             with lock:
                 state["recaptured"] += 1
                 state["replies_saved"] += saved
+                state["consecutive_failures"] = 0
                 if str(after.get("latest_version_hash") or "") != before_hash:
                     state["new_versions"] += 1
                 if main.get("quoted_post"):
@@ -541,10 +591,28 @@ class TwitCollector:
                                     state["stopped"] = str(error)
                                 return
                             except Exception as error:  # noqa: BLE001 - one bad post must not kill the worker.
+                                if _is_browser_death(error):
+                                    # Systemic: the browser/context is gone, not this one post.
+                                    # Counting it as a per-post failure is how a single crash
+                                    # became "1,136 failures" live on 2026-07-04.
+                                    with lock:
+                                        if not state["stopped"]:
+                                            state["stopped"] = f"browser/context died: {error}"
+                                    db.add_event(run_id, "recapture_browser_died", str(error)[:300], level="error",
+                                                 metadata={"post_url": str(row.get("post_url") or "")})
+                                    return
                                 with lock:
                                     state["failures"] += 1
+                                    state["consecutive_failures"] += 1
+                                    if state["consecutive_failures"] >= max_consecutive_failures:
+                                        state["stopped"] = (
+                                            f"{state['consecutive_failures']} consecutive post failures "
+                                            f"(limit {max_consecutive_failures}) -- treating as systemic, not per-post"
+                                        )
                                 db.add_event(run_id, "recapture_failed", str(error)[:300], level="error",
                                              metadata={"post_url": str(row.get("post_url") or "")})
+                                if state["stopped"]:
+                                    return
                     finally:
                         try:
                             page.close()
@@ -573,6 +641,8 @@ class TwitCollector:
             "run_id": run_id,
             "status": status,
             "workers": workers,
+            "resume": resume,
+            "skipped_recently_recaptured": skipped_recent,
             "posts_total": len(rows),
             "recaptured": done,
             "new_versions": state["new_versions"],

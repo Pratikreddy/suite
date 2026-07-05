@@ -59,6 +59,9 @@
     .clip-1,.clip-2,.clip-3,.clip-4{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}.clip-1{-webkit-line-clamp:1}.clip-2{-webkit-line-clamp:2}.clip-3{-webkit-line-clamp:3}.clip-4{-webkit-line-clamp:4}.snippet{max-height:8.5em;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}.scroll-box{max-height:62vh;overflow:auto}.safe-text{min-width:0;overflow-wrap:anywhere}
     .x-post-row{grid-template-columns:minmax(0,1fr) 126px;align-items:center;column-gap:12px;min-height:92px}.x-post-main{display:grid;gap:6px;min-width:0}.x-post-side{width:126px;justify-self:end;display:grid;gap:6px}.x-thumb{width:126px;height:72px;border:1px solid var(--line);border-radius:6px;object-fit:cover;background:#050806;display:block}.x-thumb.video{display:grid;place-items:center;color:var(--yellow);font-size:12px}.x-link-chips{display:flex;gap:5px;justify-content:flex-end;flex-wrap:wrap}.x-link-chip{height:24px;font-size:11px;padding:0 7px;border-color:rgba(56,189,248,.42);color:#b8e8ff;background:rgba(56,189,248,.08)}
     .rag-layout{display:grid;grid-template-columns:minmax(280px,1fr) 52px minmax(280px,1fr);gap:10px;align-items:stretch;min-height:calc(100vh - 96px)}.rag-pane{display:grid;grid-template-rows:auto auto auto minmax(0,1fr);min-height:0}.rag-pane .card-head{min-height:47px}.rag-controls{display:grid;grid-template-columns:120px minmax(0,1fr) 74px;gap:6px;padding:8px;border-bottom:1px solid var(--line);background:#101812}.rag-controls.right{grid-template-columns:minmax(0,1fr) 64px}.rag-controls input,.rag-controls select{width:100%;min-width:0}.rag-list{display:grid;gap:6px;padding:8px;overflow:auto;align-content:start}.rag-row{display:grid;grid-template-columns:26px minmax(0,1fr);gap:8px;align-items:start;min-height:70px;padding:8px}.rag-row .row-title{font-size:13px;line-height:1.25}.rag-row .snippet{max-height:4.4em;font-size:12px;line-height:1.35}.rag-select{width:26px;height:26px;padding:0}.rag-transfer{display:grid;align-content:center;justify-items:center;gap:8px}.rag-transfer button{width:42px;height:38px;padding:0;font-size:18px}.rag-transfer input{width:52px;text-align:center;padding:0 4px}.rag-status{display:flex;gap:6px;flex-wrap:wrap;padding:8px}.rag-status span{font:11px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--muted);border:1px solid var(--line);border-radius:5px;padding:3px 6px;background:#0d130f}.rag-status.tight{padding:8px;border-bottom:1px solid var(--line);background:#0b110d}.rag-result{border-left:3px solid rgba(56,189,248,.45)}
+    .rag-collection-row{display:grid;grid-template-columns:minmax(0,1.2fr) auto auto minmax(0,1fr) minmax(0,1.6fr);gap:12px;align-items:center;padding:8px 4px;border-bottom:1px solid var(--line)}
+    .rag-collection-path{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    @media(max-width:700px){.rag-layout{grid-template-columns:minmax(0,1fr);min-height:0}.rag-transfer{grid-auto-flow:column;justify-content:center;padding:8px 0}.rag-controls{grid-template-columns:minmax(0,1fr);gap:6px}.rag-controls.right{grid-template-columns:minmax(0,1fr)}.rag-collection-row{grid-template-columns:minmax(0,1fr);gap:2px;padding:8px 4px}.rag-collection-path{white-space:normal;overflow-wrap:anywhere}}
     .split{display:grid;grid-template-columns:210px minmax(0,1fr);gap:12px;align-items:start}.split [data-tool]{height:36px;min-height:36px}.split>.list{align-self:start;position:sticky;top:0}.tool-btn{display:grid!important;grid-template-columns:auto minmax(0,1fr);align-items:center}.tool-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tool-reason{display:none}
     .tools-toggle{width:30px;padding:0;justify-self:start}.split.tools-collapsed{grid-template-columns:42px minmax(0,1fr)}.split.tools-collapsed>.list{padding:6px;align-content:start}.split.tools-collapsed .tool-sort-strip,.split.tools-collapsed .tool-label,.split.tools-collapsed .tool-reason,.split.tools-collapsed .prov{display:none}.split.tools-collapsed [data-tool],.split.tools-collapsed [data-suite]{width:30px;min-height:30px;padding:0;display:grid!important;grid-template-columns:1fr;place-items:center;text-align:center}
     .brk{display:grid;gap:9px}.brkrow{display:grid;grid-template-columns:170px minmax(0,1fr) 168px;gap:12px;align-items:center}.brkrow .lab{overflow:hidden}.brkrow .lab b{font-weight:720;display:block;overflow-wrap:anywhere}.prov{font:11px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--muted)}.track{position:relative;height:20px;background:#0d130f;border:1px solid var(--line);border-radius:5px;overflow:hidden}.track .fill{position:absolute;left:0;top:0;bottom:0;background:rgba(34,197,94,.28)}.brkrow .stat{text-align:right;font-variant-numeric:tabular-nums;min-width:0;overflow-wrap:anywhere}.brkrow .stat b{font-weight:720;display:block}.delta{color:#4ade80;font-weight:800}.brkrow .web-path{margin-top:6px;width:100%;height:28px;font-size:12px;padding:0 8px}.brkrow .lab b[title]{cursor:help;border-bottom:1px dotted var(--line)}
@@ -66,6 +69,7 @@
     .ann-media{display:flex;gap:6px;flex-wrap:wrap}.ann-thumb{width:112px;height:78px;object-fit:cover;object-position:top left;border:1px solid var(--line);border-radius:6px;cursor:zoom-in;background:#07100d}.media-overlay{position:fixed;inset:0;background:rgba(0,0,0,.82);z-index:40;display:flex;align-items:center;justify-content:center;padding:24px}.media-overlay img{max-width:94vw;max-height:88vh;border:1px solid var(--line);border-radius:8px;background:#07100d}.media-overlay button{position:fixed;top:16px;right:18px}
     .mrow-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .srctag{float:right;font:11px/1.7 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--muted);font-weight:400}.srctag.ext{color:var(--yellow)}
+    @media(max-width:700px){.srctag{float:none;display:block;clear:both;white-space:normal;overflow-wrap:anywhere}}
     .scroll{max-height:62vh;overflow:auto}.reader{white-space:pre-wrap;font:12px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
     .meta-strip{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.mini-badge{border:1px solid var(--line);background:#0d130f;color:var(--muted);border-radius:5px;padding:3px 6px;font-size:11px;line-height:1.25;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mini-badge.live{border-color:rgba(34,197,94,.45);color:#86efac;background:rgba(34,197,94,.08)}.mini-badge.warn{border-color:rgba(234,179,8,.45);color:#f8e7a1;background:rgba(234,179,8,.08)}.tool-control-details{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}.tool-control-details summary{cursor:pointer;font-size:12px}.compact-controls{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px}.compact-controls input,.compact-controls select{min-width:0}.thread-card{height:148px;min-height:148px}.thread-card.active{border-color:rgba(34,197,94,.95);box-shadow:inset 4px 0 0 rgba(34,197,94,.95),0 0 0 1px rgba(34,197,94,.14)}.thread-badges{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}.thread-badge{border:1px solid var(--line);border-radius:5px;background:#111812;color:var(--muted);font-size:10px;line-height:1.2;padding:3px 5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.thread-badge strong{color:var(--ink);font-weight:750}
 	    .lane-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.lane-card{border:1px solid var(--line);border-radius:7px;background:#0d130f;padding:10px;display:grid;gap:8px}.lane-card b{overflow-wrap:anywhere}.data-points{display:flex;gap:6px;flex-wrap:wrap}.data-point,.tool-chip{font-size:11px;line-height:1.35;border:1px solid rgba(56,189,248,.35);background:rgba(56,189,248,.08);border-radius:5px;padding:4px 6px;color:#cdeefe}.tool-chip{border-color:rgba(234,179,8,.45);background:rgba(234,179,8,.08);color:#f8e7a1}.pull-stats{margin-top:12px;border:1px solid rgba(56,189,248,.3);background:rgba(56,189,248,.06);border-radius:8px;padding:12px;display:grid;gap:10px}.thread-card{height:118px;min-height:118px;padding:9px;align-content:start;overflow:hidden}.thread-card.loading{border-color:rgba(234,179,8,.75);box-shadow:inset 3px 0 0 rgba(234,179,8,.75)}.thread-card .row-title{font-size:13px;line-height:1.25;max-height:33px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.thread-card .row-meta{max-height:19px;overflow:hidden;white-space:nowrap;flex-wrap:nowrap}.thread-card .row-meta span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.thread-card .muted{font-size:12px;line-height:1.3;height:32px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.thread-id{font:11px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.chat-stream{display:grid;gap:10px;max-height:68vh;overflow:auto;padding:4px}.chat-bubble{max-width:min(72ch,82%);min-width:0;border:1px solid var(--line);border-radius:8px;background:#0d130f;padding:10px 11px;display:grid;gap:6px;overflow-wrap:anywhere}.chat-bubble .body{white-space:pre-wrap;overflow-wrap:anywhere}.chat-bubble.collapsed .body{max-height:220px;overflow:hidden}.chat-bubble.context.collapsed .body{max-height:84px}.read-more{height:28px;justify-self:start;font-size:12px}.chat-bubble.user .read-more{justify-self:end}.chat-bubble.user{justify-self:end;background:rgba(56,189,248,.12);border-color:rgba(56,189,248,.45)}.chat-bubble.assistant{justify-self:start;background:rgba(34,197,94,.10);border-color:rgba(34,197,94,.45)}.chat-bubble.tool{justify-self:start;background:rgba(234,179,8,.10);border-color:rgba(234,179,8,.45)}.chat-bubble.tool.bundle{max-width:min(72ch,82%);background:rgba(234,179,8,.08)}.tool-top{display:flex;gap:5px;flex-wrap:wrap}.tool-pill{font-size:11px;border:1px solid rgba(234,179,8,.42);background:rgba(234,179,8,.10);color:#f8e7a1;border-radius:999px;padding:3px 7px}.chat-bubble.usage{justify-self:center;background:rgba(168,85,247,.09);border-color:rgba(168,85,247,.36);max-width:min(72ch,82%)}.chat-bubble.system{justify-self:center;background:rgba(148,163,184,.08);border-color:rgba(148,163,184,.35);max-width:min(72ch,82%)}.chat-mode-head{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:start;margin:-14px -14px 12px}.chat-mode-head .thread-id{max-width:100%}.comm-panel{background:#09110d}.comm-head{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line);background:#101812}.comm-feed{display:grid;gap:9px;height:62vh;overflow:auto;padding:14px;background:linear-gradient(180deg,#0a100d,#0d130f)}.comm-day{justify-self:center;font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:999px;background:#101812;padding:3px 9px}.comm-bubble{max-width:min(72ch,82%);border:1px solid var(--line);border-radius:8px;background:#101812;padding:9px 10px;display:grid;gap:6px;overflow-wrap:anywhere}.comm-bubble.me{justify-self:end;background:rgba(34,197,94,.13);border-color:rgba(34,197,94,.44)}.comm-bubble.agent{justify-self:start;background:rgba(56,189,248,.11);border-color:rgba(56,189,248,.42)}.comm-body{white-space:pre-wrap}.comm-meta{display:flex;gap:8px;flex-wrap:wrap;color:var(--muted);font-size:11px}.comm-media{display:flex;gap:6px;flex-wrap:wrap}.comm-media span{border:1px solid rgba(234,179,8,.35);background:rgba(234,179,8,.08);color:#f8e7a1;border-radius:999px;padding:3px 7px;font-size:11px}
@@ -86,11 +90,13 @@
     .data-table{min-width:880px;table-layout:fixed}.data-table th,.data-table td{padding:7px 8px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.data-table th{position:sticky;top:0;background:#111812;color:#dfe9e3;z-index:1}
     .source-tool{display:grid;grid-template-columns:minmax(250px,.72fr) minmax(0,1.28fr);gap:10px;align-items:start}.source-tool .source-list{max-height:610px;overflow:auto}.source-row{height:auto;min-height:72px;text-align:left;align-content:start}.source-row .row-title{font-size:13px;line-height:1.25}.source-row .row-summary{font-size:12px;color:#cbd5d1;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:4px}.source-detail-hero{padding:15px;border-bottom:1px solid var(--line);background:#0d130f}.source-detail-hero h3{margin:0 0 8px;font-size:20px;line-height:1.2;overflow-wrap:anywhere}.source-detail-body{padding:14px;display:grid;gap:12px}.source-kv-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.source-kv{border:1px solid var(--line);border-radius:6px;background:#0d130f;padding:8px;min-width:0}.source-kv b{display:block;font-size:12px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.source-kv span{display:block;color:var(--muted);font-size:11px;margin-top:3px}.source-json{max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:7px;background:#070b09;padding:10px;font-size:11px;white-space:pre-wrap;overflow-wrap:anywhere}.source-tool-actions{display:flex;gap:6px;flex-wrap:wrap}.source-tool-actions button,.source-tool-actions a{height:30px}
     .source-tool .grid4{grid-template-columns:repeat(2,minmax(0,1fr))}.source-tool .metric b{font-size:20px;line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    @media(max-width:700px){.source-tool{grid-template-columns:minmax(0,1fr)}.source-tool .source-list{max-height:46vh}.source-kv-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
     .calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px}.day{min-height:74px;border:1px solid var(--line);border-radius:7px;background:#0d130f;padding:8px;text-align:left}.day.has{border-color:rgba(34,197,94,.55);background:rgba(34,197,94,.08)}.day:not(.has):not(.active){background:transparent;border-color:transparent;box-shadow:none}.day.out{visibility:hidden}
     .hours{display:grid;gap:6px;margin-top:10px}.hour-row{display:grid;grid-template-columns:58px minmax(0,1fr);gap:8px;align-items:center;border-bottom:1px solid rgba(255,255,255,.06);padding:5px 0}.hour-label{color:#76a0ff;font-weight:850;font-size:12px}.hour-items{display:flex;gap:6px;flex-wrap:wrap;min-width:0}.hour-chip{height:32px;min-width:46px;border:1px solid rgba(56,189,248,.25);background:rgba(56,189,248,.05);border-radius:6px;color:#d9f2ff;padding:0 7px;display:inline-flex;align-items:center;justify-content:center;gap:5px;font-weight:900}.hour-chip-icon{font-size:17px;line-height:1}.hour-chip-count{font-size:14px;line-height:1}
 	    .kanban{display:grid;grid-template-columns:repeat(4,minmax(220px,1fr));gap:10px;align-items:start}.lane{background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:260px;min-width:0;overflow:hidden}.lane h3{font-size:13px;text-transform:uppercase;color:var(--muted);margin:0;padding:11px 11px 4px}.lane-sub{color:var(--muted);font-size:12px;padding:0 11px 10px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.lane-body{padding:10px;display:grid;gap:8px;min-height:180px}.lane-body.drop-ready{outline:1px dashed rgba(74,222,128,.45);outline-offset:-6px}.lane-body.drop-hot{background:rgba(34,197,94,.08);outline-color:rgba(74,222,128,.85)}.source-card{border:1px solid var(--line);background:#0d130f;border-radius:7px;padding:9px;display:grid;gap:5px;min-width:0;overflow:hidden}.source-card>*{min-width:0}.source-card[draggable=true]{cursor:grab}.source-card.dragging{opacity:.55}.source-card.running{border-color:rgba(74,222,128,.72);box-shadow:inset 3px 0 0 rgba(74,222,128,.75)}.source-card b{overflow-wrap:anywhere}.source-card .tag{font-size:11px;color:var(--yellow)}.source-card .prov{white-space:normal;overflow-wrap:anywhere}.source-card .pill{justify-self:start;max-width:100%;height:auto;min-height:22px;line-height:1.25;white-space:normal;overflow-wrap:anywhere;text-align:left}.source-card textarea{max-width:100%;box-sizing:border-box}.ann-mini-metrics{display:grid;grid-template-columns:repeat(3,minmax(52px,1fr));gap:6px;margin-top:8px}.ann-mini-metrics .metric{padding:7px 4px}.ann-mini-metrics .metric b{font-size:15px;line-height:1.05;white-space:nowrap;overflow-wrap:normal;word-break:normal}.ann-mini-metrics .metric span{font-size:10px}.ann-progress{border:1px solid var(--line);border-radius:6px;background:#0a100c;padding:8px;display:grid;gap:5px;font-size:12px;color:var(--muted)}.ann-progress.done{border-color:rgba(74,222,128,.45);color:#86efac}.ann-progress.warn{border-color:rgba(234,179,8,.55);color:#f8e7a1}.ann-progress.error{border-color:rgba(239,68,68,.55);color:#fca5a5}.ann-progress .track{height:8px}.ann-run-status{border:1px solid var(--line);border-radius:7px;background:#0d130f;padding:8px 10px;font-size:12px;color:var(--muted);display:none}.ann-run-status.show{display:block}.ann-viewer-card{height:min(72vh,820px);display:grid;grid-template-rows:auto auto 1fr}.ann-viewer-card .card-head{position:sticky;top:0;z-index:2}.ann-viewer-controls{padding:9px 12px;border-bottom:1px solid var(--line);background:#0f1512;display:grid;gap:8px}.ann-col-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:5px}.ann-col-grid label{font-size:11px;color:var(--muted);display:flex;align-items:center;gap:5px}.ann-col-grid input{width:14px;height:14px}.ann-viewer-scroll{overflow:auto;min-height:0;padding:0}.ann-table{table-layout:fixed;min-width:1060px}.ann-table th{position:sticky;top:0;background:#101812;z-index:1}.ann-table td{vertical-align:top;max-width:360px;overflow-wrap:anywhere}.ann-table td:nth-child(1){width:150px}.ann-table td:nth-child(2){width:150px}.ann-cell-text{white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}.ann-cell.expanded .ann-cell-text{display:block;max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:5px;padding:6px;background:#0a100c}.ann-cell button{height:24px;margin-top:5px;font-size:11px;padding:0 7px}.ann-card-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px;padding:10px}.ann-review-card{border:1px solid var(--line);border-radius:7px;background:#0d130f;padding:10px;display:grid;gap:8px;min-width:0;align-content:start}.ann-review-card .ann-media{max-height:96px;overflow:hidden}.ann-review-field{display:grid;gap:3px;min-width:0}.ann-review-field b{font-size:11px;color:var(--muted);text-transform:uppercase}.source-badge{display:inline-flex;align-items:center;border:1px solid rgba(56,189,248,.38);background:rgba(56,189,248,.08);color:#cdeefe;border-radius:999px;padding:3px 8px;font:11px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace}.source-badge.child{border-color:rgba(234,179,8,.45);background:rgba(234,179,8,.08);color:#f8e7a1}.ann-spend-card{overflow:visible;position:relative;z-index:5}.ann-spend-head{display:flex;justify-content:space-between;align-items:center;gap:10px;min-width:0}.ann-spend-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:end;min-width:0}.or-wallet{position:relative;z-index:20}.or-wallet[open]{z-index:90}.or-wallet summary{list-style:none;cursor:pointer;border:1px solid var(--line);border-radius:6px;background:#0d130f;padding:7px 9px;font-size:12px;color:var(--ink);white-space:nowrap}.or-wallet summary::-webkit-details-marker{display:none}.or-wallet[open] .or-wallet-menu{display:grid}.or-wallet-menu{position:absolute;right:0;top:34px;z-index:100;width:min(440px,82vw);display:none;gap:8px;border:1px solid var(--line);border-radius:8px;background:#101812;padding:10px;box-shadow:0 14px 40px rgba(0,0,0,.35);max-height:min(70vh,620px);overflow:auto}.or-wallet-menu input{height:32px}.or-wallet-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.or-wallet-grid .metric{padding:7px}.or-wallet-grid .metric b{font-size:14px}.or-wallet-section{border:1px solid var(--line);border-radius:7px;background:#0d130f;padding:9px;display:grid;gap:7px;min-width:0}.or-wallet-title{display:flex;justify-content:space-between;gap:8px;align-items:flex-start;min-width:0}.or-wallet-title b{font-size:12px;overflow-wrap:anywhere}.or-wallet-title .prov{text-align:right}.ann-spend-table{max-height:170px;border:1px solid var(--line);border-radius:6px;overflow:auto}.ann-spend-table table{min-width:560px;table-layout:fixed}.ann-spend-table th,.ann-spend-table td{padding:6px}.ann-spend-table th:nth-child(1),.ann-spend-table td:nth-child(1){width:128px}.ann-spend-table th:nth-child(2),.ann-spend-table td:nth-child(2){width:70px}.ann-spend-table th:nth-child(3),.ann-spend-table td:nth-child(3){width:78px}.ann-spend-table th:nth-child(4),.ann-spend-table td:nth-child(4){width:78px}
     .ann-col-grid{min-width:0}.ann-col-grid label{align-items:flex-start;min-width:0;max-width:100%;overflow-wrap:anywhere;word-break:break-word;line-height:1.25}.ann-col-grid input{flex:0 0 14px}
     .ann-spend-table{max-height:190px}.ann-spend-table table{width:100%;min-width:0;table-layout:fixed}.ann-spend-table th,.ann-spend-table td{padding:6px;vertical-align:top;overflow-wrap:anywhere}.ann-spend-table th:nth-child(1),.ann-spend-table td:nth-child(1){width:84px}.ann-spend-table th:nth-child(2),.ann-spend-table td:nth-child(2){width:48px}.ann-spend-table th:nth-child(3),.ann-spend-table td:nth-child(3){width:78px;white-space:nowrap}.ann-spend-table th:nth-child(4),.ann-spend-table td:nth-child(4){width:54px;white-space:nowrap}.ann-spend-line{display:grid;gap:2px;min-width:0}.ann-spend-line b{font-size:11px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ann-spend-line span{font-size:10px;color:var(--muted);line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .ann-token-panel{border:1px solid var(--line);border-radius:8px;background:#0d130f;padding:10px;display:grid;gap:9px}.ann-token-head{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;min-width:0}.ann-token-head b{font-size:13px}.ann-token-chart{width:100%;height:176px;display:block;border:1px solid rgba(255,255,255,.07);border-radius:7px;background:#080d0a}.ann-token-legend{display:flex;gap:12px;flex-wrap:wrap;color:var(--muted);font-size:11px}.ann-token-legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}.ann-token-biggest{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}.ann-token-biggest .metric{padding:7px}.ann-token-biggest .metric b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     .source-card.ann-compact{padding:7px;gap:4px}.source-card.ann-compact details,.source-card.ann-compact .hide-compact{display:none}.source-card.ann-compact .ann-mini-metrics{grid-template-columns:repeat(3,minmax(44px,1fr));gap:4px;margin-top:4px}.source-card.ann-compact .ann-mini-metrics .metric{padding:5px 3px}.source-card.ann-compact .ann-progress{padding:6px;gap:4px}.source-card.ann-compact .prov{font-size:10px}.source-card.ann-compact .track{height:7px!important}.source-card.ann-compact .pill{min-height:20px;font-size:10px}
     .ann-viewer-card .ann-cell-text{display:block;max-height:7.3em;line-height:1.35;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere}.ann-viewer-card .ann-cell.expanded .ann-cell-text{max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:5px;padding:6px;background:#0a100c}.ann-viewer-card .ann-table tbody tr{height:auto}.ann-viewer-card .ann-table td{max-height:9em}.ann-viewer-card .ann-table .ann-media{max-height:170px;overflow:auto}
     .ann-side{position:fixed;right:14px;top:92px;bottom:14px;width:min(470px,calc(100vw - 28px));z-index:70;border:1px solid var(--line);background:linear-gradient(180deg,#101812,#0b120d);border-radius:10px;box-shadow:0 18px 55px rgba(0,0,0,.5);display:grid;grid-template-rows:auto 1fr;overflow:hidden}.ann-side[hidden]{display:none}
@@ -145,17 +151,18 @@
     .paper-chip{font:700 10px/1.1 Georgia,serif;background:transparent;color:#5d523f;border:1px solid #c9bea7;border-radius:2px;padding:3px 5px;max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-transform:uppercase;letter-spacing:.05em}
     .paper-meta{display:flex;gap:7px;flex-wrap:wrap;font-size:11.5px;color:#6d624d}
     .article{max-width:860px;margin:0 auto;background:#f6f0df;color:#17130d;border:1px solid #c9bea7;border-radius:8px;padding:18px}.article h2{font:850 34px/1.08 Georgia,serif;color:#111;margin:6px 0}.article .dek{font-size:16px;line-height:1.45;color:#3f392d}.article-media{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.article-media img,.article-media video{width:160px;height:96px;border:1px solid #c9bea7;border-radius:6px;object-fit:cover;background:#e7dcc4}.article dl{display:grid;grid-template-columns:140px 1fr;gap:8px 12px;font-size:13px}.article dt{font-weight:800;color:#5d523f}.article dd{margin:0;overflow-wrap:anywhere}.article button{background:#ebe1ca;color:#17130d;border-color:#c9bea7}
-	    @media(max-width:1000px){.app{grid-template-columns:minmax(198px,36vw) minmax(0,1fr)}.layout,.split,.finance-layout,.finance-graphs{grid-template-columns:1fr}.grid4,.grid3,.grid2,.finance-detail-grid,.finance-data,.finance-counts{grid-template-columns:1fr}.topbar{grid-template-columns:1fr}.actions{justify-content:start}.kanban{grid-template-columns:1fr!important}.ann-spend-head{display:grid;grid-template-columns:1fr}.ann-spend-actions{justify-content:start}.or-wallet-menu{position:fixed;left:12px;right:12px;top:116px;width:auto}.ann-side{right:8px;left:8px;top:74px;bottom:8px;width:auto}.ann-preview-media{grid-template-columns:repeat(2,minmax(0,1fr))}}
-    @media(max-width:700px){body{font-size:13px}.app{grid-template-columns:minmax(188px,48vw) minmax(0,1fr)!important}.app.nav-collapsed{grid-template-columns:42px minmax(0,1fr)!important}.app.nav-collapsed aside{overflow:hidden}.app aside{position:sticky;top:0;height:100vh;min-height:100vh;overflow:auto}.app.nav-collapsed .side-search,.app.nav-collapsed .side-section,.app.nav-collapsed .nav-label,.app.nav-collapsed .brand h1{display:none}.side-head{padding:0 6px;min-height:48px}.side-toggle{width:30px}.nav{padding:6px;gap:6px}.nav button{min-width:0;height:34px;padding:0 8px;justify-content:flex-start}.app.nav-collapsed .nav button{width:30px;height:30px;padding:0;justify-content:center}.content{padding:8px;gap:10px}.topbar{padding:0 8px;min-height:48px;grid-template-columns:minmax(0,1fr) auto}.actions button{width:34px;padding:0;font-size:0}.actions button::first-letter{font-size:13px}.card-head{display:grid;grid-template-columns:1fr;gap:8px;padding:9px}.today-view-toggle,.today-grain{display:flex;flex-wrap:nowrap;gap:5px;overflow-x:auto}.today-view-toggle button,.today-grain button{min-width:34px;height:30px;padding:0 8px}.today-view-toggle .view-label,.today-grain .grain-label,.today-grain .source-badge{display:none}.today-grain .grain-short{display:inline}.day-summary{grid-template-columns:1fr;gap:7px}.summary-primary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.summary-tab{min-width:0;padding:7px 8px}.summary-tab b{font-size:14px}.summary-more{grid-template-columns:30px minmax(0,1fr);width:30px;min-width:30px}.summary-toggle{width:30px}.summary-ribbon-track{padding:6px}.day-summary.open .summary-ribbon-chip{flex-basis:98px}.timeline{margin-left:8px;padding-left:22px}.time-item:before{left:-29px}.type-cards{grid-template-columns:repeat(auto-fill,minmax(122px,1fr));gap:6px}.type-card{min-height:72px;padding:7px}.type-card-top{grid-template-columns:1fr}.type-card-main{grid-template-columns:auto minmax(0,1fr);gap:6px}.type-card-icon{font-size:24px}.type-card .big{font-size:24px}.type-card-title b{font-size:12px}.type-card-tools{justify-content:start;max-width:100%;order:2;gap:5px}.type-card .desc{display:none}.hour-row{grid-template-columns:44px minmax(0,1fr);gap:6px;padding:4px 0}.hour-label{font-size:11px}.hour-items{gap:5px}.hour-chip{height:28px;min-width:38px;padding:0 5px}.hour-chip-icon{font-size:15px}.hour-chip-count{font-size:12px}.calendar{gap:4px}.day{min-height:48px;padding:5px}.day span{display:none}}
+	    @media(max-width:1000px){.app{grid-template-columns:minmax(198px,36vw) minmax(0,1fr)}.layout,.split,.finance-layout,.finance-graphs{grid-template-columns:minmax(0,1fr)}.grid4,.grid3,.grid2,.finance-detail-grid,.finance-data,.finance-counts{grid-template-columns:minmax(0,1fr)}.topbar{grid-template-columns:1fr}.actions{justify-content:start}.kanban{grid-template-columns:1fr!important}.ann-spend-head{display:grid;grid-template-columns:1fr}.ann-spend-actions{justify-content:start}.or-wallet-menu{position:fixed;left:12px;right:12px;top:116px;width:auto}.ann-side{right:8px;left:8px;top:74px;bottom:8px;width:auto}.ann-preview-media{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:700px){body{font-size:13px}.app{grid-template-columns:42px minmax(0,1fr)!important}.app.nav-collapsed{grid-template-columns:42px minmax(0,1fr)!important}.app.nav-collapsed aside{overflow:hidden}.app main{grid-column:2}.app aside{position:fixed;left:0;top:0;bottom:0;height:100vh;width:42px;overflow:hidden;z-index:60;box-shadow:none;transition:width .16s ease}.app:not(.nav-collapsed) aside{width:min(280px,84vw);overflow:auto;box-shadow:16px 0 40px rgba(0,0,0,.5)}.nav-backdrop{display:none}.app:not(.nav-collapsed) .nav-backdrop{display:block;position:fixed;inset:0;z-index:55;background:rgba(0,0,0,.5)}.app.nav-collapsed .side-search,.app.nav-collapsed .side-section,.app.nav-collapsed .nav-label,.app.nav-collapsed .brand h1{display:none}.side-head{padding:0 6px;min-height:48px}.side-toggle{width:30px}.nav{padding:6px;gap:6px}.nav button{min-width:0;height:34px;padding:0 8px;justify-content:flex-start}.app.nav-collapsed .nav button{width:30px;height:30px;padding:0;justify-content:center}.content{padding:8px;gap:10px}.topbar{padding:0 8px;min-height:48px;grid-template-columns:minmax(0,1fr) auto}.actions button{width:34px;padding:0;font-size:0}.actions button::first-letter{font-size:13px}.card-head{display:grid;grid-template-columns:1fr;gap:8px;padding:9px}.today-view-toggle,.today-grain{display:flex;flex-wrap:nowrap;gap:5px;overflow-x:auto}.today-view-toggle button,.today-grain button{min-width:34px;height:30px;padding:0 8px}.today-view-toggle .view-label,.today-grain .grain-label,.today-grain .source-badge{display:none}.today-grain .grain-short{display:inline}.day-summary{grid-template-columns:1fr;gap:7px}.summary-primary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.summary-tab{min-width:0;padding:7px 8px}.summary-tab b{font-size:14px}.summary-more{grid-template-columns:30px minmax(0,1fr);width:30px;min-width:30px}.summary-toggle{width:30px}.summary-ribbon-track{padding:6px}.day-summary.open .summary-ribbon-chip{flex-basis:98px}.timeline{margin-left:8px;padding-left:22px}.time-item:before{left:-29px}.type-cards{grid-template-columns:repeat(auto-fill,minmax(122px,1fr));gap:6px}.type-card{min-height:72px;padding:7px}.type-card-top{grid-template-columns:1fr}.type-card-main{grid-template-columns:auto minmax(0,1fr);gap:6px}.type-card-icon{font-size:24px}.type-card .big{font-size:24px}.type-card-title b{font-size:12px}.type-card-tools{justify-content:start;max-width:100%;order:2;gap:5px}.type-card .desc{display:none}.hour-row{grid-template-columns:44px minmax(0,1fr);gap:6px;padding:4px 0}.hour-label{font-size:11px}.hour-items{gap:5px}.hour-chip{height:28px;min-width:38px;padding:0 5px}.hour-chip-icon{font-size:15px}.hour-chip-count{font-size:12px}.calendar{gap:4px}.day{min-height:48px;padding:5px}.day span{display:none}}
     @media(max-width:1000px){.paper{min-height:0}.paper-grid,.paper-grid.fixed{grid-template-columns:1fr;grid-template-areas:none;min-height:0}.paper-slot.slot-global_news,.paper-slot.slot-sports,.paper-slot.slot-finance,.paper-slot.slot-meetings,.paper-slot.slot-stats_maps,.paper-slot.slot-agent_ops{grid-area:auto}.paper-mast{grid-template-columns:1fr}.paper-card.lead{min-height:0}}
     .split{grid-template-columns:236px minmax(0,1fr)}.split.tools-collapsed{grid-template-columns:42px minmax(0,1fr)}.split>.list{padding:8px;gap:6px;align-content:start}.split.tools-collapsed>.list{padding:6px}.split [data-tool]{height:36px;min-height:36px}.tool-btn{width:100%;display:grid!important;grid-template-columns:24px minmax(0,1fr);gap:8px;align-items:center;justify-items:start;padding:0 10px;text-align:left}.tool-icon{display:grid;place-items:center;font-size:16px;line-height:1}.tool-label{display:block;font-size:13.5px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.split.tools-collapsed .tool-btn{width:30px;min-height:30px;grid-template-columns:1fr;gap:0;padding:0;justify-items:center;text-align:center}.split.tools-collapsed .tool-icon{font-size:18px}.split.tools-collapsed .tool-label{display:none}
     .day-summary{grid-template-columns:minmax(0,max-content) 38px;max-width:100%;align-items:stretch}.day-summary.open{grid-template-columns:minmax(0,max-content) minmax(220px,1fr)}.summary-primary{display:grid;grid-template-columns:repeat(2,minmax(104px,auto));gap:8px}.summary-tab{min-width:0}.summary-tab b{font-size:17px}.summary-more{width:38px;min-width:38px;max-width:100%}.day-summary.open .summary-more{width:100%;min-width:0}.summary-ribbon-track{max-width:100%;flex-wrap:nowrap}.summary-ribbon-chip{height:36px;flex:0 0 58px;grid-template-columns:auto minmax(0,1fr);gap:5px}.summary-ribbon-chip i{font-size:18px}.summary-ribbon-chip b{font-size:14px}.day-summary.open .summary-ribbon-chip{flex-basis:68px;grid-template-columns:auto minmax(0,1fr)}.day-summary.open .summary-ribbon-chip span{display:none}
     .date-picker{width:38px;flex:0 0 38px}.date-picker:focus-within{outline:2px solid rgba(56,189,248,.38);outline-offset:2px}.type-cards{grid-template-columns:repeat(auto-fill,minmax(220px,340px));gap:8px;justify-content:start}.type-card{min-height:96px;padding:10px}.type-card-top{grid-template-columns:minmax(0,1fr) auto;align-items:center}.type-card-icon{font-size:34px}.type-card .big{font-size:32px}.type-card-tools{display:flex;gap:8px;justify-content:flex-end;max-width:148px;width:auto;align-self:center}.type-card-tool{height:30px;min-width:0;padding:0 2px;display:inline-flex;gap:4px}.type-card-tool-icon{font-size:20px}.type-card-tool-count{font-size:15px}
     .layout.ai-chat-layout .thread-card{height:150px;min-height:150px;gap:8px}.layout.ai-chat-layout .thread-card .muted{height:36px}.ai-icon-badges{gap:6px}.ai-icon-badge{height:38px;gap:5px;border-radius:7px;font-size:15px}.ai-icon-badge span{font-size:18px}.ai-icon-badge small{font-size:13px}.ai-icon-badge.source span{font-size:13px;font-weight:850}
     .paper-slot .paper-card,.paper-slot .paper-card.compact,.paper-slot .paper-card.medium,.paper-slot .paper-card.large,.paper-slot.lead-slot .paper-card.large{height:100%;min-height:0;align-self:stretch}.paper-card.compact b{font-size:18px;line-height:1.12;-webkit-line-clamp:2}.paper-card.compact p{font-size:12px;line-height:1.35;-webkit-line-clamp:2;text-align:left}.paper-card.medium b{font-size:21px;line-height:1.1;-webkit-line-clamp:3}.paper-card.medium p{-webkit-line-clamp:4}.paper-card.large b{font-size:26px;line-height:1.08;-webkit-line-clamp:4}.paper-card.large p{font-size:13px;line-height:1.43;-webkit-line-clamp:7}.paper-card.longform.large p{column-count:2;column-gap:14px;column-rule:1px solid #d8ccb3;display:block;max-height:9.8em}.paper-card.media.has-side.medium,.paper-card.media.has-side.large{grid-template-columns:minmax(0,1fr) 92px}
-    @media(max-width:1000px){.split{grid-template-columns:minmax(190px,34vw) minmax(0,1fr)}.split.tools-collapsed{grid-template-columns:38px minmax(0,1fr)}.split>.list{position:static;padding:8px}.split.tools-collapsed>.list{padding:4px}.split.tools-collapsed .tool-btn{width:30px}}
+    @media(max-width:1000px) and (min-width:701px){.split{grid-template-columns:minmax(190px,34vw) minmax(0,1fr)}.split.tools-collapsed{grid-template-columns:38px minmax(0,1fr)}.split>.list{position:static;padding:8px}.split.tools-collapsed>.list{padding:4px}.split.tools-collapsed .tool-btn{width:30px}}
+    @media(max-width:700px){.split,.split.tools-collapsed{grid-template-columns:minmax(0,1fr)!important}.split>*{min-width:0}.split>.list{position:static;padding:8px;max-height:none}.split.tools-collapsed>.list{padding:8px}.split.tools-collapsed .tool-btn{width:100%;grid-template-columns:24px minmax(0,1fr)}.split.tools-collapsed .tool-label{display:block}}
     @media(max-width:700px){.date-picker{width:32px;flex-basis:32px;height:30px}.day-summary,.day-summary.open{grid-template-columns:1fr;gap:6px}.summary-primary{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.summary-tab{padding:6px 7px}.summary-tab b{font-size:14px}.summary-more{grid-template-columns:32px minmax(0,1fr);width:32px;min-width:32px}.summary-toggle{width:32px}.day-summary.open .summary-more{width:100%}.summary-ribbon-track{padding:5px;gap:5px}.summary-ribbon-chip,.day-summary.open .summary-ribbon-chip{height:32px;flex:0 0 58px;padding:0 5px}.summary-ribbon-chip i{font-size:15px}.summary-ribbon-chip b{font-size:12px}.type-cards{grid-template-columns:repeat(auto-fill,minmax(122px,1fr));gap:6px}.type-card{min-height:0}.type-card-top{grid-template-columns:1fr}.type-card-icon{font-size:24px}.type-card .big{font-size:24px}.type-card-tools{display:flex;max-width:100%;width:auto;order:2}.type-card-tool{height:26px}.type-card-tool-icon{font-size:14px}.type-card-tool-count{font-size:12px}.type-card .desc{display:none}.layout.ai-chat-layout .thread-card{height:142px;min-height:142px}.ai-icon-badge{height:34px;font-size:13px}.ai-icon-badge span{font-size:16px}.ai-icon-badge.source span{font-size:12px}.paper{padding:0 10px 12px}.paper-mast{padding:6px 4px;gap:3px}.paper-mast h2{font-size:27px}.paper-mast .paper-meta{justify-content:center;text-align:center;font-size:10.5px}.paper-card.has-side{grid-template-columns:minmax(0,1fr) 78px}.paper-thumb{width:76px;height:56px}.paper-chip{max-width:76px}.paper-card b{-webkit-line-clamp:3}.paper-card p,.paper-card.large p,.paper-card.lead p{display:-webkit-box;column-count:auto;-webkit-box-orient:vertical;-webkit-line-clamp:5;max-height:none;text-align:left;font-size:13.5px;line-height:1.38}.paper-card.lead p{-webkit-line-clamp:6}.paper-meta{font-size:10.5px}}
-    @media(max-width:700px){main,.content,.card,.timeline,.time-item,.type-cards{min-width:0;max-width:100%;box-sizing:border-box;overflow-x:hidden}.timeline .type-cards{width:58vw!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;justify-content:stretch}.type-card{width:auto;max-width:100%;min-width:0;padding:7px}.type-card-main{grid-template-columns:1fr;text-align:left}.type-card-icon{font-size:24px}.type-card .big{font-size:24px}.type-card-tools{justify-content:start;gap:5px}.type-card-tool-icon{font-size:15px}.type-card-tool-count{font-size:12px}}
+    @media(max-width:700px){.grid4,.grid3,.grid2{grid-template-columns:repeat(2,minmax(0,1fr))!important}.brkrow,.collsec .brkrow{grid-template-columns:minmax(0,1fr)!important;gap:4px!important}.brkrow .stat{text-align:left!important}main,.content,.card,.timeline,.time-item,.type-cards{min-width:0;max-width:100%;box-sizing:border-box;overflow-x:hidden}.timeline .type-cards{width:58vw!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;justify-content:stretch}.type-card{width:auto;max-width:100%;min-width:0;padding:7px}.type-card-main{grid-template-columns:1fr;text-align:left}.type-card-icon{font-size:24px}.type-card .big{font-size:24px}.type-card-tools{justify-content:start;gap:5px}.type-card-tool-icon{font-size:15px}.type-card-tool-count{font-size:12px}}
     .layout.ai-chat-layout .ai-thread-list{display:grid;gap:8px;overflow:auto;align-content:start}
     @media(min-width:901px){.layout.ai-chat-layout{height:calc(100vh - 215px);min-height:420px;align-items:stretch}.layout.ai-chat-layout .ai-thread-list{max-height:none;height:100%;min-height:0}.layout.ai-chat-layout #aiThreadReader{height:100%;min-height:0;overflow:auto}}
     @media(max-width:900px){.layout.ai-chat-layout .ai-thread-list{max-height:52vh}}
@@ -185,7 +192,8 @@
     .ai-ticker-item.model{border-color:rgba(244,114,182,.42);background:rgba(244,114,182,.08)}
     .chat-bubble.model-colored{border-color:color-mix(in srgb,var(--model-accent) 72%,transparent);background:var(--model-bg)}
     .chat-mode-head .ai-model-strip{max-height:none}
-    @media(max-width:900px){.layout.ai-chat-layout{grid-template-columns:1fr}.layout.ai-chat-layout #aiThreadReader{min-height:180px}}
+    @media(max-width:900px){.layout.ai-chat-layout{grid-template-columns:minmax(0,1fr)}.layout.ai-chat-layout #aiThreadReader{min-height:180px}.ai-back-btn{display:block;width:100%;margin-bottom:10px;text-align:left;height:38px}.layout.ai-chat-layout.thread-open>.card:not(#aiThreadReader){display:none}.layout.ai-chat-layout:not(.thread-open) #aiThreadReader{display:none}}
+    @media(min-width:901px){.ai-back-btn{display:none}}
     @media(max-width:700px){.layout.ai-chat-layout .thread-card.ai-thread-card{min-height:126px;padding:9px}.ai-thread-facts{flex-wrap:wrap}.ai-thread-fact{height:21px;font-size:10.5px}.ai-thread-foot{grid-template-columns:1fr}.ai-thread-foot span:last-child{display:none}}
   </style>
 </head>
@@ -215,6 +223,7 @@
       <div id="streams" class="list"></div>
     </div>
   </aside>
+  <div id="navBackdrop" class="nav-backdrop"></div>
   <main>
     <div class="topbar">
       <div><h2 id="pageTitle"></h2><div id="pageSub" class="sub"></div></div>
@@ -229,7 +238,7 @@
 
 <script>
 const API = location.port === "8790" ? location.origin : `${location.protocol}//${location.hostname}:8790`;
-const st = {page:"today", todayView:"wiki", grain:"Day", summaryRibbonOpen:false, focusDate:"", tool:"aichat", toolsCollapsed:false, aiBreakdownCollapsed:false, aiSrcCollapsed:false, aiModelCollapsed:false, aiThreadMode:"chat", commAutoTimer:null, financeSourcesCollapsed:false, financeSource:"", financeMonth:"", financeSelected:"", financeChartMode:"month", financePullOpen:false, financePullLoading:false, financePullCandidates:null, financePullError:"", selectedAiThread:"", gmailSelected:"", gmailTab:"body", drill:null, activities:[], activitiesLoaded:false, streams:[], refs:[], sourceInventory:[], actions:[], actionSummary:null, health:null, toolsRegistry:null, selectedMeeting:"", detail:null, reader:"transcript", newspaper:null, article:null, openrouterWallet:null, annotation:null, annotationSpend:null, annotationLoading:false, annRuns:{}, annCandidates:{}, geminiConfig:null, annPointer:null, annCols:null, annOffsets:{}, annViewer:null, annViewerLastRows:0, annViewMode:localStorage.getItem("suite.annViewMode")||"cards", annCardsCompact:localStorage.getItem("suite.annCardsCompact")==="1", annLimit:120, paperSlots:{}, paperTimer:null, paperNextKey:"", paperNextAt:0, paperActiveKey:"", suiteMenuCollapsed:false, suiteTable:"", mediaRows:null, ragStatus:null, ragSources:[], ragSearchResults:[], ragKind:"", ragQ:"", ragLimit:80, ragSearchQ:"", ragK:8, ragMediaLimit:20, ragSelected:{}, ragTransferMsg:"", ragLoading:false};
+const st = {page:"today", todayView:"wiki", grain:"Day", summaryRibbonOpen:false, focusDate:"", tool:"aichat", toolsCollapsed:false, aiBreakdownCollapsed:false, aiSrcCollapsed:false, aiModelCollapsed:false, aiThreadMode:"chat", commAutoTimer:null, financeSourcesCollapsed:false, financeSource:"", financeMonth:"", financeSelected:"", financeChartMode:"month", financePullOpen:false, financePullCandidates:null, financePullError:"", selectedAiThread:"", gmailSelected:"", gmailTab:"body", drill:null, activities:[], activitiesLoaded:false, streams:[], refs:[], sourceInventory:[], actions:[], actionSummary:null, health:null, toolsRegistry:null, selectedMeeting:"", detail:null, reader:"transcript", newspaper:null, article:null, openrouterWallet:null, annotation:null, annotationSpend:null, annotationLoading:false, annRuns:{}, annCandidates:{}, annTargetVersion:localStorage.getItem("suite.annTargetVersion")||"x-v2-dense-relational-20260703", geminiConfig:null, annPointer:null, annCols:null, annOffsets:{}, annViewer:null, annViewerLastRows:0, annViewMode:localStorage.getItem("suite.annViewMode")||"cards", annCardsCompact:localStorage.getItem("suite.annCardsCompact")==="1", annLimit:120, paperSlots:{}, paperTimer:null, paperNextKey:"", paperNextAt:0, paperActiveKey:"", suiteMenuCollapsed:false, suiteTable:"", mediaRows:null, ragStatus:null, ragSources:[], ragSearchResults:[], ragKind:"", ragQ:"", ragLimit:80, ragSearchQ:"", ragK:8, ragMediaLimit:20, ragSelected:{}, ragTransferMsg:"", ragLoading:false};
 const initialParams = new URLSearchParams(location.search);
 if(initialParams.get("page")) st.page = initialParams.get("page");
 if(st.page==="sources") st.page="annotation";
@@ -304,6 +313,8 @@ const streamConfig=k=>TIMELINE_STREAMS[k]||{icon:"•",label:k||"Activity",tool:
 const ACTIVITY_SCOPE_LIMIT=1200;
 const FAST_HOME_LIMIT=160;
 const ANNOTATION_DROP_LIMIT=5000;
+const ANNOTATION_REANNOTATION_BUDGET_USD=5;
+const ANNOTATION_VERSION_OPTIONS=[{id:"x-v2-dense-relational-20260703",label:"V2 dense relational"}];
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
 const bytes = n => {n=Number(n||0); if(!n)return "-"; const u=["B","KB","MB","GB"]; let i=0; while(n>=1024&&i<u.length-1){n/=1024;i++} return `${n>=10?n.toFixed(0):n.toFixed(1)} ${u[i]}`};
@@ -348,6 +359,39 @@ async function post(path, payload){return json(path,{method:"POST",headers:{"Con
 async function openTarget(path){ if(path) await post("/api/palimpsest/actions/open-target",{target:path}); }
 function setTitle(t,s){$("pageTitle").textContent=t;$("pageSub").textContent=s||""}
 function setContent(html){$("content").innerHTML=html}
+function annotationTargetVersion(){
+  const ids=new Set(ANNOTATION_VERSION_OPTIONS.map(x=>x.id));
+  if(!ids.has(st.annTargetVersion)) st.annTargetVersion=ANNOTATION_VERSION_OPTIONS[0].id;
+  return st.annTargetVersion;
+}
+function annotationTargetLabel(){
+  const id=annotationTargetVersion();
+  return (ANNOTATION_VERSION_OPTIONS.find(x=>x.id===id)||ANNOTATION_VERSION_OPTIONS[0]).label;
+}
+function annotationVersionDropdown(){
+  const current=annotationTargetVersion();
+  const opts=ANNOTATION_VERSION_OPTIONS.map(v=>`<option value="${esc(v.id)}"${v.id===current?" selected":""}>${esc(v.label)}</option>`).join("");
+  return `<select data-ann-version title="Target annotation version for stale re-annotation">${opts}</select>`;
+}
+function annotationSpendClosed(){
+  const a=st.annotation||{};
+  const cap=firstFiniteNumber(a.cap_usd,a.spend_config?.cap_usd);
+  const spent=firstFiniteNumber(a.spend_total_usd,st.annotationSpend?.total_usd);
+  return cap!==null && spent!==null && spent>=cap;
+}
+function annotationProviderLimit(){
+  const p=st.annotation?.provider_limit;
+  return p&&typeof p==="object"?p:{blocked:false};
+}
+function annotationPaidRunBlocked(){
+  return annotationSpendClosed() || Boolean(annotationProviderLimit().blocked);
+}
+function annotationPaidRunBlockReason(){
+  const limit=annotationProviderLimit();
+  if(annotationSpendClosed()) return "Blocked: local annotation spend cap is reached.";
+  if(limit.blocked) return `Blocked: recent provider/key limit at ${limit.ts||"unknown time"}.`;
+  return "";
+}
 function filtered(rows, fields){const q=$("globalSearch").value.trim().toLowerCase(); if(!q)return rows; return rows.filter(r=>fields.map(f=>String(r[f]??"")).join(" ").toLowerCase().includes(q))}
 function todayLocalISO(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`}
 function focusDate(){return st.focusDate || todayLocalISO()}
@@ -408,6 +452,7 @@ function actionProgress(a){
   if(!a) return null;
   const direct=a&&typeof a.progress==="object"&&a.progress;
   const wrapped=a&&typeof a.action_progress==="object"&&a.action_progress;
+  if((a.result==="ok" || a.result==="completed_with_warnings") && direct) return wrapped ? {...wrapped, ...direct, counts: wrapped.counts||direct.counts, failures: wrapped.failures||direct.failures} : direct;
   const source=String(a.action_source||"");
   return source.includes("action_json") && wrapped ? wrapped : (wrapped || direct || null);
 }
@@ -1348,33 +1393,19 @@ function bindOpenRouterConfig(root, refreshFn){
 }
 function geminiConfigDropdown(cfg){
   cfg=cfg||{};
-  const configured=cfg.configured===true;
-  const status=configured?"Gemini live":cfg.error?"Gemini unavailable":"Gemini add key";
+  const status=cfg.error?"Gemini unavailable":"Gemini disabled";
   return `<details class="or-wallet">
     <summary>${esc(status)}</summary>
     <div class="or-wallet-menu">
       <div class="or-wallet-section">
-        <div class="or-wallet-title"><b>Google Gemini</b><span class="prov">${esc(cfg.priority||"gemini_first_openrouter_fallback")}</span></div>
+        <div class="or-wallet-title"><b>Google Gemini</b><span class="prov">${esc(cfg.priority||"policy_disabled_openrouter_only")}</span></div>
         <div class="meta-strip">
-          <span class="mini-badge${configured?' live':''}">${configured?`key ${esc(cfg.masked||'set')}`:'no key configured'}</span>
-          <span class="mini-badge">model ${esc(cfg.model||cfg.default_model||'')}</span>
+          <span class="mini-badge warn">policy disabled</span>
           <span class="mini-badge">source ${esc(cfg.source||'none')}</span>
+          <span class="mini-badge">file present ${cfg.file_present?'yes':'no'}</span>
         </div>
         ${cfg.error?`<div class="prov">config load error: ${esc(cfg.error)}</div>`:""}
-      </div>
-      <div class="or-wallet-section">
-        <div class="or-wallet-title"><b>Gemini key + model</b><span class="prov">local config only</span></div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap">
-          <input data-gemini-key type="password" placeholder="Gemini API key (AIza… or session token)" autocomplete="off" style="min-width:220px;flex:1">
-          <button data-gemini-save>Save</button>
-          <button data-gemini-clear>Clear</button>
-        </div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
-          <input data-gemini-model type="text" placeholder="model (e.g. gemini-2.5-flash)" value="${esc(cfg.model||'')}" style="min-width:220px;flex:1">
-          <button data-gemini-save-model>Save model</button>
-          <button data-gemini-verify>Verify key</button>
-        </div>
-        <div class="prov" data-gemini-verify-status style="margin-top:4px"></div>
+        <div class="prov" style="margin-top:6px">${esc(cfg.note||"Direct Gemini/Google is disabled for Suite AI usage. Use OpenRouter.")}</div>
       </div>
     </div>
   </details>`;
@@ -1438,9 +1469,155 @@ function annotationSpendPanel(spend,a){
       <div class="prov">ledger rows ${integerText(ledgerRows)}${byType.length?` · by lane: ${byType.map(([k,v])=>`${esc(k)} ${moneyFixed(v,4)}`).join(" · ")}`:""}</div>
       <div class="ann-spend-table">
         <table><thead><tr><th>time</th><th>lane</th><th>cost</th><th>tokens</th><th>model / run</th></tr></thead><tbody>
-          ${rows.map(r=>`<tr><td>${esc(humanDate(r.ts||""))}</td><td>${esc(r.lane||r.type||"")}</td><td>${moneyFixed(r.usd,6)}</td><td>${integerText(r.total_tokens)}</td><td><div class="ann-spend-line"><b title="${esc(r.model||"")}">${esc(r.model||"")}</b><span title="${esc(r.run_id||"")}">${esc(r.run_id||"")}</span></div></td></tr>`).join("")||`<tr><td colspan="5">No spend rows yet.</td></tr>`}
+          ${rows.map(r=>`<tr><td>${esc(humanDate(r.ts||""))}</td><td>${esc(r.lane||r.type||"")}</td><td><div class="ann-spend-line"><b>${moneyFixed(r.usd,6)}</b><span>${fmtMs(r.latency_ms||0)}</span></div></td><td><div class="ann-spend-line"><b>${esc(kmTok(r.total_tokens||0))}</b><span>in ${esc(kmTok(r.tokens_in||0))} · out ${esc(kmTok(r.tokens_out||0))}</span></div></td><td><div class="ann-spend-line"><b title="${esc(r.model||"")}">${esc(r.model||"")}</b><span title="${esc(r.run_id||"")}">${esc(r.run_id||"")}</span></div></td></tr>`).join("")||`<tr><td colspan="5">No spend rows yet.</td></tr>`}
         </tbody></table>
       </div>
+  </div>`;
+}
+function annotationTokenBuckets(rows,maxBuckets=48){
+  const chronological=[...(rows||[])].filter(r=>Number(r.total_tokens||r.tokens_in||r.tokens_out||0)>0).reverse();
+  if(!chronological.length) return [];
+  const size=Math.max(1,Math.ceil(chronological.length/maxBuckets));
+  const buckets=[];
+  for(let i=0;i<chronological.length;i+=size){
+    const chunk=chronological.slice(i,i+size);
+    const first=chunk[0]||{}, last=chunk[chunk.length-1]||first;
+    buckets.push({
+      label: chunk.length>1?`${humanDate(first.ts||"")} → ${humanDate(last.ts||"")}`:humanDate(first.ts||""),
+      rows: chunk.length,
+      input: chunk.reduce((s,r)=>s+Number(r.tokens_in||0),0),
+      output: chunk.reduce((s,r)=>s+Number(r.tokens_out||0),0),
+      total: chunk.reduce((s,r)=>s+Number(r.total_tokens||0),0),
+      images: chunk.reduce((s,r)=>s+Number(r.images||0),0),
+      usd: chunk.reduce((s,r)=>s+Number(r.usd||0),0)
+    });
+  }
+  return buckets;
+}
+function annotationTokenFlowChart(buckets){
+  const w=760,h=176,padL=42,padR=12,padT=16,padB=24;
+  const plotW=w-padL-padR, plotH=h-padT-padB;
+  if(!buckets.length) return `<div class="empty" style="min-height:176px">No token rows yet.</div>`;
+  const max=Math.max(1,...buckets.flatMap(b=>[b.input,b.output]));
+  const bw=Math.max(3,plotW/buckets.length);
+  const inputRects=[], outputRects=[], labels=[];
+  buckets.forEach((b,i)=>{
+    const x=padL+i*bw+1;
+    const barW=Math.max(2,bw-2);
+    const inH=b.input>0?Math.max(2,(b.input/max)*plotH):0;
+    const outH=b.output>0?Math.max(2,(b.output/max)*plotH):0;
+    const half=Math.max(1,barW/2-1);
+    inputRects.push(`<rect x="${x.toFixed(1)}" y="${(padT+plotH-inH).toFixed(1)}" width="${half.toFixed(1)}" height="${inH.toFixed(1)}" fill="rgba(96,165,250,.72)"><title>${esc(b.label)} · ${b.rows} rows · in ${kmTok(b.input)} · out ${kmTok(b.output)} · ${moneyFixed(b.usd,6)}</title></rect>`);
+    outputRects.push(`<rect x="${(x+half+1).toFixed(1)}" y="${(padT+plotH-outH).toFixed(1)}" width="${half.toFixed(1)}" height="${outH.toFixed(1)}" fill="rgba(74,222,128,.8)"><title>${esc(b.label)} · output ${kmTok(b.output)} · input ${kmTok(b.input)}</title></rect>`);
+    if(i===0 || i===buckets.length-1 || (buckets.length>12 && i%Math.ceil(buckets.length/4)===0)){
+      labels.push(`<text x="${(x+barW/2).toFixed(1)}" y="${h-7}" text-anchor="middle" fill="#6f7975" font-size="9">${esc(String(i+1))}</text>`);
+    }
+  });
+  const grid=[0,.25,.5,.75,1].map(v=>{
+    const y=padT+plotH-(v*plotH);
+    return `<line x1="${padL}" x2="${w-padR}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="rgba(154,164,160,.13)" stroke-width="1"></line><text x="6" y="${(y+3).toFixed(1)}" fill="#6f7975" font-size="9">${esc(kmTok(max*v))}</text>`;
+  }).join("");
+  return `<svg class="ann-token-chart" viewBox="0 0 ${w} ${h}" aria-label="Annotation input and output token flow">
+    ${grid}
+    ${inputRects.join("")}${outputRects.join("")}
+    ${labels.join("")}
+  </svg>`;
+}
+function annotationLatencyBuckets(events,maxBuckets=48){
+  const chronological=[...(events||[])].filter(r=>Number(r.latency_ms||0)>0).reverse();
+  if(!chronological.length) return [];
+  const size=Math.max(1,Math.ceil(chronological.length/maxBuckets));
+  const buckets=[];
+  for(let i=0;i<chronological.length;i+=size){
+    const chunk=chronological.slice(i,i+size);
+    const first=chunk[0]||{}, last=chunk[chunk.length-1]||first;
+    const latencies=chunk.map(r=>Number(r.latency_ms||0)).filter(Boolean);
+    const modelLatencies=chunk.map(r=>Number(r.model_latency_ms||0)).filter(Boolean);
+    const avg=latencies.reduce((s,v)=>s+v,0)/Math.max(1,latencies.length);
+    const modelAvg=modelLatencies.reduce((s,v)=>s+v,0)/Math.max(1,modelLatencies.length);
+    buckets.push({
+      label: chunk.length>1?`${humanDate(first.ts||"")} → ${humanDate(last.ts||"")}`:humanDate(first.ts||""),
+      rows: chunk.length,
+      failures: chunk.filter(r=>String(r.status||"")==="failed").length,
+      avg,
+      max: Math.max(...latencies,0),
+      modelAvg
+    });
+  }
+  return buckets;
+}
+function annotationLatencyChart(buckets){
+  const w=760,h=126,padL=42,padR=12,padT=12,padB=20;
+  const plotW=w-padL-padR, plotH=h-padT-padB;
+  if(!buckets.length) return `<div class="empty" style="min-height:126px">No latency rows yet.</div>`;
+  const max=Math.max(1,...buckets.flatMap(b=>[b.avg,b.max]));
+  const bw=Math.max(3,plotW/buckets.length);
+  const bars=[], failTicks=[], labels=[];
+  buckets.forEach((b,i)=>{
+    const x=padL+i*bw+1, barW=Math.max(2,bw-2);
+    const avgH=b.avg>0?Math.max(2,(b.avg/max)*plotH):0;
+    bars.push(`<rect x="${x.toFixed(1)}" y="${(padT+plotH-avgH).toFixed(1)}" width="${barW.toFixed(1)}" height="${avgH.toFixed(1)}" fill="rgba(250,204,21,.72)"><title>${esc(b.label)} · avg ${fmtMs(b.avg)} · max ${fmtMs(b.max)} · failures ${b.failures}</title></rect>`);
+    if(b.failures) failTicks.push(`<rect x="${x.toFixed(1)}" y="${padT}" width="${barW.toFixed(1)}" height="4" fill="rgba(239,68,68,.9)"><title>${esc(b.failures)} failed row${b.failures===1?"":"s"}</title></rect>`);
+    if(i===0 || i===buckets.length-1 || (buckets.length>12 && i%Math.ceil(buckets.length/4)===0)){
+      labels.push(`<text x="${(x+barW/2).toFixed(1)}" y="${h-6}" text-anchor="middle" fill="#6f7975" font-size="9">${esc(String(i+1))}</text>`);
+    }
+  });
+  const grid=[0,.5,1].map(v=>{
+    const y=padT+plotH-(v*plotH);
+    return `<line x1="${padL}" x2="${w-padR}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="rgba(154,164,160,.13)" stroke-width="1"></line><text x="6" y="${(y+3).toFixed(1)}" fill="#6f7975" font-size="9">${esc(fmtMs(max*v))}</text>`;
+  }).join("");
+  return `<svg class="ann-token-chart" viewBox="0 0 ${w} ${h}" aria-label="Annotation latency flow">${grid}${bars.join("")}${failTicks.join("")}${labels.join("")}</svg>`;
+}
+function annotationTokenFlowPanel(spend){
+  spend=spend||{};
+  const rows=Array.isArray(spend.rows)?spend.rows:[];
+  const events=Array.isArray(spend.event_rows)?spend.event_rows:rows;
+  const totals=spend.token_totals||{};
+  const latency=spend.latency_totals||{};
+  const eventTotals=spend.event_totals||{};
+  const input=firstFiniteNumber(totals.input_tokens)??rows.reduce((s,r)=>s+Number(r.tokens_in||0),0);
+  const output=firstFiniteNumber(totals.output_tokens)??rows.reduce((s,r)=>s+Number(r.tokens_out||0),0);
+  const total=firstFiniteNumber(totals.total_tokens)??rows.reduce((s,r)=>s+Number(r.total_tokens||0),0);
+  const images=firstFiniteNumber(totals.images)??rows.reduce((s,r)=>s+Number(r.images||0),0);
+  const ledgerRows=firstFiniteNumber(spend.ledger_rows_total,spend.row_count);
+  const loaded=rows.length;
+  const biggest=spend.max_token_row&&Object.keys(spend.max_token_row).length?spend.max_token_row:rows.reduce((best,r)=>Number(r.total_tokens||0)>Number(best.total_tokens||0)?r:best,{});
+  const slowest=spend.max_latency_row&&Object.keys(spend.max_latency_row).length?spend.max_latency_row:events.reduce((best,r)=>Number(r.latency_ms||0)>Number(best.latency_ms||0)?r:best,{});
+  const failures=Array.isArray(spend.recent_failures)?spend.recent_failures.slice(0,5):[];
+  const buckets=annotationTokenBuckets(rows,48);
+  const latencyBuckets=annotationLatencyBuckets(events,48);
+  const covered=ledgerRows!==null&&loaded<ledgerRows?`latest ${loaded.toLocaleString()} of ${ledgerRows.toLocaleString()} ledger rows`:`${(ledgerRows??loaded).toLocaleString()} ledger rows`;
+  return `<div class="ann-token-panel">
+    <div class="ann-token-head"><div><b>Annotation token flow</b><div class="prov">source /api/annotation/spend-history · ${esc(covered)}</div></div><span class="prov">${esc(spend.generated_at?humanDate(spend.generated_at):"")}</span></div>
+    <div class="grid4">
+      <div class="metric"><b>${esc(kmTok(input))}</b><span>input tokens</span></div>
+      <div class="metric"><b>${esc(kmTok(output))}</b><span>output tokens</span></div>
+      <div class="metric"><b>${esc(kmTok(total))}</b><span>total tokens</span></div>
+      <div class="metric"><b>${integerText(images)}</b><span>images sent</span></div>
+    </div>
+    ${annotationTokenFlowChart(buckets)}
+    <div class="ann-token-legend"><span><i style="background:#60a5fa"></i>input</span><span><i style="background:#4ade80"></i>output</span><span>each group is a chronological slice of loaded ledger rows</span></div>
+    <div class="ann-token-biggest">
+      <div class="metric"><b title="${esc(biggest.row_id||"")}">${esc(String(biggest.row_id||"no rows"))}</b><span>largest request</span></div>
+      <div class="metric"><b>${esc(kmTok(biggest.tokens_in||0))}</b><span>input tokens</span></div>
+      <div class="metric"><b>${esc(kmTok(biggest.tokens_out||0))}</b><span>output tokens</span></div>
+      <div class="metric"><b>${moneyFixed(biggest.usd,6)}</b><span>${integerText(biggest.images||0)} images · ${esc(biggest.model||"model n/a")}</span></div>
+    </div>
+    <div class="ann-token-head"><div><b>Annotation latency</b><div class="prov">row_written + row_failed events · failures are red ticks</div></div><span class="prov">${integerText(eventTotals.row_written||0)} ok · ${integerText(eventTotals.row_failed||0)} failed</span></div>
+    <div class="grid4">
+      <div class="metric"><b>${fmtMs(latency.avg_ms||0)}</b><span>average row latency</span></div>
+      <div class="metric"><b>${fmtMs(latency.p95_ms||0)}</b><span>p95 row latency</span></div>
+      <div class="metric"><b>${fmtMs(slowest.latency_ms||0)}</b><span>slowest row</span></div>
+      <div class="metric"><b>${integerText(eventTotals.row_failed||0)}</b><span>failed rows</span></div>
+    </div>
+    ${annotationLatencyChart(latencyBuckets)}
+    <div class="ann-token-biggest">
+      <div class="metric"><b title="${esc(slowest.row_id||"")}">${esc(String(slowest.row_id||"no rows"))}</b><span>${esc(slowest.status||"")} slowest request</span></div>
+      <div class="metric"><b>${fmtMs(slowest.latency_ms||0)}</b><span>total latency</span></div>
+      <div class="metric"><b>${fmtMs(slowest.model_latency_ms||0)}</b><span>model latency</span></div>
+      <div class="metric"><b>${esc(kmTok(slowest.total_tokens||0))}</b><span>${integerText(slowest.images||0)} images · ${esc(slowest.type||"lane n/a")}</span></div>
+    </div>
+    ${failures.length?`<div class="ann-spend-table"><table><thead><tr><th>time</th><th>lane</th><th>latency</th><th>row</th><th>error</th></tr></thead><tbody>${failures.map(r=>`<tr><td>${esc(humanDate(r.ts||""))}</td><td>${esc(r.type||"")}</td><td>${fmtMs(r.latency_ms||0)}</td><td><div class="ann-spend-line"><b title="${esc(r.row_id||"")}">${esc(r.row_id||"")}</b><span title="${esc(r.run_id||"")}">${esc(r.run_id||"")}</span></div></td><td><div class="ann-spend-line"><span title="${esc(r.error||"")}">${esc(r.error||"")}</span></div></td></tr>`).join("")}</tbody></table></div>`:""}
   </div>`;
 }
 function aiChatBreakdown(b){
@@ -1552,6 +1729,7 @@ async function renderAiThreadShell(){
   const total=Number(p.total_available||p.total||p.thread_count||0);
   const countLabel=total>0 ? `${threads.length.toLocaleString()} returned of ${total.toLocaleString()}` : `${threads.length.toLocaleString()} returned by API window`;
   const source=fatherize(p.source_label)||"source: father";
+  shell.classList.remove("thread-open");
   shell.innerHTML=`<div class="card"><div class="card-head"><strong>${drilled?"Scoped threads":"Recently updated threads"}</strong><span class="prov">${esc(countLabel)}</span></div><div class="card-pad ai-thread-list"><div class="source-badge child" style="justify-self:start;margin-bottom:2px">${esc(source)}</div>${scope}${threads.map(aiThreadCard).join("")||`<div class="empty">No matching threads.</div>`}</div></div><div id="aiThreadReader" class="card card-pad"><div class="empty">Select a thread.</div></div>`;
   document.querySelectorAll("[data-ath]").forEach(b=>b.onclick=()=>selectAiThread(b.dataset.ath));
   if(st.selectedAiThread) selectAiThread(st.selectedAiThread);
@@ -1758,6 +1936,7 @@ function bindAiTickerDrag(root){
 }
 async function selectAiThread(id){
   st.selectedAiThread=id;
+  document.querySelector(".layout.ai-chat-layout")?.classList.add("thread-open");
   if(!st.aiThreadLimit) st.aiThreadLimit=500;
   document.querySelectorAll("[data-ath]").forEach(b=>{
     const on=b.dataset.ath===id;
@@ -1806,7 +1985,8 @@ async function selectAiThread(id){
       ["latency",p.latency?fmtMs(p.latency.total_ms):"-",""],
     ];
     const sourceLabel=fatherize(p.source_label)||"source: father";
-    target.innerHTML=`<div class="card-head chat-mode-head"><div><strong>${esc(p.title||p.thread_id)}</strong><div class="source-badge" style="justify-self:start;margin-top:7px">${esc(fatherize(sourceLabel))}</div>${detailModelChips}</div><div class="seg"><button data-ai-mode="chat" class="${mode==="chat"?"primary":""}">Chat</button><button data-ai-mode="data" class="${mode==="data"?"primary":""}">Data</button>${canLoadMore?`<button data-ai-loadmore>Load more</button>`:""}</div></div><div class="ai-copy-thread"><input value="${esc(p.thread_id)}" readonly aria-label="Thread ID"><button data-copy-thread>Copy</button></div>${aiDetailTicker(detailStats)}<div class="chat-stream">${html||`<div class="empty">${mode==="chat"?"No user/assistant message text in this thread. Switch to Data to inspect raw rows.":"No readable data rows in this thread."}</div>`}</div>`;
+    target.innerHTML=`<button class="ai-back-btn" data-ai-back type="button">← Back to threads</button><div class="card-head chat-mode-head"><div><strong>${esc(p.title||p.thread_id)}</strong><div class="source-badge" style="justify-self:start;margin-top:7px">${esc(fatherize(sourceLabel))}</div>${detailModelChips}</div><div class="seg"><button data-ai-mode="chat" class="${mode==="chat"?"primary":""}">Chat</button><button data-ai-mode="data" class="${mode==="data"?"primary":""}">Data</button>${canLoadMore?`<button data-ai-loadmore>Load more</button>`:""}</div></div><div class="ai-copy-thread"><input value="${esc(p.thread_id)}" readonly aria-label="Thread ID"><button data-copy-thread>Copy</button></div>${aiDetailTicker(detailStats)}<div class="chat-stream">${html||`<div class="empty">${mode==="chat"?"No user/assistant message text in this thread. Switch to Data to inspect raw rows.":"No readable data rows in this thread."}</div>`}</div>`;
+    target.querySelectorAll("[data-ai-back]").forEach(btn=>btn.onclick=()=>{document.querySelector(".layout.ai-chat-layout")?.classList.remove("thread-open");});
     target.querySelectorAll("[data-ai-mode]").forEach(btn=>btn.onclick=()=>{st.aiThreadMode=btn.dataset.aiMode||"chat"; selectAiThread(id);});
     target.querySelectorAll("[data-ai-loadmore]").forEach(btn=>btn.onclick=()=>{st.aiThreadLimit=Math.min(5000,detailLimit+1000); selectAiThread(id);});
     target.querySelectorAll("[data-copy-thread]").forEach(btn=>btn.onclick=async()=>{const input=btn.closest(".ai-copy-thread")?.querySelector("input"); if(input){input.select(); try{await navigator.clipboard.writeText(input.value); btn.textContent="Copied"; setTimeout(()=>btn.textContent="Copy",1200);}catch{document.execCommand("copy");}}});
@@ -1848,8 +2028,8 @@ function xPostsViewer(b, drilled){
   } else {
     const shown=Number(b.latest_posts_shown||(b.latest_posts||[]).length);
     const total=Number(b.latest_posts_total||b.new_count||shown);
-    const latestPull=b.latest_posts_basis==="latest_pull_observed_at";
-    title=`${latestPull?"Latest pull":"Latest posts"}${b.latest_date?` · ${latestPull?"pulled":"captured"} `+esc(humanDate(b.latest_date)):""} · ${shown.toLocaleString()} shown of ${total.toLocaleString()}${b.latest_posts_has_more?" · more available":""}`;
+    const latestPull=b.latest_posts_basis==="latest_action_new_posts";
+    title=`${latestPull?"Recent pull additions":"Latest posts"}${b.latest_date?` · ${latestPull?"pulled":"captured"} `+esc(humanDate(b.latest_date)):""} · ${shown.toLocaleString()} shown of ${total.toLocaleString()}${b.latest_posts_has_more?" · more available":""}`;
     posts=(b.latest_posts||[]).map(p=>({title:p.title,text:p.text,date:p.date,post_date:p.post_date||p.date,pulled_at:p.pulled_at||"",open:"",media_refs:p.media_refs||[],links:p.links||[],content_types:p.content_types||[],github_repos:p.github_repos||[]}));
   }
   const hidden=st.xPostsCollapsed?"display:none":"";
@@ -1861,7 +2041,7 @@ async function renderToolX(){
   if(st.page!=="tools" || st.tool!=="x" || !$("toolBody")) return;
   const drilled=!!(st.drill && st.drill.stream==="x");
   const total=Number(b.total||0), lpNew=Number(b.last_pull_new||0);
-  const latestPull=b.latest_posts_basis==="latest_pull_observed_at";
+  const latestPull=b.latest_posts_basis==="latest_action_new_posts";
   const sourceLabel=fatherize(p.source_label)||"source: child table/internal";
   const surfaceKind=p.surface_kind||"child detail";
   const xSummary=`<div class="card card-pad" style="margin-top:12px"><h2>𝕏 Scraper<span class="srctag">${esc(fatherize(sourceLabel))} · ${esc(surfaceKind)}</span></h2>
@@ -1869,7 +2049,7 @@ async function renderToolX(){
     <div class="grid4" style="grid-template-columns:repeat(3,minmax(0,1fr))">
       <div class="metric"><b>${total.toLocaleString()}</b><span>canonical posts · fathers</span></div>
       <div class="metric"><b>${lpNew?`+${lpNew.toLocaleString()} <span class="delta">new</span>`:"0 new"}</b><span>Last pull${b.last_pull_date?" · "+esc(humanDate(b.last_pull_date)):""}</span></div>
-      <div class="metric"><b>${b.latest_date?esc(humanDate(b.latest_date)):"-"}</b><span>${latestPull?"Latest pull batch":"Latest post captured"}</span></div>
+      <div class="metric"><b>${b.latest_date?esc(humanDate(b.latest_date)):"-"}</b><span>${latestPull?"Recent pull additions":"Latest post captured"}</span></div>
     </div>
     <details class="tool-control-details"><summary>Pull controls</summary><div class="compact-controls"><button class="primary" id="xSync">Collect fresh X</button></div></details></div>`;
   $("toolBody").innerHTML=`${xPostsViewer(b, drilled)}${xSummary}${actionHistory("x")}`;
@@ -2296,26 +2476,38 @@ function renderToolSwitchboard(){
 // ---- RAG lane (rebuilt 2026-07-05: vector-only, quota-honest, transfer with counts) ----
 function ragKindOptions(){return ["all","tweet","meeting","email","chat","media"]}
 function ragQuotaDead(err){return /429|too many requests|quota/i.test(String(err||""))}
+function ragSetupBlocked(status){
+  return Boolean(status) && !Boolean(status.openrouter_key_present);
+}
+function ragProviderLabel(status){
+  if(!status) return "OpenRouter status unknown";
+  if(status.openrouter_key_present) return `OpenRouter configured · ${String(status.key_source||"configured")}`;
+  return `OpenRouter key missing · ${String(status.key_error||"set Suite runtime/secrets/openrouter.json")}`;
+}
 function ragStatusChips(status){
   const cols=(status?.collections||[]);
   const text=cols.find(c=>c.name==="palimpsest_text")||{};
+  const media=cols.find(c=>c.name==="palimpsest_media")||{};
   const quota=ragQuotaDead(st.ragLastError);
+  const blocked=ragSetupBlocked(status);
   return `<div class="meta-strip" style="gap:8px">
     <span class="mini-badge" title="Embedded vector store, loaded in-process by the API. ${esc(String(text.persistence_path||""))}">🧱 ${esc(String(status?.backend||"sqlite-vec"))} ${esc(String(status?.backend_version||""))} · in-process · no port</span>
-    <span class="mini-badge" title="Text AND images share one 3072-dim space (multimodal model). Key: suite runtime/secrets/google-gemini.json">🧠 ${esc(String(text.model||"gemini-embedding-2"))} · ${Number(text.dim||3072)}d · suite gemini key</span>
-    <span class="mini-badge ${quota?"warn":""}" title="${quota?"Gemini free-tier embedding quota is exhausted. Vector search and transfers resume automatically after the daily reset (midnight Pacific). Nothing is keyword-faked meanwhile.":"Embedding calls currently succeed."}">${quota?"⛔ embed quota exhausted · resets midnight PT":"✅ embed quota OK"}</span>
+    <span class="mini-badge" title="Text/English embeddings through the Suite OpenRouter wallet.">🧠 text ${esc(String(status?.text_model||text.model||""))} · ${Number(status?.text_dim||text.dim||0)}d</span>
+    <span class="mini-badge" title="Multimodal embeddings through the Suite OpenRouter wallet; the provider model name may include Google, but no direct Google key is used.">🖼️ media ${esc(String(status?.media_model||media.model||""))} · ${Number(status?.media_dim||media.dim||0)}d</span>
+    <span class="mini-badge ${blocked||quota?"warn":"live"}" title="${blocked?esc(String(status?.key_error||"Suite OpenRouter key is not configured.")):(quota?"Provider quota/rate limit blocked the last embedding call. Nothing is keyword-faked meanwhile.":"OpenRouter key is configured for embedding calls.")}">${blocked?"⛔ OpenRouter key missing":quota?"⛔ provider quota/rate limit":"✅ OpenRouter configured"}</span>
+    <span class="mini-badge" title="Provider control state">${esc(ragProviderLabel(status))}</span>
     <span class="mini-badge" title="Consumers of this lane">↪ consumers: Whis (Matrix) · Claude hook · MCP · /api/rag/search</span>
   </div>`;
 }
 function ragCollectionsTable(status){
   const cols=(status?.collections||[]);
   if(!cols.length) return `<div class="empty">No collections yet.</div>`;
-  return cols.map(c=>`<div class="brkrow" style="display:grid;grid-template-columns:minmax(0,1.2fr) auto auto minmax(0,1fr) minmax(0,1.6fr);gap:12px;align-items:center;padding:8px 4px;border-bottom:1px solid var(--line)">
+  return cols.map(c=>`<div class="rag-collection-row">
       <div class="lab"><b>${esc(c.name)}</b><div class="prov">${esc(String(c.kind||""))}</div></div>
       <div class="stat"><b>${Number(c.count||0).toLocaleString()}</b><div class="prov">vectors</div></div>
       <div class="stat"><b>${Number(c.dim||0)}</b><div class="prov">dim</div></div>
       <div class="prov">${esc(String(c.model||""))}</div>
-      <div class="prov" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(String(c.persistence_path||""))}">${esc(String(c.persistence_path||"").replace(/^.*agent-ops\//,"agent-ops/"))} · last ${esc(humanDate(c.last_inserted_at)||"-")}</div>
+      <div class="prov rag-collection-path" title="${esc(String(c.persistence_path||""))}">${esc(String(c.persistence_path||"").replace(/^.*agent-ops\//,"agent-ops/"))} · last ${esc(humanDate(c.last_inserted_at)||"-")}</div>
     </div>`).join("");
 }
 function ragPendingSummary(rows){
@@ -2346,6 +2538,7 @@ function renderRagShell(){
   const {pending, byKind}=ragPendingSummary(rows);
   const kindLine=Object.entries(byKind).map(([k,v])=>`${k} ${(v.total-v.pending).toLocaleString()}/${v.total.toLocaleString()}`).join(" · ")||"-";
   const quota=ragQuotaDead(st.ragLastError);
+  const blocked=ragSetupBlocked(status);
   const results=st.ragResults||[];
   setContent(`
   <div class="card card-pad">
@@ -2361,8 +2554,8 @@ function renderRagShell(){
   <div class="card card-pad" style="margin-top:12px">
     <h2>Transfer<span class="srctag">father → vectors · left: Palimpsest, right: collections</span></h2>
     <div class="compact-controls" style="margin-top:10px">
-      <button id="ragTransfer" class="primary" ${pending.length&&!quota?"":"disabled"} title="${quota?"Blocked: embed quota exhausted - re-arms automatically after midnight PT":pending.length?"Embed the next batch of pending father rows":"Nothing pending"}">Transfer next ${Math.min(pending.length,200).toLocaleString()} pending →</button>
-      <span class="prov">${quota?"blocked by embed quota · re-arms after reset":pending.length?`${pending.length.toLocaleString()} father rows have no vectors yet`:"all sampled rows indexed"}</span>
+      <button id="ragTransfer" class="primary" ${pending.length&&!quota&&!blocked?"":"disabled"} title="${blocked?esc(String(status?.key_error||"Blocked: Suite OpenRouter key missing")):(quota?"Blocked: provider quota/rate limit":pending.length?"Embed the next batch of pending father rows":"Nothing pending")}">Transfer next ${Math.min(pending.length,200).toLocaleString()} pending →</button>
+      <span class="prov">${blocked?"blocked: Suite OpenRouter key missing":quota?"blocked by provider quota/rate limit":pending.length?`${pending.length.toLocaleString()} father rows have no vectors yet`:"all sampled rows indexed"}</span>
     </div>
     ${st.ragTransferMsg?`<div class="prov" style="margin-top:8px">${esc(st.ragTransferMsg)}</div>`:""}
     <div style="margin-top:12px">${ragCollectionsTable(status)}</div>
@@ -2374,8 +2567,8 @@ function renderRagShell(){
       <select id="ragKind">${ragKindOptions().map(k=>`<option value="${k}" ${String(st.ragKind||"all")===k?"selected":""}>${k}</option>`).join("")}</select>
       <button id="ragSearchBtn" class="primary">Search</button>
     </div>
-    ${quota?`<div class="mini-badge warn" style="margin-top:10px">⛔ vector search paused: embed quota exhausted · resumes after midnight PT reset</div>`:""}
-    <div class="list" style="margin-top:10px;display:grid;gap:8px">${results.map(ragResultRow).join("")||`<div class="empty">${st.ragQuery?(quota?"Paused until quota reset.":"No vector hits."):"Type a query."}</div>`}</div>
+    ${blocked?`<div class="mini-badge warn" style="margin-top:10px">⛔ vector search blocked: Suite OpenRouter key missing</div>`:(quota?`<div class="mini-badge warn" style="margin-top:10px">⛔ vector search paused: provider quota/rate limit</div>`:"")}
+    <div class="list" style="margin-top:10px;display:grid;gap:8px">${results.map(ragResultRow).join("")||`<div class="empty">${st.ragQuery?(blocked?"Blocked until Suite OpenRouter key is configured.":quota?"Paused by provider quota/rate limit.":"No vector hits."):"Type a query."}</div>`}</div>
   </div>`);
   bindRag();
 }
@@ -2774,7 +2967,7 @@ function actionProgressCell(a){
   const parts=[
     `stage ${stage}`,
     `status ${status}`,
-    total>0 ? `${completed}/${total}` : (completed>0 ? `${completed} complete` : "count pending"),
+    total>0 ? `${completed}/${total}` : (status==="finished"||stage==="done" ? `${completed}/0` : (completed>0 ? `${completed} complete` : "count pending")),
     failed>0 ? `${failed} failed` : "0 failed",
     retries>0 ? `${retries} retry` : "",
     dead ? "dead-letter" : "",
@@ -2797,8 +2990,8 @@ function actionOutput(a){
   }
   if(a.x_pull_stats){
     const s=a.x_pull_stats;
-    const added=s.sync_inserted!==null&&s.sync_inserted!==undefined ? Number(s.sync_inserted||0) : Number(s.posts_saved||0);
-    return `+${added.toLocaleString()} posts · ${Number(s.replies_saved||0).toLocaleString()} replies`;
+    const added=s.posts_saved!==null&&s.posts_saved!==undefined ? Number(s.posts_saved||0) : Number(s.sync_inserted||0);
+    return `${added.toLocaleString()} new tweets; sync ${esc(s.sync_status||"unknown")}`;
   }
   if(a.media_result){
     const m=a.media_result, s=a.sync_result||{};
@@ -2904,6 +3097,13 @@ function suiteRowsDeferred(t){const basis=String(t?.row_count_basis||"").toLower
 function suiteRowCount(t){return suiteRowsDeferred(t) ? null : Number(t.row_count||0)}
 function suiteRowDisplay(t){const n=suiteRowCount(t);return n===null?"deferred":n.toLocaleString()}
 function suiteRowSubtext(t,label="rows"){return suiteRowsDeferred(t) ? esc(t.row_count_basis||"detail needed for live count") : label}
+function suiteCompressionText(t){
+  const c=t.compression;
+  if(!c) return "";
+  if(c.shape==="empty") return "no rows yet";
+  if(c.shape==="one_to_one") return `1:1 with father · ${Number(c.father_rows).toLocaleString()} father rows`;
+  return `→ ${Number(c.father_rows).toLocaleString()} father rows · ${c.child_rows_per_father}x compression`;
+}
 function suiteColumnDisplay(t){return t?.column_count===null || t?.column_count===undefined ? "columns compact" : `${Number(t.column_count||0)} live cols`}
 function suiteDeltaMeta(t){
   const f=t.freshness||{};
@@ -2950,7 +3150,7 @@ function suiteLedgerStrip(ledger){
   const sources=Object.entries(summary.by_source||{}).slice(0,6).map(([k,v])=>`${k.replace(/_/g," ")} ${Number(v||0).toLocaleString()}`).join(" · ");
   return `<div class="card card-pad" style="margin-top:10px">
     <div class="card-head" style="padding:0 0 10px;margin:0"><strong>Global cost / latency / CPU ledger</strong><span class="prov">source: mixed telemetry ledgers · ${esc(status)}</span></div>
-    <div class="grid4" style="grid-template-columns:repeat(4,minmax(0,1fr))">
+    <div class="grid4">
       <div class="metric"><b>${total}</b><span>normalized events</span></div>
       <div class="metric"><b>${cost}</b><span>known cost only</span></div>
       <div class="metric"><b>${p95}</b><span>p95 latency</span></div>
@@ -3006,8 +3206,11 @@ function renderSuiteOverview(s, parent, kids, ledger, codeLines){
   const upStrip=`<div class="grid4" style="grid-template-columns:repeat(${Math.max(svc.length,1)},minmax(0,1fr))">${svc.map(x=>`<div class="metric"><b class="${x.alive?"green":"yellow"}">${esc(x.uptime||"-")}</b><span>${esc(x.service)} · :${esc(x.port||"-")} · ${x.alive?"live":"down"}${x.uptime_source?` · ${esc(x.uptime_source)}`:""}</span></div>`).join("")||'<div class="metric"><b>-</b><span>no services</span></div>'}</div>`;
   const maxRows=Math.max(1,...kids.map(t=>suiteRowCount(t)||0));
   const parentRows=suiteRowCount(parent);
-  const father=`<div class="card card-pad" style="margin-top:14px"><div class="brkrow"><div class="lab"><b style="font-size:16px">${suiteIcon("palimpsest")} ${esc(parent.name||"palimpsest")}</b><div class="prov">${esc(parent.role||"parent spine")} · mother: suite_data_registry · ${suiteColumnDisplay(parent)}</div><div class="row-meta">${sourceBadge(parent.source_label)}${suiteDeltaMeta(parent)}</div></div><div class="track"><div class="fill" style="width:${parentRows===null?0:100}%"></div></div><div class="stat"><b style="font-size:16px">${suiteRowDisplay(parent)}</b><div class="prov">${sbz(parent.size_bytes)} · ${suiteRowSubtext(parent,"spine rows")}</div></div></div></div>`;
-  const kidRows=kids.map(t=>{const rel=(t.relations||[]).map(r=>r.from&&r.to?`${r.from} → ${r.to}`:"").filter(Boolean).join(" · ") || t.joins_to || "no live join column";const rows=suiteRowCount(t);return `<button class="brkrow" data-suite="${esc(t.name)}" style="text-align:left;background:none;border:0;border-bottom:1px solid var(--line);width:100%;height:auto;padding:9px 4px;cursor:pointer"><div class="lab"><b>${suiteIcon(t.name)} ${esc(t.name)}</b><div class="prov">${esc(t.role||"child")} · ${suiteColumnDisplay(t)} · ${esc(rel)}</div><div class="row-meta">${sourceBadge(t.source_label)}${suiteDeltaMeta(t)}</div></div><div class="track"><div class="fill" style="width:${rows===null?0:Math.round(rows/maxRows*100)}%"></div></div><div class="stat"><b>${suiteRowDisplay(t)}</b><div class="prov">${sbz(t.size_bytes)}${suiteRowsDeferred(t)?"":" · rows"}</div></div></button>`}).join("");
+  const totalChildRows=kids.reduce((sum,t)=>sum+(t.compression?Number(t.compression.child_rows||0):0),0);
+  const compressedLanes=kids.filter(t=>t.compression&&t.compression.shape==="compressed_many_to_one").length;
+  const compressionSummary=totalChildRows?`${totalChildRows.toLocaleString()} total child rows across ${kids.length} tables compress into ${suiteRowDisplay(parent)} father rows${compressedLanes?` · ${compressedLanes} table${compressedLanes===1?"":"s"} many-to-one`:""}`:"";
+  const father=`<div class="card card-pad" style="margin-top:14px"><div class="brkrow"><div class="lab"><b style="font-size:16px">${suiteIcon("palimpsest")} ${esc(parent.name||"palimpsest")}</b><div class="prov">${esc(parent.role||"parent spine")} · mother: suite_data_registry · ${suiteColumnDisplay(parent)}</div><div class="row-meta">${sourceBadge(parent.source_label)}${suiteDeltaMeta(parent)}</div></div><div class="track"><div class="fill" style="width:${parentRows===null?0:100}%"></div></div><div class="stat"><b style="font-size:16px">${suiteRowDisplay(parent)}</b><div class="prov">${sbz(parent.size_bytes)} · ${suiteRowSubtext(parent,"spine rows")}</div></div></div>${compressionSummary?`<div class="prov" style="padding:0 4px 4px;color:var(--green)">${esc(compressionSummary)}</div>`:""}</div>`;
+  const kidRows=kids.map(t=>{const rel=(t.relations||[]).map(r=>r.from&&r.to?`${r.from} → ${r.to}`:"").filter(Boolean).join(" · ") || t.joins_to || "no live join column";const rows=suiteRowCount(t);const compressionText=suiteCompressionText(t);return `<button class="brkrow" data-suite="${esc(t.name)}" style="text-align:left;background:none;border:0;border-bottom:1px solid var(--line);width:100%;height:auto;padding:9px 4px;cursor:pointer"><div class="lab"><b>${suiteIcon(t.name)} ${esc(t.name)}</b><div class="prov">${esc(t.role||"child")} · ${suiteColumnDisplay(t)} · ${esc(rel)}</div><div class="row-meta">${sourceBadge(t.source_label)}${suiteDeltaMeta(t)}</div></div><div class="track"><div class="fill" style="width:${rows===null?0:Math.round(rows/maxRows*100)}%"></div></div><div class="stat"><b>${suiteRowDisplay(t)}</b><div class="prov">${sbz(t.size_bytes)}${suiteRowsDeferred(t)?"":" · child rows"}</div>${compressionText?`<div class="prov" style="color:var(--green)">${esc(compressionText)}</div>`:""}</div></button>`}).join("");
   $("suiteBody").innerHTML=`${upStrip}${suiteCodeStrip(codeLines)}${suiteInfraStrip(s.infra||{})}${suiteLedgerStrip(s.global_telemetry||ledger||{})}${father}<div class="card-head" style="margin:16px 0 10px;padding:12px 14px"><strong>Child tables (${kids.length})</strong><span class="source-badge child">internal/admin detail</span></div><div class="brk">${kidRows}</div>`;
   $("suiteBody").querySelectorAll("[data-suite]").forEach(b=>b.onclick=()=>{st.suiteTable=b.dataset.suite;renderSuite();});
 }
@@ -3362,7 +3565,7 @@ async function loadAnnotation(){
   const [annotation, openrouterWallet, annotationSpend, annotationRuns, geminiConfig] = await Promise.all([
     json("/api/annotation/overview").then(p=>(p.client_latency_ms=performance.now()-overviewStart,p)),
     json("/api/openrouter/wallet").then(p=>(p.client_latency_ms=performance.now()-walletStart,p)).catch(e=>({configured:null,errors:{wallet:e.message||"unavailable"},latency:{total_ms:0},client_latency_ms:performance.now()-walletStart})),
-    json("/api/annotation/spend?limit=40").then(p=>(p.client_latency_ms=performance.now()-spendStart,p)).catch(e=>({rows:[],by_type:{},by_model:{},error:e.message||"spend history unavailable",client_latency_ms:performance.now()-spendStart})),
+    json("/api/annotation/spend-history?limit=5000").then(p=>(p.client_latency_ms=performance.now()-spendStart,p)).catch(e=>({rows:[],by_type:{},by_model:{},error:e.message||"spend history unavailable",client_latency_ms:performance.now()-spendStart})),
     json("/api/annotation/runs?limit=100").then(p=>(p.client_latency_ms=performance.now()-runsStart,p)).catch(e=>({rows:[],error:e.message||"run ledger unavailable",client_latency_ms:performance.now()-runsStart})),
     json("/api/gemini/config").catch(e=>({configured:false,error:e.message||"unavailable"})),
   ]);
@@ -3379,9 +3582,10 @@ async function loadAnnotation(){
 async function refreshReannCandidates(types){
   const targets=(types||[]).filter(t=>Number(t.annotated||0)>0);
   if(!targets.length) return;
+  const targetVersion=annotationTargetVersion();
   await Promise.all(targets.flatMap(t=>["stale","weak"].map(async mode=>{
     try{
-      const p=await json(`/api/annotation/reannotation-candidates?type=${encodeURIComponent(t.type)}&mode=${mode}&limit=1`);
+      const p=await json(`/api/annotation/reannotation-candidates?type=${encodeURIComponent(t.type)}&mode=${mode}&target_version=${encodeURIComponent(targetVersion)}&limit=1`);
       const cur=st.annCandidates[t.type]||{};
       cur[mode]=Number(p.candidate_count||0);
       st.annCandidates[t.type]=cur;
@@ -3447,21 +3651,27 @@ function renderAnnotation(){
   const capForMath=cap!==null&&cap>0?cap:1;
   const spentForMath=spent!==null?spent:0;
   const over=cap!==null&&spent!==null&&spent>=cap;
+  const providerReady=annotationProviderConfigured();
+  const paidBlocked=annotationPaidRunBlocked();
+  const paidBlockReason=annotationPaidRunBlockReason();
+  const providerLimit=annotationProviderLimit();
   const lat=a.latency||{}, wlat=(st.openrouterWallet&&st.openrouterWallet.latency)||{};
   const spendBar=`<div class="track" style="height:14px"><div class="fill" style="width:${Math.min(100,100*spentForMath/capForMath)}%;background:${over?'rgba(239,68,68,.55)':'rgba(34,197,94,.3)'}"></div></div>`;
   setContent(`
     <div class="card card-pad ann-spend-card" style="margin-bottom:12px;display:grid;gap:8px">
 	      <div class="ann-spend-head"><strong>Enrichment spend</strong>
-	        <div class="ann-spend-actions"><button data-annv2all type="button" class="primary" title="Queue one paid v2 batch (≤50 rows) per ready lane: pending rows first, else stale re-annotation. One confirm, full plan shown.">🚀 Start v2 — all lanes</button><button data-ann-compact type="button" class="${st.annCardsCompact?'primary':''}">${st.annCardsCompact?'Compact cards':'Full cards'}</button>${geminiConfigDropdown(st.geminiConfig)}${openRouterWalletDropdown(st.openrouterWallet)}<span class="prov">${over?'CAP REACHED':'local cap'}</span></div></div>
+	        <div class="ann-spend-actions">${annotationVersionDropdown()}<button data-annv2all type="button" class="primary" ${providerReady&&!paidBlocked?"":"disabled"} title="${providerReady?(paidBlocked?paidBlockReason:`Re-annotate every already annotated stale row to ${annotationTargetLabel()} under a $${ANNOTATION_REANNOTATION_BUDGET_USD} run budget. Pending/unannotated rows are not included.`):"Blocked: set the Suite OpenRouter key first."}">↻ Re-annotate all</button><button data-ann-compact type="button" class="${st.annCardsCompact?'primary':''}">${st.annCardsCompact?'Compact cards':'Full cards'}</button>${geminiConfigDropdown(st.geminiConfig)}${openRouterWalletDropdown(st.openrouterWallet)}<span class="prov">${providerLimit.blocked?'PROVIDER LIMIT':over?'CAP REACHED':'local cap'}</span></div></div>
 	      ${spendBar}
 	      <div class="meta-strip" style="gap:8px">
-	        <span class="mini-badge" title="Stored at runtime/secrets/google-gemini.json. Used by: Enrichment v2 annotation lanes (${esc(st.geminiConfig?.model||"gemini-2.5-flash")}) and the X corpus RAG (gemini-embedding-2, text + image embeddings).">🔑 Gemini ${st.geminiConfig?.configured?"✓":"✗ not saved"} → annotation + X RAG</span>
-	        <span class="mini-badge ${st.openrouterWallet?.configured?"":"warn"}" title="Stored at runtime/secrets/openrouter.json via the OpenRouter dropdown here. Used by: paid labeling/annotation models.">🔑 OpenRouter ${st.openrouterWallet?.configured?"✓":"✗ not saved — paste key in dropdown"} → paid labeling</span>
+	        <span class="mini-badge warn" title="${esc(st.geminiConfig?.note||"Direct Gemini/Google is disabled for Suite AI usage.")}">🔒 Gemini disabled by policy</span>
+	        <span class="mini-badge ${st.openrouterWallet?.configured?"live":"warn"}" title="Stored at runtime/secrets/openrouter.json via the OpenRouter dropdown here. Used by Suite annotation, chat, text embeddings, and multimodal embeddings.">🔑 OpenRouter ${st.openrouterWallet?.configured?"✓":"✗ not saved — paste key in dropdown"} → all Suite AI</span>
+	        ${providerLimit.blocked?`<span class="mini-badge warn" title="${esc(providerLimit.reason||"Provider/key limit recorded in annotation run ledger.")}">⛔ provider limit ${esc(providerLimit.ts||"recent")}</span>`:""}
 	      </div>
 	      <details>
 	        <summary style="cursor:pointer;font-size:12px">Performance details</summary>
 	        <div class="prov" style="margin-top:6px">overview ${fmtMs(lat.total_ms)} · db ${fmtMs(lat.db_connect_ms)} · query ${fmtMs(lat.overview_query_ms)} · wallet ${fmtMs(wlat.total_ms||st.openrouterWallet?.client_latency_ms)} · spend ${fmtMs(st.annotationSpend?.client_latency_ms)} · runs ${fmtMs(st.annRunsLatencyMs)} · page ${fmtMs(a.page_client_latency_ms)}</div>
 	      </details>
+	      ${annotationTokenFlowPanel(st.annotationSpend)}
     </div>
     ${initialAnnView?`<div id="annViewer" style="margin-top:14px"></div>`:""}
     ${annotationKanban(a.types||[])}
@@ -3502,7 +3712,7 @@ function annotationKanban(types){
     </section>`).join("")}</div>`;
 }
 function annCardAttrs(t,stage){
-  const canDrag=stage==="metadata" && Number(t.unannotated||0)>0 && t.status==="ready";
+  const canDrag=annotationProviderConfigured() && stage==="metadata" && Number(t.unannotated||0)>0 && t.status==="ready";
   const running=annTypeRunning(t.type);
   return `class="source-card${running?" running":""}${st.annCardsCompact?" ann-compact":""}" data-anncard="${esc(t.type)}" data-annstage="${esc(stage)}" data-annlabel="${esc(t.label)}" data-annpending="${Number(t.unannotated||0)}"${canDrag?` draggable="true" title="Drag to Enhanced to start a real OpenRouter run for pending rows"`:""}`;
 }
@@ -3511,7 +3721,7 @@ function annTypeRunning(ty){
   return !!(run.run_id && !run.complete && !run.error && !run.blocked_reason);
 }
 function annotationProviderConfigured(){
-  return !!(st.geminiConfig?.configured || st.openrouterWallet?.configured);
+  return !!st.openrouterWallet?.configured;
 }
 function annRunEta(run,planned,done){
   if(!run) return null;
@@ -3569,10 +3779,16 @@ function annV2Panel(t){
   const fmtN=n=>n==null?"…":n.toLocaleString();
   const current=Number(t.annotated||0)-(staleN==null?0:staleN);
   const running=annTypeRunning(t.type);
+  const providerReady=annotationProviderConfigured();
+  const paidBlocked=annotationPaidRunBlocked();
+  const canRunPaid=providerReady&&!paidBlocked;
+  const blockReason=annotationPaidRunBlockReason();
+  const targetVersion=annotationTargetVersion();
+  const targetLabel=annotationTargetLabel();
   const chip=(label,value,color)=>`<div class="metric" title="${esc(label)}"><b style="${color?`color:${color}`:""}">${value}</b><span>${esc(label)}</span></div>`;
   return `<div style="border:1px solid rgba(168,85,247,.32);background:rgba(168,85,247,.05);border-radius:7px;padding:8px;margin-top:6px;display:grid;gap:6px">
     <div style="display:flex;justify-content:space-between;gap:8px;align-items:center">
-      <b style="font-size:11px;text-transform:uppercase;color:#d8b4fe">v2 enrichment</b>
+      <b style="font-size:11px;text-transform:uppercase;color:#d8b4fe">${esc(targetLabel)} enrichment</b>
       <span class="prov" data-annv2status="${esc(t.type)}"></span>
     </div>
     <div class="ann-mini-metrics">
@@ -3581,8 +3797,8 @@ function annV2Panel(t){
     </div>
     ${geminiModelPicker(t.type)}
     <div style="display:flex;gap:6px;flex-wrap:wrap">
-      <button data-annreselect="${esc(t.type)}" data-annselectmode="stale" ${running||staleN===0?"disabled":""} title="Re-run rows from older prompt versions in 50-row paid batches; old output kept as a version">↻ Stale → v2${staleN!=null?` (${fmtN(Math.min(50,staleN))})`:""}</button>
-      <a class="btn" href="${API}/api/annotation/reannotation-candidates?type=${encodeURIComponent(t.type)}&mode=stale&limit=50" target="_blank" rel="noreferrer" title="Full candidate list with reasons">Candidates</a>
+      <button data-annreselect="${esc(t.type)}" data-annselectmode="stale" ${running||staleN===0||!canRunPaid?"disabled":""} title="${providerReady?(paidBlocked?blockReason:`Re-run every stale already annotated row to ${targetLabel}; old output is kept as a version and the run budget is $${ANNOTATION_REANNOTATION_BUDGET_USD}.`):"Blocked: set the Suite OpenRouter key first"}">↻ Stale → ${esc(targetLabel)}${staleN!=null?` (${fmtN(staleN)})`:""}</button>
+      <a class="btn" href="${API}/api/annotation/reannotation-candidates?type=${encodeURIComponent(t.type)}&mode=stale&target_version=${encodeURIComponent(targetVersion)}&limit=0" target="_blank" rel="noreferrer" title="Full candidate list with reasons">Candidates</a>
     </div>
   </div>`;
 }
@@ -3606,6 +3822,7 @@ function annStageCard(t,stage){
   const annotated=Number(t.annotated||0);
   const isPartial=stage==="annotated" && pending>0 && annotated>0;
   const needsWork=pending>0 && t.status==="ready";
+  const providerReady=annotationProviderConfigured();
   const pill=isPartial
     ? `<span class="tag" style="color:#fbbf24">⚠ partial</span>`
     : (needsWork
@@ -3636,7 +3853,7 @@ function annStageCard(t,stage){
 	        <div class="metric"><b>${Number(t.annotated||0).toLocaleString()}</b><span>done</span></div>
 	        <div class="metric"><b>${Number(t.fields?.length||0)}</b><span>fields</span></div>
       </div>
-      <div class="prov" style="margin-top:8px">${esc(t.model)} · ${mm} · ${Number(t.fields?.length||0)} fields</div>
+      <div class="prov" style="margin-top:8px">OpenRouter ${esc(t.model)} · ${mm} · ${Number(t.fields?.length||0)} fields</div>
       ${Number(t.annotated||0)?`<div class="pill green" style="justify-self:start;margin-top:3px">review lives in Enhanced column</div>`:""}
       <details><summary style="cursor:pointer;font-size:12px">Prompt / input / output (review / edit)</summary>
         <div style="display:grid;gap:6px;margin-top:6px">
@@ -3662,7 +3879,7 @@ function annStageCard(t,stage){
       </div>
       <div class="track" title="${t.coverage}% annotated" style="margin-top:8px"><div class="fill" style="width:${t.coverage}%"></div></div>
       <div class="prov" style="margin-top:8px">spent $${(t.spend_usd||0).toFixed(4)} · ${t.coverage>=100?"all annotated":"not complete"}</div>
-	      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:2px">${t.annotated?`<button data-annview="${esc(t.type)}" data-anncount="${Number(t.annotated||0)}">View ${Number(t.annotated||0).toLocaleString()} annotated</button>`:''}${t.annotated?`<button data-annreannotate-open="${esc(t.type)}">New version</button>`:""}${Number(t.unannotated||0)&&t.status==="ready"?`<button data-anncontinue="${esc(t.type)}" data-annpending="${Number(t.unannotated||0)}">Continue ${Number(t.unannotated||0).toLocaleString()} pending</button>`:""}</div>
+	      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:2px">${t.annotated?`<button data-annview="${esc(t.type)}" data-anncount="${Number(t.annotated||0)}">View ${Number(t.annotated||0).toLocaleString()} annotated</button>`:''}${t.annotated?`<button data-annreannotate-open="${esc(t.type)}">New version</button>`:""}${Number(t.unannotated||0)&&t.status==="ready"?`<button data-anncontinue="${esc(t.type)}" data-annpending="${Number(t.unannotated||0)}" ${providerReady?"":"disabled"} title="${providerReady?"Continue pending annotation rows":"Blocked: set the Suite OpenRouter key first"}">Continue ${Number(t.unannotated||0).toLocaleString()} pending</button>`:""}</div>
 	      ${t.annotated?annV2Panel(t):""}
 	    </div>`;
   return `<div ${annCardAttrs(t,stage)}>
@@ -3681,6 +3898,13 @@ function bindAnnotation(){
   document.querySelectorAll("[data-ann-compact]").forEach(b=>b.onclick=()=>{
     st.annCardsCompact=!st.annCardsCompact;
     try{ localStorage.setItem("suite.annCardsCompact",st.annCardsCompact?"1":"0"); }catch{}
+    renderAnnotation();
+  });
+  document.querySelectorAll("[data-ann-version]").forEach(sel=>sel.onchange=()=>{
+    st.annTargetVersion=sel.value;
+    try{ localStorage.setItem("suite.annTargetVersion",st.annTargetVersion); }catch{}
+    st.annCandidates={};
+    if(st.annotation) refreshReannCandidates(st.annotation.types||[]);
     renderAnnotation();
   });
   if(capSave&&capInput) capSave.onclick=async()=>{
@@ -3735,16 +3959,25 @@ function bindAnnotation(){
   bindAnnotationDragDrop();
 }
 async function runReannotation(ty,mode,btn,opts={}){
-  const label=`re-annotate ${mode}`;
+  const targetVersion=annotationTargetVersion();
+  const targetLabel=annotationTargetLabel();
+  const budgetUsd=Number.isFinite(Number(opts.budgetUsd))?Math.max(0,Number(opts.budgetUsd)):ANNOTATION_REANNOTATION_BUDGET_USD;
+  const label=`re-annotate ${mode} to ${targetLabel}`;
   if(!annotationProviderConfigured()){
     st.annRuns[ty]={run_id:"",limit:0,error:`${label}: no annotation provider configured`};
     annSideRender(ty); updateAnnProgressNode(ty); return;
+  }
+  if(annotationPaidRunBlocked()){
+    const reason=annotationPaidRunBlockReason();
+    st.annRuns[ty]={run_id:"",limit:0,error:`${label}: ${reason}`};
+    renderAnnotation(); annSideRender(ty); updateAnnProgressNode(ty);
+    return {status:"blocked",reason};
   }
   if(btn){ btn.disabled=true; btn.textContent="checking candidates…"; }
   try{
     let total=Number((st.annCandidates[ty]||{})[mode]);
     if(!Number.isFinite(total)||!opts.skipConfirm){
-      const preview=await json(`/api/annotation/reannotation-candidates?type=${encodeURIComponent(ty)}&mode=${encodeURIComponent(mode)}&limit=1`);
+      const preview=await json(`/api/annotation/reannotation-candidates?type=${encodeURIComponent(ty)}&mode=${encodeURIComponent(mode)}&target_version=${encodeURIComponent(targetVersion)}&limit=1`);
       total=Number(preview.candidate_count||0);
       st.annCandidates[ty]={...(st.annCandidates[ty]||{}),[mode]:total};
     }
@@ -3752,25 +3985,30 @@ async function runReannotation(ty,mode,btn,opts={}){
       st.annRuns[ty]={run_id:"",limit:0,complete:true,last_event:`${label}: nothing to re-annotate — all rows current`};
       renderAnnotation(); annSideRender(ty); return;
     }
-    const batch=Math.min(50,total);
-    if(!opts.skipConfirm && !confirm(`${total.toLocaleString()} ${mode} rows found for ${ty}. Start a v2 annotation batch of ${batch} now? Old output is kept as a version.`)){ return; }
+    const batch=total;
+    if(!opts.skipConfirm && !confirm(`${total.toLocaleString()} ${mode} rows found for ${ty}. Re-annotate all of them to ${targetLabel} now? Old output is kept as a version. Run budget: $${budgetUsd.toFixed(2)}.`)){ return; }
     const runId=annRunId(ty);
     st.annRuns[ty]={run_id:runId,limit:batch,planned_rows:batch,completed_rows:0,last_event:`queued (${label}, ${total.toLocaleString()} total candidates)`,found:false};
     renderAnnotation(); annSideRender(ty);
-    const result=await post("/api/annotation/run",{type:ty,mode:"real",select:mode,limit:batch,run_id:runId});
+    const result=await post("/api/annotation/run",{type:ty,mode:"real",select:mode,limit:batch,all:true,run_id:runId,target_version:targetVersion,budget_usd:budgetUsd});
     if(result.status==="nothing_to_reannotate"){
       st.annRuns[ty]={run_id:"",limit:0,complete:true,last_event:`${label}: nothing to re-annotate`};
       renderAnnotation(); annSideRender(ty); return;
     }
+    if(result.status==="blocked"){
+      st.annRuns[ty]={run_id:"",limit:0,error:`${label}: ${result.reason||"blocked"}`};
+      renderAnnotation(); annSideRender(ty); updateAnnProgressNode(ty);
+      return result;
+    }
     const activeRunId=result.run_id||runId;
     st.annRuns[ty]={...(st.annRuns[ty]||{}),...result,run_id:activeRunId,limit:batch,planned_rows:batch,last_event:result.status==="already_running"?"already running":`started (${label})`};
     annSideRender(ty);
-    await followAnnotationRun(ty,activeRunId,batch);
+    return await followAnnotationRun(ty,activeRunId,batch);
   }catch(e){
     st.annRuns[ty]={...(st.annRuns[ty]||{}),run_id:"",limit:0,error:`${label}: ${e.message}`};
     updateAnnProgressNode(ty); annSideRender(ty);
   }finally{
-    if(btn&&btn.isConnected){ btn.disabled=false; btn.textContent="↻ Stale → v2"; }
+    if(btn&&btn.isConnected){ btn.disabled=false; btn.textContent=`↻ Stale → ${targetLabel}`; }
   }
 }
 async function validateReann(ty,btn){
@@ -3778,7 +4016,7 @@ async function validateReann(ty,btn){
   if(btn) btn.disabled=true;
   if(node) node.textContent="checking…";
   try{
-    const result=await post("/api/annotation/run",{type:ty,mode:"real",select:"stale",validate_only:true});
+    const result=await post("/api/annotation/run",{type:ty,mode:"real",select:"stale",all:true,target_version:annotationTargetVersion(),budget_usd:ANNOTATION_REANNOTATION_BUDGET_USD,validate_only:true});
     if(node) node.textContent=result.status==="nothing_to_reannotate"
       ? "nothing stale — all rows current"
       : `next batch: ${Number(result.planned_rows||0)} rows`;
@@ -3789,25 +4027,27 @@ async function validateReann(ty,btn){
   }
 }
 async function startV2Everything(btn){
-  if(!annotationProviderConfigured()){ alert("Set a Gemini or OpenRouter key first."); return; }
-  const types=(st.annotation?.types||[]).filter(t=>t.model&&(t.fields||[]).length&&t.status==="ready"&&!annTypeRunning(t.type));
+  if(!annotationProviderConfigured()){ alert("Set the Suite OpenRouter key first."); return; }
+  if(annotationPaidRunBlocked()){ alert(annotationPaidRunBlockReason()); return; }
+  const types=(st.annotation?.types||[]).filter(t=>t.model&&(t.fields||[]).length&&Number(t.annotated||0)>0&&!annTypeRunning(t.type));
   const plan=[];
   for(const t of types){
-    const pending=Number(t.unannotated||0);
     const stale=Number((st.annCandidates[t.type]||{}).stale||0);
-    if(pending>0) plan.push({ty:t.type,label:t.label,mode:"pending",count:Math.min(50,pending),total:pending});
-    else if(stale>0) plan.push({ty:t.type,label:t.label,mode:"stale",count:Math.min(50,stale),total:stale});
+    if(stale>0) plan.push({ty:t.type,label:t.label,mode:"stale",count:stale,total:stale});
   }
-  if(!plan.length){ alert("Nothing to run — no pending or stale rows in any ready lane (or runs are already active)."); return; }
-  const lines=plan.map(p=>`• ${p.label}: ${p.mode} batch of ${p.count} (${p.total.toLocaleString()} total)`).join("\n");
-  if(!confirm(`Start v2 batches on ${plan.length} lanes now?\n\n${lines}\n\nEach lane runs one ≤50-row batch under the spend cap. Click again after they finish to continue.`)) return;
-  if(btn){ btn.disabled=true; btn.textContent="queuing lanes…"; }
+  if(!plan.length){ alert("Nothing to run — no stale already annotated rows in any lane (or runs are already active)."); return; }
+  const totalRows=plan.reduce((sum,p)=>sum+p.total,0);
+  const targetLabel=annotationTargetLabel();
+  const lines=plan.map(p=>`• ${p.label}: ${p.total.toLocaleString()} stale annotated row${p.total===1?"":"s"}`).join("\n");
+  if(!confirm(`Re-annotate all stale already annotated rows to ${targetLabel}?\n\n${lines}\n\nTotal selected: ${totalRows.toLocaleString()} rows.\nPending/unannotated rows are not included.\nHard budget for this button: $${ANNOTATION_REANNOTATION_BUDGET_USD.toFixed(2)}.`)) return;
+  if(btn){ btn.disabled=true; btn.textContent="running lanes…"; }
+  let remaining=ANNOTATION_REANNOTATION_BUDGET_USD;
   for(const p of plan){
-    if(p.mode==="pending") runAnnotationDrop(p.ty);
-    else runReannotation(p.ty,"stale",null,{skipConfirm:true});
-    await sleep(500);
+    if(remaining<=0) break;
+    const status=await runReannotation(p.ty,"stale",null,{skipConfirm:true,budgetUsd:remaining});
+    remaining=Math.max(0,remaining-Number(status?.spend_usd||0));
   }
-  if(btn&&btn.isConnected){ btn.disabled=false; btn.textContent="🚀 Start v2 — all lanes"; }
+  if(btn&&btn.isConnected){ btn.disabled=false; btn.textContent="↻ Re-annotate all"; }
 }
 function annOpenViewer(ty,runId="",limit=st.annLimit||120){
   st.annOffsets[`${ty}:${runId||""}`]=0;
@@ -4079,7 +4319,7 @@ async function followAnnotationRun(ty,runId,limit){
       renderAnnotation();
       annSideRender(ty);
       if(Number(status.completed_rows||0)>0) await annOpenViewer(ty,runId,st.annLimit||120);
-      return;
+      return status;
     }
   }
 }
@@ -4368,7 +4608,7 @@ async function showAnnViewer(ty,runId="",limit=2000){
   bindAnnViewer(v,ty,runId,safeLimit,defs,lat);
 }
 
-document.querySelectorAll(".nav button").forEach(b=>b.onclick=()=>{st.page=b.dataset.page;st.drill=null;rememberPage(st.page);render()});
+document.querySelectorAll(".nav button").forEach(b=>b.onclick=()=>{st.page=b.dataset.page;st.drill=null;rememberPage(st.page);render();closeMobileNav()});
 $("globalSearch").oninput=render;
 $("refresh").onclick=()=>{
   if(st.page==="newspaper"){
@@ -4392,6 +4632,11 @@ function applyInitialNavState(){
   document.querySelector(".app")?.classList.toggle("nav-collapsed", collapsed);
 }
 applyInitialNavState();
+function closeMobileNav(){
+  if(matchMedia("(max-width:700px)").matches){
+    document.querySelector(".app")?.classList.add("nav-collapsed");
+  }
+}
 $("sideToggle").onclick=()=>{
   const app=document.querySelector(".app");
   const collapsed=app.classList.toggle("nav-collapsed");
@@ -4399,6 +4644,7 @@ $("sideToggle").onclick=()=>{
     try{localStorage.setItem(navStoreKey(), collapsed ? "1" : "0")}catch{}
   }
 };
+$("navBackdrop").onclick=closeMobileNav;
 $("openApi").onclick=()=>window.open(`${API}/api/health`,"_blank");
 boot().catch(e=>{setContent(`<div class="empty">Palimpsest API error: ${esc(e.message)}</div>`)});
 </script>

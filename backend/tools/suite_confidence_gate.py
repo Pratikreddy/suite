@@ -27,6 +27,8 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from backend.api import db as suite_db  # noqa: E402
+from backend.api.read_api import CHILD_SOURCE_LABEL, PRODUCT_SOURCE_LABEL  # noqa: E402
+from backend.children._shared.annotation import X_PROMPT_VERSION  # noqa: E402
 from backend.mother.schema import CHILD_TABLE_ID_COLUMNS, CHILD_TABLE_NAMES  # noqa: E402
 from backend.sync import action_queue, manager, palimpsest_projection  # noqa: E402
 
@@ -47,6 +49,8 @@ TOOL_ENDPOINT = {
     "media": "media",
     "communications": "communications",
     "finances": "finance",
+    "gmail": "gmail",
+    "google": "google",
 }
 
 ACTIONS_DIR = ROOT / "data" / "children" / "meetings" / "actions"
@@ -163,6 +167,8 @@ KIND_TO_CHILD_TABLE = {
     "media": "media",
     "communication": "communications",
     "finance": "finances",
+    "gmail": "gmail",
+    "google": "google",
 }
 SYSTEM_KINDS = ("timeline_day", "readiness_note")
 
@@ -225,11 +231,13 @@ FATHER_SEARCH_MIN_AVG_LEN = {
     "tweet": 400, "meeting": 800, "task": 150, "agentops_note": 300,
     "map": 150, "chart": 150, "agent_session": 500, "communication": 20,
     "article": 150, "youtube": 100, "media": 30, "finance": 60,
+    "gmail": 150, "google": 40,
 }
 FATHER_SEARCH_MAX_EMPTY_PCT = {
     "tweet": 15, "meeting": 20, "task": 5, "agentops_note": 5,
     "map": 5, "chart": 5, "agent_session": 55, "communication": 5,
     "article": 5, "youtube": 5, "media": 5, "finance": 2,
+    "gmail": 5, "google": 10,
 }
 
 
@@ -390,7 +398,7 @@ def api_gate() -> dict[str, Any]:
             "source_label": payload.get("source_label"),
             "latency_ms": latency,
             "error": error,
-            "pass": code == 200 and payload.get("source_label") == "source: palimpsest father",
+            "pass": code == 200 and payload.get("source_label") == PRODUCT_SOURCE_LABEL,
         }
     child_checks: dict[str, Any] = {}
     for table, tool in TOOL_ENDPOINT.items():
@@ -404,7 +412,7 @@ def api_gate() -> dict[str, Any]:
             "surface_kind": payload.get("surface_kind"),
             "latency_ms": latency,
             "error": error,
-            "pass": code == 200 and payload.get("source_label") == "source: child table/internal",
+            "pass": code == 200 and payload.get("source_label") == CHILD_SOURCE_LABEL,
         }
     failed = [f"father:{name}" for name, item in checks.items() if not item["pass"]]
     failed.extend(f"child:{name}" for name, item in child_checks.items() if not item["pass"])
@@ -746,7 +754,7 @@ def annotation_gate() -> dict[str, Any]:
     api_text = _safe_read(ROOT / "backend" / "api" / "read_api.py")
     checks = {
         "overview_http_ok": overview_code == 200,
-        "overview_reads_palimpsest_father": overview.get("source_label") == "source: palimpsest father",
+        "overview_reads_palimpsest_father": overview.get("source_label") == PRODUCT_SOURCE_LABEL,
         "all_annotation_lanes_present": set(coverage) >= {"x", "charts", "maps", "aichats", "meetings", "finances", "media", "articles", "youtube", "switchboard", "agentops"},
         "x_v1_required_fields_registered": required_x_fields.issubset(x_fields),
         "x_viewer_columns_registered": bool(x_card.get("viewer_columns")),
@@ -759,11 +767,11 @@ def annotation_gate() -> dict[str, Any]:
         "runs_api_http_ok": runs_code == 200 and int(runs_payload.get("row_count") or 0) > 0,
         "runs_ledger_labeled": runs_payload.get("source_label") == "source: local annotation ledger",
         "rows_api_http_ok": rows_code == 200,
-        "rows_read_palimpsest_father": rows_payload.get("source_label") == "source: palimpsest father",
+        "rows_read_palimpsest_father": rows_payload.get("source_label") == PRODUCT_SOURCE_LABEL,
         "versioned_rows_visible": bool(first_annotation.get("version_count") or first_annotation.get("versions")),
-        "x_v1_row_visible": str(first_fields.get("annotation_version") or "") == "x-v1-dense-visual-20260628",
+        "x_v1_row_visible": str(first_fields.get("annotation_version") or "") == X_PROMPT_VERSION,
         "telemetry_http_ok": telemetry_code == 200,
-        "telemetry_reads_palimpsest_father": telemetry_payload.get("source_label") == "source: palimpsest father",
+        "telemetry_reads_palimpsest_father": telemetry_payload.get("source_label") == PRODUCT_SOURCE_LABEL,
         "telemetry_has_cost_latency": bool(telemetry_summary.get("events") and telemetry_summary.get("latency_ms")),
         "save_as_version_code_path_present": "_versioned_annotation_payload" in source_text and "save_as_version" in api_text,
     }
