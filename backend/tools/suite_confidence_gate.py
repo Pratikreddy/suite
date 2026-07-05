@@ -324,7 +324,10 @@ def mother_id_registrar_gate() -> dict[str, Any]:
 
 def lane_registry_gate() -> dict[str, Any]:
     """Both lane types Pratik defined -- source lanes (ingestion) and consumption lanes
-    (read/display/join usage) -- must exist as registered ids in the mother table."""
+    (read/display/join usage) -- must exist as registered ids in the mother table.
+    Direction contract (Pratik, 2026-07-05, verbatim intent): every source lane is
+    FIXED to a child table (ingestion writes child rows), and every consumption
+    lane is FIXED to the father (reads come from the palimpsest projection)."""
     with suite_db.connect_postgres() as conn:
         levels = {
             str(row["registry_level"]): int(row["n"])
@@ -337,9 +340,30 @@ def lane_registry_gate() -> dict[str, Any]:
                 "SELECT count(*) AS n FROM suite_data_registry WHERE registry_level IN ('source_lane','consumption_lane') AND COALESCE(registry_id,'')=''"
             ).fetchone()["n"]
         )
+        source_missing_child = int(
+            conn.execute(
+                "SELECT count(*) AS n FROM suite_data_registry WHERE registry_level='source_lane' AND COALESCE(child_table,'')=''"
+            ).fetchone()["n"]
+        )
+        source_unknown_child = int(
+            conn.execute(
+                "SELECT count(*) AS n FROM suite_data_registry WHERE registry_level='source_lane' AND COALESCE(child_table,'')<>'' AND child_table NOT IN ({})".format(
+                    ",".join(f"'{t}'" for t in CHILD_TABLE_NAMES)
+                )
+            ).fetchone()["n"]
+        )
+        consumption_not_father = int(
+            conn.execute(
+                "SELECT count(*) AS n FROM suite_data_registry WHERE registry_level='consumption_lane' AND COALESCE(parent_table,'') <> 'palimpsest'"
+            ).fetchone()["n"]
+        )
     source_lanes = levels.get("source_lane", 0)
     consumption_lanes = levels.get("consumption_lane", 0)
-    passed = source_lanes > 0 and consumption_lanes > 0 and missing_ids == 0
+    passed = (
+        source_lanes > 0 and consumption_lanes > 0 and missing_ids == 0
+        and source_missing_child == 0 and source_unknown_child == 0
+        and consumption_not_father == 0
+    )
     return {
         "gate": "source_and_consumption_lane_registry",
         "status": "PASS" if passed else "NO PASS",
@@ -347,7 +371,10 @@ def lane_registry_gate() -> dict[str, Any]:
         "source_lane_rows": source_lanes,
         "consumption_lane_rows": consumption_lanes,
         "lane_rows_missing_registry_id": missing_ids,
-        "plain_language": "every source lane (ingestion) and consumption lane (read/display/join) is a registered id in suite_data_registry.",
+        "source_lanes_missing_child_table": source_missing_child,
+        "source_lanes_with_unknown_child_table": source_unknown_child,
+        "consumption_lanes_not_bound_to_father": consumption_not_father,
+        "plain_language": "every source lane is a registered id fixed to a real child table; every consumption lane is a registered id fixed to the palimpsest father.",
     }
 
 

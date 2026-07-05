@@ -1,0 +1,32 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Suite data architecture</title>
+<style>
+body{font:14px/1.5 ui-sans-serif,system-ui;background:#0b0f0d;color:#e7ece8;margin:0;padding:16px;max-width:900px;margin:auto}
+h1{font-size:22px} h2{font-size:16px;margin-top:28px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td,th{border-bottom:1px solid #2a352e;padding:6px 8px;text-align:left;vertical-align:top}
+td.n{text-align:right;font-variant-numeric:tabular-nums}
+.bar{display:inline-block;width:90px;height:9px;background:#0d130f;border:1px solid #2a352e;border-radius:99px;overflow:hidden;margin-right:6px;vertical-align:middle}
+.bar i{display:block;height:100%;background:#22c55e}
+.flow{display:grid;gap:6px;margin:14px 0}
+.stage{border:1px solid #2a352e;border-radius:8px;padding:10px;background:#151c17}
+.stage b{display:block;margin-bottom:4px}
+.arrow{text-align:center;color:#9aa4a0}
+small{color:#9aa4a0}
+</style></head><body>
+<h1>Suite — deep personal-data operating system</h1>
+<small>Generated live 2026-07-05T10:13:56Z · backend/tools/suite_diagram_export.py · completion = ingestion 40% + projection 30% + annotation 30%</small>
+<div class="flow">
+<div class="stage"><b>1 · Source lanes (pull boundaries)</b>Each lane is a registered id fixed to one child table. Every pull type has its own boundary (auth, rate limits, failure modes); one-button automations fan out across all lanes of a group at once.</div>
+<div class="arrow">▼ ingest</div>
+<div class="stage"><b>2 · Child tables (source detail)</b>Full-fidelity rows: every message, comment, image, token receipt.</div>
+<div class="arrow">▼ fold / compress (counts below)</div>
+<div class="stage"><b>3 · Palimpsest father (product spine)</b>One row per logical item. The UI and all product reads come from here; child reads are labeled exceptions.</div>
+<div class="arrow">▼ consume</div>
+<div class="stage"><b>4 · Consumption lanes (registered ids, fixed to father)</b>Suite UI (90%) · Signals newspaper (85%) · Whis Matrix agent (70%) · RAG sqlite-vec (50%) · Obsidian vault (0%, planned next)</div>
+</div>
+<h2>Child → father folding (live)</h2>
+<table><tr><th>table</th><th>child rows</th><th>father rows</th><th>fold</th><th>completion</th><th>annotated</th></tr><tr><td>x</td><td class='n'>47,813</td><td class='n'>1,567</td><td>many→1 (30.51x)</td><td><div class='bar'><i style='width:99%'></i></div>99%</td><td>1,497/1,567</td></tr><tr><td>meetings</td><td class='n'>17</td><td class='n'>17</td><td>1:1</td><td><div class='bar'><i style='width:96%'></i></div>96%</td><td>15/17</td></tr><tr><td>switchboard</td><td class='n'>195</td><td class='n'>195</td><td>1:1</td><td><div class='bar'><i style='width:70%'></i></div>70%</td><td>0/195</td></tr><tr><td>agentops</td><td class='n'>252</td><td class='n'>182</td><td>many→1 (1.38x)</td><td><div class='bar'><i style='width:70%'></i></div>70%</td><td>0/182</td></tr><tr><td>maps</td><td class='n'>169</td><td class='n'>169</td><td>1:1</td><td><div class='bar'><i style='width:100%'></i></div>100%</td><td>169/169</td></tr><tr><td>charts</td><td class='n'>147</td><td class='n'>147</td><td>1:1</td><td><div class='bar'><i style='width:88%'></i></div>88%</td><td>89/147</td></tr><tr><td>aichats</td><td class='n'>503,650</td><td class='n'>6,903</td><td>many→1 (72.96x)</td><td><div class='bar'><i style='width:70%'></i></div>70%</td><td>0/6,903</td></tr><tr><td>communications</td><td class='n'>100</td><td class='n'>100</td><td>1:1</td><td><div class='bar'><i style='width:70%'></i></div>70%</td><td>0/100</td></tr><tr><td>google</td><td class='n'>11</td><td class='n'>11</td><td>1:1</td><td><div class='bar'><i style='width:70%'></i></div>70%</td><td>0/11</td></tr><tr><td>gmail</td><td class='n'>6,469</td><td class='n'>6,469</td><td>1:1</td><td><div class='bar'><i style='width:70%'></i></div>70%</td><td>0/6,469</td></tr><tr><td>articles</td><td class='n'>44</td><td class='n'>44</td><td>1:1</td><td><div class='bar'><i style='width:70%'></i></div>70%</td><td>0/44</td></tr><tr><td>youtube</td><td class='n'>8</td><td class='n'>8</td><td>1:1</td><td><div class='bar'><i style='width:70%'></i></div>70%</td><td>0/8</td></tr><tr><td>notes</td><td class='n'>0</td><td class='n'>0</td><td>empty</td><td><div class='bar'><i style='width:0%'></i></div>0%</td><td>0/0</td></tr><tr><td>media</td><td class='n'>282</td><td class='n'>282</td><td>1:1</td><td><div class='bar'><i style='width:70%'></i></div>70%</td><td>0/282</td></tr><tr><td>finances</td><td class='n'>11,758</td><td class='n'>11,758</td><td>1:1</td><td><div class='bar'><i style='width:70%'></i></div>70%</td><td>0/11,758</td></tr></table>
+<h2>Infra boundaries</h2>
+<table><tr><th>boundary</th><th>completion</th><th>why</th></tr><tr><td>Postgres / Palimpsest father</td><td><div class='bar'><i style='width:100%'></i></div>100%</td><td>durable truth; identity+tie-out+compression gates PASS live</td></tr><tr><td>Redis read cache</td><td><div class='bar'><i style='width:80%'></i></div>80%</td><td>full declared UI route coverage w/ postgres fallback; signals route pending</td></tr><tr><td>Kafka / Redpanda</td><td><div class='bar'><i style='width:60%'></i></div>60%</td><td>real executor for annotation.run (lock-safe backup path); other actions delivery-proof only</td></tr><tr><td>RAG sqlite-vec</td><td><div class='bar'><i style='width:50%'></i></div>50%</td><td>1.5K text + media vectors live; majority of father corpus not yet embedded</td></tr><tr><td>Obsidian vault consumption lane</td><td><div class='bar'><i style='width:0%'></i></div>0%</td><td>planned next consumption lane; not started</td></tr></table>
+</body></html>
