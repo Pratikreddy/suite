@@ -1,0 +1,82 @@
+services:
+  postgres:
+    image: postgres:16.14-alpine@sha256:57c72fd2a128e416c7fcc499958864df5301e940bca0a56f58fddf30ffc07777
+    mem_limit: 512m
+    memswap_limit: 512m
+    environment:
+      POSTGRES_DB: ${SUITE_POSTGRES_DB:?SUITE_POSTGRES_DB is required}
+      POSTGRES_USER: ${SUITE_POSTGRES_USER:?SUITE_POSTGRES_USER is required}
+      POSTGRES_PASSWORD: ${SUITE_POSTGRES_PASSWORD:?SUITE_POSTGRES_PASSWORD is required}
+    ports:
+      - "${SUITE_BIND_HOST:-127.0.0.1}:${SUITE_POSTGRES_PORT:?SUITE_POSTGRES_PORT is required}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  redis:
+    image: redis:7.4.9-alpine@sha256:6ab0b6e7381779332f97b8ca76193e45b0756f38d4c0dcda72dbb3c32061ab99
+    mem_limit: 128m
+    memswap_limit: 128m
+    command:
+      - redis-server
+      - --appendonly
+      - "no"
+      - --save
+      - ""
+      - --maxmemory
+      - 96mb
+      - --maxmemory-policy
+      - allkeys-lru
+    ports:
+      - "${SUITE_BIND_HOST:-127.0.0.1}:${SUITE_REDIS_PORT:?SUITE_REDIS_PORT is required}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  redpanda:
+    image: docker.redpanda.com/redpandadata/redpanda:v26.1.11@sha256:c2f80a7227c4d2ec73294029374910a9faacd9e7bf853a391741f115ff950c15
+    mem_limit: 512m
+    memswap_limit: 512m
+    command:
+      - redpanda
+      - start
+      - --mode
+      - dev-container
+      - --smp
+      - "1"
+      - --memory
+      - 384M
+      - --reserve-memory
+      - 0M
+      - --overprovisioned
+      - --kafka-addr
+      - internal://0.0.0.0:9092,external://0.0.0.0:19092
+      - --advertise-kafka-addr
+      - internal://redpanda:9092,external://${SUITE_BROKER_HOST:-127.0.0.1}:${SUITE_BROKER_PORT:?SUITE_BROKER_PORT is required}
+      - --rpc-addr
+      - 0.0.0.0:33145
+      - --advertise-rpc-addr
+      - redpanda:33145
+      - --default-log-level=info
+    ports:
+      - "${SUITE_BIND_HOST:-127.0.0.1}:${SUITE_BROKER_PORT}:19092"
+    volumes:
+      - redpanda-data:/var/lib/redpanda/data
+    healthcheck:
+      test: ["CMD-SHELL", "bash -lc '</dev/tcp/127.0.0.1/19092'"]
+      interval: 2s
+      timeout: 5s
+      retries: 40
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
+  redpanda-data:

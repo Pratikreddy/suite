@@ -1,0 +1,151 @@
+{
+  "schema_version": "suite-live-cutover-core-proof-v1",
+  "captured_at": "2026-07-10T02:57:34Z",
+  "overall": "pass",
+  "api": {
+    "origin": "127.0.0.1:8788",
+    "route_count": 37,
+    "manifest_sha256": "abf058f9d38737736e7e18fff384d21aa210032a62fc82a0ea72a2b2d2d4cf14",
+    "default_auth": "deny",
+    "same_origin_cors": true,
+    "foreign_origin_denied": true,
+    "absolute_path_rejected_without_leak": true,
+    "spa_same_origin": true
+  },
+  "runtime": {
+    "managed_processes": 2,
+    "web_pid": 77541,
+    "orchestrator_pid": 7422,
+    "postgres_memory_mib": 512,
+    "redis_memory_mib": 128,
+    "redpanda_memory_mib": 512,
+    "infrastructure_health": "healthy",
+    "consumer_group": "suite-action-consumer",
+    "consumer_members": 1
+  },
+  "database": {
+    "schema_version": 9,
+    "public_tables": 47,
+    "palimpsest_active": 668,
+    "father_generation": 2173,
+    "agentops_rows": 22,
+    "agentops_distinct_logical_keys": 22,
+    "agentops_father_links": 22,
+    "aichats_rows": 0,
+    "x_rows": 0,
+    "media_rows": 2,
+    "legacy_ai_chats_imported": false,
+    "legacy_exports_imported": false,
+    "legacy_palimpsest_imported": false,
+    "legacy_x_derived_rows_imported": false
+  },
+  "agentops_live_proof": {
+    "logical_key": "suite.live-cutover.proof",
+    "agentops_id": "e317ad29-49da-516d-a5df-1da4e99d0160",
+    "palimpsest_id": "b3b93b30-c539-5ea6-8cba-59f81eed7de4",
+    "created": true,
+    "idempotent_replay": true,
+    "read_back": true,
+    "father_search": true
+  },
+  "repository_inventory": {
+    "corpus_manifest_sha256_before": "d56d5d0c4d5a1a8311364198c0f509f9f5460a338d3319ec992382cce01240f6",
+    "corpus_manifest_sha256_after": "d56d5d0c4d5a1a8311364198c0f509f9f5460a338d3319ec992382cce01240f6",
+    "directories_observed": 216,
+    "repositories": 214,
+    "mentions": 216,
+    "verified_checkouts": 214,
+    "review_unresolved": 2,
+    "review_candidates": [
+      "confident-ai/deepeval",
+      "openobserve/openobserve"
+    ],
+    "executed_repository_code": false,
+    "idempotent_replay": {
+      "mentions_created": 0,
+      "mentions_reused": 216,
+      "checkouts_created": 0,
+      "checkouts_reconciled": 214
+    },
+    "api_pages": [100, 100, 14],
+    "api_unique_rows": 214,
+    "api_duplicate_rows": 0,
+    "api_get_writes": 0
+  },
+  "job_broker_proof": {
+    "job_id": "ce2b4422-b0d8-5961-be3e-247d95549600",
+    "status": "succeeded",
+    "attempt_count": 1,
+    "event_sequences": [1, 2, 3],
+    "event_types": [
+      "job.requested",
+      "job.started",
+      "job.succeeded"
+    ],
+    "outbox_rows": 3,
+    "delivered_outbox_rows": 3,
+    "inbox_rows": 3,
+    "canonical_topics": 1
+  },
+  "collectors": {
+    "lane_count": 14,
+    "media_success": 1,
+    "truthful_unconfigured": 13,
+    "unconfigured_provider_calls": 0,
+    "x_lane_schema_reaches_provider_boundary": true,
+    "x_unconfigured_status_code": 503
+  },
+  "auth_regression": {
+    "stale_cookie_valid_bearer_status": 201,
+    "replacement_cookie_count": 2,
+    "stale_cookie_invalid_bearer_status": 401,
+    "valid_cookie_valid_bearer_status": 400,
+    "normal_route_dual_auth_rejected": true,
+    "temporary_proof_session_revoked": true
+  },
+  "integration_evidence": {
+    "proof_sha256": "cd725a0329baebac686a341350049445bbb793e11566655fe8aebe014514c703",
+    "routes_passed": 7,
+    "routes_failed": 0,
+    "media_child_created": 2,
+    "media_father_created": 2,
+    "obsidian_source_generation": 2173,
+    "obsidian_notes": 668,
+    "obsidian_verified_items": 671,
+    "pratikr_approved_rows": 0,
+    "pratikr_events_truthfully_unconfigured": true
+  },
+  "proof_manifests": {
+    "baseline_browser_sha256": "f169ba3a8d39090ecda76c9826af77637fb885e084a9f9faa468a0e9ecf88320",
+    "live_cutover_browser_sha256": "68317e1de2e7e4166b74a146d5b59427cfe5ebd8281c13159130d6e2dc8b941c",
+    "live_cutover_screenshot_count": 17,
+    "live_cutover_console_errors": 0,
+    "live_cutover_failed_requests": 0,
+    "integrations_sha256": "6d9aa9e64874c9ae982c2a958ad7a7fffd26101c0bebd573d5ea65ca69f4c16a"
+  },
+  "verification": {
+    "focused_backend": "15 passed; 7 subtests passed",
+    "frontend": "28 passed",
+    "live_browser_proof": "5 passed",
+    "repository_pagination": "100 + 100 + 14; no duplicates; zero writes",
+    "secret_or_absolute_path_in_this_artifact": false
+  },
+  "safety_checkpoint": {
+    "raw_source_roots_preserved": 9,
+    "preflight_receipt_semantic_hash": "c7deaa9e73f325bd6827595dc94a6d122b0083801a2d57234dd49eb3a587ae38",
+    "preflight_receipt_file_sha256": "fb861f14d11aef0f2708425c189e9ecfc698f1ff25a6ba4f137c8634e50db4ec",
+    "preflight_receipt_bytes": 234438,
+    "temporary_recovery_packet": {
+      "sha256": "1fdba4a7d25e35ff339bcaf820fd7da9844e9bf56725dc2a487f6f1746136a67",
+      "hash_kind": "path-size-mode-mtime-sha256",
+      "bytes": 764549796,
+      "file_count": 10,
+      "directory_count": 1,
+      "symlink_count": 0
+    },
+    "old_homebrew_database_retained_for_rollback": true,
+    "old_suite_infra_volumes_retained_for_rollback": true,
+    "matrix_untouched_and_healthy": true,
+    "tailscale_unchanged": true
+  }
+}

@@ -32,7 +32,6 @@ from backend.path_policy import MEETING_INBOX
 MEETING_ROOT = SUITE_ROOT / "data" / "children" / "meetings"
 PROCESS_MEETING = CODE_ROOT / "process_meeting.py"
 STATE_DIR = MEETING_ROOT / "state" / "bric_runs"
-AGENT_OPS_MIRROR_DIR: Path | None = None
 RAW_ARCHIVE_DIR = MEETING_ROOT / "state" / "raw_archive"
 RAW_ARCHIVE_LEDGER = MEETING_ROOT / "state" / "raw_archive_ledger.jsonl"
 VIDEO_EXTENSIONS = {".mov", ".mp4", ".m4v", ".qt"}
@@ -547,7 +546,7 @@ def doctor_payload() -> dict[str, Any]:
     return payload
 
 
-def write_outputs(summary_dir: Path, meeting_id: str | None, payload: dict[str, Any], mirror_dir: Path | None) -> None:
+def write_outputs(summary_dir: Path, meeting_id: str | None, payload: dict[str, Any]) -> None:
     safe_id = meeting_id or "no-source"
     mode = payload.get("mode")
     if mode == "run":
@@ -567,22 +566,14 @@ def write_outputs(summary_dir: Path, meeting_id: str | None, payload: dict[str, 
         latest_path = summary_dir / "latest-doctor.json"
     payload["summary_path"] = str(output_path)
     payload["latest_summary_path"] = str(latest_path)
-    if mirror_dir:
-        payload["agent_ops_mirror_path"] = str(mirror_dir / latest_path.name)
     write_json(output_path, payload)
     write_json(latest_path, payload)
-    if mirror_dir:
-        mirror_output = mirror_dir / output_path.relative_to(summary_dir)
-        mirror_latest = mirror_dir / latest_path.name
-        write_json(mirror_output, payload)
-        write_json(mirror_latest, payload)
 
 
 def run_doctor(args: argparse.Namespace) -> int:
     summary_dir = Path(args.summary_dir).expanduser().resolve()
-    mirror_dir = Path(args.agent_ops_mirror_dir).expanduser().resolve() if args.agent_ops_mirror_dir else None
     payload = doctor_payload()
-    write_outputs(summary_dir, None, payload, mirror_dir)
+    write_outputs(summary_dir, None, payload)
     print(json.dumps(payload, indent=2, ensure_ascii=False))
     return 0 if payload["status"] == "ready" else 1
 
@@ -591,7 +582,6 @@ def run_check_or_extract(args: argparse.Namespace) -> int:
     source = resolve_source(args)
     meeting_id = args.meeting_id or meeting_id_for(source)
     summary_dir = Path(args.summary_dir).expanduser().resolve()
-    mirror_dir = Path(args.agent_ops_mirror_dir).expanduser().resolve() if args.agent_ops_mirror_dir else None
     payload = base_payload(args.command)
     payload["source"] = str(source)
     payload["meeting_id"] = meeting_id
@@ -601,7 +591,7 @@ def run_check_or_extract(args: argparse.Namespace) -> int:
     if not stable["ok"]:
         payload["status"] = "blocked_source_not_stable"
         payload["stage_brics"] = stage_brics("pending", runtime="done", source="blocked")
-        write_outputs(summary_dir, meeting_id, payload, mirror_dir)
+        write_outputs(summary_dir, meeting_id, payload)
         print(json.dumps(payload, indent=2, ensure_ascii=False))
         return 2
 
@@ -611,7 +601,7 @@ def run_check_or_extract(args: argparse.Namespace) -> int:
         payload["status"] = "ready"
         payload["manifest_summary"] = collect_manifest_summary(meeting_id)
         payload["stage_brics"] = stage_brics("pending", runtime="done", source="done", summary="done")
-        write_outputs(summary_dir, meeting_id, payload, mirror_dir)
+        write_outputs(summary_dir, meeting_id, payload)
         print(json.dumps(payload, indent=2, ensure_ascii=False))
         return 0
 
@@ -640,14 +630,13 @@ def run_check_or_extract(args: argparse.Namespace) -> int:
         validation="done" if not missing else "blocked",
         summary="done",
     )
-    write_outputs(summary_dir, meeting_id, payload, mirror_dir)
+    write_outputs(summary_dir, meeting_id, payload)
     print(json.dumps(payload, indent=2, ensure_ascii=False))
     return int(result.returncode) if result.returncode != 0 else (1 if missing else 0)
 
 
 def run_cleanup_check(args: argparse.Namespace) -> int:
     summary_dir = Path(args.summary_dir).expanduser().resolve()
-    mirror_dir = Path(args.agent_ops_mirror_dir).expanduser().resolve() if args.agent_ops_mirror_dir else None
     payload = cleanup_payload("cleanup-check")
     candidates = cleanup_candidates(include_all=args.include_all)
     payload["candidates"] = candidates
@@ -660,14 +649,13 @@ def run_cleanup_check(args: argparse.Namespace) -> int:
         cleanup_check="done",
         delete_gate="done",
     )
-    write_outputs(summary_dir, None, payload, mirror_dir)
+    write_outputs(summary_dir, None, payload)
     print(json.dumps(payload, indent=2, ensure_ascii=False))
     return 0
 
 
 def run_archive_raw(args: argparse.Namespace) -> int:
     summary_dir = Path(args.summary_dir).expanduser().resolve()
-    mirror_dir = Path(args.agent_ops_mirror_dir).expanduser().resolve() if args.agent_ops_mirror_dir else None
     meeting_dir, manifest_path, manifest = load_meeting_manifest(args.meeting_id)
     payload = cleanup_payload("archive-raw")
     payload["meeting_id"] = args.meeting_id
@@ -688,7 +676,7 @@ def run_archive_raw(args: argparse.Namespace) -> int:
             ledger="blocked",
             delete_gate="done",
         )
-        write_outputs(summary_dir, args.meeting_id, payload, mirror_dir)
+        write_outputs(summary_dir, args.meeting_id, payload)
         print(json.dumps(payload, indent=2, ensure_ascii=False))
         return 2
 
@@ -704,7 +692,7 @@ def run_archive_raw(args: argparse.Namespace) -> int:
             ledger="blocked",
             delete_gate="done",
         )
-        write_outputs(summary_dir, args.meeting_id, payload, mirror_dir)
+        write_outputs(summary_dir, args.meeting_id, payload)
         print(json.dumps(payload, indent=2, ensure_ascii=False))
         return 2
 
@@ -721,7 +709,7 @@ def run_archive_raw(args: argparse.Namespace) -> int:
             ledger="blocked",
             delete_gate="done",
         )
-        write_outputs(summary_dir, args.meeting_id, payload, mirror_dir)
+        write_outputs(summary_dir, args.meeting_id, payload)
         print(json.dumps(payload, indent=2, ensure_ascii=False))
         return 2
 
@@ -787,7 +775,7 @@ def run_archive_raw(args: argparse.Namespace) -> int:
         ledger="done",
         delete_gate="done",
     )
-    write_outputs(summary_dir, args.meeting_id, payload, mirror_dir)
+    write_outputs(summary_dir, args.meeting_id, payload)
     print(json.dumps(payload, indent=2, ensure_ascii=False))
     return 0
 
@@ -807,18 +795,12 @@ def run_ingest(args: argparse.Namespace) -> int:
         command="archive-raw",
         meeting_id=meeting_id,
         summary_dir=args.summary_dir,
-        agent_ops_mirror_dir=args.agent_ops_mirror_dir,
     )
     return run_archive_raw(archive_args)
 
 
 def add_shared_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--summary-dir", default=str(STATE_DIR), help="canonical bric output directory")
-    parser.add_argument(
-        "--agent-ops-mirror-dir",
-        default=str(AGENT_OPS_MIRROR_DIR) if AGENT_OPS_MIRROR_DIR else None,
-        help="optional explicit Agent Ops mirror directory for manager compatibility",
-    )
 
 
 def build_parser() -> argparse.ArgumentParser:

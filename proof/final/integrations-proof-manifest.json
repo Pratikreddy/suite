@@ -1,0 +1,69 @@
+{
+  "schema_version": "suite-task17-integration-proof-v1",
+  "captured_at": "2026-07-10T02:18:00Z",
+  "scope": "local and scratch verification only; no deploy, push, or commit was performed",
+  "suite": {
+    "checkout_head_before_final_commit": "bb3d67f1c03f738db0f4bac9304a48fcb6654703",
+    "api_route_count": 37,
+    "integration_route_count": 7,
+    "api_manifest_sha256": "3b924768fa69aea5cb17339fdf79b40a254b1b63edfe512851d7451593867855",
+    "migration_0009_sha256": "dcd75205e8e41bbe5fd1b070c4fb9cac77a3c2b15531d6272e5ff048279b0787",
+    "frontend_node_tests": {"passed": 27, "failed": 0, "skipped": 0},
+    "focused_integration_tests": {"passed": 2, "failed": 0, "skipped": 0},
+    "obsidian_renderer_sha256": "d2ba2e3169fc5fde955cbbc60ddb47330bfa0c245574df802aef11ac59ab7273",
+    "obsidian_test_sha256": "348ea68674a81cadb5250ac74d88d147f83b891391ac96f792908492faac1d61"
+  },
+  "pratikr": {
+    "checkout_head_before_final_commit": "0035e5cc59197c68531d512b435dab10381d27cb",
+    "live_before": {
+      "url": "https://www.pratikr.com/data",
+      "resolved_url": "https://www.pratikr.com/data",
+      "http_status": 200,
+      "host": "Vercel",
+      "etag": "63448094b9dfb8741abe0dc90eaf7ba0",
+      "deployment_commit": "not exposed by the response; the local checkout head is not claimed as the deployed revision"
+    },
+    "local_after": {
+      "url": "http://127.0.0.1:3020/data",
+      "deployed": false,
+      "typescript": "passed",
+      "production_build": "passed",
+      "vitest": {"passed": 22, "failed": 0},
+      "playwright": {"passed": 25, "failed": 0},
+      "monitoring_store_sha256": "75f92572a70168d63300af25751028248e9025e3d9370f1d8432bc8b22a8f2ce",
+      "data_story_sha256": "c47a15951875bc025fd7a64777da768f7929309f4bfb7c2198997f9d14767a18"
+    },
+    "screenshots": {
+      "pratikr/data-story-current-live-before-not-local.png": "a1b3b6922d5dbbfe488ef792d3aafecc6261c312dae9d0dc45b864db8c8fcbba",
+      "pratikr/data-story-desktop-after-local-tested.png": "8babef57d3cd23d4ede9f4d0b4604d93e1b637099634ae73fe744849d05d78b2",
+      "pratikr/data-story-mobile-after-local-tested.png": "b6993d4754bd8b0c54d0ad27526b56fda37cfcc858eb3d394819e131b51fe2b7"
+    }
+  },
+  "obsidian": {
+    "installed_version": "1.12.7",
+    "bundle_version": "0.14.8",
+    "install_source": "official Homebrew cask obsidian",
+    "signature": "Developer ID Application: Dynalist Inc. (6JSW4SJWN9)",
+    "notarization_ticket": "stapled",
+    "vault_path_during_capture": "/tmp/suite-task17-obsidian-vault-20260710-v2",
+    "source": "temporary scratch PostgreSQL database, migrations 0001-0009, then generated consumption export",
+    "scratch_database_dropped": true,
+    "scratch_vault_removed_after_capture": true,
+    "scratch_registration_removed_after_capture": true,
+    "app_processes_after_capture": 0,
+    "cdp_port_9229_after_capture": "closed",
+    "source_label": "source: palimpsest father",
+    "export_manifest_hash": "f9fe26b90b84e6ff44a74e6c6ab6327f721678fdc00c07844dd3215274415f57",
+    "father_records": 3,
+    "relationships": 1,
+    "attachments": 1,
+    "screenshots": {
+      "obsidian/01-index-and-native-base-real-app.png": "3d2840287bf3744c651e435684a8994cfae9c29c66e819f0350e678314434fff",
+      "obsidian/02-father-note-relation-and-media-real-app.png": "f1cfd61b57dfe5ddd0dfff024563fc8702b67b67e155d773118d13a3e68966ab",
+      "obsidian/03-note-related-link-and-backlinks-real-app.png": "ef3fdd8f04e5ee862620c0f76728cdd998c0839da0cad06072319ee3211cff55",
+      "obsidian/04-father-relationship-graph-real-app.png": "a48002dc1316d27add7aac81313ed773d374b6f9cbda3203861a3aab9cbafcb8",
+      "obsidian/05-native-base-standalone-real-app.png": "f83038aec718d0f29e49d4f1242d53196652884ee00dc595b105424047be09e7",
+      "obsidian/06-copied-media-real-app.png": "3ff43adec46346c224ca50c4407c1bcb06c7848b2c247bbae426564fce8382af"
+    }
+  }
+}

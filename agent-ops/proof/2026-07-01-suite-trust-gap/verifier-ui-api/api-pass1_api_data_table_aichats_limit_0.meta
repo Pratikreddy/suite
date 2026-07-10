@@ -1,4 +1,0 @@
-http_status=200
-time_total=0.342732
-size_download=10580
-url=http://127.0.0.1:8790/api/data/table?db=suite&table=aichats&limit=0

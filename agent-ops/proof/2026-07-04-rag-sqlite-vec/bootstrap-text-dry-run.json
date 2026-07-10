@@ -1,1 +1,0 @@
-{"backend": "sqlite-vec", "collection": "palimpsest_text", "dry_run": true, "event": "bootstrap_palimpsest_from_x_text", "existing_father_vectors": 962, "external_calls_made": false, "input_vectors": 965, "matched_father_rows": 962, "model_provenance": "gemini-embedding-2", "to_insert": 0, "ts": "2026-07-04T17:54:45Z"}

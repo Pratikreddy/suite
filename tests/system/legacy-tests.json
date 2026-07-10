@@ -1,0 +1,60 @@
+{
+  "schema_version": "suite-legacy-test-ledger-v1",
+  "policy": "Final cutover policy. Keep rules are authoritative; every replace/delete pattern must be absent.",
+  "rules": [
+    {
+      "globs": [
+        "backend/agentops/tests/test_*.py",
+        "backend/model_gate/tests/test_*.py",
+        "backend/model_catalogue/tests/test_*.py",
+        "backend/tests/test_postgres_migrations.py",
+        "backend/tests/test_projection_relationship_e2e.py",
+        "backend/tests/test_collectors_e2e.py",
+        "backend/tests/test_repositories_pipeline.py",
+        "backend/tests/test_jobs_search_runtime.py",
+        "backend/tests/test_calendar_day.py",
+        "backend/tests/test_identity_time_cleanliness.py",
+        "backend/tests/test_api_v2_http.py",
+        "backend/api_v2/tests/test_*.py",
+        "backend/aichats/tests/test_*.py",
+        "backend/integrations/tests/test_integrations.py",
+        "backend/tests/test_architecture_contract.py",
+        "backend/tests/test_x_media_policy.py",
+        "backend/tests/test_runtime_contract.py",
+        "backend/tests/test_runtime_lifecycle.py",
+        "backend/tests/test_spa_delivery.py",
+        "frontend/app/tests/*.test.mjs"
+      ],
+      "classification": "keep",
+      "reason": "Current modular PostgreSQL/runtime/API/frontend contract coverage invoked by the authoritative runner."
+    },
+    {
+      "globs": [
+        "backend/tests/test_action_events.py",
+        "backend/tests/test_action_queue.py",
+        "backend/tests/test_aichat_hot_path_schema_safety.py",
+        "backend/tests/test_annotation_queue_integration.py",
+        "backend/tests/test_annotation_run_stale_status.py",
+        "backend/tests/test_e2e_human_flows.py",
+        "backend/tests/test_palimpsest_projection.py",
+        "backend/tests/test_palimpsest_rag_agent_access.py",
+        "backend/tests/test_read_source_labels.py",
+        "backend/tests/test_suite_data_contract_ids.py",
+        "backend/tests/test_suite_runtime_audit.py",
+        "backend/tests/test_suite_section_data_contract.py",
+        "backend/tests/test_ui_api_chains.py",
+        "backend/father/suite/tests/test_*.py"
+      ],
+      "classification": "replace",
+      "reason": "Useful intent remains, but execution is coupled to legacy read_api/UI, live state, files, or SQLite and must move to scratch PostgreSQL/system proof."
+    },
+    {
+      "globs": [
+        "backend/tests/test_engine_parity.py",
+        "backend/tests/test_runtime_optional.py"
+      ],
+      "classification": "delete",
+      "reason": "Obsolete SQLite engine-parity and legacy optional ClickHouse/cache behavior conflict with the approved PostgreSQL-only runtime."
+    }
+  ]
+}

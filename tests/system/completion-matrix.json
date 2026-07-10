@@ -1,0 +1,150 @@
+{
+  "schema_version": "suite-completion-matrix-v1",
+  "feature_count": 18,
+  "features": [
+    {
+      "id": "01_clean_architecture",
+      "name": "Single clean architecture and forbidden-legacy policy",
+      "automated_gates": ["architecture_policy"],
+      "api_routes": ["system.manifest", "health.status"],
+      "human_proof": [],
+      "artifact_paths": ["runtime/test-artifacts/latest/gates/architecture_policy.log"]
+    },
+    {
+      "id": "02_postgres_migrations",
+      "name": "Current PostgreSQL migration chain clean, repeat, drift, and rollback",
+      "automated_gates": ["migrations"],
+      "api_routes": ["health.status"],
+      "human_proof": [],
+      "artifact_paths": ["runtime/test-artifacts/latest/gates/migrations.log"]
+    },
+    {
+      "id": "03_agentops_table_generation",
+      "name": "Agent Ops table truth and generated consumption files",
+      "automated_gates": ["agentops"],
+      "api_routes": ["agentops.entries.list", "agentops.entries.create"],
+      "human_proof": ["agent-ops"],
+      "artifact_paths": ["runtime/test-artifacts/latest/gates/agentops.log", "proof/final/agent-ops-desktop.png"]
+    },
+    {
+      "id": "04_mother_father_child",
+      "name": "Mother identity, typed Child detail, and Father product projection",
+      "automated_gates": ["projection_relationships"],
+      "api_routes": ["father.get", "father.browse"],
+      "human_proof": ["home", "domain"],
+      "artifact_paths": ["runtime/test-artifacts/latest/gates/projection_relationships.log", "proof/final/home-desktop.png"]
+    },
+    {
+      "id": "05_relationships",
+      "name": "Shared deterministic relationships and reviewed Father projection",
+      "automated_gates": ["projection_relationships"],
+      "api_routes": ["father.get"],
+      "human_proof": [],
+      "artifact_paths": ["runtime/test-artifacts/latest/gates/projection_relationships.log"]
+    },
+    {
+      "id": "06_collectors_13",
+      "name": "All 13 approved checkpointed source collectors",
+      "automated_gates": ["collectors_13"],
+      "api_routes": ["collectors.status", "collectors.execute", "father.browse"],
+      "human_proof": ["sources", "domain"],
+      "artifact_paths": ["runtime/test-artifacts/latest/gates/collectors_13.log", "proof/final/sources-desktop.png"]
+    },
+    {
+      "id": "07_repository_corpus",
+      "name": "Repository evidence and complete local tweet-repo corpus inventory",
+      "automated_gates": ["repositories"],
+      "api_routes": ["repos.list", "repos.mentions.create"],
+      "human_proof": ["repositories"],
+      "artifact_paths": ["runtime/test-artifacts/latest/gates/repositories.log", "runtime/test-artifacts/latest/repository-corpus.json", "proof/final/repositories-desktop.png"]
+    },
+    {
+      "id": "08_model_catalogue",
+      "name": "Provider-neutral model catalogue and assignments",
+      "automated_gates": ["model_catalogue"],
+      "api_routes": ["models.catalogue", "models.assignments"],
+      "human_proof": ["model-review"],
+      "artifact_paths": ["runtime/test-artifacts/latest/gates/model_catalogue.log", "proof/final/model-review-desktop.png"]
+    },
+    {
+      "id": "09_jobs",
+      "name": "Durable jobs, leases, retries, cancellation, replay, and paging",
+      "automated_gates": ["jobs_cache_broker_chaos", "api_v2"],
+      "api_routes": ["jobs.list", "jobs.get", "jobs.events.list", "jobs.submit", "jobs.cancel", "jobs.dead_letter.replay"],
+      "human_proof": ["jobs"],
+      "artifact_paths": ["runtime/test-artifacts/latest/gates/jobs_cache_broker_chaos.log", "proof/final/jobs-desktop.png"]
+    },
+    {
+      "id": "10_redis_cache",
+      "name": "Redis derived cache, stale detection, outage fallback, and recovery",
+      "automated_gates": ["jobs_cache_broker_chaos"],
+      "api_routes": ["father.search", "father.rag.retrieve"],
+      "human_proof": ["search"],
+      "artifact_paths": ["runtime/test-artifacts/latest/gates/jobs_cache_broker_chaos.log"]
+    },
+    {
+      "id": "11_redpanda",
+      "name": "Redpanda ordered events with isolated topic/group cleanup",
+      "automated_gates": ["jobs_cache_broker_chaos", "runtime_lifecycle"],
+      "api_routes": ["jobs.events.list"],
+      "human_proof": [],
+      "artifact_paths": ["runtime/test-artifacts/latest/gates/jobs_cache_broker_chaos.log", "runtime/test-artifacts/latest/gates/runtime_lifecycle.log"]
+    },
+    {
+      "id": "12_api_security",
+      "name": "31-route default-deny API, sessions, scopes, CSRF, CORS, limits, and audit",
+      "automated_gates": ["api_v2"],
+      "api_routes": ["system.manifest", "auth.session.create", "auth.session.current", "auth.session.logout"],
+      "human_proof": ["sign-in", "settings"],
+      "artifact_paths": ["runtime/test-artifacts/latest/gates/api_v2.log", "proof/final/settings-desktop.png"]
+    },
+    {
+      "id": "13_modular_frontend",
+      "name": "Manifest-backed modular frontend and honest UI states",
+      "automated_gates": ["frontend_contract", "browser_human_proof"],
+      "api_routes": ["system.manifest"],
+      "human_proof": ["all-surfaces"],
+      "artifact_paths": ["runtime/test-artifacts/latest/gates/frontend_contract.log", "proof/final/manifest.json"]
+    },
+    {
+      "id": "14_runtime",
+      "name": "One root runtime fresh start, repeat start, crash recovery, and repeat stop",
+      "automated_gates": ["runtime_lifecycle", "lean_system"],
+      "api_routes": ["health.live", "health.status"],
+      "human_proof": [],
+      "artifact_paths": ["runtime/test-artifacts/latest/gates/runtime_lifecycle.log", "runtime/test-artifacts/latest/runtime-lean.json", "runtime/test-artifacts/latest/lean-system.json"]
+    },
+    {
+      "id": "15_browse_signals_tools",
+      "name": "Father browse/facets, explicit Signals, and allowlisted Tools",
+      "automated_gates": ["api_v2", "frontend_contract", "browser_human_proof"],
+      "api_routes": ["father.browse", "signals.list", "tools.catalogue"],
+      "human_proof": ["home", "signals", "tools", "domain"],
+      "artifact_paths": ["proof/final/signals-desktop.png", "proof/final/tools-desktop.png"]
+    },
+    {
+      "id": "16_desktop_mobile_accessibility",
+      "name": "Desktop and mobile browser flows, keyboard, overflow, console, and network",
+      "automated_gates": ["browser_human_proof"],
+      "api_routes": ["father.browse"],
+      "human_proof": ["desktop", "mobile-390px", "keyboard"],
+      "artifact_paths": ["proof/final/home-desktop.png", "proof/final/home-mobile.png", "proof/final/manifest.json"]
+    },
+    {
+      "id": "17_chaos_performance",
+      "name": "Failure recovery and measured performance thresholds",
+      "automated_gates": ["jobs_cache_broker_chaos", "performance"],
+      "api_routes": ["health.status", "father.browse", "jobs.list"],
+      "human_proof": ["loading", "empty", "unconfigured", "error"],
+      "artifact_paths": ["runtime/test-artifacts/latest/performance.json", "runtime/test-artifacts/latest/gates/performance.log"]
+    },
+    {
+      "id": "18_release_proof",
+      "name": "Single completion matrix, zero residue, and commit readiness",
+      "automated_gates": ["architecture_policy", "browser_human_proof"],
+      "api_routes": ["system.manifest"],
+      "human_proof": ["before-after-proof"],
+      "artifact_paths": ["runtime/test-artifacts/latest/results.json", "tests/system/completion-matrix.json", "proof/final/manifest.json", "proof/final/before-desktop.png", "proof/final/after-desktop.png", "proof/final/after-mobile.png", "proof/final/obsidian-desktop.png", "proof/final/pratikr-desktop.png"]
+    }
+  ]
+}

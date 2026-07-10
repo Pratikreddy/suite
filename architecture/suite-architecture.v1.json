@@ -1,0 +1,305 @@
+{
+  "schema_version": "suite-architecture-contract-v1",
+  "contract_id": "suite-core-architecture",
+  "status": "authoritative",
+  "effective_date": "2026-07-10",
+  "authority": {
+    "machine_contract": "architecture/suite-architecture.v1.json",
+    "human_reference": "architecture/SUITE-ARCHITECTURE.md",
+    "human_reference_generated": true,
+    "precedence": [
+      "explicit_user_correction",
+      "handwritten_design_sources",
+      "this_machine_contract",
+      "implementation_and_legacy_docs"
+    ],
+    "design_sources": [
+      {
+        "id": "canonical_map",
+        "kind": "handwritten_source_of_truth",
+        "path": "architecture/source/CANONICAL-MAP.png",
+        "sha256": "cb0f2404f5c659c17466b1b739f83763f1f342821ce2e01bb8f38e7e2fd2296f",
+        "role": "primary architecture drawing"
+      },
+      {
+        "id": "gate_1",
+        "kind": "preserved_notebook_gate",
+        "path": "data/children/media/proof/2026-07-05-history-building-architecture-anchor.png",
+        "sha256": "1f80f68b3ba95a76b191a81c4d0595ba09680c5ba3cdd631cd0a9706ebb40fb1",
+        "role": "mother, father, child, lanes, Whis, and consumption evidence"
+      },
+      {
+        "id": "gate_2",
+        "kind": "preserved_notebook_gate",
+        "path": "data/children/media/proof/2026-07-05-history-building-gate-anchor-rotated.png",
+        "sha256": "7cee974aa1a25aea5a9c0b128af680091fe60e2e6152b714741e99af34ad25d4",
+        "role": "model log, version, and duplicate gate evidence"
+      },
+      {
+        "id": "gate_3",
+        "kind": "preserved_notebook_gate",
+        "path": "data/children/media/proof/2026-07-05-history-building-third-gate.png",
+        "sha256": "a3e0cea7834f058c791b9dd9b32a6331be0550faa52f48b134f7e48a947b9ad4",
+        "role": "source versus consumption correction and SQL foundation evidence"
+      }
+    ]
+  },
+  "data_flow": {
+    "ordered_stages": [
+      "source_lane",
+      "typed_child",
+      "mother_control",
+      "palimpsest_father",
+      "consumption_lane"
+    ],
+    "normal_product_read": "palimpsest_father",
+    "child_read_exception": "explicitly_labelled_admin_or_source_detail"
+  },
+  "stores": {
+    "durable_truth": {
+      "engine": "postgresql",
+      "database": "suite",
+      "exclusive": true
+    },
+    "mother": {
+      "table": "suite_data_registry",
+      "role": "control_plane",
+      "controls": [
+        "identity",
+        "ids",
+        "rules",
+        "privacy",
+        "cardinality",
+        "row_types",
+        "source_lanes",
+        "consumption_lanes",
+        "relationship_lanes",
+        "parent_links"
+      ]
+    },
+    "children": {
+      "kind": "typed_child_tables",
+      "role": "source_detail_and_admin_evidence",
+      "retain_source_detail": true,
+      "normal_product_surface": false,
+      "require_mother_identity": true,
+      "require_father_link": true
+    },
+    "servants": {
+      "kind": "operational_helper_tables",
+      "role": "pipeline_support_and_audit",
+      "tables": [
+        "suite_models",
+        "suite_model_assignments",
+        "model_call_receipts",
+        "suite_actions",
+        "suite_telemetry_ledger",
+        "suite_ui_registry_versions",
+        "aichat_import_evidence",
+        "suite_media_assets",
+        "suite_lane_status_versions"
+      ],
+      "receive_mother_identity": false,
+      "receive_father_identity": false,
+      "receive_child_identity": false,
+      "relationship_lane": false,
+      "normal_product_content": false
+    },
+    "father": {
+      "table": "palimpsest",
+      "role": "product_timeline_search_spine",
+      "normal_product_surface": true,
+      "require_mother_identity": true
+    }
+  },
+  "lanes": {
+    "must_be_distinct": true,
+    "classes": {
+      "source": {
+        "question": "where did this come from",
+        "binds_to": "typed_children",
+        "examples": [
+          "x_scraper",
+          "meetings",
+          "gmail",
+          "communications",
+          "agentops",
+          "website_events",
+          "repos"
+        ]
+      },
+      "consumption": {
+        "question": "who uses the Father row and for what",
+        "reads_from": "palimpsest_father",
+        "examples": [
+          "signals",
+          "rag",
+          "on_this_day",
+          "calendar",
+          "obsidian",
+          "search",
+          "ui",
+          "pratikr_public_export"
+        ]
+      },
+      "relationship": {
+        "question": "how are separate identities connected",
+        "connects_without_identity_merge": true,
+        "examples": [
+          "related_items",
+          "father_connections"
+        ]
+      }
+    }
+  },
+  "agent_ops": {
+    "kind": "database_table",
+    "table": "agentops",
+    "authoritative_store": "postgresql",
+    "permanent_source_folder_allowed": false,
+    "files": {
+      "direction": "table_to_generated_files",
+      "generated_root": "runtime/generated/agentops",
+      "tracked": false,
+      "disposable": true,
+      "rebuildable": true,
+      "source_of_truth": false
+    }
+  },
+  "whis": {
+    "kind": "agent_interface_persona",
+    "durable_source_lane": "communications",
+    "durable_truth": false,
+    "capabilities": [
+      "memory",
+      "tools",
+      "abilities"
+    ],
+    "reads_product_truth_from": "palimpsest_father",
+    "writes_through": [
+      "controlled_actions",
+      "model_gate"
+    ]
+  },
+  "model_gate": {
+    "model_output_is_truth_without_acceptance": false,
+    "normal_product_states": [
+      "accepted"
+    ],
+    "required_receipt_fields": [
+      "model_receipt_id",
+      "source_packet_hash",
+      "source_packet_ref",
+      "provider",
+      "model",
+      "prompt_version",
+      "output_schema_version",
+      "output_version",
+      "log_pointer",
+      "duplicate_state",
+      "trust_state",
+      "cost_usd",
+      "tokens_input",
+      "tokens_output",
+      "tokens_total",
+      "latency_ms",
+      "status",
+      "palimpsest_id",
+      "child_table",
+      "child_record_id"
+    ]
+  },
+  "enhancement": {
+    "default": "deny",
+    "allow_rule_location": "suite_data_registry row-type rules",
+    "independent_from_general_consumption": true,
+    "requires_explicit_row_type_approval": true,
+    "excluded_by_default": [
+      "agentops",
+      "switchboard",
+      "finances",
+      "website_events",
+      "servants"
+    ]
+  },
+  "infrastructure": {
+    "redis": {
+      "role": "derived_read_cache_only",
+      "source_of_truth": false,
+      "rebuildable_from": "postgresql_palimpsest",
+      "required_fallback": "postgresql_palimpsest_direct"
+    },
+    "redpanda": {
+      "role": "ordered_action_orchestration_only",
+      "source_of_truth": false,
+      "topic": "suite.actions.events"
+    },
+    "clickhouse": {
+      "enabled": false,
+      "role_if_approved_later": "analytical_mirror_only",
+      "source_of_truth": false,
+      "requires_explicit_user_approval": true
+    }
+  },
+  "consumers": {
+    "on_this_day": {
+      "kind": "approved_timeline_consumption",
+      "reads_from": "palimpsest_father",
+      "father_only": true,
+      "mother_allowlist": "suite_data_registry consumption_lane on_this_day rules.allowed_row_type_registry_ids",
+      "excludes_admin_and_servants": true,
+      "unknown_timestamp_policy": "diagnose_at_child_source_lane_without_invention"
+    },
+    "pratikr_public_export": {
+      "kind": "approved_public_export",
+      "reads_from": "palimpsest_father",
+      "father_only": true,
+      "requires_public_approval": true,
+      "accepted_trust_only": true,
+      "raw_child_export_allowed": false,
+      "generated_output_is_source": false
+    },
+    "obsidian": {
+      "kind": "generated_consumption_lane",
+      "reads_from": [
+        "palimpsest_father",
+        "relationship_lane"
+      ],
+      "source_of_truth": false,
+      "generated": true,
+      "disposable": true,
+      "rebuildable_from_postgresql": true,
+      "user_authored_area_must_not_be_overwritten": true
+    }
+  },
+  "forbidden_claim_patterns": [
+    {
+      "id": "agent_ops_folder_truth",
+      "pattern": "((canonical|authoritative)\\s+agent(?:\\s|-)*ops\\s+(folder|directory|files?|ledgers?)|agent(?:\\s|-)*ops\\s+(folder|directory|files?|ledgers?)\\s+(is|are)\\s+(the\\s+)?(canonical|authoritative|source\\s+of\\s+truth))"
+    },
+    {
+      "id": "source_is_consumption",
+      "pattern": "source\\s+lane\\s+(is|becomes|doubles\\s+as)\\s+(a\\s+)?consumption\\s+lane"
+    },
+    {
+      "id": "redis_is_truth",
+      "pattern": "redis\\s+(is|as)\\s+(the\\s+)?(durable\\s+)?(source\\s+of\\s+truth|business\\s+truth)"
+    },
+    {
+      "id": "redpanda_is_truth",
+      "pattern": "redpanda\\s+(is|as)\\s+(the\\s+)?(durable\\s+)?(source\\s+of\\s+truth|business\\s+truth)"
+    },
+    {
+      "id": "whis_is_source_lane",
+      "pattern": "whis\\s+(is|as)\\s+(a\\s+)?(durable\\s+)?source\\s+lane"
+    },
+    {
+      "id": "obsidian_is_truth",
+      "pattern": "obsidian\\s+(is|as)\\s+(the\\s+)?(durable\\s+)?(source\\s+of\\s+truth|system\\s+of\\s+record)"
+    },
+    {
+      "id": "pratikr_reads_child",
+      "pattern": "pratikr(.com)?\\s+(public\\s+)?export\\s+(reads|exports)\\s+(from\\s+)?(a\\s+)?child"
+    }
+  ]
+}

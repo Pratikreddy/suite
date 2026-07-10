@@ -1,7 +1,0 @@
-HTTP/1.0 501 Unsupported method ('HEAD')
-Server: SuiteReadAPI/1.0 Python/3.13.0
-Date: Sat, 04 Jul 2026 17:56:23 GMT
-Connection: close
-Content-Type: text/html;charset=utf-8
-Content-Length: 357
-

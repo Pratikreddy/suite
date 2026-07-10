@@ -1,0 +1,19 @@
+{
+  "schema_version": "suite-lean-baseline-v1",
+  "captured_on": "2026-07-10",
+  "description": "Physical source lines in the superseded Suite implementations before the approved final cleanup.",
+  "superseded_paths": {
+    "Suite Control.command": 318,
+    "backend/api": 24751,
+    "backend/father/suite": 7629,
+    "backend/runtime/broker_consumer.py": 259,
+    "backend/runtime/collector_service.py": 83,
+    "backend/runtime/job_service.py": 143,
+    "backend/runtime/static_server.py": 379,
+    "backend/runtime/testing": 55,
+    "backend/sync": 8907,
+    "frontend/suite.html": 6564,
+    "start.sh": 897
+  },
+  "total_superseded_physical_lines": 49985
+}

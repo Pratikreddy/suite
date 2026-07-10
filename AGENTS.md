@@ -1,104 +1,105 @@
 # Suite Agent Instructions
 
-## Canonical Data Contract
+## Source of truth
 
-- Postgres is the durable runtime database.
-- `palimpsest` is the father timeline/search/product spine.
-- `suite_data_registry` is the mother/control table for row types, source lanes,
-  consumption lanes, IDs, privacy, and cardinality.
-- Typed child tables are ingest/source-detail/admin evidence stores. Normal
-  product UI should read Palimpsest father projections unless a child read is
-  explicitly labeled as an admin/source-detail exception.
-- No durable row should sit in a father or child table without registry-derived
-  identity: type, source, mother/control id, father `palimpsest_id`, and
-  type-local stable data id where applicable.
+- The checked-in architecture contract is `architecture/suite-architecture.v1.json`.
+- The original hand-drawn source is `architecture/source/CANONICAL-MAP.png`.
+- PostgreSQL is the only durable runtime database.
+- `suite_data_registry` is the Mother/control table for identity, row types,
+  source lanes, consumption lanes, privacy, and cardinality.
+- `palimpsest` is the Father timeline, search, and normal product-read spine.
+- Typed Child tables store source detail and admin evidence. A Child-table UI
+  read must be visibly labeled `source: child table/internal`.
+- Normal product UI reads Father projections and labels them
+  `source: palimpsest father`.
 
-## Redis / Cache Contract
+## Agent Ops
 
-- SQL/Postgres remains the source of truth.
-- Redis is LIVE (docker `suite-infra-redis-1`, port 6379, managed by
-  `./start.sh infra-start`) and is a derived read-model cache only.
-- The fast path is:
+- Agent Ops is the singular PostgreSQL `agentops` table.
+- A permanent `agent-ops` source folder is forbidden.
+- Validated writes use the `agentops_direct` source lane and append a new
+  version; rows are not edited in place.
+- Markdown, JSON, and agent-context files are disposable consumption output
+  generated from current table rows. Generated files are never durable truth.
 
-```text
-source/action -> Postgres/Palimpsest truth -> derived Redis cache -> API -> UI
-```
+## Runtime
 
-- The required fallback path is:
+- `./suite` is the only production command surface. Use `./suite setup`,
+  `./suite start`, `./suite status`, `./suite logs`, and `./suite stop`.
+- The managed application set is exactly two processes:
+  - `web`: same-origin FastAPI API v2 and modular SPA on `127.0.0.1:8788`.
+  - `orchestrator`: jobs, transactional outbox delivery, the sole broker
+    consumer, and configured collector scheduling.
+- The Compose project is `suite-runtime`.
+- Redis is a rebuildable derived cache. UI correctness must fall back to
+  PostgreSQL/Palimpsest when Redis is cold, stale, or unavailable.
+- Redpanda topic `suite.actions.events` sequences actions. Exactly one member
+  may own group `suite-action-consumer`.
+- Business truth must never exist only in Redis or Redpanda.
+- ClickHouse is disabled. Do not start or probe it without explicit approval;
+  if approved later it may only be an analytical mirror.
 
-```text
-Redis miss/down/stale -> API reads Postgres/Palimpsest directly
-```
+## Collectors and integrations
 
-- Never write business truth only to Redis.
-- Never make UI correctness depend on Redis being warm.
-- Cache keys must include source/version/freshness metadata so stale values can
-  be detected and bypassed.
-- Cache contents must be rebuildable from Postgres/Palimpsest without data loss.
-- Redis is appropriate for derived status snapshots, recent activity,
-  expensive read summaries, time-series windows, and UI-ready card/list payloads.
-- Redis is not appropriate for durable annotation rows, source facts, payments,
-  finance transactions, meeting artifacts, chat content, or system-of-record IDs.
+- The closed collector registry has 13 approved typed lanes. Unconfigured providers
+  must report `unconfigured`; they must not invent data or call a provider.
+- Repository inventory of `/Users/p/Desktop/twitter-x-repos-all` is read-only.
+  Never execute downloaded repository code during inventory or review.
+- Obsidian and Pratikr outputs are generated consumption artifacts. Their
+  database receipts remain truth; temporary generated test trees are removed.
+- Pratikr website-event pulling must remain honestly unconfigured until the
+  fixed server URL and token are supplied.
+- Preserve Matrix containers, data, signing keys, and credentials unless a
+  request explicitly places Matrix in scope.
 
-## Kafka / Orchestration Contract
+## API and UI
 
-- Redpanda is LIVE (docker `suite-infra-redpanda-1`, kafka port 9092/19092,
-  managed by `./start.sh infra-start`) for ordered action orchestration and
-  event replay on topic `suite.actions.events`.
-- Exactly ONE tracked consumer runs (`backend/sync/action_consumer.py`, group
-  `suite-action-consumer`, managed by `./start.sh` as `action-consumer`). It
-  proves broker delivery/locking only; it does NOT execute actions
-  (`full_kafka_executor=false` everywhere). Do not start ad-hoc consumers in
-  the same group: with one partition a second member steals the partition and
-  the tracked heartbeat silently reads consumed_count=0 (live incident
-  2026-07-02, 4 zombie members). The consumer purges stale in-container rpk
-  members for its group at startup.
-- Killing a host-side `docker exec` client does NOT kill the rpk process
-  inside the container - never "clean up" consumers that way.
-- Parallel heavy writers need idempotency keys, lock scope, retries,
-  dead-letter behavior, and Palimpsest event packets before bulk use.
-  Duplicate idempotency keys are suppressed with a `dup_*` marker event that
-  must never re-claim the original key (Postgres partial unique index).
-- Lock scope uses `fcntl.flock`: ownership is per-process (same-process
-  relock succeeds by design); the contract protects cross-process conflicts.
+- API v2 is default-deny and exposes only routes in its machine manifest.
+- Mutations require declared scopes, idempotency where specified, explicit
+  confirmation where specified, audit events, and safe error envelopes.
+- Never return secrets, absolute local paths, raw job payloads, or storage
+  locations over HTTP.
+- UI counts, cards, and tables must be API-backed. Do not infer totals from a
+  loaded page or use fake balances, counts, statuses, or source claims.
+- Buttons show selected state, then loading, then the real result.
+- Keep card text contained with snippets, line clamps, paging, read-more, or
+  scrollable fixed areas.
 
-## ClickHouse / Analytics Mirror Contract
+## Proof and verification
 
-- ClickHouse is disabled in the current Suite runtime. Do not start, probe,
-  schedule, or mark ClickHouse work done without explicit user approval.
-- If approved later, ClickHouse may only be an analytical serving mirror over
-  Palimpsest/Postgres, never the durable write system.
-- Current analytics and product UI must use Postgres/Palimpsest truth with Redis
-  as a derived cache and Kafka/Redpanda as action orchestration.
+- Store current before/after screenshots and sanitized machine evidence under
+  `proof/final/`.
+- If proof becomes Suite data, ingest it through the Media collector so it has
+  Child and Father identities; do not create a second proof source folder.
+- For backend changes, run syntax checks, focused tests, and live endpoint
+  probes before reporting done.
+- For frontend changes, run `npm test` in `frontend/app` and capture the live UI.
+- `./suite-test` is the authoritative isolated 14-gate system suite. It must
+  use guarded scratch databases and isolated broker identities, never live data.
+- Close browser/headless processes and remove generated test vaults, scratch
+  databases, and test containers before completion.
+- Do not commit until the repository cleanup, live proof, and final tests pass.
 
-## UI / Card Contract
+## GitHub account routing
 
-- UI must be dynamic and data-backed. No fake balances, fake counts, or stale
-  hardcoded card totals.
-- Buttons must update selected state immediately, then show loading state, then
-  fill data from the API.
-- Cards must not spill text outside their boxes. Use snippets, line clamps,
-  read-more, scrollable fixed boxes, and column pickers for table-like views.
-- Cards should state the data source when it matters:
-  `source: palimpsest father` or `source: child table/internal`.
-- Reuse shared card/list/table rendering patterns instead of one-off layouts.
-- Screenshots/proof for UI changes should be stored under `agent-ops/proof/`
-  and, when requested, ingested into the media lane.
-
-## Verification
-
-- For backend changes, run syntax checks and live endpoint probes before
-  reporting done.
-- For frontend changes, run script syntax checks and screenshot the affected UI.
-- For docs/Agent Ops/Switchboard closeouts, update the canonical docs/ledger and
-  run explicit sync only for the affected lanes when database projection is
-  needed.
-- Do not start paid annotation, reload services, install infrastructure, or push
-  commits unless the current request authorizes that scope.
-
-## Active build notes (2026-07-03)
-- English-compression + facets plan (task list, statuses, unknowns):
-  `documentation/2026-07-03-english-compression-facets-plan.md`. Facet dossiers live in
-  `data/father/facets/` (regenerate: `runtime/venv/bin/python backend/father/facets.py --write`;
-  custom topics in `runtime/facets/topics.json`). X pipeline v2 + Signals notes:
-  `documentation/2026-07-03-x-pipeline-v2-upgrade.md`.
+- `gh` has two GitHub accounts on `github.com`: `pratikreddy9` and
+  `Pratikreddy`.
+- Keep `pratikreddy9` active by default unless the repository owner requires
+  `Pratikreddy`.
+- The Git remote owner is authoritative; folder location is only a hint.
+- `/Users/p/Desktop/work` usually maps to `pratikreddy9`.
+- `/Users/p/Desktop/main` usually maps to `Pratikreddy`.
+- Known exceptions:
+  - `/Users/p/Desktop/main/statements/switchboard` maps to
+    `pratikreddy9/switchboard`.
+  - `/Users/p/Desktop/work/slp/aichat/api_backend` maps to
+    `Pratikreddy/ai-chat`.
+  - `/Users/p/Desktop/work/claude-code-voice` maps to
+    `Pratikreddy/claude-code-voice`.
+- Before any commit, push, or pull request, run `gh auth status`,
+  `git remote -v`, and `git config --local --get user.email`; confirm the
+  origin owner and intended account match.
+- Do not rewrite remotes or introduce SSH aliases unless HTTPS authentication
+  fails or stricter separation is explicitly requested.
+- Do not write repository documentation from a name alone. Inspect code,
+  entrypoints, dependencies, and current docs first.

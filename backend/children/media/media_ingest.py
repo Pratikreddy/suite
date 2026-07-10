@@ -57,8 +57,8 @@ def ingest(
     *,
     description: str = "",
     tags: list[str] | None = None,
-    row_type: str = "media",
-    source_lane_id: str = "media_library",
+    row_type: str = "desktop_screenshot",
+    source_lane_id: str = "screenshots",
     source_provider: str = "media_ingest",
     quality: int = 92,
     lossless: bool = False,
@@ -271,8 +271,8 @@ def main() -> int:
     ap.add_argument("--media-root", type=Path, default=MEDIA_ROOT)
     ap.add_argument("--description", default="")
     ap.add_argument("--tag", action="append", default=[])
-    ap.add_argument("--row-type", default="media")
-    ap.add_argument("--source-lane-id", default="media_library")
+    ap.add_argument("--row-type", default="desktop_screenshot")
+    ap.add_argument("--source-lane-id", default="screenshots")
     ap.add_argument("--source-provider", default="media_ingest")
     ap.add_argument("--quality", type=int, default=92)
     ap.add_argument("--lossless", action="store_true")

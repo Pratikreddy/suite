@@ -1,4 +1,0 @@
-http_status=200
-time_total=0.072254
-size_download=4684
-url=http://127.0.0.1:8790/api/data/table?db=suite&table=suite_data_registry&limit=0

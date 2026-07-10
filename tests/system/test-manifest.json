@@ -1,0 +1,139 @@
+{
+  "schema_version": "suite-system-test-manifest-v1",
+  "command": "SUITE_TEST_ADMIN_DSN=<admin-dsn> ./suite-test",
+  "artifact_root": "runtime/test-artifacts/latest",
+  "api_route_count": 44,
+  "api_manifest_sha256": "1026142dfcd98f4427de2ac347feb62decf4f2eca653f56e989d2388e751aefa",
+  "required_services": {
+    "postgresql": "SUITE_TEST_ADMIN_DSN must target an admin database used only to create guarded scratch databases",
+    "redis": "127.0.0.1:6379; derived cache only",
+    "redpanda": "configured Compose Redpanda service; every test uses suite.test.* and suite-test-* identities",
+    "chrome": "human proof manifest produced through the connected Chrome skill"
+  },
+  "forbidden": [
+    "live Suite database writes",
+    "suite-action-consumer test membership",
+    "ClickHouse probes or startup",
+    "SQLite truth or fallback",
+    "paid provider calls",
+    "external network calls",
+    "absolute paths or secrets in public artifacts"
+  ],
+  "thresholds": {
+    "migration_bootstrap_seconds_max": 15.0,
+    "father_browse_p95_ms_max": 100.0,
+    "jobs_list_p95_ms_max": 100.0,
+    "api_authenticated_health_p95_ms_max": 50.0,
+    "frontend_first_render_ms_max": 1500.0,
+    "managed_app_process_count_max": 2,
+    "managed_app_rss_mb_max": 256.0,
+    "production_startup_seconds_max": 60.0,
+    "browser_console_errors_max": 0,
+    "browser_failed_requests_max": 0,
+    "desktop_overflow_px_max": 0,
+    "mobile_overflow_px_max": 0
+  },
+  "gates": [
+    {
+      "id": "migrations",
+      "required": true,
+      "timeout_seconds": 120,
+      "cwd": ".",
+      "command": ["{python}", "-m", "pytest", "-q", "backend/tests/test_postgres_migrations.py"]
+    },
+    {
+      "id": "agentops",
+      "required": true,
+      "timeout_seconds": 120,
+      "cwd": ".",
+      "command": ["{python}", "-m", "pytest", "-q", "backend/agentops/tests/test_generator.py", "backend/agentops/tests/test_postgres_integration.py"]
+    },
+    {
+      "id": "projection_relationships",
+      "required": true,
+      "timeout_seconds": 120,
+      "cwd": ".",
+      "command": ["{python}", "-m", "pytest", "-q", "backend/tests/test_projection_relationship_e2e.py"]
+    },
+    {
+      "id": "collectors_13",
+      "required": true,
+      "timeout_seconds": 180,
+      "cwd": ".",
+      "command": ["{python}", "-m", "pytest", "-q", "backend/tests/test_collectors_e2e.py"]
+    },
+    {
+      "id": "repositories",
+      "required": true,
+      "timeout_seconds": 180,
+      "cwd": ".",
+      "command": ["{python}", "-m", "pytest", "-q", "backend/tests/test_repositories_pipeline.py", "tests/system/test_repository_corpus.py"]
+    },
+    {
+      "id": "model_catalogue",
+      "required": true,
+      "timeout_seconds": 180,
+      "cwd": ".",
+      "command": ["{python}", "-m", "pytest", "-q", "backend/model_catalogue/tests/test_report.py"]
+    },
+    {
+      "id": "jobs_cache_broker_chaos",
+      "required": true,
+      "timeout_seconds": 240,
+      "cwd": ".",
+      "command": ["{python}", "-m", "pytest", "-q", "backend/tests/test_jobs_search_runtime.py", "backend/tests/test_calendar_day.py", "tests/system/test_chaos_contracts.py"]
+    },
+    {
+      "id": "api_v2",
+      "required": true,
+      "timeout_seconds": 180,
+      "cwd": ".",
+      "command": ["{python}", "-m", "pytest", "-q", "backend/tests/test_api_v2_http.py", "backend/integrations/tests/test_integrations.py"]
+    },
+    {
+      "id": "architecture_policy",
+      "required": true,
+      "timeout_seconds": 120,
+      "cwd": ".",
+      "command": ["{python}", "-m", "pytest", "-q", "backend/tests/test_architecture_contract.py", "backend/tests/test_x_media_policy.py", "tests/system/test_manifest_contract.py"]
+    },
+    {
+      "id": "frontend_contract",
+      "required": true,
+      "timeout_seconds": 120,
+      "cwd": "frontend/app",
+      "command": ["npm", "test"]
+    },
+    {
+      "id": "runtime_lifecycle",
+      "required": true,
+      "timeout_seconds": 300,
+      "cwd": ".",
+      "env": {
+        "SUITE_RUN_RUNTIME_E2E": "1"
+      },
+      "command": ["{python}", "-m", "pytest", "-q", "backend/tests/test_runtime_contract.py", "backend/tests/test_runtime_lifecycle.py", "backend/tests/test_spa_delivery.py"]
+    },
+    {
+      "id": "performance",
+      "required": true,
+      "timeout_seconds": 180,
+      "cwd": ".",
+      "command": ["{python}", "-m", "pytest", "-q", "tests/system/test_performance.py"]
+    },
+    {
+      "id": "lean_system",
+      "required": true,
+      "timeout_seconds": 30,
+      "cwd": ".",
+      "command": ["{python}", "-m", "pytest", "-q", "tests/system/test_lean_system.py"]
+    },
+    {
+      "id": "browser_human_proof",
+      "required": true,
+      "timeout_seconds": 30,
+      "cwd": ".",
+      "command": ["{python}", "-m", "pytest", "-q", "tests/system/test_browser_proof.py"]
+    }
+  ]
+}
