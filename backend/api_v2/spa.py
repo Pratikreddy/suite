@@ -6,6 +6,7 @@ import mimetypes
 import re
 import uuid
 from pathlib import Path
+from typing import Callable
 from urllib.parse import unquote
 
 from fastapi import FastAPI, Request
@@ -59,7 +60,12 @@ def _safe_relative(raw_path: bytes, decoded_path: str) -> str | None:
     return "/".join(parts)
 
 
-def attach_spa(app: FastAPI, root: Path) -> None:
+def attach_spa(
+    app: FastAPI,
+    root: Path,
+    *,
+    session_headers: Callable[[Request], tuple[tuple[str, str], ...]] | None = None,
+) -> None:
     """Attach health/static/SPA fallback routes after the closed ``/v2`` API."""
 
     static_root = root.expanduser().resolve()
@@ -107,6 +113,9 @@ def attach_spa(app: FastAPI, root: Path) -> None:
             media_type=content_type,
             headers=_headers(html=html_fallback or candidate == index),
         )
+        if candidate == index and session_headers:
+            for name, value in session_headers(request):
+                response.headers.append(name, value)
         if request.method == "HEAD":
             response.body = b""
         return response

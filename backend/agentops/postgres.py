@@ -59,10 +59,11 @@ def connect_from_env() -> Any:
 
     try:
         import psycopg2
-        from psycopg2.extras import RealDictCursor
+        from psycopg2.extras import RealDictCursor, register_uuid
     except ImportError as exc:  # pragma: no cover - deployment dependency failure
         raise AgentOpsDatabaseError("psycopg2 is required for Agent Ops") from exc
 
+    register_uuid()
     dsn = os.environ.get("SUITE_DATABASE_URL", "").strip()
     kwargs: dict[str, Any] = {"cursor_factory": RealDictCursor}
     if dsn:

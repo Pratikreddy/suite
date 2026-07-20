@@ -60,9 +60,11 @@ def test_connected_chrome_proves_every_surface_state_and_viewport() -> None:
 
     desktop = payload["viewports"]["desktop"]
     mobile = payload["viewports"]["mobile"]
+    tablet = payload["viewports"]["tablet"]
     assert desktop["width"] >= 1200 and desktop["horizontal_overflow_px"] == 0
     assert mobile["width"] == 390 and mobile["horizontal_overflow_px"] == 0
-    assert desktop["tested"] is True and mobile["tested"] is True
+    assert tablet["width"] == 820 and tablet["horizontal_overflow_px"] == 0
+    assert desktop["tested"] is True and mobile["tested"] is True and tablet["tested"] is True
 
     screenshots = payload["screenshots"]
     assert screenshots
@@ -75,4 +77,4 @@ def test_connected_chrome_proves_every_surface_state_and_viewport() -> None:
         assert target.suffix.lower() == ".png"
         assert hashlib.sha256(target.read_bytes()).hexdigest() == row["sha256"]
         assert row["surface"] in EXPECTED_SURFACES
-        assert row["viewport"] in {"desktop", "mobile"}
+        assert row["viewport"] in {"desktop", "mobile", "tablet"}

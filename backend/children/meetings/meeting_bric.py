@@ -616,7 +616,18 @@ def run_check_or_extract(args: argparse.Namespace) -> int:
     }
     manifest_summary = collect_manifest_summary(meeting_id)
     payload["manifest_summary"] = manifest_summary
-    artifacts = manifest_summary.get("required_artifacts", {})
+    artifacts = {
+        name: item for name, item in manifest_summary.get("required_artifacts", {}).items()
+        if name != "screenshots_index"
+    }
+    if args.no_transcribe:
+        artifacts = {
+            name: item for name, item in artifacts.items()
+            if name not in {
+                "transcript_text", "transcript_json", "meeting_breakdown_json",
+                "meeting_breakdown_jsonl", "meeting_breakdown_md",
+            }
+        }
     missing = [name for name, item in artifacts.items() if not item.get("exists")]
     status_ok = result.returncode == 0 and not missing
     payload["status"] = "done" if status_ok else "failed"

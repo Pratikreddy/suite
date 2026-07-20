@@ -71,6 +71,12 @@ def _insert(target: Any, root: Path, media_id: Any, path: Path, provenance: dict
         return cursor.rowcount == 1
 
 
+def record_media_asset(target: Any, root: Path, media_id: Any, path: Path, provenance: dict[str, Any]) -> bool:
+    """Create one managed, ID-only receipt for an already-materialized media Child."""
+
+    return _insert(target, root, media_id, path, provenance)
+
+
 def recover_media_assets(source: Any, target: Any, root: Path) -> dict[str, int]:
     inserted = unchanged = missing = 0
     with source.cursor() as cursor:

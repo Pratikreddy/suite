@@ -12,6 +12,7 @@ from .repository import (
     finish_job_failure,
     finish_job_success,
     heartbeat_job,
+    append_worker_progress,
     release_job_lock,
 )
 
@@ -46,6 +47,16 @@ class JobContext:
         if not self.heartbeat():
             raise JobCancelled("job cancellation was requested")
 
+    def progress(self, event_type: str, payload: Mapping[str, Any]) -> None:
+        append_worker_progress(
+            self.connection,
+            job_id_value=self.job_id,
+            lease_token_value=self.lease_token,
+            worker_id=self.worker_id,
+            event_type=event_type,
+            payload=payload,
+        )
+
 
 class JobCancelled(RuntimeError):
     pass
@@ -68,6 +79,7 @@ def run_one(
     worker_id: str,
     lease_seconds: int = 30,
     topic: str = DEFAULT_TOPIC,
+    require_broker_receipt: bool = False,
 ) -> dict[str, Any]:
     """Claim and execute at most one job from an explicit handler allowlist."""
 
@@ -80,6 +92,7 @@ def run_one(
         worker_id=worker,
         lease_seconds=lease_seconds,
         topic=topic,
+        require_broker_receipt=require_broker_receipt,
     )
     if claimed is None:
         return {"status": "idle", "worker_id": worker}
@@ -131,6 +144,10 @@ def run_one(
         )
         return {"status": str(finished["status"]), "job": finished, "handled": True}
     except Exception as exc:
+        # A handler may fail while PostgreSQL has an aborted transaction.  Clear
+        # it before recording the attempt failure; otherwise the bookkeeping
+        # also fails and leaves a ghost job marked running with no worker.
+        connection.rollback()
         finished = finish_job_failure(
             connection,
             job_id_value=job_id,

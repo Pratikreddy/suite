@@ -206,6 +206,11 @@ def _prepare_disposable_runtime(tmp_path: Path, attempt: int) -> _DisposableRunt
     password = f"t13-{suffix}-password"
     runtime_dir = tmp_path / f"runtime-{attempt}"
     env_file = tmp_path / f"task13-{attempt}.env"
+    repository_archive = tmp_path / "repository-archive"
+    repository_archive.mkdir(exist_ok=True)
+    (repository_archive / "repos").mkdir(exist_ok=True)
+    (repository_archive / "SHA256SUMS").touch()
+    (repository_archive / "REPOSITORY-MANIFEST.json").write_text("{}", encoding="utf-8")
     values = {
         "SUITE_ENV": "test",
         "SUITE_POSTGRES_DSN": (
@@ -228,6 +233,7 @@ def _prepare_disposable_runtime(tmp_path: Path, attempt: int) -> _DisposableRunt
         "SUITE_BROKER_TOPIC": f"suite.test.t13.{suffix}",
         "SUITE_BROKER_GROUP": f"suite-test-t13-{suffix}",
         "SUITE_RUNTIME_DIR": str(runtime_dir),
+        "SUITE_REPOSITORY_ARCHIVE_ROOT": str(repository_archive),
         "SUITE_STOP_TIMEOUT_SECONDS": "5",
         "SUITE_START_TIMEOUT_SECONDS": "120",
         "SUITE_JOB_POLL_SECONDS": "0.2",
@@ -586,7 +592,7 @@ def test_disposable_persistent_runtime_end_to_end(tmp_path: Path, monkeypatch: p
         assert session_headers.get("Access-Control-Allow-Origin") == ui_origin
         session_cookies = session_headers.get_all("Set-Cookie")
         assert len(session_cookies) == 2
-        assert any(cookie.startswith("suite_session=sas_") for cookie in session_cookies)
+        assert any(cookie.startswith("suite_session_v2=sas_") for cookie in session_cookies)
         assert any(cookie.startswith("suite_csrf=csrf_") for cookie in session_cookies)
         assert all("Secure" in cookie and "SameSite=Strict" in cookie for cookie in session_cookies)
         cookie_header = "; ".join(cookie.split(";", 1)[0] for cookie in session_cookies)
@@ -621,7 +627,31 @@ def test_disposable_persistent_runtime_end_to_end(tmp_path: Path, monkeypatch: p
                 separators=(",", ":"),
             ).encode("utf-8")
         ).hexdigest()
-        assert manifest == canonical_manifest
+        if manifest != canonical_manifest:
+            live_routes = {row["route_id"]: row for row in manifest["routes"]}
+            expected_routes = {
+                row["route_id"]: row for row in canonical_manifest["routes"]
+            }
+            changed_routes = {
+                route_id: {
+                    "live": live_routes[route_id],
+                    "expected": expected_routes[route_id],
+                }
+                for route_id in sorted(live_routes.keys() & expected_routes.keys())
+                if live_routes[route_id] != expected_routes[route_id]
+            }
+            raise AssertionError(
+                json.dumps(
+                    {
+                        "live_only": sorted(live_routes.keys() - expected_routes.keys()),
+                        "expected_only": sorted(expected_routes.keys() - live_routes.keys()),
+                        "changed": changed_routes,
+                    },
+                    ensure_ascii=False,
+                    sort_keys=True,
+                    indent=2,
+                )
+            )
         assert manifest_hash == canonical_hash
         assert len(manifest["routes"]) == len(build_canonical_route_registry().routes)
 

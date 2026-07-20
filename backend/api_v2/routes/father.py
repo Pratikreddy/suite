@@ -96,13 +96,20 @@ def rag(context: RequestContext) -> dict[str, object]:
 
 
 def browse(context: RequestContext) -> dict[str, object]:
-    connection = context.connection()
-    try:
-        return browse_father(connection, context.request.query_params)
-    except FatherBrowseError:
-        raise ApiError(400, "invalid_browse_request", "Father browse filters are invalid", audit=True)
-    finally:
-        connection.close()
+    params = context.request.query_params
+    def load() -> dict[str, object]:
+        connection = context.connection()
+        try:
+            return browse_father(connection, params)
+        except FatherBrowseError:
+            raise ApiError(400, "invalid_browse_request", "Father browse filters are invalid", audit=True)
+        finally:
+            connection.close()
+    return redis_first_read(
+        _redis(context),
+        key=cache_key("father.browse", {"query": sorted(params.multi_items())}),
+        loader=load,
+    )
 
 
 def timeline(context: RequestContext) -> dict[str, object]:
@@ -168,7 +175,7 @@ def day(context: RequestContext) -> dict[str, object]:
 
 def items(context: RequestContext) -> dict[str, object]:
     params = context.request.query_params
-    allowed = {"timezone", "stream", "date_from", "date_to", "month_day", "month"}
+    allowed = {"timezone", "stream", "date_from", "date_to", "month_day", "month", "limit"}
     if set(params.keys()) - allowed:
         raise ApiError(400, "invalid_timeline_items_request", "timeline item filters are invalid", audit=True)
     def load() -> dict[str, object]:
@@ -182,6 +189,7 @@ def items(context: RequestContext) -> dict[str, object]:
                 date_to=str(params.get("date_to") or ""),
                 month_day=str(params.get("month_day") or ""),
                 month=str(params.get("month") or ""),
+                limit=_limit(params.get("limit"), default=1200, maximum=5000),
             )
         except TimelineSummaryError:
             raise ApiError(400, "invalid_timeline_items_request", "timeline item filters are invalid", audit=True)

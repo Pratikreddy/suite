@@ -17,7 +17,10 @@ class ApiConfig:
     rate_window_seconds: int = 60
     session_ttl_seconds: int = 3600
     idempotency_ttl_seconds: int = 86_400
-    cookie_name: str = "suite_session"
+    # Rotated when the private owner-session contract gained explicit review
+    # and spend scopes. Old append-only sessions remain valid evidence but are
+    # never silently upgraded.
+    cookie_name: str = "suite_session_v2"
     server_version: str = "suite-api-v2-1"
     extensions: Mapping[str, Any] = field(default_factory=dict)
 

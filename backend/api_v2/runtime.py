@@ -6,6 +6,7 @@ import os
 import json
 from pathlib import Path
 
+from backend.aichats.config import configured_import_sources
 from backend.db.connection import connect
 from backend.integrations import ObsidianVaultConfig, PratikrBundleConfig
 from backend.integrations.pratikr import PratikrEventsProvider
@@ -13,6 +14,12 @@ from backend.search.cache import RedisClient
 from backend.ui_registry.service import validate_ui_registry
 from backend.ui_registry.seed import seed_current_ui
 from backend.agentops.repository import write_agentops_entry
+from backend.api_v2.errors import ApiError
+from backend.api_v2.security import (
+    authenticate_session,
+    create_session,
+    ensure_local_ui_principal,
+)
 
 from .app import build_canonical_route_registry, create_app
 from .config import ApiConfig
@@ -69,14 +76,10 @@ def create_app_from_env():
     events_token = os.environ.get("SUITE_PRATIKR_EVENTS_EXPORT_TOKEN", "").strip()
     if bool(events_url) != bool(events_token):
         raise RuntimeError("Pratikr events URL and token must be configured together")
-    try:
-        import_sources = json.loads(os.environ.get("SUITE_AICHAT_IMPORT_SOURCES_JSON", "{}"))
-    except json.JSONDecodeError as exc:
-        raise RuntimeError("SUITE_AICHAT_IMPORT_SOURCES_JSON must be a JSON object") from exc
-    if not isinstance(import_sources, dict):
-        raise RuntimeError("SUITE_AICHAT_IMPORT_SOURCES_JSON must be a JSON object")
+    import_sources = configured_import_sources()
     extensions = {
         "suite_root": suite_root,
+        "heartbeat_dir": _path("SUITE_HEARTBEAT_DIR", "runtime/production/heartbeats", suite_root),
         "obsidian_config": ObsidianVaultConfig(
             _path("SUITE_OBSIDIAN_MANAGED_ROOT", "runtime/production/generated/obsidian", suite_root),
             _roots("SUITE_OBSIDIAN_MEDIA_ROOTS", suite_root),
@@ -145,5 +148,39 @@ def create_app_from_env():
     root = os.environ.get("SUITE_UI_ROOT", "").strip()
     if not root:
         raise RuntimeError("SUITE_UI_ROOT is required")
-    attach_spa(app, Path(root))
+    def local_ui_session_headers(request):
+        existing = request.cookies.get(config.cookie_name, "")
+        connection = config.connection_factory()
+        try:
+            if existing:
+                try:
+                    authenticate_session(connection, existing)
+                    return ()
+                except ApiError:
+                    pass
+            principal = ensure_local_ui_principal(connection)
+            session = create_session(
+                connection,
+                principal,
+                user_agent=request.headers.get("user-agent", ""),
+                client_ip=request.client.host if request.client else "",
+                ttl_seconds=config.session_ttl_seconds,
+            )
+        finally:
+            connection.close()
+        secure = "; Secure" if request.url.scheme == "https" else ""
+        return (
+            (
+                "set-cookie",
+                f"{config.cookie_name}={session['session_secret']}; Path=/; "
+                f"Max-Age={config.session_ttl_seconds}{secure}; HttpOnly; SameSite=Strict",
+            ),
+            (
+                "set-cookie",
+                f"suite_csrf={session['csrf_token']}; Path=/; "
+                f"Max-Age={config.session_ttl_seconds}{secure}; SameSite=Strict",
+            ),
+        )
+
+    attach_spa(app, Path(root), session_headers=local_ui_session_headers)
     return app

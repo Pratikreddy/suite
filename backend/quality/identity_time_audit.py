@@ -20,10 +20,14 @@ class ChildSpec:
     event_column: str = "event_at"
     metadata_column: str = "lineage"
     many_to_one: bool = False
+    versioned_projection: bool = True
 
 
 SPECS = (
-    ChildSpec("agentops", "agentops_id", "registry_id", "effective_at", "metadata_json"),
+    ChildSpec(
+        "agentops", "agentops_id", "registry_id", "effective_at", "metadata_json",
+        versioned_projection=False,
+    ),
     ChildSpec("aichats", "aichat_id", many_to_one=True),
     ChildSpec("x", "x_id"),
     ChildSpec("meetings", "meeting_id"),
@@ -89,6 +93,22 @@ def _audit_spec(connection: Any, spec: ChildSpec) -> list[dict[str, Any]]:
         time_mismatch = sql.SQL("father.event_at <> child.{event}").format(
             event=sql.Identifier(spec.event_column)
         )
+        if spec.versioned_projection:
+            # Typed Child tables retain append-only source versions while
+            # Father is the current projection. Compare Father only with the
+            # newest Child version, never with superseded history.
+            time_mismatch = sql.SQL(
+                "({mismatch}) AND NOT EXISTS ("
+                "SELECT 1 FROM {table} newer "
+                "WHERE newer.palimpsest_id = child.palimpsest_id "
+                "AND (newer.source_version, newer.created_at, newer.{id_column}) "
+                "> (child.source_version, child.created_at, child.{id_column})"
+                ")"
+            ).format(
+                mismatch=time_mismatch,
+                table=sql.Identifier(spec.table),
+                id_column=sql.Identifier(spec.id_column),
+            )
     query = sql.SQL(
         """
         SELECT lane.source_lane_id,
@@ -126,7 +146,12 @@ def _audit_spec(connection: Any, spec: ChildSpec) -> list[dict[str, Any]]:
         child_count = int(row["child_rows"])
         father_count = int(row["linked_father_rows"])
         row["child_table"] = spec.table
-        row["folding_rule"] = "many_messages_to_one_conversation" if spec.many_to_one else "one_to_one"
+        if spec.many_to_one:
+            row["folding_rule"] = "many_messages_to_one_conversation"
+        elif child_count > father_count:
+            row["folding_rule"] = "version_history_to_current_father"
+        else:
+            row["folding_rule"] = "one_to_one"
         row["child_to_father_ratio"] = (
             f"{child_count / father_count:.2f}:1" if father_count else "unlinked"
         )
@@ -159,7 +184,7 @@ def _reverse_orphans(connection: Any) -> list[dict[str, Any]]:
                   )
                   AND NOT EXISTS (
                       SELECT 1 FROM aichat_import_evidence evidence
-                      WHERE evidence.session_id = father.type_stable_id
+                      WHERE evidence.session_id = father.source_record_id
                         AND evidence.source_lane_id = lane.source_lane_id
                   )
                 GROUP BY lane.source_lane_id

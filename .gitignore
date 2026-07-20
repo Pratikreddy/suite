@@ -52,3 +52,5 @@ agent-ops/.npm-cache/
 agent-ops/princess-video/
 agent-ops/resume/
 backend/children/state/
+# Added by code-review-graph
+.code-review-graph/

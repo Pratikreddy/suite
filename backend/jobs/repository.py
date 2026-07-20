@@ -25,6 +25,7 @@ from .models import (
 
 
 TERMINAL_STATES = frozenset({"succeeded", "cancelled", "dead_letter"})
+OUTBOX_INLINE_RESULT_MAX_BYTES = 240_000
 
 
 class JobDatabaseError(RuntimeError):
@@ -33,6 +34,54 @@ class JobDatabaseError(RuntimeError):
 
 class JobConflictError(JobDatabaseError):
     pass
+
+
+def _event_result(result: Mapping[str, Any]) -> dict[str, Any]:
+    """Keep full job truth in PostgreSQL and publish only a bounded event copy.
+
+    Large no-spend quotes contain one receipt row per Father item and can exceed
+    the brokers message limit.  Kafka needs the completion signal and cache
+    invalidation fields, not a second durable copy of the full result.
+    """
+
+    full = dict(result)
+    encoded = canonical_json(full).encode("utf-8")
+    if len(encoded) <= OUTBOX_INLINE_RESULT_MAX_BYTES:
+        return full
+
+    scalar_keys = (
+        "schema_version",
+        "cache_namespace",
+        "lane",
+        "version",
+        "annotated",
+        "spend_usd",
+        "quote_id",
+        "requested_rows",
+        "priced_rows",
+        "projected_total_usd",
+        "likely_total_usd",
+        "maximum_total_usd",
+        "recommended_budget_usd",
+        "provider_call_made",
+        "ready",
+        "status",
+    )
+    compact = {key: full[key] for key in scalar_keys if key in full}
+    father_ids = full.get("father_ids")
+    if isinstance(father_ids, (list, tuple)):
+        compact["father_ids"] = [str(value) for value in father_ids]
+    blockers = full.get("blockers")
+    if isinstance(blockers, (list, tuple)):
+        compact["blockers"] = [str(value) for value in blockers[:25]]
+        compact["blocker_count"] = len(blockers)
+    compact.update({
+        "result_stored_in_postgres": True,
+        "result_truncated_for_broker": True,
+        "result_bytes": len(encoded),
+        "result_sha256": sha256_payload(full),
+    })
+    return compact
 
 
 class OutboxPublisher(Protocol):
@@ -246,12 +295,69 @@ def list_job_events(connection: Any, job_id_value: UUID | str) -> list[dict[str,
     return rows
 
 
+def append_worker_progress(
+    connection: Any,
+    *,
+    job_id_value: UUID | str,
+    lease_token_value: UUID | str,
+    worker_id: str,
+    event_type: str,
+    payload: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Append one catalogued, non-broker progress event for a live job viewer."""
+
+    job_id = UUID(str(job_id_value))
+    token = UUID(str(lease_token_value))
+    worker = validate_worker_id(worker_id)
+    _ensure_idle(connection)
+    try:
+        from psycopg2.extras import RealDictCursor
+
+        with connection.cursor(cursor_factory=RealDictCursor) as cursor:
+            cursor.execute("BEGIN")
+            cursor.execute(
+                """
+                SELECT attempt_count FROM suite_jobs
+                WHERE job_id=%s AND lease_token=%s AND lease_owner=%s
+                  AND status IN ('running','cancel_requested')
+                FOR UPDATE
+                """,
+                (job_id, token, worker),
+            )
+            job = cursor.fetchone()
+            if job is None:
+                raise JobConflictError("job progress lease is missing or no longer active")
+            cursor.execute(
+                "SELECT 1 FROM suite_job_event_catalog WHERE event_type=%s AND is_active",
+                (event_type,),
+            )
+            if cursor.fetchone() is None:
+                raise JobConflictError("job progress event is not registered")
+            event = _append_event(
+                cursor,
+                job_id=job_id,
+                event_type=event_type,
+                attempt_number=int(job["attempt_count"] or 0) or None,
+                payload=payload,
+                publish=False,
+            )
+        connection.commit()
+        return event
+    except (JobValidationError, JobConflictError):
+        connection.rollback()
+        raise
+    except Exception as exc:
+        connection.rollback()
+        raise JobDatabaseError(f"appending job progress failed: {exc}") from exc
+
+
 def claim_next_job(
     connection: Any,
     *,
     worker_id: str,
     lease_seconds: int = 30,
     topic: str = DEFAULT_TOPIC,
+    require_broker_receipt: bool = False,
 ) -> dict[str, Any] | None:
     """Claim a job and keep its session advisory lock until explicit release."""
 
@@ -266,17 +372,26 @@ def claim_next_job(
             cursor.execute("BEGIN")
             cursor.execute(
                 """
-                SELECT job_id, lock_scope
-                FROM suite_jobs
-                WHERE (
-                    status IN ('queued', 'retry_wait') AND next_attempt_at <= clock_timestamp()
+                SELECT job.job_id, job.lock_scope
+                FROM suite_jobs AS job
+                WHERE ((
+                    job.status IN ('queued', 'retry_wait') AND job.next_attempt_at <= clock_timestamp()
                 ) OR (
-                    status IN ('running', 'cancel_requested')
-                    AND lease_expires_at <= clock_timestamp()
+                    job.status IN ('running', 'cancel_requested')
+                    AND job.lease_expires_at <= clock_timestamp()
+                ))
+                AND (
+                    NOT %s OR EXISTS (
+                        SELECT 1
+                        FROM suite_job_inbox AS inbox
+                        JOIN suite_job_events AS event ON event.event_id = inbox.event_id
+                        WHERE inbox.job_id = job.job_id AND event.event_type = 'job.requested'
+                    )
                 )
-                ORDER BY priority ASC, next_attempt_at ASC, created_at ASC, job_id ASC
+                ORDER BY job.priority ASC, job.next_attempt_at ASC, job.created_at ASC, job.job_id ASC
                 LIMIT 50
-                """
+                """,
+                (require_broker_receipt,),
             )
             candidates = cursor.fetchall()
             for candidate in candidates:
@@ -586,6 +701,74 @@ def cancel_job(
         raise JobDatabaseError(f"cancelling job failed: {exc}") from exc
 
 
+def finalize_expired_cancellation(
+    connection: Any,
+    *,
+    job_id_value: UUID | str,
+    topic: str = DEFAULT_TOPIC,
+) -> tuple[dict[str, Any], bool]:
+    """Finish one specific cancellation whose worker lease has already expired.
+
+    This is intentionally narrower than claiming the next available job: it
+    cannot start, retry, or otherwise touch another queued action.
+    """
+
+    job_id = UUID(str(job_id_value))
+    _ensure_idle(connection)
+    try:
+        from psycopg2.extras import RealDictCursor
+
+        with connection.cursor(cursor_factory=RealDictCursor) as cursor:
+            cursor.execute("BEGIN")
+            cursor.execute("SELECT * FROM suite_jobs WHERE job_id = %s FOR UPDATE", (job_id,))
+            raw = cursor.fetchone()
+            if raw is None:
+                raise JobConflictError(f"unknown job: {job_id}")
+            job = _row(cursor, raw)
+            if job["status"] in TERMINAL_STATES:
+                connection.commit()
+                return job, False
+            now = _now()
+            if job["status"] != "cancel_requested" or job["lease_expires_at"] is None or job["lease_expires_at"] > now:
+                raise JobConflictError("job is not an expired cancellation")
+            cursor.execute(
+                """
+                UPDATE suite_job_attempts
+                SET status = 'abandoned', finished_at = %s,
+                    error_text = 'lease expired after cancellation request'
+                WHERE job_id = %s AND attempt_number = %s AND status = 'running'
+                """,
+                (now, job_id, job["attempt_count"]),
+            )
+            cursor.execute(
+                """
+                UPDATE suite_jobs SET
+                    status = 'cancelled', lease_owner = '', lease_token = NULL,
+                    lease_expires_at = NULL, heartbeat_at = NULL, completed_at = %s
+                WHERE job_id = %s
+                """,
+                (now, job_id),
+            )
+            _append_event(
+                cursor,
+                job_id=job_id,
+                event_type="job.cancelled",
+                attempt_number=job["attempt_count"],
+                payload={"reason": job["cancel_reason"], "lease_expired": True, "finalized_by": "operator"},
+                topic=topic,
+            )
+            cursor.execute("SELECT * FROM suite_jobs WHERE job_id = %s", (job_id,))
+            finished = _row(cursor, cursor.fetchone())
+        connection.commit()
+        return finished, True
+    except (JobValidationError, JobConflictError):
+        connection.rollback()
+        raise
+    except Exception as exc:
+        connection.rollback()
+        raise JobDatabaseError(f"finalizing expired cancellation failed: {exc}") from exc
+
+
 def finish_job_success(
     connection: Any,
     *,
@@ -683,7 +866,7 @@ def _finish_job(
                 attempt_state = "succeeded"
                 job_state = "succeeded"
                 event_type = "job.succeeded"
-                payload = {"worker_id": worker, "result": result_object}
+                payload = {"worker_id": worker, "result": _event_result(result_object)}
                 cursor.execute(
                     """
                     UPDATE suite_jobs SET

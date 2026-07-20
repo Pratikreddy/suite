@@ -331,6 +331,67 @@ def create_session(
     }
 
 
+def ensure_local_ui_principal(connection: Any) -> PrincipalContext:
+    """Create the non-bearer operator identity used only to issue UI sessions.
+
+    The credential has no retrievable token and therefore cannot authenticate
+    as a bearer. It only anchors short-lived, audited browser sessions created
+    while serving the private Suite UI.
+    """
+
+    # New immutable identity version: the earlier administrator anchor remains
+    # untouched as append-only security history.
+    principal_id = stable_uuid("api.principal", "suite-local-ui-owner-v5")
+    credential_id = stable_uuid("api.credential", "suite-local-ui-session-anchor-v5")
+    token_hash = sha256_text("suite-local-ui-session-anchor-no-bearer-secret-v5")
+    # This is the private, same-origin Suite owner session. Paid actions still
+    # require their route-specific confirmation header and idempotency key; the
+    # session merely needs the narrow scopes that make those approved controls
+    # usable. Destructive access is deliberately not granted.
+    scopes = ("read", "admin", "agentops.write", "collectors.write", "jobs.write", "review", "spend")
+    from psycopg2.extras import Json
+
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                INSERT INTO api_principals(principal_id,principal_name,role,description,metadata)
+                VALUES(%s,'suite-local-ui-owner-v5','owner','Private Suite browser session',%s)
+                ON CONFLICT(principal_id) DO NOTHING
+                """,
+                (principal_id, Json({"browser_session_only": True})),
+            )
+            cursor.execute(
+                """
+                INSERT INTO api_credentials(
+                    credential_id,principal_id,token_prefix,token_hash,role,scopes,
+                    label,expires_at,metadata
+                ) VALUES(%s,%s,'sat_local_ui_v5',%s,'owner',%s,
+                         'Suite local UI session anchor','2100-01-01T00:00:00Z',%s)
+                ON CONFLICT(credential_id) DO NOTHING
+                """,
+                (
+                    credential_id,
+                    principal_id,
+                    token_hash,
+                    list(scopes),
+                    Json({"bearer_secret_exists": False, "browser_session_only": True}),
+                ),
+            )
+        connection.commit()
+    except Exception:
+        connection.rollback()
+        raise
+    return PrincipalContext(
+        principal_id=principal_id,
+        principal_name="suite-local-ui-owner-v5",
+        role="owner",
+        scopes=frozenset(scopes),
+        auth_kind="local_ui_anchor",
+        credential_id=credential_id,
+    )
+
+
 def verify_csrf(principal: PrincipalContext, supplied: str) -> None:
     if principal.auth_kind != "session":
         return

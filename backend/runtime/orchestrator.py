@@ -8,19 +8,39 @@ import os
 import signal
 import subprocess
 import time
+from types import SimpleNamespace
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+from decimal import Decimal
 from queue import SimpleQueue
 from threading import Event, Lock, Thread
 from typing import Any, Callable, Mapping
+from uuid import UUID
 
 from backend.collectors.providers import LocalJsonProvider
 from backend.collectors.service import run_collector
+from backend.aichats.importer import run_historical_import
+from backend.x.jobs import (
+    backfill_latest_media as backfill_x_media,
+    cleanup_unrelated_comment_media as cleanup_x_unrelated_comment_media,
+    collect_fresh as collect_x_fresh,
+    recapture_recent as recapture_recent_x,
+)
+from backend.meetings.jobs import extract as extract_meeting
+from backend.meetings.paid import run_paid_transcription
+from backend.finances.jobs import extract_document as extract_finance_document
 from backend.db.connection import connect
 from backend.jobs.repository import accept_broker_message, dispatch_outbox, submit_job
 from backend.jobs.worker import BUILTIN_HANDLERS, JobContext, run_one
-from backend.api_v2.read_cache import invalidate_calendar_days
+from backend.api_v2.read_cache import invalidate_aichat_reads, invalidate_calendar_days, invalidate_father_browse_reads, invalidate_meeting_reads, invalidate_x_reads, invalidate_read_namespace
+from backend.website_events.jobs import pull as pull_website_events
+from backend.communications.jobs import sync as sync_communications
+from backend.children.communications import matrix_rag_bot
+from backend.gmail.jobs import import_local as import_local_gmail
+from backend.annotations.jobs import run as run_annotation
+from backend.annotations.campaigns import run as run_annotation_campaign
+from backend.annotations.quotes import run as run_annotation_quote
 from backend.search.cache import RedisClient
 
 from .native_broker import (
@@ -87,6 +107,134 @@ def _collector_schedules() -> tuple[CollectorSchedule, ...]:
         names.add(schedule.name)
         schedules.append(schedule)
     return tuple(schedules)
+
+
+def _enabled(name: str, default: bool = False) -> bool:
+    value = os.environ.get(name, "1" if default else "0").strip().lower()
+    return value in {"1", "true", "yes", "on"}
+
+
+def _whis_args() -> SimpleNamespace:
+    return SimpleNamespace(
+        homeserver="",
+        username="",
+        password="",
+        k=max(1, min(int(os.environ.get("SUITE_MATRIX_WHIS_RAG_RESULTS", "3")), 8)),
+        kind=os.environ.get("SUITE_MATRIX_WHIS_RAG_KIND", "tweet").strip(),
+        name="Whis",
+        limit=max(1, min(int(os.environ.get("SUITE_MATRIX_WHIS_SYNC_LIMIT", "20")), 100)),
+        offline=False,
+        send=True,
+        update_state=True,
+        own_user_id="",
+        reply_mode=os.environ.get("MATRIX_WHIS_RAG_REPLY_MODE", "plain").strip() or "plain",
+        room_id=[],
+        address_keyword=[],
+        start_from_now=False,
+        debounce_seconds=max(
+            0.0,
+            float(os.environ.get("MATRIX_WHIS_RAG_DEBOUNCE_SECONDS", "8")),
+        ),
+    )
+
+
+def _whis_reply_event_ids(result: Mapping[str, Any]) -> tuple[str, ...]:
+    found: set[str] = set()
+    for reply in result.get("replies") or []:
+        if not isinstance(reply, Mapping):
+            continue
+        event_id = str(reply.get("event_id") or "").strip()
+        if event_id:
+            found.add(event_id)
+        for item in reply.get("trigger_event_ids") or []:
+            value = str(item or "").strip()
+            if value:
+                found.add(value)
+    return tuple(sorted(found))
+
+
+def _queue_whis_sync(result: Mapping[str, Any]) -> tuple[str, bool]:
+    event_ids = _whis_reply_event_ids(result)
+    if not event_ids:
+        return "", False
+    digest = hashlib.sha256("\n".join(event_ids).encode("utf-8")).hexdigest()[:32]
+    connection = None
+    try:
+        connection = connect(_required("SUITE_POSTGRES_DSN"), connect_timeout=3)
+        job, created = submit_job(
+            connection,
+            {
+                "idempotency_key": f"runtime:whis-sync:{digest}",
+                "job_type": "communications.sync",
+                "lane": "whis",
+                "lock_scope": "lane:whis:sync",
+                "payload": {"limit": 500},
+                "priority": 50,
+                "timeout_seconds": 1200,
+            },
+            topic=_required("SUITE_BROKER_TOPIC"),
+        )
+        return str(job.get("job_id") or ""), created
+    finally:
+        if connection is not None:
+            try:
+                connection.rollback()
+            except Exception:
+                pass
+            connection.close()
+
+
+def _whis_loop(stop: Event, heartbeat: "Heartbeat", poll_seconds: float) -> int:
+    if not _enabled("SUITE_MATRIX_WHIS_ENABLED"):
+        heartbeat.update(
+            "whis_responder",
+            {"ready": True, "status": "unconfigured", "send_enabled": False},
+        )
+        stop.wait()
+        return 0
+    args = _whis_args()
+    replies_sent = 0
+    sync_jobs = 0
+    consecutive_errors = 0
+    while not stop.is_set():
+        try:
+            result = matrix_rag_bot.reply_once(args)
+            reply_count = int(result.get("reply_count") or 0)
+            job_id, created = _queue_whis_sync(result) if reply_count else ("", False)
+            replies_sent += reply_count
+            sync_jobs += int(created)
+            consecutive_errors = 0
+            heartbeat.update(
+                "whis_responder",
+                {
+                    "ready": True,
+                    "status": "listening",
+                    "send_enabled": True,
+                    "reply_count": reply_count,
+                    "replies_sent": replies_sent,
+                    "sync_jobs": sync_jobs,
+                    "last_sync_job_id": job_id,
+                    "last_error": "",
+                },
+            )
+        except Exception as exc:
+            consecutive_errors += 1
+            root = str(Path(os.environ.get("SUITE_ROOT") or ".").resolve())
+            error = f"{type(exc).__name__}: {exc}".replace(root, "<suite>")[:600]
+            heartbeat.update(
+                "whis_responder",
+                {
+                    "ready": False,
+                    "status": "retrying",
+                    "send_enabled": True,
+                    "replies_sent": replies_sent,
+                    "sync_jobs": sync_jobs,
+                    "consecutive_errors": consecutive_errors,
+                    "last_error": error,
+                },
+            )
+        stop.wait(max(1.0, poll_seconds))
+    return 0
 
 
 def legacy_consumer_pids() -> tuple[int, ...]:
@@ -204,14 +352,132 @@ def _collector_handler(
     return execute
 
 
+def _annotation_read_namespaces(result: Mapping[str, Any]) -> tuple[str, ...]:
+    """Return only the Annotation cache lanes changed by one completed job."""
+
+    namespaces: list[str] = []
+    father_ids = result.get("father_ids")
+    if isinstance(father_ids, (list, tuple)) and father_ids:
+        namespaces.append("annotations.dynamic")
+    if result.get("cache_namespace") == "annotations":
+        namespaces.append("annotations.dynamic")
+        lane = str(result.get("lane") or "").strip().lower()
+        if lane:
+            # Keep this exactly aligned with routes/annotations.py.  The old
+            # annotations.versions.<lane> value did not match the v2 cache key,
+            # leaving the finished-row viewer stale for up to five minutes.
+            namespaces.extend(
+                (
+                    f"annotations.versions.v2.{lane}",
+                    f"annotations.estimate.{lane}",
+                    "wallet.openrouter",
+                )
+            )
+    return tuple(dict.fromkeys(namespaces))
+
+
+def _invalidate_job_result_reads(
+    redis_client: RedisClient | None,
+    connection: Any,
+    result: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Invalidate only reads affected by one durable PostgreSQL job result.
+
+    The worker calls this immediately after committing a successful job so the
+    UI cannot win a race against the Kafka receipt.  The sole Kafka consumer
+    calls it again when it receives ``job.succeeded``; that replay is the
+    durable repair path if Redis or the consumer was temporarily unavailable.
+    """
+
+    father_ids = result.get("father_ids")
+    normalized_fathers = father_ids if isinstance(father_ids, (list, tuple)) else ()
+    report: dict[str, Any] = {
+        "calendar": invalidate_calendar_days(redis_client, connection, normalized_fathers),
+        "annotation_namespaces": {},
+    }
+    for namespace in _annotation_read_namespaces(result):
+        report["annotation_namespaces"][namespace] = invalidate_read_namespace(
+            redis_client, namespace
+        )
+    cache_namespace = str(result.get("cache_namespace") or "")
+    if cache_namespace == "aichats":
+        report["aichats"] = invalidate_aichat_reads(redis_client)
+    if cache_namespace == "meetings":
+        report["meetings"] = invalidate_meeting_reads(redis_client)
+    if cache_namespace == "x":
+        report["father"] = invalidate_father_browse_reads(redis_client)
+        report["x"] = invalidate_x_reads(redis_client)
+    if cache_namespace == "website_events":
+        report["father"] = invalidate_father_browse_reads(redis_client)
+        report["website_events"] = invalidate_read_namespace(
+            redis_client, "website_events.overview"
+        )
+    if cache_namespace == "communications":
+        report["father"] = invalidate_father_browse_reads(redis_client)
+        report["communications"] = invalidate_read_namespace(
+            redis_client, "communications.overview"
+        )
+    if cache_namespace.startswith("tool_page:"):
+        report["father"] = invalidate_father_browse_reads(redis_client)
+        report["tool_page"] = invalidate_read_namespace(redis_client, "tool_page")
+    return report
+
+
 def _worker_loop(
-    stop: Event, heartbeat: Heartbeat, poll_seconds: float, schedules: tuple[CollectorSchedule, ...]
+    stop: Event,
+    heartbeat: Heartbeat,
+    poll_seconds: float,
+    schedules: tuple[CollectorSchedule, ...],
+    worker_slot: int = 1,
 ) -> int:
     dsn = _required("SUITE_POSTGRES_DSN")
     topic = _required("SUITE_BROKER_TOPIC")
-    worker_id = f"suite-orchestrator-worker-{os.getpid()}"
+    redis_client = RedisClient(
+        host=_required("SUITE_REDIS_HOST"),
+        port=int(os.environ.get("SUITE_REDIS_PORT", "6379")),
+        password=os.environ.get("SUITE_REDIS_PASSWORD", ""),
+        timeout_seconds=0.5,
+    )
+    # These are database workers inside the one owned orchestrator process.
+    # They are not extra Kafka consumers. A slow local import must not hold up
+    # independent X, Website Events, or Meeting jobs behind it.
+    worker_id = f"suite-orchestrator-worker-{os.getpid()}-{max(1, worker_slot)}"
     handlers = dict(BUILTIN_HANDLERS)
     handlers["collector.execute"] = _collector_handler({item.name: item for item in schedules})
+    handlers["aichat.historical_import"] = (
+        lambda payload, context: run_historical_import(
+            context.connection, str(payload.get("source_label") or ""), context
+        )
+    )
+    handlers["x.collect_fresh"] = (
+        lambda payload, context: collect_x_fresh(context.connection, payload, context)
+    )
+    handlers["x.media_backfill"] = (
+        lambda payload, context: backfill_x_media(context.connection, payload, context)
+    )
+    handlers["x.recapture_recent"] = (
+        lambda payload, context: recapture_recent_x(context.connection, payload, context)
+    )
+    handlers["x.comment_media_cleanup"] = (
+        lambda payload, context: cleanup_x_unrelated_comment_media(context.connection, payload, context)
+    )
+    handlers["meeting.extract"] = extract_meeting
+    handlers["finance.extract_document"] = extract_finance_document
+    handlers["website_events.pull"] = pull_website_events
+    handlers["communications.sync"] = sync_communications
+    handlers["gmail.import_local"] = import_local_gmail
+    handlers["annotation.run"] = lambda payload, context: run_annotation(context.connection, payload, context)
+    handlers["annotation.quote"] = lambda payload, context: run_annotation_quote(context.connection, payload, context)
+    handlers["annotation.campaign"] = lambda payload, context: run_annotation_campaign(context.connection, payload, context)
+    handlers["meeting.paid_transcription"] = (
+        lambda payload, context: run_paid_transcription(
+            context.connection,
+            root=Path(_required("SUITE_ROOT")).resolve(),
+            meeting_id=UUID(str(payload.get("meeting_id") or "")),
+            provider_model_id=str(payload.get("provider_model_id") or ""),
+            max_cost_usd=Decimal(os.environ.get("SUITE_MEETING_PAID_MAX_USD", "0.50")),
+        )
+    )
     while not stop.is_set():
         db_ready, db_detail = postgres_probe(dsn)
         result: dict[str, Any] = {"status": "database_unavailable"}
@@ -224,9 +490,29 @@ def _worker_loop(
                     connection,
                     handlers=handlers,
                     worker_id=worker_id,
-                    lease_seconds=30,
+                    # Imports can spend longer than thirty seconds parsing one large
+                    # local export before they have a database row to write.  The
+                    # handler heartbeats while parsing; this wider lease prevents a
+                    # healthy import being reclaimed between those heartbeats.
+                    lease_seconds=3600,
                     topic=topic,
+                    require_broker_receipt=True,
                 )
+                job = result.get("job") if isinstance(result, Mapping) else None
+                job_result = job.get("result") if isinstance(job, Mapping) else None
+                if result.get("status") == "succeeded" and isinstance(job_result, Mapping):
+                    try:
+                        result["cache_invalidation"] = _invalidate_job_result_reads(
+                            redis_client, connection, job_result
+                        )
+                    except Exception as exc:
+                        # The PostgreSQL job is already durable.  Cache repair is
+                        # retried by the Kafka job.succeeded receipt, so never
+                        # rewrite a successful job as failed here.
+                        result["cache_invalidation"] = {
+                            "status": "deferred_to_kafka",
+                            "error": f"{type(exc).__name__}: {exc}"[:400],
+                        }
             except Exception as exc:
                 error = f"{type(exc).__name__}: {exc}"[:1000]
             finally:
@@ -391,13 +677,19 @@ def _consumer_loop(stop: Event, heartbeat: Heartbeat) -> int:
             "isolation.level": "read_committed",
             "partition.assignment.strategy": "cooperative-sticky",
             "session.timeout.ms": 10_000,
-            "max.poll.interval.ms": 60_000,
+            # Admin/group probes can briefly stall while Redpanda recovers.
+            # Workers execute jobs on separate threads, so a wider poll guard
+            # prevents librdkafka from aborting the sole consumer during a
+            # temporary broker pause without slowing any annotation call.
+            "max.poll.interval.ms": 900_000,
         }
     )
     processed = 0
     duplicates = 0
     last_error = ""
     last_calendar_invalidation: dict[str, Any] = {"status": "not_needed", "keys": 0}
+    last_aichat_invalidation: dict[str, Any] = {"status": "not_needed", "keys": 0}
+    last_meeting_invalidation: dict[str, Any] = {"status": "not_needed", "keys": 0}
     next_ownership_check = 0.0
     duplicate_since = 0.0
     consumer.subscribe([topic])
@@ -423,12 +715,19 @@ def _consumer_loop(stop: Event, heartbeat: Heartbeat) -> int:
                     if inserted and str(envelope.get("event_type") or "") == "job.succeeded":
                         payload = envelope.get("payload")
                         result = payload.get("result") if isinstance(payload, Mapping) else None
-                        father_ids = result.get("father_ids") if isinstance(result, Mapping) else None
-                        last_calendar_invalidation = invalidate_calendar_days(
-                            redis_client,
-                            connection,
-                            father_ids if isinstance(father_ids, (list, tuple)) else (),
-                        )
+                        if isinstance(result, Mapping):
+                            invalidation = _invalidate_job_result_reads(
+                                redis_client, connection, result
+                            )
+                            last_calendar_invalidation = dict(
+                                invalidation.get("calendar") or last_calendar_invalidation
+                            )
+                            last_aichat_invalidation = dict(
+                                invalidation.get("aichats") or last_aichat_invalidation
+                            )
+                            last_meeting_invalidation = dict(
+                                invalidation.get("meetings") or last_meeting_invalidation
+                            )
                     consumer.commit(message=message, asynchronous=False)
                     processed += int(inserted)
                     duplicates += int(not inserted)
@@ -481,10 +780,16 @@ def _consumer_loop(stop: Event, heartbeat: Heartbeat) -> int:
                         "processed": processed,
                         "duplicates": duplicates,
                         "calendar_cache": last_calendar_invalidation,
-                        "last_error": last_error,
+                        "aichat_cache": last_aichat_invalidation,
+                        "meeting_cache": last_meeting_invalidation,
+                        # A successful ownership check proves the broker is
+                        # reachable again. Do not keep displaying a stale
+                        # downtime error after recovery.
+                        "last_error": "",
                         "ownership_state": "sole" if sole else "rebalance_grace",
                     },
                 )
+                last_error = ""
             except ConsumerOwnershipError:
                 raise
             except NativeBrokerError as exc:
@@ -526,6 +831,11 @@ def _guarded_thread(
 def main() -> int:
     poll_seconds = float(os.environ.get("SUITE_JOB_POLL_SECONDS", "1"))
     outbox_seconds = float(os.environ.get("SUITE_OUTBOX_POLL_SECONDS", "1"))
+    whis_seconds = float(os.environ.get("SUITE_MATRIX_WHIS_POLL_SECONDS", "3"))
+    try:
+        job_worker_count = max(1, min(int(os.environ.get("SUITE_JOB_WORKERS", "3")), 4))
+    except ValueError as exc:
+        raise RuntimeError("SUITE_JOB_WORKERS must be a whole number from 1 to 4") from exc
     heartbeat_dir = Path(_required("SUITE_HEARTBEAT_DIR")).resolve()
     schedules = _collector_schedules()
     assert_group_unowned(
@@ -539,6 +849,7 @@ def main() -> int:
         "outbox",
         "broker_consumer",
         "collector_scheduler",
+        "whis_responder",
     )
     heartbeat = Heartbeat(heartbeat_dir / "orchestrator.json", components)
     stop = Event()
@@ -551,11 +862,18 @@ def main() -> int:
 
     signal.signal(signal.SIGTERM, request_stop)
     signal.signal(signal.SIGINT, request_stop)
-    targets: tuple[tuple[str, Callable[[], int]], ...] = (
+    targets: list[tuple[str, Callable[[], int]]] = [
         ("broker_consumer", lambda: _consumer_loop(stop, heartbeat)),
         ("outbox", lambda: _outbox_loop(stop, heartbeat, outbox_seconds)),
-        ("job_worker", lambda: _worker_loop(stop, heartbeat, poll_seconds, schedules)),
         ("collector_scheduler", lambda: _scheduler_loop(stop, heartbeat, schedules)),
+        ("whis_responder", lambda: _whis_loop(stop, heartbeat, whis_seconds)),
+    ]
+    targets.extend(
+        (
+            f"job_worker_{slot}",
+            lambda slot=slot: _worker_loop(stop, heartbeat, poll_seconds, schedules, worker_slot=slot),
+        )
+        for slot in range(1, job_worker_count + 1)
     )
     threads = [
         Thread(

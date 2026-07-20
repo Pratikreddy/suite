@@ -11,6 +11,7 @@ from typing import Any
 from backend.db.migrate import MigrationError
 from backend.db.connection import connect
 from backend.quality.identity_time_audit import CleanlinessAuditError, run_cleanliness_audit
+from backend.x.history_migration import XHistoryMigrationError, migrate_history
 
 from .config import RuntimeConfigError, load_runtime_config
 from .dependencies import DependencyError, install_dependencies
@@ -43,6 +44,12 @@ def _parser() -> argparse.ArgumentParser:
         "cleanliness",
         help="Audit Child/Father identities, folding ratios, source lanes, and timestamps",
     )
+    x_history = commands.add_parser(
+        "x-history",
+        help="Verify or append the SQLite X version history to PostgreSQL",
+    )
+    x_history.add_argument("--sqlite-path", required=True)
+    x_history.add_argument("--apply", action="store_true")
     logs = commands.add_parser("logs", help="Read a managed service log")
     logs.add_argument("service", nargs="?", default="")
     logs.add_argument("--lines", type=int, default=100)
@@ -100,10 +107,18 @@ def main(argv: list[str] | None = None) -> int:
                 payload = run_cleanliness_audit(connection)
             finally:
                 connection.close()
+        elif args.command == "x-history":
+            payload = migrate_history(
+                sqlite_path=Path(args.sqlite_path),
+                dsn=config.postgres_dsn,
+                apply=bool(args.apply),
+            )
         else:
             payload = _logs(config, args.service, args.lines)
         _render(payload, args.json)
         if args.command in {"status", "check", "cleanliness"} and payload.get("status") not in {"ok", "ready", "clean"}:
+            return 3
+        if args.command == "x-history" and not payload.get("ok"):
             return 3
         return 0
     except (
@@ -114,6 +129,7 @@ def main(argv: list[str] | None = None) -> int:
         SupervisorError,
         MigrationError,
         CleanlinessAuditError,
+        XHistoryMigrationError,
     ) as exc:
         error = {
             "status": "error",

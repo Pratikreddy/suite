@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from backend.aichats.service import AIChatQueryError, conversation_detail, list_conversations
+from backend.aichats.service import AIChatQueryError, conversation_detail, conversation_summary, list_conversations
 from backend.jobs.repository import submit_job
 
 from ..context import HandlerResult, RequestContext
@@ -49,18 +49,91 @@ def detail(context: RequestContext) -> dict[str, object]:
         conversation_id = str(UUID(raw))
     except ValueError:
         raise ApiError(400, "invalid_aichat_conversation", "conversation ID is invalid", audit=True)
+    params = context.request.query_params
+    if set(params.keys()) - {"limit", "offset", "view"}:
+        raise ApiError(400, "invalid_aichat_conversation", "AI Chat detail filters are invalid", audit=True)
+    try:
+        limit = int(params.get("limit") or 100)
+        offset = int(params.get("offset") or 0)
+    except ValueError:
+        raise ApiError(400, "invalid_aichat_conversation", "AI Chat detail filters are invalid", audit=True)
     def load() -> dict[str, object]:
         connection = context.connection()
         try:
-            payload = conversation_detail(connection, conversation_id)
+            payload = conversation_detail(connection, conversation_id, limit=limit, offset=offset, view=str(params.get("view") or "chat"))
+        except AIChatQueryError:
+            raise ApiError(400, "invalid_aichat_conversation", "AI Chat detail filters are invalid", audit=True)
         finally:
             connection.close()
         if payload is None:
             raise ApiError(404, "aichat_conversation_not_found", "conversation was not found")
         return payload
     return redis_first_read(
-        _redis(context), key=cache_key("aichats.detail", {"id": conversation_id}), loader=load,
+        _redis(context),
+        key=cache_key("aichats.detail", {"id": conversation_id, "limit": limit, "offset": offset, "view": str(params.get("view") or "chat")}),
+        loader=load,
     )
+
+
+def import_status(context: RequestContext) -> dict[str, object]:
+    """Return only the tiny latest AI Chat job summaries needed by the UI."""
+
+    params = context.request.query_params
+    if set(params.keys()) - {"limit"}:
+        raise ApiError(400, "invalid_aichat_import_status", "AI Chat status filters are invalid", audit=True)
+    try:
+        limit = max(1, min(int(params.get("limit") or 8), 20))
+    except ValueError:
+        raise ApiError(400, "invalid_aichat_import_status", "AI Chat status filters are invalid", audit=True)
+    connection = context.connection()
+    try:
+        from psycopg2.extras import RealDictCursor
+
+        with connection.cursor(cursor_factory=RealDictCursor) as cursor:
+            cursor.execute(
+                """
+                SELECT job_id, status::text AS status, attempt_count, max_attempts,
+                       created_at, updated_at, completed_at, heartbeat_at,
+                       CASE
+                           WHEN status = 'dead_letter' THEN left(COALESCE(NULLIF(dead_letter_reason, ''), last_error), 240)
+                           WHEN status = 'retry_wait' THEN left(last_error, 240)
+                           ELSE ''
+                       END AS error,
+                       CASE WHEN status = 'succeeded' THEN result ELSE '{}'::jsonb END AS result
+                FROM suite_jobs
+                WHERE lane = 'aichats' AND job_type = 'aichat.historical_import'
+                ORDER BY created_at DESC, job_id DESC
+                LIMIT %s
+                """,
+                (limit,),
+            )
+            rows = []
+            for raw in cursor.fetchall():
+                row = dict(raw)
+                result = row.pop("result", {}) if isinstance(row.get("result"), dict) else {}
+                row["counts"] = result.get("counts", {}) if row["status"] == "succeeded" else {}
+                rows.append(row)
+        connection.rollback()
+    finally:
+        connection.close()
+    return {
+        "schema_version": "suite-aichat-import-status-v1",
+        "count": len(rows),
+        "running": any(row["status"] in {"queued", "running", "retry_wait"} for row in rows),
+        "rows": rows,
+    }
+
+
+def summary(context: RequestContext) -> dict[str, object]:
+    if context.request.query_params:
+        raise ApiError(400, "invalid_aichat_summary", "AI Chat summary has no filters", audit=True)
+    def load() -> dict[str, object]:
+        connection = context.connection()
+        try:
+            return conversation_summary(connection)
+        finally:
+            connection.close()
+    return redis_first_read(_redis(context), key=cache_key("aichats.summary", {}), loader=load)
 
 
 def request_import(context: RequestContext) -> HandlerResult:
@@ -95,13 +168,27 @@ def request_import(context: RequestContext) -> HandlerResult:
 def register(registry: RouteRegistry) -> None:
     registry.register(RouteSpec(
         "aichats.conversations.list", "GET", "/v2/aichats/conversations", "aichats",
-        conversations, False, ("read",), response_schema="suite-aichat-conversations-v1",
+        conversations, False, (), response_schema="suite-aichat-conversations-v1",
+        auth_required=False,
         description="Redis-first conversation list backed by exact Father projections.",
     ))
     registry.register(RouteSpec(
+        "aichats.imports.status", "GET", "/v2/aichats/import-status", "aichats",
+        import_status, False, (), response_schema="suite-aichat-import-status-v1",
+        auth_required=False,
+        description="Small sanitized AI Chat import status; never returns job payloads or paths.",
+    ))
+    registry.register(RouteSpec(
+        "aichats.summary", "GET", "/v2/aichats/summary", "aichats",
+        summary, False, (), response_schema="suite-aichat-summary-v1",
+        auth_required=False,
+        description="Small exact AI Chat totals from conversation Fathers.",
+    ))
+    registry.register(RouteSpec(
         "aichats.conversations.get", "GET", "/v2/aichats/conversations/{conversation_id}",
-        "aichats", detail, False, ("read",),
+        "aichats", detail, False, (),
         response_schema="suite-aichat-conversation-detail-v1",
+        auth_required=False,
         description="Redis-first selected conversation with normalized Child messages.",
     ))
     registry.register(RouteSpec(

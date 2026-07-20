@@ -241,6 +241,7 @@ def _upsert_father(
     models: list[str],
     tokens: Mapping[str, int],
     compression: Mapping[str, int],
+    extra_metadata: Mapping[str, Any] | None = None,
 ) -> str:
     source_registry = SOURCE_REGISTRY_IDS[lane]
     stable_id = f"{lane}:{session}"
@@ -260,6 +261,7 @@ def _upsert_father(
         "raw_export_fallback_used": False,
         "compression": dict(compression),
         "full_text_location": "postgresql.aichats Child messages",
+        **dict(extra_metadata or {}),
     }
     payload = {
         "title": title,

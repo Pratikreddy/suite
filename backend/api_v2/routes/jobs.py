@@ -51,6 +51,27 @@ def _job_values(values: list[str], *, states: bool = False) -> tuple[str, ...]:
     return normalized
 
 
+def _safe_terminal_summary(job_type: str, status: str, last_error: str, cancel_reason: str) -> str:
+    """Return a useful terminal reason without exposing paths or raw logs."""
+
+    if status == "cancelled":
+        return "Cancelled before completion."
+    if status != "dead_letter":
+        return ""
+    error = str(last_error or "").lower()
+    if job_type == "meeting.extract":
+        if "video was not found" in error:
+            return "Selected video is no longer available in an approved local source."
+        if "identity was not created" in error:
+            return "Meeting processing did not create its required record."
+        if "screenshots" in error:
+            return "Meeting compression finished, but required screenshots were not created."
+        return "Meeting extraction failed before completion."
+    if job_type == "meeting.paid_transcription":
+        return "Paid transcription failed before completion."
+    return "Job failed before completion."
+
+
 def list_jobs(context: RequestContext) -> dict[str, object]:
     query = context.request.query_params
     if set(query.keys()) - _JOB_QUERY:
@@ -107,13 +128,25 @@ def list_jobs(context: RequestContext) -> dict[str, object]:
                 SELECT job_id, job_type, lane, status::text AS status,
                        priority, attempt_count, max_attempts, next_attempt_at,
                        lease_expires_at, heartbeat_at, replay_of_job_id,
-                       event_sequence, created_at, updated_at, completed_at
+                       event_sequence, created_at, updated_at, completed_at,
+                       last_error, cancel_reason
                 FROM suite_jobs WHERE {page_where_sql}
                 ORDER BY created_at DESC, job_id DESC LIMIT %s
                 """,
                 [*page_parameters, limit + 1],
             )
-            raw_rows = [dict(row) for row in cursor.fetchall()]
+            raw_rows = []
+            for raw in cursor.fetchall():
+                row = dict(raw)
+                row["error_summary"] = _safe_terminal_summary(
+                    str(row.get("job_type") or ""),
+                    str(row.get("status") or ""),
+                    str(row.get("last_error") or ""),
+                    str(row.get("cancel_reason") or ""),
+                )
+                row.pop("last_error", None)
+                row.pop("cancel_reason", None)
+                raw_rows.append(row)
         connection.rollback()
     finally:
         connection.close()
@@ -139,6 +172,28 @@ def get(context: RequestContext) -> dict[str, object]:
     connection = context.connection()
     try:
         row = get_job(connection, _job_id(context))
+        if str(row.get("job_type") or "") == "annotation.run":
+            with connection.cursor(cursor_factory=RealDictCursor) as cursor:
+                cursor.execute(
+                    """
+                    SELECT count(*)::int AS calls,
+                           count(*) FILTER (WHERE status='succeeded')::int AS succeeded_calls,
+                           count(*) FILTER (WHERE status='failed')::int AS failed_calls,
+                           coalesce(sum(input_tokens),0)::bigint AS input_tokens,
+                           coalesce(sum(output_tokens),0)::bigint AS output_tokens,
+                           coalesce(sum(total_tokens),0)::bigint AS total_tokens,
+                           coalesce(sum(cost_amount),0)::float8 AS cost_usd,
+                           coalesce(sum(
+                               CASE WHEN coalesce(metadata->>'reasoning_tokens','') ~ '^[0-9]+$'
+                                    THEN (metadata->>'reasoning_tokens')::bigint ELSE 0 END
+                           ),0)::bigint AS reasoning_tokens
+                    FROM model_call_receipts
+                    WHERE metadata->>'job_id'=%s
+                    """,
+                    (str(row["job_id"]),),
+                )
+                row["receipt_totals"] = dict(cursor.fetchone())
+            connection.rollback()
     except (ValueError, RuntimeError):
         raise ApiError(404, "job_not_found", "job was not found")
     finally:

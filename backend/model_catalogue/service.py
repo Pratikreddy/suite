@@ -7,7 +7,7 @@ import re
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
-from typing import Any
+from typing import Any, Mapping, Sequence
 
 from backend.db.ids import stable_uuid
 
@@ -62,6 +62,18 @@ def _modalities(value: str) -> list[str]:
     return sorted({item.strip().lower() for item in value.split(",") if item.strip()})
 
 
+def canonical_model_maker(value: object) -> str:
+    """Return the stable maker identity used by approval gates.
+
+    The supplied recovery report used a leading ``~`` on a few alias rows
+    (for example ``~google``).  OpenRouter's live SDK correctly reports the
+    maker as ``google``.  Treating those spellings as different companies made
+    a valid user approval appear to disappear after a catalogue refresh.
+    """
+
+    return str(value or "").strip().lower().lstrip("~")
+
+
 def parse_openrouter_report(text: str) -> tuple[dict[str, Any], ...]:
     marker = "## Master stripped table"
     if marker not in text:
@@ -96,7 +108,7 @@ def parse_openrouter_report(text: str) -> tuple[dict[str, Any], ...]:
                 "suite_model_id": stable_uuid("servant.model", "openrouter", provider_model_id),
                 "api_provider": "openrouter",
                 "provider_model_id": provider_model_id,
-                "model_maker": maker.lower(),
+                "model_maker": canonical_model_maker(maker),
                 "display_name": display_name,
                 "model_type": model_type,
                 "input_modalities": input_modalities,
@@ -196,6 +208,161 @@ def import_openrouter_report(
         "unavailable": sum(row["availability"] != "available" for row in rows),
         "assigned": 0,
         "report_sha256": report_hash,
+    }
+
+
+def _live_price_per_million(value: object) -> Decimal:
+    """Normalize OpenRouter's per-token SDK prices to Suite's per-million unit."""
+
+    try:
+        price = Decimal(str(value or "0")) * Decimal("1000000")
+    except InvalidOperation as exc:
+        raise ModelCatalogueError("OpenRouter returned an invalid model price") from exc
+    if price < 0:
+        raise ModelCatalogueError("OpenRouter returned a negative model price")
+    return price
+
+
+def parse_openrouter_live_vlms(payload: Mapping[str, Any]) -> tuple[dict[str, Any], ...]:
+    """Parse the official SDK image-input/text-output model response.
+
+    The provider filter is intentionally narrower than OpenRouter's broad Image tab:
+    annotation needs image input *and* text output. Image generators, embeddings,
+    rerankers, and safety-only endpoints therefore never enter this VLM result.
+    """
+
+    source_rows = payload.get("data")
+    if not isinstance(source_rows, Sequence) or isinstance(source_rows, (str, bytes)):
+        raise ModelCatalogueError("OpenRouter model response is missing data rows")
+    rows: list[dict[str, Any]] = []
+    for raw in source_rows:
+        if not isinstance(raw, Mapping):
+            continue
+        provider_model_id = str(raw.get("id") or "").strip()
+        if not re.fullmatch(r"[^\s]+/[^\s]+", provider_model_id):
+            continue
+        architecture = raw.get("architecture") if isinstance(raw.get("architecture"), Mapping) else {}
+        inputs = sorted({str(value).strip().lower() for value in architecture.get("input_modalities", []) if str(value).strip()})
+        outputs = sorted({str(value).strip().lower() for value in architecture.get("output_modalities", []) if str(value).strip()})
+        if "image" not in inputs or "text" not in outputs or "image" in outputs:
+            continue
+        pricing = raw.get("pricing") if isinstance(raw.get("pricing"), Mapping) else {}
+        supported = sorted({str(value).strip() for value in raw.get("supported_parameters", []) if str(value).strip()})
+        top_provider = raw.get("top_provider") if isinstance(raw.get("top_provider"), Mapping) else {}
+        maker = canonical_model_maker(provider_model_id.split("/", 1)[0])
+        rows.append(
+            {
+                "suite_model_id": stable_uuid("servant.model", "openrouter", provider_model_id),
+                "api_provider": "openrouter",
+                "provider_model_id": provider_model_id,
+                "model_maker": maker,
+                "display_name": str(raw.get("name") or provider_model_id).strip(),
+                "model_type": "vision-language",
+                "input_modalities": inputs,
+                "output_modalities": outputs,
+                "capabilities": {
+                    "live_catalogue": True,
+                    "supported_parameters": supported,
+                    "structured_output": bool({"structured_outputs", "response_format"} & set(supported)),
+                    "reasoning": "reasoning" in supported or "reasoning_effort" in supported,
+                    "tools": "tools" in supported,
+                    "max_completion_tokens": int(top_provider.get("max_completion_tokens") or 0),
+                    "expiration_date": str(raw.get("expiration_date") or ""),
+                },
+                "context_size": int(raw.get("context_length") or 0),
+                "input_price_per_million": _live_price_per_million(pricing.get("prompt")),
+                "output_price_per_million": _live_price_per_million(pricing.get("completion")),
+                "currency": "USD",
+                "availability": "available",
+            }
+        )
+    if not rows:
+        raise ModelCatalogueError("OpenRouter returned no image-input/text-output models")
+    unique = {row["provider_model_id"]: row for row in rows}
+    return tuple(unique[key] for key in sorted(unique))
+
+
+def sync_openrouter_live_vlms(
+    connection: Any,
+    payload: Mapping[str, Any],
+    *,
+    checked_at: datetime,
+    sdk_version: str,
+) -> dict[str, Any]:
+    """Upsert the official live VLM catalogue without deleting historical rows."""
+
+    if checked_at.tzinfo is None or checked_at.utcoffset() is None:
+        raise ModelCatalogueError("checked_at must include a timezone")
+    rows = parse_openrouter_live_vlms(payload)
+    ids = [str(row["provider_model_id"]) for row in rows]
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", ("suite-model-catalogue",))
+            cursor.execute(
+                "SELECT provider_model_id FROM suite_models WHERE api_provider='openrouter' AND provider_model_id=ANY(%s)",
+                (ids,),
+            )
+            existing = {str(row[0]) for row in cursor.fetchall()}
+            for row in rows:
+                cursor.execute(
+                    """
+                    INSERT INTO suite_models(
+                        suite_model_id, api_provider, provider_model_id, model_maker,
+                        display_name, model_type, input_modalities, output_modalities,
+                        capabilities, context_size, input_price_per_million,
+                        output_price_per_million, currency, availability,
+                        catalogue_checked_at, catalogue_source, metadata
+                    ) VALUES (
+                        %(suite_model_id)s, %(api_provider)s, %(provider_model_id)s,
+                        %(model_maker)s, %(display_name)s, %(model_type)s,
+                        %(input_modalities)s, %(output_modalities)s, %(capabilities)s,
+                        %(context_size)s, %(input_price_per_million)s,
+                        %(output_price_per_million)s, %(currency)s, %(availability)s,
+                        %(catalogue_checked_at)s, %(catalogue_source)s, %(metadata)s
+                    )
+                    ON CONFLICT (api_provider, provider_model_id) DO UPDATE SET
+                        model_maker=EXCLUDED.model_maker,
+                        display_name=EXCLUDED.display_name,
+                        model_type=EXCLUDED.model_type,
+                        input_modalities=EXCLUDED.input_modalities,
+                        output_modalities=EXCLUDED.output_modalities,
+                        capabilities=EXCLUDED.capabilities,
+                        context_size=EXCLUDED.context_size,
+                        input_price_per_million=EXCLUDED.input_price_per_million,
+                        output_price_per_million=EXCLUDED.output_price_per_million,
+                        currency=EXCLUDED.currency,
+                        availability=EXCLUDED.availability,
+                        catalogue_checked_at=EXCLUDED.catalogue_checked_at,
+                        catalogue_source=EXCLUDED.catalogue_source,
+                        metadata=EXCLUDED.metadata
+                    """,
+                    {
+                        **row,
+                        "capabilities": _json(row["capabilities"]),
+                        "catalogue_checked_at": checked_at,
+                        "catalogue_source": f"official-openrouter-python-sdk:{sdk_version}:models.list",
+                        "metadata": _json(
+                            {
+                                "filter": "input_modalities=image&output_modalities=text&sort=pricing-low-to-high",
+                                "api_provider_is_not_model_maker": True,
+                                "callable_assignment_required": True,
+                            }
+                        ),
+                    },
+                )
+        connection.commit()
+    except Exception:
+        connection.rollback()
+        raise
+    return {
+        "provider": "openrouter",
+        "filter": "image-input/text-output",
+        "total": len(rows),
+        "inserted": sum(row["provider_model_id"] not in existing for row in rows),
+        "updated": sum(row["provider_model_id"] in existing for row in rows),
+        "structured_output": sum(bool(row["capabilities"].get("structured_output")) for row in rows),
+        "checked_at": checked_at.isoformat(),
+        "source": f"official-openrouter-python-sdk:{sdk_version}",
     }
 
 

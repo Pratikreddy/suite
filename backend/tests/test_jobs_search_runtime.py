@@ -17,7 +17,9 @@ from backend.db.scratch import temporary_scratch_database
 from backend.jobs.broker import BrokerError, RpkBroker
 from backend.jobs.models import PRODUCTION_CONSUMER_GROUP, retry_backoff_ms
 from backend.jobs.repository import (
+    OUTBOX_INLINE_RESULT_MAX_BYTES,
     JobConflictError,
+    _event_result,
     accept_broker_message,
     cancel_job,
     claim_next_job,
@@ -151,6 +153,32 @@ class MemoryPublisher:
     def publish(self, **kwargs):
         self.envelopes.append(dict(kwargs))
         return {"partition": 0, "offset": len(self.envelopes) - 1}
+
+
+def test_oversized_job_result_keeps_postgres_truth_and_publishes_compact_pointer() -> None:
+    result = {
+        "schema_version": "suite-annotation-quote-v1",
+        "lane": "x",
+        "cache_namespace": "annotations",
+        "priced_rows": 1_742,
+        "recommended_budget_usd": 7.25,
+        "provider_call_made": False,
+        "father_ids": [str(uuid.uuid4()) for _ in range(100)],
+        "rows": [{"packet": "x" * 5_000} for _ in range(100)],
+    }
+    compact = _event_result(result)
+    assert compact["result_stored_in_postgres"] is True
+    assert compact["result_truncated_for_broker"] is True
+    assert compact["result_bytes"] > OUTBOX_INLINE_RESULT_MAX_BYTES
+    assert compact["priced_rows"] == 1_742
+    assert compact["father_ids"] == result["father_ids"]
+    assert "rows" not in compact
+    assert len(str(compact).encode("utf-8")) < OUTBOX_INLINE_RESULT_MAX_BYTES
+
+
+def test_small_job_result_is_published_unchanged() -> None:
+    result = {"cache_namespace": "annotations", "father_ids": [str(uuid.uuid4())]}
+    assert _event_result(result) == result
 
 
 def test_retry_policy_and_production_consumer_guard() -> None:

@@ -7,6 +7,7 @@ import hashlib
 import inspect
 import json
 import uuid
+from urllib.parse import urlsplit
 from collections.abc import Mapping
 from typing import Any, Callable
 
@@ -62,6 +63,33 @@ class BodyLimitMiddleware:
         await self.app(scope, limited_receive, send)
 
 
+def _origin_allowed(config: ApiConfig, origin: str, request_host: str) -> bool:
+    """Allow configured origins plus the exact host serving this private UI.
+
+    This keeps CORS default-deny while allowing the same Suite page to work
+    through localhost, a phone-visible tailnet hostname, or another explicit
+    private bind address. It never accepts a wildcard or a different host.
+    """
+
+    if not origin:
+        return False
+    if origin in config.allowed_origins:
+        return True
+    try:
+        parsed = urlsplit(origin)
+    except ValueError:
+        return False
+    return (
+        parsed.scheme in {"http", "https"}
+        and not parsed.username
+        and not parsed.password
+        and not parsed.path.rstrip("/")
+        and not parsed.query
+        and not parsed.fragment
+        and parsed.netloc.lower() == str(request_host or "").strip().lower()
+    )
+
+
 class ExactCorsMiddleware:
     """Exact-origin CORS, including safe JSON denials for browser preflights."""
 
@@ -90,7 +118,7 @@ class ExactCorsMiddleware:
             for key, value in scope.get("headers", ())
         }
         origin = headers.get("origin", "")
-        allowed = bool(origin and origin in self.config.allowed_origins)
+        allowed = _origin_allowed(self.config, origin, headers.get("host", ""))
         if scope.get("method") == "OPTIONS" and "access-control-request-method" in headers:
             requested_method = headers.get("access-control-request-method", "").upper()
             requested_headers = {
@@ -343,10 +371,11 @@ async def _body(request: Request, route: RouteSpec) -> tuple[bytes, Mapping[str,
         if not isinstance(value, dict):
             raise ApiError(400, "object_required", "request body must be a JSON object", audit=True)
         mapping = value
-    try:
-        reject_absolute_paths(mapping)
-    except ValueError:
-        raise ApiError(400, "unsafe_path", "absolute filesystem paths are not accepted", audit=True)
+    if not route.allow_absolute_paths:
+        try:
+            reject_absolute_paths(mapping)
+        except ValueError:
+            raise ApiError(400, "unsafe_path", "absolute filesystem paths are not accepted", audit=True)
     model = None
     if route.request_model is not None:
         try:
@@ -388,36 +417,62 @@ def build_canonical_route_registry() -> RouteRegistry:
     from .routes import (
         aichats,
         agentops,
+        annotations,
         auth,
         collectors,
         father,
         health,
         integrations,
         jobs,
+        meetings,
+        media,
         model_gate,
         models_catalogue,
         repos,
+        rag,
         signals,
+        finances,
+        gmail,
+        switchboard,
         system,
+        suite,
         tools,
+        tool_pages,
         ui_registry,
+        x,
+        website_events,
+        communications,
+        wallet,
     )
 
     routes = RouteRegistry()
     health.register(routes)
     aichats.register(routes)
+    meetings.register(routes)
+    media.register(routes)
+    x.register(routes)
+    website_events.register(routes)
+    communications.register(routes)
+    wallet.register(routes)
+    finances.register(routes)
+    gmail.register(routes)
+    switchboard.register(routes)
     auth.register(routes)
     system.register(routes)
+    suite.register(routes)
     father.register(routes)
     integrations.register(routes)
     agentops.register(routes)
+    annotations.register(routes)
     collectors.register(routes)
     repos.register(routes)
+    rag.register(routes)
     model_gate.register_status(routes)
     models_catalogue.register(routes)
     jobs.register(routes)
     signals.register(routes)
     tools.register(routes)
+    tool_pages.register(routes)
     ui_registry.register(routes)
     return routes
 
@@ -470,7 +525,7 @@ def create_app(
             audit_sequence = 0
             try:
                 origin = request.headers.get("origin", "")
-                if origin and origin not in effective_config.allowed_origins:
+                if origin and not _origin_allowed(effective_config, origin, request.headers.get("host", "")):
                     raise ApiError(403, "origin_denied", "request origin is not allowed", audit=True)
                 if spec.auth_required:
                     principal = _auth(

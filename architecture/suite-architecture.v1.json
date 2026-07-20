@@ -97,7 +97,9 @@
         "suite_ui_registry_versions",
         "aichat_import_evidence",
         "suite_media_assets",
-        "suite_lane_status_versions"
+        "suite_lane_status_versions",
+        "suite_people",
+        "suite_job_event_catalog"
       ],
       "receive_mother_identity": false,
       "receive_father_identity": false,

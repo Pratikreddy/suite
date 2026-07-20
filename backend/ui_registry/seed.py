@@ -26,6 +26,15 @@ ACTIVE_UI = (
     ("page.live-map", "page", "live-map", "Live Map", "health.status", "GET", "?page=map", 170, {"derived": True}),
     ("control.refresh", "control", "global", "Refresh", "", "", "", 900, {"local_only": True}),
     ("control.api-health", "control", "global", "API health", "health.live", "GET", "", 910, {}),
+    ("control.aichat-import", "control", "aichat", "Local pull", "aichats.historical_import.request", "POST", "?page=tools&tool=aichat", 920, {"queue": "kafka", "idempotent": True}),
+    ("control.x-pull", "control", "x_scraper", "Collect fresh X", "x.source_action.create", "POST", "?page=tools&tool=x", 925, {"queue": "kafka", "idempotent": True}),
+    ("control.meeting-source", "control", "meeting", "Meeting source actions", "meetings.source_action.create", "POST", "?page=tools&tool=meeting", 930, {"queue": "kafka", "idempotent": True}),
+    ("control.meeting-paid-transcript", "control", "meeting", "Enhance with paid transcript", "meetings.paid_transcription.create", "POST", "?page=tools&tool=meeting", 931, {"queue": "kafka", "spend": True, "idempotent": True}),
+    ("control.meeting-speaker-tag", "control", "meeting", "Register and tag speaker", "meetings.speakers.assign", "POST", "?page=tools&tool=meeting", 932, {"human_confirmation": True, "idempotent": True}),
+    ("control.wallet-openrouter", "control", "enrichment-wallet", "OpenRouter key", "wallet.openrouter.update", "POST", "?page=annotation&view=wallet", 940, {"secret_store": True, "confirmation": True, "idempotent": True}),
+    ("control.wallet-model-refresh", "control", "enrichment-wallet", "Refresh live VLMs", "models.catalogue.refresh-openrouter", "POST", "?page=annotation&view=wallet", 941, {"official_sdk": True, "servant_only": True, "idempotent": True}),
+    ("control.wallet-maker-gate", "control", "enrichment-wallet", "Approve model company", "models.maker-approvals.update", "POST", "?page=annotation&view=wallet", 942, {"human_approval": True, "does_not_select_model": True, "idempotent": True}),
+    ("control.annotation-model-choice", "control", "enrichment", "Choose annotation model", "annotations.model-choices.update", "POST", "?page=annotation", 943, {"company_gate_required": True, "does_not_run_model": True, "idempotent": True}),
 )
 
 

@@ -201,11 +201,12 @@ def timeline_items(
     connection: Any,
     *,
     timezone_name: str = "Asia/Kolkata",
-    stream: str,
+    stream: str = "",
     date_from: str = "",
     date_to: str = "",
     month_day: str = "",
     month: str = "",
+    limit: int = 1200,
 ) -> dict[str, Any]:
     """Return exact approved Father identities for one Calendar/Wiki drill scope."""
 
@@ -214,8 +215,8 @@ def timeline_items(
     except ZoneInfoNotFoundError as exc:
         raise TimelineSummaryError("timezone is not recognized") from exc
     wanted_stream = str(stream or "").strip()
-    if not wanted_stream:
-        raise TimelineSummaryError("stream is required")
+    if not 1 <= int(limit) <= 5000:
+        raise TimelineSummaryError("limit must be between 1 and 5000")
     start = _parse_date(date_from, "date_from") if date_from else None
     end = _parse_date(date_to, "date_to") if date_to else None
     if start and end and end < start:
@@ -266,25 +267,26 @@ def timeline_items(
               AND (%s::date IS NULL OR (father.event_at AT TIME ZONE %s)::date <= %s::date)
               AND (%s = '' OR to_char(father.event_at AT TIME ZONE %s, 'MM-DD') = %s)
               AND (%s = 0 OR extract(month FROM father.event_at AT TIME ZONE %s) = %s)
-            ORDER BY father.event_at, father.palimpsest_id
-            LIMIT 50001
+            ORDER BY father.event_at DESC, father.palimpsest_id DESC
+            LIMIT %s
             """,
             (
                 start, timezone_name, start,
                 end, timezone_name, end,
                 month_day, timezone_name, month_day,
                 month_number, timezone_name, month_number,
+                50_001 if wanted_stream else int(limit) + 1,
             ),
         )
         columns = [description.name for description in cursor.description]
         raw_rows = [dict(zip(columns, row)) for row in cursor.fetchall()]
     connection.rollback()
-    if len(raw_rows) > 50_000:
-        raise TimelineSummaryError("drill scope exceeds 50000 Father rows; choose a narrower scope")
+    if not wanted_stream and len(raw_rows) > int(limit):
+        raw_rows = raw_rows[: int(limit)]
     rows = []
     for raw in raw_rows:
         row_stream = timeline_stream(str(raw["kind"]))
-        if row_stream != wanted_stream:
+        if wanted_stream and row_stream != wanted_stream:
             continue
         event_at = raw["event_at"]
         metadata = dict(raw.get("metadata") or {})
@@ -313,11 +315,14 @@ def timeline_items(
             "open_url": open_url,
             "tags": list(raw.get("tags") or []),
         })
+        if len(rows) >= int(limit):
+            break
     return {
         "schema_version": "father-timeline-items-v1",
         "source": "postgresql.palimpsest",
         "source_label": "source: palimpsest father",
         "stream": wanted_stream,
+        "limit": int(limit),
         "total": len(rows),
         "rows": rows,
     }

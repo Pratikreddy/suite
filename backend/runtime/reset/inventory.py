@@ -346,13 +346,21 @@ def _file_manifest(directory: Path, root: Path) -> list[dict[str, Any]]:
 
 
 def filesystem_inventory(root: Path) -> dict[str, Any]:
+    configured_repository_sources = [
+        Path(value).expanduser().resolve()
+        for value in (
+            os.environ.get("SUITE_REPOSITORY_ARCHIVE_ROOT", "").strip(),
+            os.environ.get("SUITE_LEGACY_REPOSITORY_ROOT", "").strip(),
+        )
+        if value
+    ]
     raw_sources = [
         root / "data/children/x",
         root / "data/children/media",
         root / "data/children/meetings",
         root / "data/children/communications",
         root / "data/children/gmail",
-        Path("/Users/p/Desktop/twitter-x-repos-all"),
+        *configured_repository_sources,
         Path.home() / ".codex/sessions",
         Path.home() / ".codex/archived_sessions",
         Path.home() / ".claude/projects",

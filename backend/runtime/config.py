@@ -180,6 +180,7 @@ class RuntimeConfig:
     web_host: str
     web_port: int
     ui_root: Path
+    repository_archive_root: Path
     collectors_config: Path | None
     collectors: tuple[CollectorConfig, ...]
     stop_timeout_seconds: int
@@ -208,6 +209,7 @@ class RuntimeConfig:
                 "SUITE_BROKER_GROUP": self.broker_group,
                 "SUITE_BROKER_CLIENT_ID": self.broker_client_id,
                 "SUITE_UI_ROOT": str(self.ui_root),
+                "SUITE_REPOSITORY_ARCHIVE_ROOT": str(self.repository_archive_root),
                 "SUITE_RUNTIME_COLLECTORS_JSON": json.dumps(
                     [
                         {
@@ -361,6 +363,21 @@ def load_runtime_config(env_file: str | Path | None = None) -> RuntimeConfig:
         raise RuntimeConfigError("test mode requires a unique suite-test-* consumer group")
 
     runtime_dir = _path(root, str(values.get("SUITE_RUNTIME_DIR", "runtime/production")), name="SUITE_RUNTIME_DIR")
+    repository_archive_root = _path(
+        root,
+        _required(values, "SUITE_REPOSITORY_ARCHIVE_ROOT"),
+        name="SUITE_REPOSITORY_ARCHIVE_ROOT",
+    )
+    required_archive_entries = (
+        repository_archive_root / "SHA256SUMS",
+        repository_archive_root / "REPOSITORY-MANIFEST.json",
+        repository_archive_root / "repos",
+    )
+    if not repository_archive_root.is_dir() or any(not path.exists() for path in required_archive_entries):
+        raise RuntimeConfigError(
+            "SUITE_REPOSITORY_ARCHIVE_ROOT must contain SHA256SUMS, "
+            "REPOSITORY-MANIFEST.json, and repos/"
+        )
     collectors_raw = str(values.get("SUITE_COLLECTORS_CONFIG", "")).strip()
     collectors_path = _path(root, collectors_raw, name="SUITE_COLLECTORS_CONFIG") if collectors_raw else None
     if str(values.get("SUITE_RUNTIME_TEST_STUBS", "")).strip():
@@ -427,6 +444,7 @@ def load_runtime_config(env_file: str | Path | None = None) -> RuntimeConfig:
         web_host=web_host,
         web_port=web_port,
         ui_root=ui_root,
+        repository_archive_root=repository_archive_root,
         collectors_config=collectors_path,
         collectors=collectors,
         stop_timeout_seconds=_integer(values, "SUITE_STOP_TIMEOUT_SECONDS", default=10, minimum=1, maximum=60),

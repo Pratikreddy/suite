@@ -5,8 +5,8 @@
   "database": "suite",
   "read_only": true,
   "api_manifest": {
-    "route_count": 44,
-    "sha256": "1026142dfcd98f4427de2ac347feb62decf4f2eca653f56e989d2388e751aefa"
+    "route_count": 95,
+    "sha256": "e02e4dff9e37e3e0d1fc33c6595dd05fa7c11cd41cc56f6303c802e388ea3fc4"
   },
   "external_network_used": false,
   "paid_provider_used": false,
@@ -23,11 +23,11 @@
   "surfaces": [
     {"id": "on-this-day", "label": "On This Day", "registered": true, "visited": true},
     {"id": "tools", "label": "Tools", "registered": true, "visited": true},
-    {"id": "signals", "label": "Signals", "registered": true, "visited": false},
-    {"id": "suite", "label": "Suite", "registered": true, "visited": false},
-    {"id": "enrichment", "label": "Enrichment", "registered": true, "visited": false},
-    {"id": "rag", "label": "RAG", "registered": true, "visited": false},
-    {"id": "live-map", "label": "Live Map", "registered": true, "visited": false}
+    {"id": "signals", "label": "Signals", "registered": true, "visited": true},
+    {"id": "suite", "label": "Suite", "registered": true, "visited": true},
+    {"id": "enrichment", "label": "Enrichment", "registered": true, "visited": true},
+    {"id": "rag", "label": "RAG", "registered": true, "visited": true},
+    {"id": "live-map", "label": "Live Map", "registered": true, "visited": true}
   ],
   "calendar": {
     "source_label": "source: father",
@@ -46,7 +46,8 @@
   },
   "viewports": {
     "desktop": {"tested": true, "width": 1280, "horizontal_overflow_px": 0},
-    "mobile": {"tested": true, "width": 390, "horizontal_overflow_px": 0}
+    "mobile": {"tested": true, "width": 390, "horizontal_overflow_px": 0},
+    "tablet": {"tested": true, "width": 820, "horizontal_overflow_px": 0}
   },
   "screenshots": [
     {
@@ -72,6 +73,42 @@
       "sha256": "4a9f7b2de94b8e0d7e028b788cff3c258601ce823af461b2fa2bab5d88638913",
       "surface": "enrichment",
       "viewport": "mobile"
+    },
+    {
+      "path": "proof/final/suite-overview-desktop-20260714.png",
+      "sha256": "ebc6e58b9dd1d48139ed921ade71b981aff48be035c8b2184eef061563e85b13",
+      "surface": "suite",
+      "viewport": "desktop"
+    },
+    {
+      "path": "proof/final/annotation-desktop-20260714.png",
+      "sha256": "4c31228989675df99eb60d8386539c008a18e63dd9f5a96bd1516ca7a59bf07f",
+      "surface": "enrichment",
+      "viewport": "desktop"
+    },
+    {
+      "path": "proof/final/annotation-phone-390x844-20260714.png",
+      "sha256": "0b352b2d795530481c7641e41519dc890922a50ff03b0dc73f7d2f3bb7044334",
+      "surface": "enrichment",
+      "viewport": "mobile"
+    },
+    {
+      "path": "proof/final/annotation-ipad-820x1180-20260714.png",
+      "sha256": "1831b622bb516fcc94b49493b4ce2e18f016529186ec889ca07daecb45835aba",
+      "surface": "enrichment",
+      "viewport": "tablet"
+    },
+    {
+      "path": "proof/final/rag-desktop-20260714.png",
+      "sha256": "57799a679337ea81501c53af0a178b18e6f914b2cdeb97a238ca6e9e74243020",
+      "surface": "rag",
+      "viewport": "desktop"
+    },
+    {
+      "path": "proof/final/2026-07-20-current-enrichment-precommit.png",
+      "sha256": "ebffc8389e3ebd78bd74c72593652689d4ffa6e8a112bdc7d26ae4e7fcb1f977",
+      "surface": "enrichment",
+      "viewport": "desktop"
     }
   ]
 }

@@ -314,12 +314,36 @@ def adapt_webs(spec: LaneSpec, raw: Mapping[str, Any], observed_at: datetime) ->
     if "?" in page_path or "#" in page_path:
         page_path = urlsplit(page_path).path or "/"
     referrer_host = (referrer.hostname or "").lower() if referrer else _text(raw.get("referrer_host"), limit=253).lower()
-    visitor = _text(raw.get("visitor_id") or "anonymous", limit=1000)
+    raw_properties = _object(raw.get("properties"))
+    # pratikr.com's durable export keeps server observations at the event
+    # top level.  Fold the approved private analytics fields into the Child
+    # properties object while retaining their separate meanings.
+    for key in ("ip_address", "user_agent", "vercel_id"):
+        if raw.get(key) not in (None, ""):
+            raw_properties[key] = raw[key]
+    raw_geo = raw.get("geo")
+    if isinstance(raw_geo, Mapping):
+        for source_key, target_key in (
+            ("country", "geo_country"),
+            ("region", "geo_region"),
+            ("city", "geo_city"),
+            ("timezone", "geo_timezone"),
+        ):
+            if raw_geo.get(source_key) not in (None, ""):
+                raw_properties[target_key] = raw_geo[source_key]
+    visitor = _text(raw.get("visitor_id") or raw_properties.get("anonymous_visitor_id") or "anonymous", limit=1000)
     visitor_hash = hashlib.sha256(visitor.encode("utf-8")).hexdigest()
-    properties = _safe_web_properties(raw.get("properties"))
+    properties = _safe_web_properties(raw_properties)
+    normalized_identity = dict(raw)
+    normalized_identity["source_record_id"] = (
+        raw.get("source_record_id") or raw.get("event_id") or raw.get("id")
+    )
+    normalized_identity["event_at"] = (
+        raw.get("event_at") or raw.get("client_timestamp") or raw.get("received_at")
+    )
     safe_payload = {
-        "source_record_id": raw.get("source_record_id") or raw.get("id"),
-        "event_at": raw.get("event_at"),
+        "source_record_id": normalized_identity["source_record_id"],
+        "event_at": normalized_identity["event_at"],
         "source_version": raw.get("source_version"),
         "privacy_level": raw.get("privacy_level") or spec.privacy_default,
         "event_name": event_name,
@@ -330,7 +354,7 @@ def adapt_webs(spec: LaneSpec, raw: Mapping[str, Any], observed_at: datetime) ->
         "properties": properties,
         "deleted": bool(raw.get("deleted") or raw.get("is_tombstone")),
     }
-    return _common(spec, raw, observed_at, {
+    return _common(spec, normalized_identity, observed_at, {
         "event_name": event_name,
         "page_path": page_path,
         "page_host": page_host,

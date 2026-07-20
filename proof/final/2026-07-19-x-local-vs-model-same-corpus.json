@@ -1,0 +1,134 @@
+{
+  "schema_version": "suite-x-local-vs-model-same-corpus-v1",
+  "captured_at": "2026-07-19T12:04:20+05:30",
+  "corpus": {
+    "objects": 3,
+    "reference_kind": "existing X V3 Qwen outputs used as a proxy, not human gold truth",
+    "same_prompt_schema_packet_for_model_calls": true,
+    "samples": [
+      {
+        "type": "screenshot-heavy",
+        "father_id": "54117955-baee-539d-a245-e3a8b8479748"
+      },
+      {
+        "type": "long-image-text",
+        "father_id": "24f6618f-b8f6-5eaa-b43e-61c66c3303b1"
+      },
+      {
+        "type": "video-github-repo",
+        "father_id": "2f0507b6-6f88-57ce-8dd1-b9af8a9dfe37"
+      }
+    ]
+  },
+  "existing_model_benchmark": {
+    "receipt_count": 51,
+    "run_count": 7,
+    "annotation_rows_written": 0,
+    "observed_candidates": [
+      {
+        "model": "qwen/qwen3.5-flash-02-23",
+        "strict_successes": 3,
+        "calls": 3,
+        "quality_scores": [92.4, 98.1, 98.3],
+        "fact_recall_pct": [91.7, 100.0, 100.0],
+        "exact_value_recall_pct": [90.0, 100.0, 92.9],
+        "repository_recall_pct_on_repo_packet": 100.0,
+        "cost_usd": 0.005071
+      },
+      {
+        "model": "google/gemma-3-4b-it",
+        "strict_successes": 3,
+        "calls_in_scored_first_run": 3,
+        "quality_scores": [48.0, 71.6, 70.8],
+        "fact_recall_pct": [7.1, 58.3, 55.6],
+        "visual_recall_pct": [23.5, 32.4, 49.3],
+        "repository_recall_pct_on_repo_packet": 100.0,
+        "cost_usd": 0.0022178
+      },
+      {
+        "model": "google/gemma-3-12b-it",
+        "strict_successes_all_runs": 8,
+        "failed_calls_all_runs": 1,
+        "scored_screenshot_quality": 73.4,
+        "scored_screenshot_fact_recall_pct": 50.0,
+        "scored_screenshot_visual_recall_pct": 50.6
+      },
+      {
+        "model": "google/gemma-4-26b-a4b-it",
+        "strict_successes": 1,
+        "calls": 3,
+        "quality_scores": [83.0, 76.1, 81.3],
+        "repository_recall_pct_on_repo_packet": 20.0,
+        "cost_usd": 0.03421781
+      },
+      {
+        "model": "google/gemma-4-26b-a4b-it:free",
+        "strict_successes_all_runs": 2,
+        "failed_calls_all_runs": 3,
+        "one_recorded_success_fact_recall_pct": 21.4,
+        "one_recorded_success_exact_value_recall_pct": 11.1,
+        "one_recorded_success_visual_recall_pct": 15.3
+      },
+      {
+        "model": "google/gemma-4-31b-it:free",
+        "strict_successes": 0,
+        "calls": 6,
+        "failure_class": "no OpenRouter endpoint accepted the required strict parameters"
+      },
+      {
+        "model": "qwen/qwen3.5-9b",
+        "strict_successes": 1,
+        "calls": 3,
+        "failure_class": "required JSON fields missing on two packets"
+      },
+      {
+        "model": "google/gemini-2.5-flash-lite",
+        "strict_successes": 1,
+        "calls": 3,
+        "failure_class": "strict schema violation on two packets"
+      },
+      {
+        "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+        "strict_successes": 0,
+        "calls": 3,
+        "failure_class": "text-only endpoint could not accept image input"
+      }
+    ]
+  },
+  "local_same_corpus_probe": {
+    "model_calls": 0,
+    "annotation_rows_written": 0,
+    "output_kind": "searchable evidence text, not a strict annotation envelope",
+    "methods": ["Father and Child evidence", "repository evidence", "Apple Vision OCR", "Tesseract"],
+    "results": [
+      {
+        "packet_type": "screenshot-heavy",
+        "fact_recall_pct": 64.3,
+        "exact_value_recall_pct": 94.4,
+        "visual_reference_token_recall_pct": 41.8,
+        "repository_recall_pct": null
+      },
+      {
+        "packet_type": "long-image-text",
+        "fact_recall_pct": 91.7,
+        "exact_value_recall_pct": 100.0,
+        "visual_reference_token_recall_pct": 46.4,
+        "repository_recall_pct": null
+      },
+      {
+        "packet_type": "video-github-repo",
+        "fact_recall_pct": 77.8,
+        "exact_value_recall_pct": 78.6,
+        "visual_reference_token_recall_pct": 68.7,
+        "repository_recall_pct": 20.0
+      }
+    ]
+  },
+  "conclusion": {
+    "local_strength": "Exact text and OCR-heavy evidence",
+    "local_limit": "Visual meaning, cross-modal synthesis, repository interpretation and strict annotation structure",
+    "tested_best_model": "qwen/qwen3.5-flash-02-23",
+    "bulk_default_approved": false,
+    "reason": "Three proxy-referenced X packets are not a balanced human-gold corpus and do not cover AI Chats or Meetings"
+  }
+}

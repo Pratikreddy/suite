@@ -2,8 +2,8 @@
   "schema_version": "suite-system-test-manifest-v1",
   "command": "SUITE_TEST_ADMIN_DSN=<admin-dsn> ./suite-test",
   "artifact_root": "runtime/test-artifacts/latest",
-  "api_route_count": 44,
-  "api_manifest_sha256": "1026142dfcd98f4427de2ac347feb62decf4f2eca653f56e989d2388e751aefa",
+  "api_route_count": 95,
+  "api_manifest_sha256": "e02e4dff9e37e3e0d1fc33c6595dd05fa7c11cd41cc56f6303c802e388ea3fc4",
   "required_services": {
     "postgresql": "SUITE_TEST_ADMIN_DSN must target an admin database used only to create guarded scratch databases",
     "redis": "127.0.0.1:6379; derived cache only",

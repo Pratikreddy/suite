@@ -1,0 +1,162 @@
+{
+  "schema_version": "suite-repository-benchmark-output-review-v1",
+  "captured_at": "2026-07-19T12:59:21+05:30",
+  "scope": {
+    "benchmark_receipts": 51,
+    "benchmark_runs": 7,
+    "provider_models": 12,
+    "fixed_x_packets": 3,
+    "repository_packet_father_id": "2f0507b6-6f88-57ce-8dd1-b9af8a9dfe37",
+    "reference_kind": "existing Qwen V3 output, not human gold",
+    "successful_receipts": 26,
+    "failed_receipts": 25
+  },
+  "output_recoverability": {
+    "full_raw_candidate_files_remaining": 0,
+    "reason": "temporary raw benchmark JSON files were deleted after the original review",
+    "durable_receipts_contain_full_response_body": false,
+    "surviving_review_evidence": "model receipts plus field-by-field envelope excerpts in the original Codex task log",
+    "consequence": "all surviving output excerpts were reviewed, but a byte-complete re-review of every successful response is impossible",
+    "required_repair": "future benchmarks must retain a sanitized content-addressed output artifact or an approved servant result row until human review is complete"
+  },
+  "repository_metric_warning": {
+    "current_metric": "token overlap between the candidate fields and the reference model's repos list",
+    "does_not_prove": [
+      "repository purpose understanding",
+      "architecture understanding",
+      "code correctness",
+      "important-file coverage",
+      "README accuracy",
+      "cross-modal understanding"
+    ],
+    "example": "Gemma 3 4B received 100 percent repository-token recall while producing shallow descriptions and very weak exact-value recall; it copied identities better than it understood the repository"
+  },
+  "repository_packet_review": [
+    {
+      "model": "qwen/qwen3.5-flash-02-23",
+      "strict_status": "3 of 3",
+      "repository_recall_pct": 100.0,
+      "review": "Best balanced observed output. It named the umbrella repository and four component repositories, carried the commit SHA, license, platforms and README-derived tool roles, and linked video, post and repository evidence.",
+      "problems": [
+        "The reference is another Qwen output, so its score is self-favouring.",
+        "It claimed all visible video text was captured even though the packet used a three-frame contact sheet, not the full video.",
+        "Repository-token recall still measures copied names, not code understanding."
+      ]
+    },
+    {
+      "model": "google/gemma-3-12b-it",
+      "strict_status": "8 of 9 receipts overall",
+      "repository_recall_pct": 80.0,
+      "review": "It correctly connected four component repositories to their product roles and produced a useful README-level suite summary.",
+      "problems": [
+        "It omitted one of five reference repository identities.",
+        "Exact-value recall on the repository packet was only 7.1 percent in the final shortlist run.",
+        "It said the file tree and README were fully captured although packet evidence was bounded, so confidence language was too strong."
+      ]
+    },
+    {
+      "model": "google/gemma-3-4b-it",
+      "strict_status": "6 of 6 receipts overall",
+      "repository_recall_pct": 100.0,
+      "review": "It copied the five repository identities and the broad purpose of the four tools cheaply.",
+      "problems": [
+        "The 100 percent score is misleading: descriptions were shallow and exact-value recall was near zero in the first scored repository run.",
+        "It described app screenshots and capabilities more confidently than the bounded evidence justified.",
+        "This is identity recall, not repository comprehension."
+      ]
+    },
+    {
+      "model": "google/gemma-3-27b-it",
+      "strict_status": "4 of 4 receipts overall",
+      "repository_recall_pct": 20.0,
+      "review": "It understood the umbrella suite and the general filmmaking workflow.",
+      "problems": [
+        "It retained only the umbrella repository identity and lost most component-repository evidence.",
+        "Its fuller prose did not translate into better evidence coverage."
+      ]
+    },
+    {
+      "model": "google/gemma-4-26b-a4b-it",
+      "strict_status": "1 of 3",
+      "repository_recall_pct": 20.0,
+      "review": "The one valid output captured the umbrella suite and high-level tool roles.",
+      "problems": [
+        "Most component-repository evidence was absent.",
+        "Two calls produced 24000 tokens but still omitted the required gist field.",
+        "It was slower and costlier than Qwen 3.5 Flash."
+      ]
+    },
+    {
+      "model": "google/gemini-2.5-flash-lite",
+      "strict_status": "1 of 3",
+      "repository_recall_pct": 100.0,
+      "review": "Its repository packet content was rich: five repository identities, tool purposes, license, platforms, metrics and post-to-video-to-README relationships.",
+      "problems": [
+        "The response failed the strict envelope because gist exceeded the schema limit.",
+        "Good content that cannot pass the product contract is not production success."
+      ]
+    },
+    {
+      "model": "qwen/qwen3.5-9b",
+      "strict_status": "1 of 3",
+      "repository_recall_pct": 100.0,
+      "review": "It found the main and component repository identities.",
+      "problems": [
+        "It added related repositories outside the four-tool suite, creating over-capture.",
+        "Required fields were missing, so the repository packet failed the strict contract."
+      ]
+    },
+    {
+      "model": "local deterministic evidence",
+      "strict_status": "not an annotation envelope",
+      "repository_recall_pct": 20.0,
+      "review": "The local probe preserved exact source evidence at zero provider cost but did not turn README links and component identities into a repository passport.",
+      "problems": [
+        "The local result was compared as raw evidence text rather than a structured repository record.",
+        "It therefore understated what deterministic README and manifest extraction can achieve."
+      ]
+    }
+  ],
+  "recommended_repository_passport": {
+    "purpose": "Create searchable English and deterministic repository identity before any model call.",
+    "direct_evidence": [
+      "README text and headings",
+      "repository URL",
+      "commit SHA",
+      "branch",
+      "license",
+      "file tree summary",
+      "languages",
+      "dependency manifests",
+      "declared install and run commands",
+      "entrypoints",
+      "README-linked component repositories"
+    ],
+    "required_provenance": [
+      "tool name and version",
+      "source content hash",
+      "commit SHA",
+      "field-level evidence span or file",
+      "field-level confidence",
+      "actual provider cost",
+      "local CPU time and elapsed time",
+      "coverage and omission list",
+      "output hash",
+      "verification state"
+    ],
+    "routing": [
+      "Do not call a model when README plus manifests answer the repository question.",
+      "Use a small model only to compress or connect already extracted evidence.",
+      "Inspect bounded source files only when README is absent, stale, contradictory or insufficient.",
+      "Never execute downloaded repository code.",
+      "Keep author claims distinct from facts verified in manifests or code."
+    ]
+  },
+  "cross_pull_rule": {
+    "raw_source_preserved": true,
+    "derived_english_is_versioned": true,
+    "per_field_confidence_required": true,
+    "tool_and_cost_receipt_required": true,
+    "model_only_for_unresolved_semantics": true
+  }
+}

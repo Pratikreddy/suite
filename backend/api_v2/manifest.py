@@ -8,6 +8,8 @@ from typing import Any, Awaitable, Callable, Mapping
 
 from pydantic import BaseModel
 
+from .redaction import redact
+
 
 Handler = Callable[..., Awaitable[Any] | Any]
 _ROUTE_ID = re.compile(r"^[a-z][a-z0-9_.-]{2,159}$")
@@ -30,6 +32,7 @@ class RouteSpec:
     confirmation_required: bool = False
     rate_cost: int = 1
     description: str = ""
+    allow_absolute_paths: bool = False
 
     def __post_init__(self) -> None:
         method = self.method.upper()
@@ -62,11 +65,14 @@ class RouteSpec:
             "idempotency_required": self.idempotency_required,
             "confirmation_required": self.confirmation_required,
             "request_schema": (
-                self.request_model.model_json_schema() if self.request_model else None
+                redact(self.request_model.model_json_schema())
+                if self.request_model
+                else None
             ),
             "response_schema": self.response_schema,
             "rate_cost": self.rate_cost,
             "description": self.description,
+            "allow_absolute_paths": self.allow_absolute_paths,
         }
 
 

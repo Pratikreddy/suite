@@ -46,7 +46,7 @@ def sync_agentops_task(connection: Any, entry: Any) -> str:
             (source_record_id, version),
         )
         prior = cursor.fetchone()
-    prior_status = str(prior[0]) if prior else ""
+    prior_status = str(prior["status_to"] if isinstance(prior, dict) else prior[0]) if prior else ""
     summary = _short(entry.content_markdown)
     details = {
         "agentops_id": str(entry.agentops_id),

@@ -255,6 +255,8 @@ def start_process(
     start_identity = ""
     os_command = ""
     actual_cwd = ""
+    stable_command = ""
+    stable_observations = 0
     while time.monotonic() < deadline:
         if process.poll() is not None:
             raise ProcessOwnershipError(
@@ -263,9 +265,17 @@ def start_process(
         start_identity = _start_identity(process.pid)
         os_command = _command(process.pid)
         actual_cwd = _cwd(process.pid)
-        if start_identity and os_command and actual_cwd:
+        if os_command and os_command == stable_command:
+            stable_observations += 1
+        else:
+            stable_command = os_command
+            stable_observations = 1 if os_command else 0
+        # macOS may briefly report the venv symlink and then the Python.app
+        # launcher for the same process. Persist only a settled command so the
+        # later ownership check does not reject the process we just launched.
+        if start_identity and os_command and actual_cwd and stable_observations >= 2:
             break
-        time.sleep(0.05)
+        time.sleep(0.1)
     if not start_identity or not os_command or actual_cwd != str(cwd.resolve()):
         try:
             os.killpg(process.pid, signal.SIGTERM)

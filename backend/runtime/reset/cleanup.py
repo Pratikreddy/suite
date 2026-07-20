@@ -112,12 +112,21 @@ PROTECTED_PATHS: tuple[str, ...] = (
 )
 
 
-EXTERNAL_PROTECTED_PATHS: tuple[Path, ...] = (
-    Path("/Users/p/Desktop/twitter-x-repos-all"),
-    Path.home() / ".codex/sessions",
-    Path.home() / ".codex/archived_sessions",
-    Path.home() / ".claude/projects",
-)
+def _external_protected_paths() -> tuple[Path, ...]:
+    configured = tuple(
+        Path(value).expanduser().resolve()
+        for value in (
+            os.environ.get("SUITE_REPOSITORY_ARCHIVE_ROOT", "").strip(),
+            os.environ.get("SUITE_LEGACY_REPOSITORY_ROOT", "").strip(),
+        )
+        if value
+    )
+    return tuple(dict.fromkeys((
+        *configured,
+        Path.home() / ".codex/sessions",
+        Path.home() / ".codex/archived_sessions",
+        Path.home() / ".claude/projects",
+    )))
 
 
 REHOME_RULES: tuple[dict[str, str], ...] = ()
@@ -186,7 +195,7 @@ def build_cleanup_inventory(root: Path) -> dict[str, Any]:
             "preservation": "no_loss",
             "evidence": _evidence(path, canonical_root),
         }
-        for path in EXTERNAL_PROTECTED_PATHS
+        for path in _external_protected_paths()
     )
     rehomes = []
     for rule in REHOME_RULES:

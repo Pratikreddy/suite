@@ -226,7 +226,7 @@ def test_bound_uvicorn_security_and_representative_routes() -> None:
             )
             assert status == 403 and payload["error"]["code"] == "cors_preflight_denied"
 
-            stale_cookie = "suite_session=sas_" + ("x" * 48)
+            stale_cookie = "suite_session_v2=sas_" + ("x" * 48)
             status, payload, headers = server.request(
                 "POST",
                 "/v2/auth/session",
@@ -237,7 +237,7 @@ def test_bound_uvicorn_security_and_representative_routes() -> None:
             csrf = payload["data"]["csrf_token"]
             set_cookies = [value for key, value in headers if key.lower() == "set-cookie"]
             assert len(set_cookies) == 2
-            auth_cookie = next(value for value in set_cookies if value.startswith("suite_session="))
+            auth_cookie = next(value for value in set_cookies if value.startswith("suite_session_v2="))
             csrf_cookie = next(value for value in set_cookies if value.startswith("suite_csrf="))
             assert "Secure" in auth_cookie and "HttpOnly" in auth_cookie and "SameSite=Strict" in auth_cookie
             assert "Path=/v2" in auth_cookie

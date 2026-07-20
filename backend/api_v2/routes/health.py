@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 from psycopg2.extras import RealDictCursor
 
 from ..context import RequestContext
@@ -32,11 +35,41 @@ def status(context: RequestContext) -> dict[str, object]:
         connection.rollback()
     finally:
         connection.close()
+    runtime: dict[str, object] = {}
+    heartbeat_dir = context.config.extensions.get("heartbeat_dir")
+    if heartbeat_dir:
+        try:
+            payload = json.loads((Path(str(heartbeat_dir)) / "orchestrator.json").read_text(encoding="utf-8"))
+            components = payload.get("components") if isinstance(payload, dict) else {}
+            whis = components.get("whis_responder") if isinstance(components, dict) else {}
+            broker = components.get("broker_consumer") if isinstance(components, dict) else {}
+            runtime = {
+                "orchestrator": {
+                    "ready": bool(payload.get("ready")),
+                    "observed_at": str(payload.get("observed_at") or ""),
+                },
+                "whis_responder": {
+                    "ready": bool((whis or {}).get("ready")),
+                    "status": str((whis or {}).get("status") or "unavailable"),
+                    "send_enabled": bool((whis or {}).get("send_enabled")),
+                    "reply_count": int((whis or {}).get("reply_count") or 0),
+                    "last_error": str((whis or {}).get("last_error") or "")[:240],
+                },
+                "broker_consumer": {
+                    "ready": bool((broker or {}).get("ready")),
+                    "group_state": str((broker or {}).get("group_state") or ""),
+                    "ownership_state": str((broker or {}).get("ownership_state") or ""),
+                    "member_count": int((broker or {}).get("member_count") or 0),
+                },
+            }
+        except (OSError, ValueError, TypeError):
+            runtime = {"orchestrator": {"ready": False, "observed_at": ""}}
     return {
         "status": "ok",
         "source": "postgresql.palimpsest",
         "source_label": "source: palimpsest father",
         **row,
+        "runtime": runtime,
     }
 
 

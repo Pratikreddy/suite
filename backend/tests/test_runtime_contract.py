@@ -12,13 +12,35 @@ from backend.runtime.config import RuntimeConfigError, load_runtime_config
 from backend.runtime.cli import _logs
 from backend.runtime.processes import metadata_path, start_process, stop_process
 from backend.runtime.probes import atomic_json
+from backend.runtime.orchestrator import _annotation_read_namespaces
 from backend.runtime.services import build_service_specs
 
 
 ROOT = Path(__file__).resolve().parents[2]
 
 
+def test_annotation_completion_targets_current_dynamic_and_v2_viewer_caches() -> None:
+    father_id = "95fec2f9-f108-57d4-ba70-bd532b1d0975"
+    assert _annotation_read_namespaces(
+        {
+            "cache_namespace": "annotations",
+            "lane": "x",
+            "father_ids": [father_id],
+        }
+    ) == (
+        "annotations.dynamic",
+        "annotations.versions.v2.x",
+        "annotations.estimate.x",
+        "wallet.openrouter",
+    )
+
+
 def _env_text(tmp_path: Path, **overrides: str) -> str:
+    repository_archive = tmp_path / "repository-archive"
+    repository_archive.mkdir(exist_ok=True)
+    (repository_archive / "repos").mkdir(exist_ok=True)
+    (repository_archive / "SHA256SUMS").touch()
+    (repository_archive / "REPOSITORY-MANIFEST.json").write_text("{}", encoding="utf-8")
     values = {
         "SUITE_ENV": "test",
         "SUITE_POSTGRES_DSN": "postgresql://task13:task13-password@127.0.0.1:15441/task13_contract",
@@ -39,6 +61,7 @@ def _env_text(tmp_path: Path, **overrides: str) -> str:
         "SUITE_BROKER_TOPIC": "suite.test.task13.contract",
         "SUITE_BROKER_GROUP": "suite-test-task13-contract",
         "SUITE_RUNTIME_DIR": str(tmp_path / "runtime"),
+        "SUITE_REPOSITORY_ARCHIVE_ROOT": str(repository_archive),
         "SUITE_COLLECTORS_CONFIG": "",
         "SUITE_UI_ROOT": "frontend/app",
     }
@@ -112,6 +135,27 @@ def test_config_refuses_production_group_in_test_and_mismatched_database(
     )
     with pytest.raises(RuntimeConfigError, match="literal 127.0.0.1"):
         load_runtime_config(public_api_file)
+
+
+def test_config_requires_repository_archive_root(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("SUITE_ROOT", str(ROOT))
+    env_file = tmp_path / "missing-repository-archive.env"
+    env_file.write_text(
+        _env_text(tmp_path, SUITE_REPOSITORY_ARCHIVE_ROOT=""), encoding="utf-8"
+    )
+    with pytest.raises(RuntimeConfigError, match="SUITE_REPOSITORY_ARCHIVE_ROOT"):
+        load_runtime_config(env_file)
+
+
+def test_private_local_ui_can_append_agentops_without_gaining_destructive_scope() -> None:
+    security_source = (ROOT / "backend/api_v2/security.py").read_text(encoding="utf-8")
+    anchor = security_source[security_source.index("def ensure_local_ui_principal"):]
+    scopes_line = next(line for line in anchor.splitlines() if line.strip().startswith("scopes ="))
+    assert 'suite-local-ui-owner-v5' in anchor
+    assert '"agentops.write"' in scopes_line
+    assert '"destructive"' not in scopes_line
 
 
 def test_stale_pid_metadata_never_signals_the_unrelated_process(tmp_path: Path) -> None:
