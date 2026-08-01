@@ -611,7 +611,8 @@ function bindNavigation(){
     st.page=nextPage;
     st.drill=null;
     rememberPage(st.page);
-    render();
+    if(st.page==="today") reloadTodayScope();
+    else render();
     closeMobileNav();
   });
 }
@@ -1336,6 +1337,7 @@ function exactTimelineRows(){
 }
 async function loadExactTimelineSummary(){
   const focus=focusDate();
+  const requestContext=`${st.todayView}:${st.grain}:${focus}`;
   let grain="day",from=focus,to=focus;
   if(st.todayView==="wiki"){
     from="1970-01-01";to=todayLocalISO();grain="day";
@@ -1347,8 +1349,11 @@ async function loadExactTimelineSummary(){
     grain="month";from=`${focus.slice(0,4)}-01-01`;to=`${focus.slice(0,4)}-12-31`;
   }
   const params=new URLSearchParams({grain,date_from:from,date_to:to,timezone:"Asia/Kolkata"});
-  st.timelineSummary=await json(`/v2/father/timeline-summary?${params}`);
+  const payload=await json(`/v2/father/timeline-summary?${params}`);
+  if(`${st.todayView}:${st.grain}:${focusDate()}`!==requestContext) return false;
+  st.timelineSummary=payload;
   st.timelineSummaryLoaded=true;
+  return true;
 }
 function calendarFatherRows(){
   if(!st.calendarDayLoaded || st.calendarDay?.date!==focusDate()) return [];
@@ -1362,16 +1367,19 @@ function calendarFatherRows(){
   }));
 }
 async function loadCalendarDay(){
-  if(st.todayView!=="calendar" || st.grain!=="Day") return;
+  if(st.todayView!=="calendar" || !["Day","Month"].includes(st.grain)) return false;
   const selected=focusDate();
+  const requestContext=`${st.todayView}:${st.grain}:${selected}`;
   const params=new URLSearchParams({date:selected,timezone:"Asia/Kolkata"});
   const payload=await json(`/v2/father/calendar-day?${params}`);
+  if(`${st.todayView}:${st.grain}:${focusDate()}`!==requestContext) return false;
   const signature=(payload.rows||[]).map(row=>`${row.palimpsest_id}:${row.event_at}:${row.time_precision}`).join("|");
   const changed=st.calendarDayLoaded && st.calendarDay?.date===selected && signature!==st.calendarDaySignature;
   st.calendarDay=payload;
   st.calendarDayLoaded=true;
   st.calendarDaySignature=signature;
   if(changed && st.page==="today" && st.todayView==="calendar" && st.grain==="Day") render();
+  return true;
 }
 function startCalendarDayRefresh(){
   if(st.calendarPollTimer) return;
@@ -1379,34 +1387,21 @@ function startCalendarDayRefresh(){
     if(st.page==="today" && st.todayView==="calendar" && st.grain==="Day") loadCalendarDay().catch(()=>{});
   },10000);
 }
-function scopeActivityQuery(){
-  const d=focusDate();
-  const params=new URLSearchParams({limit:String(ACTIVITY_SCOPE_LIMIT),timezone:"Asia/Kolkata"});
-  if(st.todayView==="wiki"){
-    if(st.grain==="Day") params.set("month_day",d.slice(5,10));
-    if(st.grain==="Month") params.set("month",String(Number(d.slice(5,7))));
-    return params.toString();
-  }
-  if(st.grain==="Day"){params.set("date_from",d);params.set("date_to",d);}
-  if(st.grain==="Month"){
-    const [year,month]=d.slice(0,7).split("-").map(Number);
-    const end=String(new Date(year,month,0).getDate()).padStart(2,"0");
-    params.set("date_from",`${d.slice(0,7)}-01`);params.set("date_to",`${d.slice(0,7)}-${end}`);
-  }
-  if(st.grain==="Year"){params.set("date_from",`${d.slice(0,4)}-01-01`);params.set("date_to",`${d.slice(0,4)}-12-31`);}
-  return params.toString();
-}
 async function loadScopeActivities(){
-  await Promise.all([loadActivities(scopeActivityQuery()),loadExactTimelineSummary(),loadCalendarDay()]);
+  await Promise.all([loadExactTimelineSummary(),loadCalendarDay()]);
 }
-function reloadTodayScope(){
-  st.activitiesLoaded=false;
-  st.timelineSummaryLoaded=false;
+function resetCalendarDay(){
   st.calendarDayLoaded=false;
   st.calendarDay=null;
   st.calendarDaySignature="";
-  renderToday();
-  loadScopeActivities().then(renderToday).catch(()=>renderToday());
+}
+function reloadTodayScope(){
+  st.timelineSummaryLoaded=false;
+  resetCalendarDay();
+  render();
+  loadScopeActivities()
+    .then(()=>{if(st.page==="today") render();})
+    .catch(()=>{if(st.page==="today") render();});
 }
 async function loadRefs(){const p=await json("/v2/father/browse?limit=1"); applyFatherFacets(p)}
 function durableJobAction(job){
@@ -1915,10 +1910,28 @@ function renderCalendar(rows){
   for(let i=0;i<42;i++){const d=new Date(start); d.setDate(start.getDate()+i); const iso=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; const inMonth=d.getMonth()===month; const n=counts[iso]||0; html += `<button class="day ${n?"has":""} ${iso===selected?"active":""} ${inMonth?"":"out"}" data-date="${iso}"><b>${d.getDate()}</b><br><span class="muted">${n} activity</span></button>`}
   html += `</div><div id="dayRows" class="hours"></div>`;
   $("todayBody").innerHTML = html;
-  document.querySelectorAll(".day").forEach(b=>b.onclick=()=>{st.focusDate=b.dataset.date; const day=rows.filter(r=>r.date===b.dataset.date); $("dayRows").innerHTML=hourBreakdown(day,b.dataset.date); bindTypeCards();});
-  const day = rows.filter(r=>r.date===selected);
-  $("dayRows").innerHTML = hourBreakdown(day, selected);
+  document.querySelectorAll(".day").forEach(b=>b.onclick=()=>selectCalendarMonthDay(b.dataset.date));
+  renderCalendarMonthDay(selected);
+}
+function renderCalendarMonthDay(date){
+  const target=$("dayRows");
+  if(!target) return;
+  if(!st.calendarDayLoaded || st.calendarDay?.date!==date){
+    target.innerHTML=`<div class="empty">Loading exact Father times...</div>`;
+    return;
+  }
+  target.innerHTML=hourBreakdown(calendarFatherRows(),date);
   bindTypeCards();
+}
+async function selectCalendarMonthDay(date){
+  st.focusDate=date;
+  resetCalendarDay();
+  document.querySelectorAll(".day").forEach(b=>b.classList.toggle("active",b.dataset.date===date));
+  renderCalendarMonthDay(date);
+  await loadCalendarDay();
+  if(st.page==="today" && st.todayView==="calendar" && st.grain==="Month" && focusDate()===date){
+    renderCalendarMonthDay(date);
+  }
 }
 function hourBreakdown(rows,date){
   if(!rows.length) return `<div class="empty">No activity on ${humanDate(date)}</div>`;
