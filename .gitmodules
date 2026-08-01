@@ -1,0 +1,18 @@
+[submodule "vendor/investigations/markitdown"]
+	path = vendor/investigations/markitdown
+	url = https://github.com/microsoft/markitdown.git
+[submodule "vendor/investigations/cognee"]
+	path = vendor/investigations/cognee
+	url = https://github.com/topoteretes/cognee.git
+[submodule "vendor/investigations/crawl4ai"]
+	path = vendor/investigations/crawl4ai
+	url = https://github.com/unclecode/crawl4ai.git
+[submodule "vendor/investigations/erd-editor"]
+	path = vendor/investigations/erd-editor
+	url = https://github.com/dineug/erd-editor.git
+[submodule "vendor/investigations/Obsidian-OSINT-Entity-Extractor"]
+	path = vendor/investigations/Obsidian-OSINT-Entity-Extractor
+	url = https://github.com/thomasjjj/Obsidian-OSINT-Entity-Extractor.git
+[submodule "vendor/investigations/curl-impersonate"]
+	path = vendor/investigations/curl-impersonate
+	url = https://github.com/lwthiker/curl-impersonate.git

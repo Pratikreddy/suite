@@ -1,0 +1,74 @@
+{
+  "schema_version": "suite-local-post-pull-extraction-benchmark-v1",
+  "captured_at": "2026-07-19T09:12:43+05:30",
+  "scope": "Three existing X V3 Father objects; read-only comparison against their saved model annotations",
+  "product_writes": 0,
+  "annotation_writes": 0,
+  "model_calls": 0,
+  "methods": {
+    "baseline": "Father and Child text, repository evidence, existing three-frame contact sheet, Apple Vision OCR and Tesseract",
+    "video_second_pass": "Father and Child text, repository evidence, ffprobe metadata, one full-resolution frame per second, Apple Vision OCR and Tesseract"
+  },
+  "samples": [
+    {
+      "kind": "chart_video",
+      "father_id": "137557c4-169a-58c9-9097-0bb34ca27943",
+      "reference_model": "qwen/qwen3.5-flash-02-23",
+      "baseline": {
+        "deterministic_fact_recall_pct": 100.0,
+        "deterministic_exact_value_recall_pct": 83.3,
+        "local_ocr_item_recall_pct": 12.5,
+        "ocr_only_description_recall_pct": 0.0,
+        "visual_reference_token_recall_pct": 6.5
+      },
+      "one_frame_per_second": {
+        "frames": 14,
+        "audio_streams": 0,
+        "deterministic_fact_recall_pct": 100.0,
+        "deterministic_exact_value_recall_pct": 83.3,
+        "local_ocr_item_recall_pct": 87.5,
+        "ocr_only_description_recall_pct": 40.0,
+        "visual_reference_token_recall_pct": 27.1
+      }
+    },
+    {
+      "kind": "map_image",
+      "father_id": "d41409d5-dd64-56da-a23c-d95432f732e6",
+      "reference_model": "qwen/qwen3.5-flash-02-23",
+      "baseline": {
+        "deterministic_fact_recall_pct": 96.0,
+        "deterministic_exact_value_recall_pct": 100.0,
+        "local_ocr_item_recall_pct": 96.3,
+        "ocr_only_description_recall_pct": 0.0,
+        "visual_reference_token_recall_pct": 50.0
+      }
+    },
+    {
+      "kind": "visual_video",
+      "father_id": "800926bf-7b89-5150-a6da-75a3a37a4595",
+      "reference_model": "qwen/qwen3.5-flash-02-23",
+      "baseline": {
+        "deterministic_fact_recall_pct": 33.3,
+        "deterministic_exact_value_recall_pct": 53.3,
+        "local_ocr_item_recall_pct": 9.1,
+        "ocr_only_description_recall_pct": 0.0,
+        "visual_reference_token_recall_pct": 2.8
+      },
+      "one_frame_per_second": {
+        "frames": 16,
+        "audio_streams": 0,
+        "deterministic_fact_recall_pct": 44.4,
+        "deterministic_exact_value_recall_pct": 60.0,
+        "local_ocr_item_recall_pct": 18.2,
+        "ocr_only_description_recall_pct": 0.0,
+        "visual_reference_token_recall_pct": 12.7
+      }
+    }
+  ],
+  "conclusion": {
+    "local_first_pass": "Strong for text-heavy maps, charts, screenshots and structured metadata",
+    "local_limit": "OCR and metadata do not describe objects, scenes, motion, spatial meaning or visually implied relationships",
+    "routing_rule": "Use local extraction for every pull, then route only low-text or scene-heavy assets to a small VLM",
+    "search_rule": "Index raw source text plus extracted English with embeddings; never replace the source with the summary"
+  }
+}

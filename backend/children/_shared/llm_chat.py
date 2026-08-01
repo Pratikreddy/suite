@@ -1,123 +1,249 @@
-#!/usr/bin/env python3
-"""Central chat-completion provider chain for Suite agents (Whis, future bots).
+"""Small provider adapter used by the Whis Matrix responder.
 
-One place decides keys and order: Gemini (suite free key) FIRST, OpenRouter
-fallback. Callers get the answer text plus full provenance (provider, model,
-key source, latency, fallback reason) so replies can show exactly what ran.
-Reuses annotation.py's HTTP helpers — no duplicated request code.
+Credentials stay in Suite's private secret files.  The caller receives only
+sanitized provider provenance; keys are never returned or logged.
 """
+
 from __future__ import annotations
 
+import http.client
+import hashlib
 import json
 import os
 import time
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlencode
 
-from backend.children._shared import annotation as ann
+from backend.db.connection import connect
+from backend.db.ids import stable_uuid
+
 
 ROOT = Path(__file__).resolve().parents[3]
-PRATIKR_ENV = Path("/Users/p/Desktop/main/pratikr/frontend/.env.local")
-DEFAULT_OPENROUTER_MODEL = "deepseek/deepseek-chat-v3-0324"  # Whis on pratikr.com
+SECRETS = ROOT / "runtime" / "secrets"
+DEFAULT_OPENROUTER_MODEL = "deepseek/deepseek-chat-v3-0324"
 
 
-def resolve_openrouter_key() -> tuple[str, str]:
-    """(key, source). Order: env -> suite secret -> pratikr .env.local (documented legacy home)."""
-    key = os.environ.get("OPENROUTER_API_KEY", "").strip()
-    if key:
-        return key, "env:OPENROUTER_API_KEY"
-    key = ann._openrouter_api_key()
-    if key:
-        return key, "suite:runtime/secrets/openrouter.json"
-    if PRATIKR_ENV.exists():
-        for line in PRATIKR_ENV.read_text(encoding="utf-8").splitlines():
-            if line.startswith("OPENROUTER_API_KEY="):
-                value = line.split("=", 1)[1].strip()
-                if value:
-                    return value, "pratikr:.env.local (paste into Suite Enrichment to move it home)"
-    return "", "missing"
-
-
-def resolve_gemini() -> tuple[str, str, str]:
-    """(key, model, source)."""
-    key = ann._gemini_api_key()
-    model = ann._gemini_model() or "gemini-2.5-flash"
-    return key, model, ("suite:runtime/secrets/google-gemini.json" if key else "missing")
+def _secret(name: str) -> dict[str, Any]:
+    try:
+        value = json.loads((SECRETS / name).read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    return value if isinstance(value, dict) else {}
 
 
 def openrouter_model() -> str:
-    model = os.environ.get("SUITE_CHAT_OPENROUTER_MODEL", "").strip()
-    return model or DEFAULT_OPENROUTER_MODEL
+    override = os.environ.get("SUITE_CHAT_OPENROUTER_MODEL", "").strip()
+    if override:
+        return override
+    dsn = os.environ.get("SUITE_POSTGRES_DSN", "").strip()
+    if dsn:
+        connection = None
+        try:
+            connection = connect(dsn, connect_timeout=3)
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    SELECT model.provider_model_id
+                    FROM suite_model_assignments assignment
+                    JOIN suite_models model USING (suite_model_id)
+                    WHERE assignment.gate_key = 'whis_conversation'
+                      AND assignment.assignment_role = 'primary'
+                      AND assignment.is_active
+                      AND model.api_provider = 'openrouter'
+                      AND model.availability = 'available'
+                    LIMIT 1
+                    """
+                )
+                row = cursor.fetchone()
+                if row and str(row[0]).strip():
+                    return str(row[0]).strip()
+        except Exception:
+            pass
+        finally:
+            if connection is not None:
+                connection.close()
+    return DEFAULT_OPENROUTER_MODEL
 
 
-def _gemini_chat(key: str, model: str, system: str, prompt: str, max_tokens: int) -> str:
-    body: dict[str, Any] = {
+def _openrouter(prompt: str, system: str, model: str, max_tokens: int) -> tuple[str, str, dict[str, Any]]:
+    key = os.environ.get("OPENROUTER_API_KEY", "").strip() or str(_secret("openrouter.json").get("api_key") or "").strip()
+    if not key:
+        raise RuntimeError("no OpenRouter key configured")
+    messages = ([{"role": "system", "content": system}] if system else []) + [{"role": "user", "content": prompt}]
+    body = json.dumps({"model": model, "messages": messages, "max_tokens": max_tokens}).encode()
+    connection = http.client.HTTPSConnection("openrouter.ai", timeout=120)
+    try:
+        connection.request("POST", "/api/v1/chat/completions", body=body, headers={
+            "Authorization": f"Bearer {key}", "Content-Type": "application/json",
+            "Accept": "application/json", "HTTP-Referer": "http://localhost:8788", "X-Title": "Suite Whis",
+        })
+        response = connection.getresponse()
+        raw = response.read(2_000_000)
+        if response.status >= 400:
+            raise RuntimeError(f"OpenRouter HTTP {response.status}: {raw.decode('utf-8', 'ignore')[:240]}")
+        payload = json.loads(raw.decode())
+        text = str((((payload.get("choices") or [{}])[0].get("message") or {}).get("content")) or "").strip()
+        if not text:
+            raise RuntimeError("OpenRouter returned no text")
+        usage = payload.get("usage") if isinstance(payload.get("usage"), dict) else {}
+        return text, str(payload.get("id") or ""), {
+            "input_tokens": int(usage.get("prompt_tokens") or usage.get("input_tokens") or 0),
+            "output_tokens": int(usage.get("completion_tokens") or usage.get("output_tokens") or 0),
+            "total_tokens": int(usage.get("total_tokens") or 0),
+            "cost_amount": str(usage.get("cost") or ""),
+        }
+    finally:
+        connection.close()
+
+
+def _gemini(prompt: str, system: str, model: str, max_tokens: int) -> tuple[str, str, dict[str, Any]]:
+    config = _secret("google-gemini.json")
+    key = os.environ.get("GEMINI_API_KEY", "").strip() or str(config.get("api_key") or "").strip()
+    if not key:
+        raise RuntimeError("no Gemini key configured")
+    chosen = model or os.environ.get("GEMINI_MODEL", "").strip() or str(config.get("model") or "gemini-2.5-flash")
+    payload: dict[str, Any] = {
         "contents": [{"role": "user", "parts": [{"text": prompt}]}],
         "generationConfig": {"maxOutputTokens": max_tokens, "temperature": 0.4},
     }
     if system:
-        body["systemInstruction"] = {"parts": [{"text": system}]}
-    payload = ann._post_gemini_generate(key, model, body)
-    candidates = payload.get("candidates") or []
-    parts = ((candidates[0] or {}).get("content") or {}).get("parts") if candidates else []
-    text = "".join(str(part.get("text") or "") for part in (parts or []) if isinstance(part, dict)).strip()
-    if not text:
-        raise RuntimeError(f"gemini returned no text (finishReason={((candidates[0] or {}).get('finishReason') if candidates else 'none')})")
-    return text
+        payload["systemInstruction"] = {"parts": [{"text": system}]}
+    path = f"/v1beta/models/{chosen}:generateContent?{urlencode({'key': key})}"
+    connection = http.client.HTTPSConnection("generativelanguage.googleapis.com", timeout=120)
+    try:
+        connection.request("POST", path, body=json.dumps(payload).encode(), headers={"Content-Type": "application/json", "Accept": "application/json"})
+        response = connection.getresponse()
+        raw = response.read(2_000_000)
+        if response.status >= 400:
+            raise RuntimeError(f"Gemini HTTP {response.status}: {raw.decode('utf-8', 'ignore')[:240]}")
+        result = json.loads(raw.decode())
+        candidates = result.get("candidates") or []
+        parts = (((candidates[0] or {}).get("content") or {}).get("parts") or []) if candidates else []
+        text = "".join(str(part.get("text") or "") for part in parts if isinstance(part, dict)).strip()
+        if not text:
+            raise RuntimeError("Gemini returned no text")
+        usage = result.get("usageMetadata") if isinstance(result.get("usageMetadata"), dict) else {}
+        return text, "", {
+            "input_tokens": int(usage.get("promptTokenCount") or 0),
+            "output_tokens": int(usage.get("candidatesTokenCount") or 0),
+            "total_tokens": int(usage.get("totalTokenCount") or 0),
+            "cost_amount": "",
+        }
+    finally:
+        connection.close()
 
 
-def _openrouter_chat(key: str, model: str, system: str, prompt: str, max_tokens: int) -> str:
-    messages = ([{"role": "system", "content": system}] if system else []) + [{"role": "user", "content": prompt}]
-    payload = ann._post_openrouter_chat(key, {"model": model, "messages": messages, "max_tokens": max_tokens})
-    choices = payload.get("choices") or []
-    text = str(((choices[0] or {}).get("message") or {}).get("content") or "").strip() if choices else ""
-    if not text:
-        raise RuntimeError(f"openrouter returned no text ({json.dumps(payload)[:160]})")
-    return text
+def _record_receipt(*, provider: str, model: str, provider_request_id: str,
+                    request_hash: str, usage: dict[str, Any], latency_ms: int,
+                    started_at: datetime, completed_at: datetime) -> str:
+    """Record the servant receipt without storing the private prompt or reply."""
+
+    dsn = os.environ.get("SUITE_POSTGRES_DSN", "").strip()
+    if not dsn:
+        return "unconfigured"
+    connection = None
+    try:
+        from decimal import Decimal, InvalidOperation
+        from psycopg2.extras import Json
+
+        connection = connect(dsn, connect_timeout=3)
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT suite_model_id,input_price_per_million,output_price_per_million,currency
+                FROM suite_models
+                WHERE api_provider=%s AND provider_model_id=%s
+                LIMIT 1
+                """,
+                (provider, model),
+            )
+            row = cursor.fetchone()
+            if not row:
+                connection.rollback()
+                return "catalogue_missing"
+            input_tokens = max(0, int(usage.get("input_tokens") or 0))
+            output_tokens = max(0, int(usage.get("output_tokens") or 0))
+            total_tokens = max(input_tokens + output_tokens, int(usage.get("total_tokens") or 0))
+            try:
+                cost = Decimal(str(usage.get("cost_amount") or ""))
+            except InvalidOperation:
+                cost = Decimal(0)
+            if cost < 0:
+                cost = Decimal(0)
+            if cost == 0 and (input_tokens or output_tokens):
+                cost = (
+                    Decimal(input_tokens) * Decimal(row[1])
+                    + Decimal(output_tokens) * Decimal(row[2])
+                ) / Decimal(1_000_000)
+            receipt_id = stable_uuid(
+                "servant.model_call",
+                provider,
+                provider_request_id or request_hash,
+                "whis_conversation",
+            )
+            cursor.execute(
+                """
+                INSERT INTO model_call_receipts(
+                  model_call_receipt_id,suite_model_id,api_provider,provider_model_id,
+                  provider_request_id,gate_key,request_hash,input_tokens,output_tokens,total_tokens,
+                  cost_amount,currency,latency_ms,status,failure_code,started_at,completed_at,metadata
+                ) VALUES (%s,%s,%s,%s,%s,'whis_conversation',%s,%s,%s,%s,%s,%s,%s,
+                          'succeeded','',%s,%s,%s)
+                ON CONFLICT (model_call_receipt_id) DO NOTHING
+                """,
+                (
+                    receipt_id, row[0], provider, model, provider_request_id, request_hash,
+                    input_tokens, output_tokens, total_tokens, cost, row[3], max(0, latency_ms),
+                    started_at, completed_at,
+                    Json({"surface": "whis", "stores_prompt": False, "stores_reply": False}),
+                ),
+            )
+        connection.commit()
+        return "recorded"
+    except Exception:
+        if connection is not None:
+            connection.rollback()
+        return "failed"
+    finally:
+        if connection is not None:
+            connection.close()
 
 
 def chat_answer(prompt: str, *, system: str = "", max_tokens: int = 700,
                 prefer: str = "auto", model_override: str = "") -> dict[str, Any]:
-    """Provider chain per key policy (CEO 2026-07-05): OPENROUTER primary,
-    Gemini flash fallback (the Google key is a small free flash-only key).
-    prefer: auto (openrouter->gemini) | openrouter | gemini. Never raises; check .ok."""
-    chain: list[dict[str, str]] = []
     started = time.perf_counter()
-
-    or_key, or_source = resolve_openrouter_key()
-    or_model = model_override if (model_override and prefer in {"auto", "openrouter"}) else openrouter_model()
-    if prefer == "gemini":
-        chain.append({"provider": "openrouter", "model": or_model, "error": "skipped (provider pinned to gemini)"})
-    elif or_key:
+    started_at = datetime.now(UTC)
+    request_hash = hashlib.sha256(f"{system}\n\n{prompt}".encode("utf-8")).hexdigest()
+    chain: list[dict[str, str]] = []
+    order = ["openrouter", "gemini"] if prefer == "auto" else [prefer]
+    for provider in order:
         try:
-            text = _openrouter_chat(or_key, or_model, system, prompt, max_tokens)
-            return {"ok": True, "text": text, "provider": "openrouter", "model": or_model,
-                    "key_source": or_source, "latency_ms": round((time.perf_counter() - started) * 1000),
-                    "fallback_used": False, "chain": chain}
-        except Exception as error:  # noqa: BLE001 - fall through to gemini flash
-            chain.append({"provider": "openrouter", "model": or_model, "error": str(error)[:220]})
-    else:
-        chain.append({"provider": "openrouter", "model": or_model, "error": "no key configured"})
-
-    if prefer == "openrouter":
-        return {"ok": False, "text": "", "provider": "", "model": "",
-                "key_source": "", "latency_ms": round((time.perf_counter() - started) * 1000),
-                "fallback_used": False, "chain": chain + [{"provider": "gemini", "model": "", "error": "skipped (provider pinned to openrouter)"}]}
-
-    gem_key, gem_model, gem_source = resolve_gemini()
-    if model_override and prefer == "gemini":
-        gem_model = model_override
-    if gem_key:
-        try:
-            text = _gemini_chat(gem_key, gem_model, system, prompt, max_tokens)
-            return {"ok": True, "text": text, "provider": "gemini", "model": gem_model,
-                    "key_source": gem_source, "latency_ms": round((time.perf_counter() - started) * 1000),
+            if provider == "openrouter":
+                model = model_override or openrouter_model()
+                text, request_id, usage = _openrouter(prompt, system, model, max_tokens)
+            elif provider == "gemini":
+                model = model_override
+                text, request_id, usage = _gemini(prompt, system, model, max_tokens)
+                if not model:
+                    model = str(_secret("google-gemini.json").get("model") or "gemini-2.5-flash")
+            else:
+                raise RuntimeError(f"unsupported provider: {provider}")
+            completed_at = datetime.now(UTC)
+            latency_ms = round((time.perf_counter() - started) * 1000)
+            receipt_status = _record_receipt(
+                provider=provider, model=model, provider_request_id=request_id,
+                request_hash=request_hash, usage=usage, latency_ms=latency_ms,
+                started_at=started_at, completed_at=completed_at,
+            )
+            return {"ok": True, "text": text, "provider": provider, "model": model,
+                    "provider_request_id": request_id,
+                    "usage": usage, "receipt_status": receipt_status,
+                    "latency_ms": latency_ms,
                     "fallback_used": bool(chain), "chain": chain}
-        except Exception as error:  # noqa: BLE001
-            chain.append({"provider": "gemini", "model": gem_model, "error": str(error)[:220]})
-    else:
-        chain.append({"provider": "gemini", "model": gem_model, "error": "no key configured"})
-
+        except Exception as error:  # keep Whis alive and try the approved fallback
+            chain.append({"provider": provider, "model": model_override, "error": str(error)[:220]})
     return {"ok": False, "text": "", "provider": "", "model": "",
-            "key_source": "", "latency_ms": round((time.perf_counter() - started) * 1000),
-            "fallback_used": True, "chain": chain}
+            "latency_ms": round((time.perf_counter() - started) * 1000),
+            "fallback_used": bool(chain), "chain": chain}

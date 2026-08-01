@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)"
+export SUITE_ROOT="$ROOT"
+
+if [[ -n "${SUITE_PYTHON:-}" ]]; then
+  PYTHON="$SUITE_PYTHON"
+elif [[ -x "$ROOT/runtime/venv/bin/python" ]]; then
+  PYTHON="$ROOT/runtime/venv/bin/python"
+else
+  PYTHON="$(command -v python3 || true)"
+fi
+
+if [[ -z "$PYTHON" || ! -x "$PYTHON" ]]; then
+  printf 'Suite requires Python 3.11+; set SUITE_PYTHON or run ./suite setup after installing Python.\n' >&2
+  exit 2
+fi
+
+cd "$ROOT"
+exec "$PYTHON" -m backend.runtime "$@"

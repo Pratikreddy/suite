@@ -99,6 +99,28 @@ def _run_provider(cmd: list[str], *, env: dict[str, str] | None = None, timeout:
     }
 
 
+def _password_candidates() -> list[dict[str, str]]:
+    candidates: list[dict[str, str]] = []
+    single = os.environ.get("FINANCE_PDF_PASSWORD", "")
+    if single:
+        candidates.append({"source": "typed", "password": single})
+    raw = os.environ.get("FINANCE_PDF_PASSWORDS_JSON", "")
+    if raw:
+        try:
+            parsed = json.loads(raw)
+        except json.JSONDecodeError:
+            parsed = []
+        if isinstance(parsed, list):
+            for idx, item in enumerate(parsed, start=1):
+                if not isinstance(item, dict):
+                    continue
+                value = str(item.get("password") or "").strip()
+                source = str(item.get("source") or f"default_{idx}").strip()
+                if value and value not in {candidate["password"] for candidate in candidates}:
+                    candidates.append({"source": source, "password": value})
+    return candidates
+
+
 def validate_liteparse_payload() -> dict:
     cmd = [
         _provider_python(),
@@ -136,26 +158,43 @@ def extract_payload(paths: list[str], *, account_hint: str, group_id: str) -> di
     clean_paths = [str(Path(path).expanduser()) for path in paths if str(path or "").strip()]
     if not clean_paths:
         return {"status": "error", "error": "at least one --path is required"}
-    password = os.environ.get("FINANCE_PDF_PASSWORD", "")
-    if not password:
-        return {"status": "error", "error": "FINANCE_PDF_PASSWORD is required for run-scoped PDF import"}
-    cmd = [
-        _provider_python(),
-        "tools/import_unionbank_liteparse.py",
-        *clean_paths,
-        "--password",
-        password,
-        "--account-hint",
-        account_hint or "default",
-        "--group-id",
-        group_id or "suite-finance",
-    ]
-    result = _run_provider(cmd, timeout=900)
+    candidates = _password_candidates()
+    if not candidates:
+        return {"status": "error", "error": "FINANCE_PDF_PASSWORD or FINANCE_PDF_PASSWORDS_JSON is required for run-scoped PDF import"}
+    attempts: list[dict[str, object]] = []
+    result: dict = {"status": "error", "error": "all password candidates failed"}
+    for idx, candidate in enumerate(candidates, start=1):
+        cmd = [
+            _provider_python(),
+            "tools/import_unionbank_liteparse.py",
+            *clean_paths,
+            "--password",
+            candidate["password"],
+            "--account-hint",
+            account_hint or "default",
+            "--group-id",
+            group_id or "suite-finance",
+        ]
+        attempt = _run_provider(cmd, timeout=900)
+        attempts.append({
+            "attempt": idx,
+            "password_source": candidate["source"],
+            "status": attempt.get("status"),
+            "returncode": attempt.get("returncode"),
+        })
+        result = attempt
+        if attempt.get("status") != "error":
+            result["password_source_used"] = candidate["source"]
+            break
+        if "password required" not in f"{attempt.get('stderr_tail')}\n{attempt.get('stdout_tail')}".lower():
+            break
     result["command"] = "extract"
     result["paths"] = clean_paths
     result["active_extractor"] = "liteparse_v2"
     result["openai_extraction_enabled"] = False
     result["password_stored"] = False
+    result["password_attempts"] = attempts
+    result["password_candidate_count"] = len(candidates)
     return result
 
 

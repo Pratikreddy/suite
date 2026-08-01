@@ -1,8 +1,0 @@
-HTTP/1.0 206 Partial Content
-Server: SuiteReadAPI/1.0 Python/3.13.0
-Date: Sat, 04 Jul 2026 17:56:37 GMT
-Content-Type: video/mp4
-Accept-Ranges: bytes
-Content-Length: 2048
-Content-Range: bytes 0-2047/125971025
-

@@ -5,7 +5,7 @@ LATENCY = {
     "status": "registered",
     "trackers": [
         {
-            "lane_id": "matrix_element",
+            "lane_id": "whis",
             "metrics": ["collector_lag_seconds", "source_read_ms", "sync_ms", "rows_inserted", "rows_updated", "rows_skipped"],
             "source": "matrix collector + backend.sync.manager sync --table communications",
         }

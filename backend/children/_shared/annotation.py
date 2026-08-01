@@ -25,13 +25,13 @@ import re
 import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, Mapping
 from urllib.parse import urlparse
 
 from backend.path_policy import PRATIKR_FRONTEND_ROOT
 
 # ----------------------------------------------------------------------------- envelope
-ENVELOPE_VERSION = 1
+ENVELOPE_VERSION = 3
 ENVELOPE_KEYS = ("v", "by", "model", "at", "confidence", "gist", "type",
                  "tags", "entities", "safety", "fields")
 ENVELOPE_LIMITS = {
@@ -57,6 +57,12 @@ COMMON_ENRICHMENT_FIELDS = (
     # v2.1 english-compression fields — every lane fills these
     "compressed_record",
     "facet_candidates",
+    "background_knowledge_fyi",
+    "evidence_inventory",
+    "atomic_facts",
+    "exact_values",
+    "reconstruction_record",
+    "omission_check",
 )
 ANNOTATION_CONTRACT = {
     "stage_order": ["inserted", "metadata_checked", "annotated", "relationships_later"],
@@ -86,25 +92,46 @@ RUN_LEDGER_PATH = RUNTIME_DIR / "run-ledger.jsonl"
 SUMMARY_PATH = RUNTIME_DIR / "spend-summary.json"
 OPENROUTER_SECRET_PATH = ROOT / "runtime" / "secrets" / "openrouter.json"
 OPENROUTER_CHAT_URL = "https://openrouter.ai/api/v1/chat/completions"
-# Gemini-direct is tried first when configured (free/cheaper tier the operator supplies);
-# OpenRouter is the existing, always-available fallback. Never the only path.
+# Direct Gemini/Google is policy-disabled for Suite.
 GEMINI_SECRET_PATH = ROOT / "runtime" / "secrets" / "google-gemini.json"
 GEMINI_API_HOST = "generativelanguage.googleapis.com"
 GEMINI_DEFAULT_MODEL = "gemini-2.5-flash"
 OPENROUTER_PRICE_SNAPSHOT = ROOT / "data" / "children" / "aichats" / "runtime" / "openrouter-model-prices.json"
 MAX_MODEL_TEXT_CHARS = 180_000
-MAX_MODEL_IMAGES = 3
+MAX_MODEL_IMAGES = 8
 MAX_IMAGE_BYTES = 2_500_000
-MAX_OUTPUT_TOKENS = 3200
+MAX_OUTPUT_TOKENS = 12000
 MAX_OUTPUT_TOKENS_BY_TYPE = {
-    "x": 5000,
-    "aichats": 4600,
-    "meetings": 4600,
-    "charts": 4200,
-    "maps": 3600,
-    "media": 3600,
+    "x": 16000,
+    "aichats": 24000,
+    "meetings": 16000,
+    "charts": 16000,
+    "maps": 16000,
+    "media": 16000,
+    "youtube": 12000,
+    "articles": 12000,
 }
-X_PROMPT_VERSION = "x-v2-dense-relational-20260703"
+X_PROMPT_VERSION = "x-v3-dense-extraction-20260715"
+
+
+class OpenRouterAnnotationResponseError(ValueError):
+    """A paid provider response arrived, but its annotation body was unusable.
+
+    Keep the provider usage beside the error so the append-only receipt remains
+    truthful even when JSON validation fails after OpenRouter has answered.
+    """
+
+    def __init__(self, message: str, *, usage: Mapping[str, Any] | None = None) -> None:
+        super().__init__(message)
+        self.usage = dict(usage or {})
+ANNOTATION_VERSION_OPTIONS = (
+    {
+        "id": X_PROMPT_VERSION,
+        "label": "V3 dense extraction",
+        "type": "x",
+        "current": True,
+    },
+)
 
 # ----------------------------------------------------------------------------- prompts
 # Dynamic part per type. Fixed envelope instructions are shared (PROMPT_ENVELOPE).
@@ -374,7 +401,7 @@ def _with_common_fields(fields: list[str] | tuple[str, ...]) -> list[str]:
     return out
 
 
-TEXT_MODEL = "deepseek/deepseek-v4-flash"
+TEXT_MODEL = "deepseek/deepseek-v4-pro"
 MULTIMODAL_MODEL = "google/gemini-2.5-flash-lite"
 MULTIMODAL_FALLBACK = "google/gemini-3.1-flash-lite"
 
@@ -388,7 +415,8 @@ LANES: dict[str, dict[str, Any]] = {
         "fields": ["annotation_version", "key_points", "content_type", "extracted_text",
                    "media_descriptions", "media_ocr", "visual_data", "repos", "domains",
                    "claim", "evidence_summary", "visual_detail_score", "ocr_present",
-                   "packet_coverage_score", "quality_flags", "needs_retry", "retry_reason"],
+                   "packet_coverage_score", "quality_flags", "needs_retry", "retry_reason",
+                   "comment_evidence"],
         "label_field": "content_type",
         "label_vocab": ["news", "tool", "opinion", "thread", "promo", "personal"],
         "viewer_columns": ["gist", "type", "fields.evidence_summary", "fields.media_descriptions",
@@ -434,7 +462,7 @@ LANES: dict[str, dict[str, Any]] = {
         fields=["transcript_summary", "topics", "decisions", "action_items",
                 "participants", "notable_quotes", "artifacts", "risks",
                 "timestamped_summary", "speaker_turns", "screenshot_observations",
-                "source_artifacts", "confidence_notes"],
+                "source_artifacts", "confidence_notes", "timeline_entries"],
         label_field="meeting_type",
         label_vocab=["planning", "review", "debugging", "decision", "demo", "operations"],
     ),
@@ -559,7 +587,8 @@ def profile_set(conn, type_key: str, patch: dict[str, Any]) -> dict[str, Any]:
     except Exception:
         meta = {}
     prof = meta.get("annotation_profile", {}) or {}
-    prof.update(_profile_patch(type_key, patch))
+    existing_models = prof.get("models") if isinstance(prof.get("models"), dict) else {}
+    prof.update(_profile_patch(type_key, patch, existing_models=existing_models))
     meta["annotation_profile"] = prof
     conn.execute(
         "UPDATE suite_data_registry SET metadata_json=?, updated_at=? "
@@ -573,13 +602,22 @@ def profile_set(conn, type_key: str, patch: dict[str, Any]) -> dict[str, Any]:
     return effective_profile(conn, type_key)
 
 
-def _profile_patch(type_key: str, patch: dict[str, Any]) -> dict[str, Any]:
+def _profile_patch(type_key: str, patch: dict[str, Any], *, existing_models: dict[str, str] | None = None) -> dict[str, Any]:
     """Keep profile edits inside the annotation contract: no ad-hoc field sprawl."""
     out: dict[str, Any] = {}
     if "prompt" in patch:
         out["prompt"] = str(patch.get("prompt") or "")[:6000]
     if "model" in patch:
         out["model"] = str(patch.get("model") or "").strip()
+    if "models" in patch and isinstance(patch["models"], dict):
+        merged = dict(existing_models or {})
+        for gate_key, model_id in patch["models"].items():
+            merged[str(gate_key)] = str(model_id or "").strip()
+        for gate_key in patch.get("remove_model_gates") or []:
+            merged.pop(str(gate_key), None)
+        out["models"] = {k: v for k, v in merged.items() if v}
+    elif patch.get("remove_model_gates") and existing_models:
+        out["models"] = {k: v for k, v in existing_models.items() if k not in set(patch["remove_model_gates"])}
     if "fields" in patch and isinstance(patch["fields"], list):
         allowed = set(LANES[type_key]["fields"])
         out["fields"] = [str(field) for field in patch["fields"] if str(field) in allowed]
@@ -615,7 +653,7 @@ def overview(conn) -> dict[str, Any]:
         prof = effective_profile(conn, key)
         types.append({
             "type": key, "label": L["label"], "icon": L["icon"], "status": L["status"],
-            "model": prof.get("model"), "multimodal": L["multimodal"], "grain": L["grain"],
+            "model": prof.get("model"), "models": prof.get("models") or {}, "multimodal": L["multimodal"], "grain": L["grain"],
             "total": total, "annotated": annotated, "unannotated": total - annotated,
             "new": new_count, "coverage": round(100.0 * annotated / total, 1) if total else 0.0,
             "prompt": prof.get("prompt", ""), "fields": prof.get("fields", []),
@@ -632,6 +670,7 @@ def overview(conn) -> dict[str, Any]:
         "cap_usd": float(spend.get("cap_usd") or spend_cap_usd()),
         "spend_config": spend_config(),
         "spend_total_usd": round(float(spend.get("total", 0.0)), 4),
+        "provider_limit": provider_limit_status(),
         "types": types,
     }
 
@@ -1661,6 +1700,81 @@ def request_cancel(run_id: str) -> bool:
     return bool(rid)
 
 
+def _sanitize_provider_error(error: str) -> str:
+    text = str(error or "")
+    text = re.sub(r"https://openrouter\.ai/[^\s\"'}]+", "OpenRouter key management URL", text)
+    text = re.sub(r"sk-or-v1-[A-Za-z0-9]+", "sk-or-v1-[redacted]", text)
+    return text
+
+
+def _is_provider_limit_error(error: str) -> bool:
+    text = str(error or "").lower()
+    markers = (
+        "key limit exceeded",
+        "weekly limit",
+        "rate limit",
+        "quota",
+        "insufficient credits",
+        "openrouter http 402",
+        "openrouter http 403",
+        "openrouter http 429",
+    )
+    return any(marker in text for marker in markers)
+
+
+def provider_limit_status(*, recent_minutes: int = 360) -> dict[str, Any]:
+    """Recent provider/key quota limiter from the run ledger.
+
+    OpenRouter credits can still be positive while a specific key has a weekly
+    limit. The generation call is the authoritative surface for that condition,
+    so runs should respect recent ledger evidence before queueing more paid work.
+    """
+    recent_minutes = max(1, int(recent_minutes or 360))
+    latest: dict[str, Any] | None = None
+    if RUN_LEDGER_PATH.exists():
+        for raw in reversed(RUN_LEDGER_PATH.read_text(encoding="utf-8").splitlines()):
+            try:
+                row = json.loads(raw)
+            except Exception:
+                continue
+            if not isinstance(row, dict):
+                continue
+            text = " ".join(str(row.get(key) or "") for key in ("error", "reason", "blocked_reason"))
+            if not _is_provider_limit_error(text):
+                continue
+            ts_text = str(row.get("ts") or "")
+            latest = {
+                "ts": ts_text,
+                "run_id": str(row.get("run_id") or ""),
+                "type": str(row.get("type") or ""),
+                "event": str(row.get("event") or ""),
+                "reason": _sanitize_provider_error(text)[:500],
+            }
+            break
+    if not latest:
+        return {"blocked": False, "recent_minutes": recent_minutes}
+    age_minutes: float | None = None
+    try:
+        parsed = datetime.fromisoformat(str(latest.get("ts") or ""))
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=UTC)
+        age_minutes = max(0.0, (datetime.now(UTC) - parsed.astimezone(UTC)).total_seconds() / 60.0)
+    except Exception:
+        age_minutes = None
+    blocked = age_minutes is None or age_minutes <= recent_minutes
+    latest.update({
+        "blocked": blocked,
+        "age_minutes": round(age_minutes, 2) if age_minutes is not None else None,
+        "recent_minutes": recent_minutes,
+        "blocked_until": (
+            (datetime.now(UTC) + timedelta(minutes=max(0.0, recent_minutes - age_minutes))).strftime("%Y-%m-%dT%H:%M:%S")
+            if blocked and age_minutes is not None
+            else ""
+        ),
+    })
+    return latest
+
+
 REANNOTATION_MODES = ("stale", "weak")
 WEAK_CONFIDENCE_DEFAULT = 0.75
 
@@ -1672,11 +1786,12 @@ def select_reannotation_candidates(
     mode: str,
     limit: int = 0,
     confidence_below: float = WEAK_CONFIDENCE_DEFAULT,
+    target_version: str | None = None,
 ) -> dict[str, Any]:
     """Pick already-annotated rows whose annotation should be redone.
 
-    `stale`  — produced by an older prompt version: for x, annotation_version !=
-               X_PROMPT_VERSION; for every other lane, missing the v2 relational
+    `stale`  - produced by an older prompt version: for x, annotation_version !=
+               target_version; for every other lane, missing the v2 relational
                fields (search_phrases is the v2 marker).
     `weak`   — confidence below the threshold, or the packet-quality scores the
                lane's own quality gate would reject today.
@@ -1686,6 +1801,9 @@ def select_reannotation_candidates(
         raise ValueError(f"unknown type: {type_key}")
     if mode not in REANNOTATION_MODES:
         raise ValueError(f"unknown reannotation mode: {mode}")
+    target_version = str(target_version or X_PROMPT_VERSION).strip() or X_PROMPT_VERSION
+    if type_key == "x" and target_version not in {str(opt.get("id") or "") for opt in ANNOTATION_VERSION_OPTIONS}:
+        raise ValueError(f"unknown annotation target version for x: {target_version}")
     L = LANES[type_key]
     rows = conn.execute(
         "SELECT palimpsest_id, annotation_json FROM palimpsest "
@@ -1711,7 +1829,7 @@ def select_reannotation_candidates(
         if mode == "stale":
             if type_key == "x":
                 version = str(fields.get("annotation_version") or "").strip()
-                if version != X_PROMPT_VERSION:
+                if version != target_version:
                     scored.append((confidence, f"annotation_version {version or 'v0'}", pid))
             else:
                 if "search_phrases" not in fields:
@@ -1731,6 +1849,8 @@ def select_reannotation_candidates(
         "candidate_count": len(scored),
         "candidates": candidates,
         "current_x_version": X_PROMPT_VERSION,
+        "target_version": target_version,
+        "version_options": list(ANNOTATION_VERSION_OPTIONS),
     }
 
 
@@ -2162,6 +2282,7 @@ def annotate(
     run_id: str | None = None,
     target_ids: list[str] | None = None,
     save_as_version: bool = False,
+    budget_usd: float = 0.0,
 ) -> dict[str, Any]:
     """Annotate unannotated entities of a type using OpenRouter.
 
@@ -2178,19 +2299,22 @@ def annotate(
                          "reason": "mock/dry_run writes are disabled"})
         return {"status": "blocked", "reason": "mock/dry_run writes are disabled",
                 "type": type_key, "run_id": run_id}
+    try:
+        budget_usd = max(0.0, float(budget_usd or 0.0))
+    except (TypeError, ValueError):
+        budget_usd = 0.0
     api_key = _openrouter_api_key()
-    gemini_key = _gemini_api_key()
-    gemini_model = _gemini_model(type_key)
-    if not api_key and not gemini_key:
+    if not api_key:
         _append_run_log({"ts": _now(), "event": "run_blocked", "run_id": run_id,
                          "type": type_key, "mode": mode,
-                         "reason": "no provider configured (Gemini and OpenRouter keys both missing)"})
-        return {"status": "blocked", "reason": "no provider configured — set a Gemini or OpenRouter key",
+                         "reason": "no OpenRouter provider configured"})
+        return {"status": "blocked", "reason": "no OpenRouter provider configured",
                 "type": type_key, "run_id": run_id}
     started = time.perf_counter()
     L = LANES[type_key]
     profile = effective_profile(conn, type_key)
     model = str(profile.get("model") or L["model"])
+    gate_models = profile.get("models") if isinstance(profile.get("models"), dict) else {}
     select_started = time.perf_counter()
     targets = _select_annotation_targets(
         conn,
@@ -2216,6 +2340,7 @@ def annotate(
         "packet_build_ms": packet_ms,
         "target_mode": "row_ids" if target_ids else "pending",
         "save_as_version": bool(save_as_version),
+        "budget_usd": round(budget_usd, 6) if budget_usd else 0.0,
         "review_gate": ANNOTATION_CONTRACT["operator_review_gate"],
     })
     done = 0
@@ -2232,6 +2357,10 @@ def annotate(
             break
         row_started = time.perf_counter()
         live_packet = _run_packet_summary(packet)
+        image_count = min(MAX_MODEL_IMAGES, len(packet.get("media_refs") or []))
+        row_model = model
+        if type_key == "x" and gate_models:
+            row_model = (gate_models.get("x_multimodal") if image_count > 0 else gate_models.get("x_text")) or model
         _append_run_log({
             "ts": _now(),
             "event": "row_start",
@@ -2242,20 +2371,25 @@ def annotate(
             "data_id": str(packet.get("data_id") or "")[:180],
             "source_type": str(packet.get("source_type") or "")[:80],
             "token_estimate": int(packet.get("token_estimate") or 0),
-            "image_count": min(MAX_MODEL_IMAGES, len(packet.get("media_refs") or [])),
+            "image_count": image_count,
             "packet_summary": live_packet,
         })
-        # Gemini is tried first when configured, so the worst case for the cap check is the
-        # OpenRouter fallback cost, not $0 — but if Gemini is the ONLY configured provider
-        # there is no paid fallback possible, so the true worst case is free.
-        estimated_preflight = 0.0 if (gemini_key and not api_key) else _estimate_openrouter_cost(
-            model,
+        estimated_preflight = _estimate_openrouter_cost(
+            row_model,
             {
                 "input_tokens": packet.get("token_estimate", 0),
                 "output_tokens": _max_output_tokens(type_key),
-                "image_count": min(MAX_MODEL_IMAGES, len(packet.get("media_refs") or [])),
+                "image_count": image_count,
             },
         )
+        if budget_usd and (spend + estimated_preflight) > budget_usd:
+            blocked_reason = f"run budget would be exceeded before row {pid}"
+            _append_run_log({"ts": _now(), "event": "run_blocked", "run_id": run_id,
+                             "type": type_key, "row_id": pid, "reason": blocked_reason,
+                             "estimated_next_usd": round(estimated_preflight, 6),
+                             "run_spend_usd": round(spend, 6),
+                             "budget_usd": round(budget_usd, 6)})
+            break
         if not cap_ok(estimated_preflight):
             blocked_reason = f"spend cap would be exceeded before row {pid}"
             _append_run_log({"ts": _now(), "event": "run_blocked", "run_id": run_id,
@@ -2265,38 +2399,15 @@ def annotate(
             break
         try:
             prompt_text = str(profile.get("prompt") or PROMPTS.get(type_key, ""))
-            effective_model = model
-            gemini_error: Exception | None = None
-            raw = usage = call_latency = None
-            if gemini_key:
-                try:
-                    raw, usage, call_latency = _call_gemini_annotation(
-                        api_key=gemini_key, model=gemini_model, type_key=type_key,
-                        packet=packet, prompt=prompt_text,
-                    )
-                    raw["by"] = "gemini_direct"
-                    effective_model = gemini_model
-                except Exception as exc:  # noqa: BLE001 - fall back to OpenRouter below.
-                    gemini_error = exc
-            if raw is None:
-                if not api_key:
-                    raise RuntimeError(f"gemini_direct failed and no OpenRouter fallback configured: {gemini_error}")
-                raw, usage, call_latency = _call_openrouter_annotation(
-                    api_key=api_key,
-                    model=model,
-                    type_key=type_key,
-                    packet=packet,
-                    prompt=prompt_text,
-                )
-                raw["by"] = "openrouter_fallback" if gemini_error else "openrouter"
-                effective_model = model
-                if gemini_error:
-                    raw.setdefault("fields", {})
-                    if isinstance(raw["fields"], dict):
-                        raw["fields"]["quality_notes"] = [
-                            *([q for q in raw["fields"].get("quality_notes") or [] if isinstance(q, str)]),
-                            f"gemini_direct failed, fell back to openrouter: {gemini_error}"[:300],
-                        ]
+            effective_model = row_model
+            raw, usage, call_latency = _call_openrouter_annotation(
+                api_key=api_key,
+                model=row_model,
+                type_key=type_key,
+                packet=packet,
+                prompt=prompt_text,
+            )
+            raw["by"] = "openrouter"
             raw["model"] = effective_model
             raw["at"] = _now()
             env = normalize_envelope(type_key, raw)
@@ -2306,22 +2417,29 @@ def annotate(
         except Exception as exc:  # noqa: BLE001 - row-level ledger must capture exact failure.
             failed += 1
             row_latency_ms = _elapsed_ms(row_started)
+            err_text = str(exc)
             failure_event = _palimpsest_event(
                 event_type="llm.annotation.row_failed",
                 run_id=run_id,
                 type_key=type_key,
                 row_id=pid,
                 status="failed",
-                model=model,
+                model=row_model,
                 packet=packet,
                 latency_ms=row_latency_ms,
-                error=str(exc),
+                error=err_text,
             )
             _append_palimpsest_annotation_event(conn, pid, failure_event)
             _append_run_log({"ts": _now(), "event": "row_failed", "run_id": run_id,
                              "type": type_key, "row_id": pid,
-                             "error": str(exc)[:500],
+                             "error": err_text[:500],
                              "latency_ms": row_latency_ms})
+            if _is_provider_limit_error(err_text):
+                blocked_reason = "OpenRouter provider/key limit reached; stopping run"
+                _append_run_log({"ts": _now(), "event": "run_blocked", "run_id": run_id,
+                                 "type": type_key, "reason": blocked_reason,
+                                 "row_id": pid, "error": err_text[:500]})
+                break
             if failed >= 3 and done == 0:
                 blocked_reason = "first three rows failed; stopping run"
                 _append_run_log({"ts": _now(), "event": "run_blocked", "run_id": run_id,
@@ -2348,7 +2466,7 @@ def annotate(
             )
         except Exception:
             pass
-        cost = 0.0 if usage.get("cost_source") == "gemini_direct_free" else _estimate_openrouter_cost(effective_model, usage)
+        cost = _estimate_openrouter_cost(effective_model, usage)
         spend += cost
         row_latency_ms = _elapsed_ms(row_started)
         telemetry_event = _palimpsest_event(
@@ -2407,7 +2525,8 @@ def annotate(
     status = "blocked" if blocked_reason and done == 0 else "ok"
     return {"status": status, "mode": "real", "type": type_key,
             "annotated": done, "failed": failed, "blocked_reason": blocked_reason,
-            "spend_usd": round(spend, 6), "run_id": run_id, "latency": latency}
+            "spend_usd": round(spend, 6), "budget_usd": round(budget_usd, 6) if budget_usd else 0.0,
+            "run_id": run_id, "latency": latency}
 
 
 def _run_packet_summary(packet: dict[str, Any]) -> dict[str, Any]:
@@ -2850,15 +2969,21 @@ def run_status(run_id: str) -> dict[str, Any]:
     }
 
 
-def _openrouter_api_key() -> str:
+def _openrouter_api_key_with_source() -> tuple[str, str]:
     token = os.environ.get("OPENROUTER_API_KEY", "").strip()
     if token:
-        return token
+        return token, "annotation_wallet:env:OPENROUTER_API_KEY"
     try:
         payload = json.loads(OPENROUTER_SECRET_PATH.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
-        return ""
-    return str(payload.get("api_key") or "").strip() if isinstance(payload, dict) else ""
+        return "", "annotation_wallet:missing"
+    key = str(payload.get("api_key") or "").strip() if isinstance(payload, dict) else ""
+    return (key, "annotation_wallet:runtime/secrets/openrouter.json") if key else ("", "annotation_wallet:missing")
+
+
+def _openrouter_api_key() -> str:
+    key, _source = _openrouter_api_key_with_source()
+    return key
 
 
 def _gemini_config() -> dict[str, Any]:
@@ -2870,47 +2995,18 @@ def _gemini_config() -> dict[str, Any]:
 
 
 def _gemini_api_key() -> str:
-    token = os.environ.get("GEMINI_API_KEY", "").strip()
-    if token:
-        return token
-    return str(_gemini_config().get("api_key") or "").strip()
+    return ""
 
 
 def _gemini_model(type_key: str = "") -> str:
-    """Per-lane override (models_by_type[type_key]) beats the global default.
-    GEMINI_MODEL env var is a hard override for everything (ops escape hatch)."""
-    env_model = os.environ.get("GEMINI_MODEL", "").strip()
-    if env_model:
-        return env_model
-    cfg = _gemini_config()
-    by_type = cfg.get("models_by_type") if isinstance(cfg.get("models_by_type"), dict) else {}
-    if type_key:
-        per_lane = str(by_type.get(type_key) or "").strip()
-        if per_lane:
-            return per_lane
-    return str(cfg.get("model") or "").strip() or GEMINI_DEFAULT_MODEL
+    return ""
 
 
 # Curated for our JSON-annotation use case (excludes TTS/image-gen/audio/robotics models,
 # which don't return the JSON envelope this pipeline needs). "tested" = actually called
 # successfully against the CEO's key on 2026-07-03; everything else is available on the
 # key's model list but unverified for this pipeline.
-GEMINI_ANNOTATION_MODELS: tuple[dict[str, Any], ...] = (
-    {"id": "gemini-2.5-flash", "label": "2.5 Flash", "tested": "ok"},
-    {"id": "gemini-2.5-flash-lite", "label": "2.5 Flash-Lite", "tested": "ok"},
-    {"id": "gemini-3.1-flash-lite", "label": "3.1 Flash-Lite", "tested": "ok"},
-    {"id": "gemini-2.5-pro", "label": "2.5 Pro", "tested": "quota_exhausted"},
-    {"id": "gemini-2.0-flash", "label": "2.0 Flash", "tested": "quota_exhausted"},
-    {"id": "gemini-2.0-flash-lite", "label": "2.0 Flash-Lite", "tested": "untested"},
-    {"id": "gemini-flash-latest", "label": "Flash (latest alias)", "tested": "untested"},
-    {"id": "gemini-flash-lite-latest", "label": "Flash-Lite (latest alias)", "tested": "untested"},
-    {"id": "gemini-pro-latest", "label": "Pro (latest alias)", "tested": "untested"},
-    {"id": "gemini-3-flash-preview", "label": "3 Flash (preview)", "tested": "untested"},
-    {"id": "gemini-3-pro-preview", "label": "3 Pro (preview)", "tested": "untested"},
-    {"id": "gemini-3.1-flash-lite-preview", "label": "3.1 Flash-Lite (preview)", "tested": "untested"},
-    {"id": "gemini-3.1-pro-preview", "label": "3.1 Pro (preview)", "tested": "untested"},
-    {"id": "gemini-3.5-flash", "label": "3.5 Flash (preview)", "tested": "untested"},
-)
+GEMINI_ANNOTATION_MODELS: tuple[dict[str, Any], ...] = ()
 
 
 def _gemini_image_parts(paths: list[Any]) -> list[dict[str, Any]]:
@@ -2935,146 +3031,67 @@ def _gemini_image_parts(paths: list[Any]) -> list[dict[str, Any]]:
 
 def _call_gemini_annotation(*, api_key: str, model: str, type_key: str,
                             packet: dict[str, Any], prompt: str) -> tuple[dict[str, Any], dict[str, Any], float]:
-    """Direct call to Google's Gemini API (generativelanguage.googleapis.com).
-
-    Tried first when a Gemini key is configured; the caller falls back to
-    `_call_openrouter_annotation` on any exception from this function (quota,
-    auth, network, malformed response — anything). Cost is always $0 here;
-    the caller marks usage['cost_source']='gemini_direct_free' so the spend
-    ledger never bills this path.
-    """
-    started = time.perf_counter()
-    image_parts = _gemini_image_parts(packet.get("media_refs") or [])
-    text = _packet_text(type_key, packet, prompt)
-    body = {
-        "system_instruction": {"parts": [{"text": PROMPT_ENVELOPE}]},
-        "contents": [{"role": "user", "parts": [{"text": text}, *image_parts]}],
-        "generationConfig": {
-            "temperature": 0.1,
-            "maxOutputTokens": _max_output_tokens(type_key),
-            "response_mime_type": "application/json",
-            # 2.5+ models can silently burn the output budget on hidden reasoning
-            # tokens and truncate the JSON before it closes; annotation doesn't need
-            # visible reasoning, so turn it off. Ignored harmlessly by non-thinking models.
-            "thinkingConfig": {"thinkingBudget": 0},
-        },
-    }
-    data = _post_gemini_generate(api_key, model, body)
-    candidates = data.get("candidates") if isinstance(data, dict) else None
-    first = (candidates or [{}])[0] if isinstance(candidates, list) else {}
-    finish_reason = str((first or {}).get("finishReason") or "")
-    content = (first or {}).get("content") if isinstance(first, dict) else {}
-    parts = content.get("parts") if isinstance(content, dict) else None
-    content_text = "".join(str(p.get("text") or "") for p in (parts or []) if isinstance(p, dict)).strip()
-    if not content_text:
-        raise RuntimeError(f"gemini_direct: empty response (finishReason={finish_reason or 'unknown'})")
-    envelope = _json_object_from_text(content_text)
-    usage_raw = data.get("usageMetadata") if isinstance(data.get("usageMetadata"), dict) else {}
-    input_tokens = int(usage_raw.get("promptTokenCount") or packet.get("token_estimate") or 0)
-    output_tokens = int(usage_raw.get("candidatesTokenCount") or _rough_tokens(content_text))
-    usage = {
-        "input_tokens": input_tokens,
-        "output_tokens": output_tokens,
-        "total_tokens": int(usage_raw.get("totalTokenCount") or (input_tokens + output_tokens)),
-        "image_count": len(image_parts),
-        "cost_source": "gemini_direct_free",
-    }
-    return envelope, usage, _elapsed_ms(started)
+    raise RuntimeError("policy_blocked: direct Gemini/Google annotation is disabled for Suite; use OpenRouter")
 
 
 def _post_gemini_generate(api_key: str, model: str, body: dict[str, Any]) -> dict[str, Any]:
-    model_path = model if model.startswith("models/") else f"models/{model}"
-    path = f"/v1beta/{model_path}:generateContent?key={api_key}"
-    conn: http.client.HTTPSConnection | None = None
-    try:
-        payload = json.dumps(body).encode("utf-8")
-        conn = http.client.HTTPSConnection(GEMINI_API_HOST, timeout=120)
-        conn.request(
-            "POST", path, body=payload,
-            headers={"Content-Type": "application/json", "Accept": "application/json"},
-        )
-        response = conn.getresponse()
-        raw = response.read()
-        if response.status >= 400:
-            raise RuntimeError(f"gemini_direct HTTP {response.status}: {raw[:400].decode('utf-8', 'replace')}")
-        return json.loads(raw.decode("utf-8"))
-    finally:
-        if conn is not None:
-            try:
-                conn.close()
-            except Exception:
-                pass
+    raise RuntimeError("policy_blocked: direct Gemini/Google API calls are disabled for Suite")
 
 
 def gemini_config_payload() -> dict[str, Any]:
-    env_key = str(os.environ.get("GEMINI_API_KEY") or "").strip()
     file_cfg = _gemini_config()
-    file_key = str(file_cfg.get("api_key") or "").strip()
-    source = "env" if env_key else ("runtime_file" if file_key else "")
-    key = env_key or file_key
-    masked = f"{key[:6]}...{key[-4:]}" if len(key) > 12 else ("****" if key else "")
     return {
         "schema_version": "suite-gemini-config-v1",
-        "configured": bool(key),
-        "source": source,
-        "masked": masked,
+        "configured": False,
+        "source": "policy_disabled",
+        "masked": "",
         "path": str(GEMINI_SECRET_PATH.relative_to(ROOT)) if GEMINI_SECRET_PATH.is_relative_to(ROOT) else str(GEMINI_SECRET_PATH),
-        "env_present": bool(env_key),
-        "file_present": bool(file_key),
-        "model": _gemini_model(),
+        "env_present": bool(str(os.environ.get("GEMINI_API_KEY") or "").strip()),
+        "file_present": bool(str(file_cfg.get("api_key") or "").strip()),
+        "model": "",
         "default_model": GEMINI_DEFAULT_MODEL,
         "models_by_type": file_cfg.get("models_by_type") if isinstance(file_cfg.get("models_by_type"), dict) else {},
         "available_models": list(GEMINI_ANNOTATION_MODELS),
-        "priority": "gemini_first_openrouter_fallback",
+        "priority": "policy_disabled_openrouter_only",
+        "note": "Direct Gemini/Google is disabled for Suite AI usage.",
     }
 
 
 def gemini_config_verify(api_key: str, model: str) -> dict[str, Any]:
-    """Cheap live check: list models, and optionally confirm the chosen model can generate.
-    Never raises; always returns a status dict so the UI can show a clean pass/fail."""
-    parsed_key = api_key.strip()
-    if not parsed_key:
-        return {"ok": False, "error": "no api_key supplied"}
-    conn: http.client.HTTPSConnection | None = None
-    try:
-        conn = http.client.HTTPSConnection(GEMINI_API_HOST, timeout=15)
-        conn.request("GET", f"/v1beta/models?key={parsed_key}")
-        response = conn.getresponse()
-        raw = response.read()
-        if response.status >= 400:
-            return {"ok": False, "error": f"HTTP {response.status}: {raw[:300].decode('utf-8', 'replace')}"}
-        data = json.loads(raw.decode("utf-8"))
-        model_names = [str(m.get("name") or "").removeprefix("models/") for m in (data.get("models") or []) if isinstance(m, dict)]
-        return {"ok": True, "model_count": len(model_names), "has_configured_model": model in model_names,
-                "sample_models": model_names[:15]}
-    except Exception as exc:  # noqa: BLE001 - this is a user-facing health check, never a 500.
-        return {"ok": False, "error": str(exc)[:300]}
-    finally:
-        if conn is not None:
-            try:
-                conn.close()
-            except Exception:
-                pass
+    return {"ok": False, "error": "policy_blocked: direct Gemini/Google is disabled for Suite AI usage"}
 
 
 def _call_openrouter_annotation(*, api_key: str, model: str, type_key: str,
-                                packet: dict[str, Any], prompt: str) -> tuple[dict[str, Any], dict[str, Any], float]:
+                                packet: dict[str, Any], prompt: str,
+                                system_prompt: str = PROMPT_ENVELOPE,
+                                max_tokens: int | None = None,
+                                require_json_schema: bool = False) -> tuple[dict[str, Any], dict[str, Any], float]:
     started = time.perf_counter()
-    media_parts, image_count = _openrouter_image_parts(packet.get("media_refs") or [])
+    media_parts, image_count = _openrouter_image_parts(
+        packet.get("media_refs") or [],
+        max_images=None if type_key == "x" else MAX_MODEL_IMAGES,
+    )
     text = _packet_text(type_key, packet, prompt)
     content: list[dict[str, Any]] = [{"type": "text", "text": text}, *media_parts]
     payload = {
         "model": model,
         "messages": [
-            {"role": "system", "content": PROMPT_ENVELOPE},
+            {"role": "system", "content": system_prompt},
             {"role": "user", "content": content},
         ],
         "response_format": _annotation_response_format(type_key),
         "provider": {"require_parameters": True},
         "plugins": [{"id": "response-healing"}],
         "temperature": 0.1,
-        "max_tokens": _max_output_tokens(type_key),
+        "max_tokens": int(max_tokens or _max_output_tokens(type_key)),
     }
+    # Qwen 3.5 Flash is allowed to reason, but reasoning is optional according
+    # to OpenRouter's live model metadata.  Without an explicit control it can
+    # spend effectively the entire completion on hidden reasoning and return
+    # no JSON at all.  Annotation needs the output budget for the fixed
+    # envelope, so disable reasoning for this structured-extraction model.
+    if model == "qwen/qwen3.5-flash-02-23":
+        payload["reasoning"] = {"effort": "none", "exclude": True}
     try:
         data = _post_openrouter_chat(api_key, payload)
     except RuntimeError as exc:
@@ -3083,25 +3100,116 @@ def _call_openrouter_annotation(*, api_key: str, model: str, type_key: str,
         # whenever OpenRouter can route to a compatible provider.
         if "response_format" not in str(exc) and "structured" not in str(exc).lower() and "require_parameters" not in str(exc):
             raise
+        if require_json_schema:
+            raise
         payload.pop("provider", None)
         payload["response_format"] = {"type": "json_object"}
         payload["plugins"] = [{"id": "response-healing"}]
         data = _post_openrouter_chat(api_key, payload)
     choice = ((data.get("choices") or [{}])[0] or {}) if isinstance(data, dict) else {}
     message = choice.get("message") if isinstance(choice.get("message"), dict) else {}
-    content_text = str(message.get("content") or "").strip()
-    envelope = _json_object_from_text(content_text)
+    content_text = _openrouter_message_text(message)
     usage_raw = data.get("usage") if isinstance(data.get("usage"), dict) else {}
+    completion_details = (
+        usage_raw.get("completion_tokens_details")
+        if isinstance(usage_raw.get("completion_tokens_details"), Mapping)
+        else {}
+    )
     usage = {
         "input_tokens": int(usage_raw.get("prompt_tokens") or usage_raw.get("input_tokens") or packet.get("token_estimate") or 0),
         "output_tokens": int(usage_raw.get("completion_tokens") or usage_raw.get("output_tokens") or _rough_tokens(content_text)),
         "total_tokens": int(usage_raw.get("total_tokens") or 0),
         "image_count": image_count,
         "cost_source": "openrouter_catalog_estimate",
+        "provider_request_id": str(data.get("id") or ""),
+        "provider_reported_cost": usage_raw.get("cost"),
+        "finish_reason": str(choice.get("finish_reason") or ""),
+        "reasoning_tokens": int(
+            usage_raw.get("reasoning_tokens")
+            or completion_details.get("reasoning_tokens")
+            or 0
+        ),
     }
     if not usage["total_tokens"]:
         usage["total_tokens"] = usage["input_tokens"] + usage["output_tokens"]
+    parsed = message.get("parsed")
+    if isinstance(parsed, dict):
+        envelope = dict(parsed)
+    else:
+        candidates = [content_text, *_openrouter_tool_argument_texts(message)]
+        envelope = None
+        last_error: Exception | None = None
+        for candidate in candidates:
+            if not candidate:
+                continue
+            try:
+                envelope = _json_object_from_text(candidate)
+                break
+            except ValueError as exc:
+                last_error = exc
+        if envelope is None:
+            refusal = bool(message.get("refusal"))
+            detail = (
+                f"content_type={type(message.get('content')).__name__}, "
+                f"content_chars={len(content_text)}, refusal={str(refusal).lower()}, "
+                f"finish_reason={usage['finish_reason'] or 'unknown'}"
+            )
+            raise OpenRouterAnnotationResponseError(
+                f"model did not return a usable JSON object ({detail})"
+                if last_error is None else f"{last_error} ({detail})",
+                usage=usage,
+            ) from last_error
     return envelope, usage, _elapsed_ms(started)
+
+
+def _openrouter_message_text(message: Mapping[str, Any]) -> str:
+    """Normalize the text shapes returned by OpenRouter providers."""
+
+    content = message.get("content")
+    if isinstance(content, str):
+        return content.strip()
+    if isinstance(content, Mapping):
+        for key in ("text", "content", "output_text"):
+            value = content.get(key)
+            if isinstance(value, str) and value.strip():
+                return value.strip()
+        return ""
+    if not isinstance(content, list):
+        return ""
+    parts: list[str] = []
+    for block in content:
+        if isinstance(block, str) and block.strip():
+            parts.append(block.strip())
+            continue
+        if not isinstance(block, Mapping):
+            continue
+        for key in ("text", "content", "output_text"):
+            value = block.get(key)
+            if isinstance(value, str) and value.strip():
+                parts.append(value.strip())
+                break
+    return "\n".join(parts).strip()
+
+
+def _openrouter_tool_argument_texts(message: Mapping[str, Any]) -> list[str]:
+    """Accept structured JSON returned as tool arguments by some providers."""
+
+    texts: list[str] = []
+    tool_calls = message.get("tool_calls")
+    if not isinstance(tool_calls, list):
+        return texts
+    for call in tool_calls:
+        if not isinstance(call, Mapping):
+            continue
+        function = call.get("function")
+        if not isinstance(function, Mapping):
+            continue
+        arguments = function.get("arguments")
+        if isinstance(arguments, str) and arguments.strip():
+            texts.append(arguments.strip())
+        elif isinstance(arguments, Mapping):
+            texts.append(json.dumps(dict(arguments), ensure_ascii=False))
+    return texts
 
 
 def _annotation_response_format(type_key: str) -> dict[str, Any]:
@@ -3173,12 +3281,14 @@ def _annotation_field_schema(type_key: str, field: str) -> dict[str, Any]:
         "evidence_refs", "follow_up", "evidence", "source_anchors", "quality_notes",
         "knowledge_gaps", "teaching_notes",
         "source_timeline", "message_evidence", "tool_events", "confidence_notes",
+        "comment_evidence",
         "timestamped_summary", "speaker_turns", "screenshot_observations",
-        "source_artifacts",
+        "source_artifacts", "timeline_entries",
         "relationship_hints", "metrics", "search_phrases", "facet_candidates",
+        "evidence_inventory", "atomic_facts", "exact_values", "omission_check",
     }:
         return {"type": "array", "items": {"type": "string"}}
-    if field in {"visual_data", "axes", "legend", "units", "model_token_usage"}:
+    if field in {"visual_data", "axes", "legend", "units", "model_token_usage", "reconstruction_record"}:
         return _json_value_schema()
     if field in {"visual_detail_score", "packet_coverage_score", "handwriting_confidence", "signal_strength"}:
         return {"type": "number", "minimum": 0, "maximum": 1}
@@ -3209,7 +3319,11 @@ def _post_openrouter_chat(api_key: str, payload: dict[str, Any]) -> dict[str, An
     conn: http.client.HTTPSConnection | None = None
     try:
         body = json.dumps(payload).encode("utf-8")
-        conn = http.client.HTTPSConnection(parsed.netloc, timeout=120)
+        # Dense DeepSeek responses regularly take longer than two minutes.  The
+        # Suite job already has a hard 30-minute lease and a dollar ceiling, so
+        # a short socket timeout only turns healthy paid calls into false
+        # failures.  Keep this below the job lease while allowing long JSON.
+        conn = http.client.HTTPSConnection(parsed.netloc, timeout=600)
         conn.request(
             "POST",
             parsed.path,
@@ -3237,10 +3351,21 @@ def _post_openrouter_chat(api_key: str, payload: dict[str, Any]) -> dict[str, An
 
 def _packet_text(type_key: str, packet: dict[str, Any], prompt: str) -> str:
     compact = dict(packet)
-    compact["media_refs"] = [str(path) for path in (packet.get("media_refs") or [])[:MAX_MODEL_IMAGES]]
+    media_refs = packet.get("media_refs") or []
+    compact["media_refs"] = [
+        str(path) for path in (media_refs if type_key == "x" else media_refs[:MAX_MODEL_IMAGES])
+    ]
     text = json.dumps(compact, ensure_ascii=False, default=str)
-    if len(text) > MAX_MODEL_TEXT_CHARS:
-        text = text[:MAX_MODEL_TEXT_CHARS] + "\n...[packet truncated for request safety]"
+    # X packets are planned against the selected model's real context window
+    # before this function is called.  A fixed character cap here used to
+    # reject an otherwise-valid combined multimodal request and forced costly
+    # fragment calls.  Keep the legacy guard for lanes that do not yet use the
+    # context-aware planner; X must preserve its complete Father packet.
+    if type_key != "x" and len(text) > MAX_MODEL_TEXT_CHARS:
+        raise RuntimeError(
+            f"annotation packet is {len(text)} characters and requires lossless chunking; "
+            "refusing to silently truncate evidence"
+        )
     return (
         f"Lane: {type_key}\n"
         f"Lane prompt: {prompt}\n\n"
@@ -3256,10 +3381,12 @@ def _packet_text(type_key: str, packet: dict[str, Any], prompt: str) -> str:
     )
 
 
-def _openrouter_image_parts(paths: list[Any]) -> tuple[list[dict[str, Any]], int]:
+def _openrouter_image_parts(
+    paths: list[Any], *, max_images: int | None = MAX_MODEL_IMAGES,
+) -> tuple[list[dict[str, Any]], int]:
     parts: list[dict[str, Any]] = []
     for raw in paths:
-        if len(parts) >= MAX_MODEL_IMAGES:
+        if max_images is not None and len(parts) >= max_images:
             break
         path = Path(str(raw)).expanduser()
         try:
@@ -3513,13 +3640,104 @@ def cap_ok(additional_usd: float = 0.0) -> bool:
 
 
 def spend_history(limit: int = 100) -> dict[str, Any]:
-    limit = max(1, min(int(limit or 100), 1000))
+    limit = max(1, min(int(limit or 100), 5000))
     rows: list[dict[str, Any]] = []
+    event_rows: list[dict[str, Any]] = []
+    failure_rows: list[dict[str, Any]] = []
+    run_events_by_key: dict[tuple[str, str], dict[str, Any]] = {}
     by_type: dict[str, float] = {}
     by_model: dict[str, float] = {}
     by_run: dict[str, float] = {}
+    token_totals = {"input_tokens": 0, "output_tokens": 0, "total_tokens": 0, "images": 0}
+    tokens_by_type: dict[str, dict[str, Any]] = {}
+    tokens_by_model: dict[str, dict[str, Any]] = {}
+    tokens_by_run: dict[str, dict[str, Any]] = {}
+    max_token_row: dict[str, Any] = {}
+    max_latency_row: dict[str, Any] = {}
+    latency_values: list[float] = []
+    model_latency_values: list[float] = []
+    event_totals = {"row_written": 0, "row_failed": 0, "rows_with_latency": 0}
     total = 0.0
     ledger_rows_total = 0
+
+    def compact_packet_summary(packet: Any) -> dict[str, Any]:
+        packet = packet if isinstance(packet, dict) else {}
+        child_counts = packet.get("child_counts") if isinstance(packet.get("child_counts"), dict) else {}
+        return {
+            "token_estimate": int(packet.get("token_estimate") or 0),
+            "artifact_path_count": int(packet.get("artifact_path_count") or 0),
+            "media_ref_count": int(packet.get("media_ref_count") or 0),
+            "external_ref_count": int(packet.get("external_ref_count") or 0),
+            "raw_evidence_ref_count": int(packet.get("raw_evidence_ref_count") or 0),
+            "nested_comment_count": int(packet.get("nested_comment_count") or 0),
+            "source_lane_id": str(packet.get("source_lane_id") or ""),
+            "source_provider": str(packet.get("source_provider") or ""),
+            "content_hash": str(packet.get("content_hash") or ""),
+            "child_counts": {str(k): int(v or 0) for k, v in child_counts.items()},
+        }
+
+    def percentile(values: list[float], q: float) -> float:
+        if not values:
+            return 0.0
+        ordered = sorted(values)
+        idx = min(len(ordered) - 1, max(0, int(round((len(ordered) - 1) * q))))
+        return ordered[idx]
+
+    if RUN_LEDGER_PATH.exists():
+        for raw in RUN_LEDGER_PATH.read_text(encoding="utf-8").splitlines():
+            try:
+                event = json.loads(raw)
+            except Exception:
+                continue
+            if not isinstance(event, dict):
+                continue
+            event_name = str(event.get("event") or "")
+            if event_name not in {"row_written", "row_failed"}:
+                continue
+            status = "failed" if event_name == "row_failed" else "ok"
+            run_id = str(event.get("run_id") or "")
+            row_id = str(event.get("row_id") or "")
+            latency_ms = float(event.get("latency_ms") or 0.0)
+            model_latency_ms = float(event.get("model_latency_ms") or 0.0)
+            if latency_ms > 0:
+                latency_values.append(latency_ms)
+                event_totals["rows_with_latency"] += 1
+            if model_latency_ms > 0:
+                model_latency_values.append(model_latency_ms)
+            event_totals[event_name] += 1
+            payload = {
+                "ts": event.get("ts") or "",
+                "status": status,
+                "event": event_name,
+                "type": str(event.get("type") or "?"),
+                "row_id": row_id,
+                "run_id": run_id,
+                "model": str(event.get("model") or ""),
+                "title": str(event.get("title") or "")[:180],
+                "data_id": str(event.get("data_id") or "")[:180],
+                "source_type": str(event.get("source_type") or "")[:80],
+                "tokens_in": int(event.get("tokens_in") or 0),
+                "tokens_out": int(event.get("tokens_out") or 0),
+                "total_tokens": int(event.get("total_tokens") or 0)
+                or int(event.get("tokens_in") or 0) + int(event.get("tokens_out") or 0),
+                "images": int(event.get("images") or 0),
+                "usd": round(float(event.get("usd") or 0.0), 6),
+                "latency_ms": round(latency_ms, 2),
+                "model_latency_ms": round(model_latency_ms, 2),
+                "token_estimate": int(event.get("token_estimate") or 0),
+                "version_id": str(event.get("version_id") or ""),
+                "version_count": int(event.get("version_count") or 0),
+                "packet": compact_packet_summary(event.get("packet_summary")),
+                "error": _sanitize_provider_error(str(event.get("error") or ""))[:500],
+            }
+            event_rows.append(payload)
+            if event_name == "row_written":
+                run_events_by_key[(run_id, row_id)] = payload
+            else:
+                failure_rows.append(payload)
+            if latency_ms > float(max_latency_row.get("latency_ms") or 0.0):
+                max_latency_row = dict(payload)
+
     if LEDGER_PATH.exists():
         for raw in LEDGER_PATH.read_text(encoding="utf-8").splitlines():
             ledger_rows_total += 1
@@ -3534,24 +3752,98 @@ def spend_history(limit: int = 100) -> dict[str, Any]:
             type_key = str(row.get("type") or "?")
             model = str(row.get("model") or "?")
             run_id = str(row.get("run_id") or "")
+            tokens_in = int(row.get("tokens_in") or 0)
+            tokens_out = int(row.get("tokens_out") or 0)
+            total_tokens = int(row.get("total_tokens") or 0)
+            images = int(row.get("images") or 0)
+            if not total_tokens:
+                total_tokens = tokens_in + tokens_out
+            event_payload = run_events_by_key.get((run_id, str(row.get("row_id") or "")), {})
             by_type[type_key] = by_type.get(type_key, 0.0) + usd
             by_model[model] = by_model.get(model, 0.0) + usd
             if run_id:
                 by_run[run_id] = by_run.get(run_id, 0.0) + usd
-            rows.append({
+            token_totals["input_tokens"] += tokens_in
+            token_totals["output_tokens"] += tokens_out
+            token_totals["total_tokens"] += total_tokens
+            token_totals["images"] += images
+            row_payload = {
                 "ts": row.get("ts") or "",
                 "type": type_key,
                 "row_id": row.get("row_id") or "",
                 "run_id": run_id,
                 "model": model,
-                "tokens_in": int(row.get("tokens_in") or 0),
-                "tokens_out": int(row.get("tokens_out") or 0),
-                "total_tokens": int(row.get("total_tokens") or 0),
-                "images": int(row.get("images") or 0),
+                "tokens_in": tokens_in,
+                "tokens_out": tokens_out,
+                "total_tokens": total_tokens,
+                "images": images,
                 "usd": round(usd, 6),
                 "cost_source": row.get("cost_source") or "",
-            })
+                "status": str(event_payload.get("status") or "ok"),
+                "latency_ms": float(event_payload.get("latency_ms") or 0.0),
+                "model_latency_ms": float(event_payload.get("model_latency_ms") or 0.0),
+                "title": str(event_payload.get("title") or ""),
+                "data_id": str(event_payload.get("data_id") or ""),
+                "source_type": str(event_payload.get("source_type") or ""),
+                "token_estimate": int(event_payload.get("token_estimate") or 0),
+                "packet": event_payload.get("packet") if isinstance(event_payload.get("packet"), dict) else {},
+            }
+            rows.append(row_payload)
+            if total_tokens > int(max_token_row.get("total_tokens") or 0):
+                max_token_row = dict(row_payload)
+
+            def add_token_bucket(bucket: dict[str, dict[str, Any]], key: str) -> None:
+                item = bucket.setdefault(
+                    key,
+                    {
+                        "rows": 0,
+                        "input_tokens": 0,
+                        "output_tokens": 0,
+                        "total_tokens": 0,
+                        "images": 0,
+                        "usd": 0.0,
+                        "latest_ts": "",
+                    },
+                )
+                item["rows"] += 1
+                item["input_tokens"] += tokens_in
+                item["output_tokens"] += tokens_out
+                item["total_tokens"] += total_tokens
+                item["images"] += images
+                item["usd"] += usd
+                item["latest_ts"] = max(str(item.get("latest_ts") or ""), str(row_payload["ts"] or ""))
+
+            add_token_bucket(tokens_by_type, type_key)
+            add_token_bucket(tokens_by_model, model)
+            if run_id:
+                add_token_bucket(tokens_by_run, run_id)
     rows = rows[-limit:]
+    event_rows = event_rows[-limit:]
+    failure_rows = failure_rows[-min(limit, 100):]
+    def compact_token_bucket(bucket: dict[str, dict[str, Any]], *, limit_items: int = 20) -> dict[str, dict[str, Any]]:
+        out: dict[str, dict[str, Any]] = {}
+        for key, item in sorted(bucket.items(), key=lambda pair: int(pair[1].get("total_tokens") or 0), reverse=True)[:limit_items]:
+            out[key] = {
+                "rows": int(item.get("rows") or 0),
+                "input_tokens": int(item.get("input_tokens") or 0),
+                "output_tokens": int(item.get("output_tokens") or 0),
+                "total_tokens": int(item.get("total_tokens") or 0),
+                "images": int(item.get("images") or 0),
+                "usd": round(float(item.get("usd") or 0.0), 6),
+                "latest_ts": str(item.get("latest_ts") or ""),
+            }
+        return out
+
+    latency_totals = {
+        "rows": len(latency_values),
+        "avg_ms": round(sum(latency_values) / len(latency_values), 2) if latency_values else 0.0,
+        "p50_ms": round(percentile(latency_values, 0.50), 2),
+        "p95_ms": round(percentile(latency_values, 0.95), 2),
+        "max_ms": round(max(latency_values), 2) if latency_values else 0.0,
+        "model_avg_ms": round(sum(model_latency_values) / len(model_latency_values), 2) if model_latency_values else 0.0,
+        "model_p95_ms": round(percentile(model_latency_values, 0.95), 2),
+    }
+
     return {
         "schema_version": "suite-annotation-spend-history-v1",
         "generated_at": _now(),
@@ -3563,6 +3855,16 @@ def spend_history(limit: int = 100) -> dict[str, Any]:
         "by_type": {k: round(v, 6) for k, v in sorted(by_type.items())},
         "by_model": {k: round(v, 6) for k, v in sorted(by_model.items(), key=lambda item: -item[1])[:20]},
         "by_run": {k: round(v, 6) for k, v in sorted(by_run.items(), key=lambda item: -item[1])[:20]},
+        "token_totals": token_totals,
+        "tokens_by_type": compact_token_bucket(tokens_by_type),
+        "tokens_by_model": compact_token_bucket(tokens_by_model),
+        "tokens_by_run": compact_token_bucket(tokens_by_run),
+        "max_token_row": max_token_row,
+        "latency_totals": latency_totals,
+        "event_totals": event_totals,
+        "max_latency_row": max_latency_row,
+        "recent_failures": list(reversed(failure_rows)),
+        "event_rows": list(reversed(event_rows)),
         "rows": list(reversed(rows)),
     }
 

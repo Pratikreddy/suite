@@ -12,7 +12,6 @@ source system; Suite receives normalized source rows and materializes from those
 from __future__ import annotations
 
 import argparse
-import fcntl
 import hashlib
 import json
 import mimetypes
@@ -20,7 +19,6 @@ import os
 import sqlite3
 import subprocess
 import sys
-import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -38,11 +36,10 @@ ATTACHMENT_ROOT = COMM_ROOT / "media"
 MEDIA_ROOT = ROOT / "data" / "children" / "media" / "runtime"
 MEDIA_INDEX = MEDIA_ROOT / "media-index.jsonl"
 TRANSCRIPTS_ROOT = COMM_ROOT / "transcripts"
-WATCH_LOCK_PATH = COMM_ROOT / "matrix-collector.watch.lock"
 WHISPER_CLI = Path("/Library/Frameworks/Python.framework/Versions/3.11/bin/whisper")
 DEFAULT_HOMESERVER = "http://100.81.48.106:8008"
-SOURCE_REF_ID = "source_palimpsest_matrix_element_001"
-SOURCE_SYSTEM = "matrix_element"
+SOURCE_REF_ID = "source_palimpsest_whis_001"
+SOURCE_SYSTEM = "whis"
 
 
 def load_env(path: Path = MATRIX_ENV) -> dict[str, str]:
@@ -535,7 +532,7 @@ def normalize_event(homeserver: str, token: str, room_id: str, event: dict[str, 
         "captured_at": captured_at,
         "source_ref_id": SOURCE_REF_ID,
         "source_system": SOURCE_SYSTEM,
-        "source_tool": "matrix_element",
+        "source_tool": "whis",
         "collection_status": "collected",
         "media_count": len(media_items),
         "media_items": media_items,
@@ -626,12 +623,11 @@ def run_once(args: argparse.Namespace) -> dict[str, Any]:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("command", choices=["once", "watch", "ensure-room"], nargs="?", default="once")
+    parser.add_argument("command", choices=["once", "ensure-room"], nargs="?", default="once")
     parser.add_argument("--homeserver", default="")
     parser.add_argument("--username", default="")
     parser.add_argument("--password", default="")
     parser.add_argument("--ensure-room", default="")
-    parser.add_argument("--interval", type=float, default=10.0)
     parser.add_argument("--limit", type=int, default=50)
     parser.add_argument("--materialize", action="store_true")
     parser.add_argument("--transcribe", action="store_true")
@@ -645,32 +641,6 @@ def main() -> int:
         room_id = ensure_room(homeserver, token, state, args.ensure_room)
         print(json.dumps({"room_id": room_id, "room_name": args.ensure_room}, indent=2))
         return 0
-    if args.command == "watch":
-        COMM_ROOT.mkdir(parents=True, exist_ok=True)
-        with WATCH_LOCK_PATH.open("w", encoding="utf-8") as lock_fh:
-            try:
-                fcntl.flock(lock_fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except BlockingIOError:
-                print(
-                    json.dumps(
-                        {
-                            "error": "matrix collector watch already running",
-                            "lock": str(WATCH_LOCK_PATH),
-                            "at": now_iso(),
-                        },
-                        sort_keys=True,
-                    ),
-                    flush=True,
-                )
-                return 75
-            lock_fh.write(f"{os.getpid()}\n")
-            lock_fh.flush()
-            while True:
-                try:
-                    print(json.dumps(run_once(args), sort_keys=True), flush=True)
-                except Exception as exc:
-                    print(json.dumps({"error": str(exc), "at": now_iso()}, sort_keys=True), flush=True)
-                time.sleep(max(args.interval, 1.0))
     print(json.dumps(run_once(args), indent=2, sort_keys=True))
     return 0
 

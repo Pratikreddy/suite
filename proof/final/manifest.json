@@ -1,0 +1,114 @@
+{
+  "schema_version": "suite-browser-proof-v1",
+  "browser": "connected-in-app-browser",
+  "session_name": "🧪 Suite production proof",
+  "database": "suite",
+  "read_only": true,
+  "api_manifest": {
+    "route_count": 95,
+    "sha256": "e02e4dff9e37e3e0d1fc33c6595dd05fa7c11cd41cc56f6303c802e388ea3fc4"
+  },
+  "external_network_used": false,
+  "paid_provider_used": false,
+  "clickhouse_probed": false,
+  "sqlite_used": false,
+  "console": {
+    "error_count": 0,
+    "errors": []
+  },
+  "accessibility": {
+    "landmarks_passed": true,
+    "evidence": "Rendered DOM contains complementary navigation and one main landmark."
+  },
+  "surfaces": [
+    {"id": "on-this-day", "label": "On This Day", "registered": true, "visited": true},
+    {"id": "tools", "label": "Tools", "registered": true, "visited": true},
+    {"id": "signals", "label": "Signals", "registered": true, "visited": true},
+    {"id": "suite", "label": "Suite", "registered": true, "visited": true},
+    {"id": "enrichment", "label": "Enrichment", "registered": true, "visited": true},
+    {"id": "rag", "label": "RAG", "registered": true, "visited": true},
+    {"id": "live-map", "label": "Live Map", "registered": true, "visited": true}
+  ],
+  "calendar": {
+    "source_label": "source: father",
+    "count_basis": "exact PostgreSQL grouped Father rows",
+    "displayed_2026_07_10": 706,
+    "direct_father_sql_2026_07_10": 706,
+    "unknown_dates_in_2026": 0,
+    "redis_first_with_postgresql_fallback": true
+  },
+  "website_events": {
+    "visible_name": "Website Events",
+    "child_table": "website_events",
+    "source_lane": "pratikr_web",
+    "legacy_pull_button_exists": true,
+    "legacy_pull_button_visible": false
+  },
+  "viewports": {
+    "desktop": {"tested": true, "width": 1280, "horizontal_overflow_px": 0},
+    "mobile": {"tested": true, "width": 390, "horizontal_overflow_px": 0},
+    "tablet": {"tested": true, "width": 820, "horizontal_overflow_px": 0}
+  },
+  "screenshots": [
+    {
+      "path": "proof/final/2026-07-10-claude-split-correction/calendar-exact-father-counts.png",
+      "sha256": "06cf211ee686543894873b0a90f48852c1fe86d1487ca9c0b686a1cffa342c29",
+      "surface": "on-this-day",
+      "viewport": "desktop"
+    },
+    {
+      "path": "proof/final/2026-07-10-claude-split-correction/website-events-registered-actions-hidden.png",
+      "sha256": "3d500efda19ec4693968ebc5b0e1fd32585fa2c6a1fa6ea59d6393d187e3e678",
+      "surface": "tools",
+      "viewport": "desktop"
+    },
+    {
+      "path": "proof/final/2026-07-11-consumption-wallet-switchboard/wallet-servants-desktop.png",
+      "sha256": "aa71e87832e287fe69c44efe27f0b5824885b63be40d585ed3cc8e825f6c08fe",
+      "surface": "enrichment",
+      "viewport": "desktop"
+    },
+    {
+      "path": "proof/final/2026-07-11-consumption-wallet-switchboard/wallet-servants-phone.png",
+      "sha256": "4a9f7b2de94b8e0d7e028b788cff3c258601ce823af461b2fa2bab5d88638913",
+      "surface": "enrichment",
+      "viewport": "mobile"
+    },
+    {
+      "path": "proof/final/suite-overview-desktop-20260714.png",
+      "sha256": "ebc6e58b9dd1d48139ed921ade71b981aff48be035c8b2184eef061563e85b13",
+      "surface": "suite",
+      "viewport": "desktop"
+    },
+    {
+      "path": "proof/final/annotation-desktop-20260714.png",
+      "sha256": "4c31228989675df99eb60d8386539c008a18e63dd9f5a96bd1516ca7a59bf07f",
+      "surface": "enrichment",
+      "viewport": "desktop"
+    },
+    {
+      "path": "proof/final/annotation-phone-390x844-20260714.png",
+      "sha256": "0b352b2d795530481c7641e41519dc890922a50ff03b0dc73f7d2f3bb7044334",
+      "surface": "enrichment",
+      "viewport": "mobile"
+    },
+    {
+      "path": "proof/final/annotation-ipad-820x1180-20260714.png",
+      "sha256": "1831b622bb516fcc94b49493b4ce2e18f016529186ec889ca07daecb45835aba",
+      "surface": "enrichment",
+      "viewport": "tablet"
+    },
+    {
+      "path": "proof/final/rag-desktop-20260714.png",
+      "sha256": "57799a679337ea81501c53af0a178b18e6f914b2cdeb97a238ca6e9e74243020",
+      "surface": "rag",
+      "viewport": "desktop"
+    },
+    {
+      "path": "proof/final/2026-07-20-current-enrichment-precommit.png",
+      "sha256": "ebffc8389e3ebd78bd74c72593652689d4ffa6e8a112bdc7d26ae4e7fcb1f977",
+      "surface": "enrichment",
+      "viewport": "desktop"
+    }
+  ]
+}

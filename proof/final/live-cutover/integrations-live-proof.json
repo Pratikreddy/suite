@@ -1,0 +1,187 @@
+{
+  "schema_version": "suite-live-integration-proof-v1",
+  "captured_at": "2026-07-10T02:54:05Z",
+  "candidate": {
+    "base_url": "http://127.0.0.1:8788",
+    "route_manifest_schema": "suite-api-route-manifest-v1",
+    "route_count": 37,
+    "integration_route_count": 7,
+    "integration_route_ids": [
+      "obsidian.export.create",
+      "obsidian.export.get",
+      "obsidian.status",
+      "pratikr.bundle.create",
+      "pratikr.events.pull",
+      "pratikr.events.status",
+      "pratikr.status"
+    ],
+    "authentication": {
+      "method": "owner bearer token",
+      "credential_file_mode": "0600",
+      "token_recorded_in_proof": false
+    }
+  },
+  "media_registration": {
+    "lane": "media",
+    "provider": "proof_manifest",
+    "configuration_key": "task17:proof-final:v1",
+    "collector_source_id": "61d19722-a52e-588a-90e8-84edc65e70e0",
+    "collector_run_id": "c94922d1-2ea0-5bcc-80a6-98db2f866826",
+    "idempotency_key": "task17-live-media-proof-20260710-v1",
+    "status": "success",
+    "checkpoint_generation": 1,
+    "checkpoint_cursor": {"offset": 2},
+    "records_seen": 2,
+    "records_inserted": 2,
+    "records_unchanged": 0,
+    "records_tombstoned": 0,
+    "child_delta": 2,
+    "father_delta": 2,
+    "children": [
+      {
+        "source_record_id": "task17-live-proof:browser-manifest-v1",
+        "media_id": "360efca9-df9a-5bb7-b394-a3261661000a",
+        "palimpsest_id": "cbc75fd0-f09d-52e7-ad2e-4363d9864ae6",
+        "source_version": 1,
+        "original_sha256": "f169ba3a8d39090ecda76c9826af77637fb885e084a9f9faa468a0e9ecf88320",
+        "size_bytes": 11628,
+        "privacy_level": "private",
+        "state": "active"
+      },
+      {
+        "source_record_id": "task17-live-proof:integrations-manifest-v1",
+        "media_id": "b8b5934f-3c27-5ebd-989e-e99a3b88a3ff",
+        "palimpsest_id": "9c08add7-bc17-56ff-a20a-ab365d76627f",
+        "source_version": 1,
+        "original_sha256": "6d9aa9e64874c9ae982c2a958ad7a7fffd26101c0bebd573d5ea65ca69f4c16a",
+        "size_bytes": 3879,
+        "privacy_level": "private",
+        "state": "active"
+      }
+    ]
+  },
+  "route_results": {
+    "obsidian.status": {
+      "pass": true,
+      "configured": true,
+      "state": "ready",
+      "active_father_rows": 668,
+      "stable_father_generation": 2173
+    },
+    "obsidian.export.create": {
+      "pass": true,
+      "replayed": false,
+      "final_export_id": "54be01d2-6ad8-58c7-99fd-6af09f6fc866",
+      "status": "succeeded",
+      "source_father_generation": 2173,
+      "manifest_hash": "c2275db259dbebdf24d7d27cb0739fb72a189e14c7c7964491556e8c086e2d6b",
+      "record_count": 668,
+      "attachment_count": 0,
+      "byte_count": 547983,
+      "target_label": "managed_obsidian_vault"
+    },
+    "obsidian.export.get": {
+      "pass": true,
+      "export_id": "54be01d2-6ad8-58c7-99fd-6af09f6fc866",
+      "receipt_matches_create": true
+    },
+    "pratikr.status": {
+      "pass": true,
+      "configured": true,
+      "state": "ready",
+      "approved_father_rows": 0,
+      "stable_father_generation": 2173
+    },
+    "pratikr.bundle.create": {
+      "pass": true,
+      "replayed": false,
+      "final_export_id": "6069c165-0a02-5b8c-a1bb-b1dcf5fb8ef8",
+      "status": "succeeded",
+      "source_father_generation": 2173,
+      "manifest_hash": "13b6cd41449c0b9e6898b4eec968ae783b45fd73931908164a343f55d826c2c8",
+      "record_count": 0,
+      "attachment_count": 0,
+      "byte_count": 1511,
+      "target_label": "pratikr_public_bundle"
+    },
+    "pratikr.events.status": {
+      "pass": true,
+      "configured": false,
+      "state": "unconfigured",
+      "checkpoint_generation": 0
+    },
+    "pratikr.events.pull": {
+      "pass": true,
+      "expected_failure": true,
+      "http_status": 503,
+      "error_code": "integration_failed",
+      "message": "integration is not configured or available",
+      "records_inserted": 0
+    }
+  },
+  "obsidian_tree_verification": {
+    "schema_version": "suite-obsidian-export-v1",
+    "source": "postgresql.palimpsest",
+    "record_count": 668,
+    "note_file_count": 668,
+    "index_note_link_count": 668,
+    "relationship_count": 0,
+    "attachment_count": 0,
+    "binary_media_file_count": 0,
+    "registered_media_father_notes_present": true,
+    "manifest_item_count": 671,
+    "native_base_exists": true,
+    "index_embeds_native_base": true,
+    "relationships_file_exists": true,
+    "all_manifest_item_hashes_verified": true,
+    "hash_mismatch_count": 0,
+    "truth_note": "include_media was requested, but the current Father snapshot had zero approved file-backed attachment references; the two registered media proofs were present as Father notes, so no binary attachment was invented",
+    "temporary_generated_tree_removed_after_all_proof": true,
+    "receipt_rows_preserved": true
+  },
+  "pratikr_tree_verification": {
+    "schema_version": "suite-pratikr-public-bundle-v1",
+    "source": "postgresql.palimpsest",
+    "record_count": 0,
+    "attachment_count": 0,
+    "bundle_file_exists": true,
+    "manifest_file_exists": true,
+    "all_manifest_item_hashes_verified": true,
+    "hash_mismatch_count": 0,
+    "contains_local_user_path": false,
+    "contains_private_marker": false,
+    "generated_output_tree_retained": true,
+    "truth_note": "zero rows is correct because no Father rows are both public_safe, explicitly public-approved, trusted, and in the requested public kinds"
+  },
+  "receipts": {
+    "superseded_during_concurrent_father_reconciliation": [
+      "2f6e95c2-7fec-5ec1-b2ec-7927049b1c88",
+      "a8b7c2e2-e1e2-59a6-92ab-c8bed8cc5af5"
+    ],
+    "final_stable_obsidian": "54be01d2-6ad8-58c7-99fd-6af09f6fc866",
+    "final_stable_pratikr": "6069c165-0a02-5b8c-a1bb-b1dcf5fb8ef8",
+    "parallel_ui_obsidian_proof": "80ed4bb6-16cd-5734-b14d-22a6e281d917",
+    "parallel_ui_pratikr_proof": "ee693689-e742-5a69-b353-e81a99d26a18"
+  },
+  "database_after": {
+    "active_father_rows": 668,
+    "task17_media_child_rows": 2,
+    "task17_media_father_rows": 2,
+    "obsidian_receipt_rows": 3,
+    "pratikr_receipt_rows": 3
+  },
+  "safety": {
+    "old_rollback_stores_modified": false,
+    "tailscale_modified": false,
+    "matrix_modified": false,
+    "credentials_recorded": false,
+    "commit_created": false,
+    "push_performed": false,
+    "deployment_performed": false
+  },
+  "overall": {
+    "routes_passed": 7,
+    "routes_failed": 0,
+    "result": "pass"
+  }
+}

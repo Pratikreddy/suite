@@ -11,6 +11,7 @@ build/
 archive/
 logs/
 runtime/*
+proof/final/system/
 # Engine switch + its template must be tracked/reviewable (no secrets: local trust auth).
 !runtime/suite-db.json
 !runtime/suite-db.example.json
@@ -28,9 +29,13 @@ data/**
 *.webp
 *.gif
 *.pt
+# The hand-drawn architecture source is durable contract evidence.
+!architecture/source/
+!architecture/source/CANONICAL-MAP.png
 agent-ops/football extraction/
 *.env
 .env*
+!.env.example
 *.pem
 *.key
 *.p12
@@ -47,3 +52,5 @@ agent-ops/.npm-cache/
 agent-ops/princess-video/
 agent-ops/resume/
 backend/children/state/
+# Added by code-review-graph
+.code-review-graph/

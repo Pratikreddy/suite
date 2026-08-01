@@ -1,0 +1,77 @@
+{
+  "schema_version": "suite-live-cutover-proof-v1",
+  "captured_at": "2026-07-10T03:11:43Z",
+  "browser": "connected-chrome",
+  "session_name": "🔎 Suite cutover proof",
+  "api_manifest": {
+    "route_count": 37,
+    "sha256": "abf058f9d38737736e7e18fff384d21aa210032a62fc82a0ea72a2b2d2d4cf14"
+  },
+  "security": {
+    "stale_session_recovery_passed": true,
+    "owner_token_file_mode": "0600",
+    "token_exposed": false,
+    "absolute_path_visible": false,
+    "secret_prefix_visible": false
+  },
+  "live_evidence": {
+    "father_records": 668,
+    "agentops_rows": 22,
+    "agentops_proof_row": "Live candidate cutover proof",
+    "father_search_found_proof_row": true,
+    "successful_jobs": 1,
+    "repositories": {
+      "identities": 214,
+      "mentions": 216,
+      "verified_checkouts": 214,
+      "review_unresolved": 2,
+      "server_page_rows": [100, 100, 14]
+    },
+    "sources": {
+      "total": 14,
+      "success": 1,
+      "success_lane": "media",
+      "unconfigured": 13
+    },
+    "obsidian": {
+      "state": "ready",
+      "last_output": "succeeded",
+      "father_records": 668
+    },
+    "pratikr": {
+      "bundle_state": "ready",
+      "last_output": "succeeded",
+      "approved_public_records": 0,
+      "website_events": "unconfigured"
+    },
+    "console_error_count": 0,
+    "visible_failure_banners": 0,
+    "desktop_horizontal_overflow_px": 0,
+    "mobile_viewport_width": 390,
+    "mobile_horizontal_overflow_px": 0
+  },
+  "network": {
+    "failed_product_requests": 0,
+    "external_network_used": false,
+    "paid_provider_used": false
+  },
+  "screenshots": [
+    {"path":"proof/final/cutover/home-desktop.png","sha256":"e326c1f1d889e78876a75349f0416607fa3300a88a9639bf8d611fe5c6dca070","viewport":"desktop","origin":"current_connected_chrome"},
+    {"path":"proof/final/cutover/search-desktop.png","sha256":"8699fd945186e28b09ffa9de30ddceef9c704dc96fa1e55cc8ad3dc8ea8acb0b","viewport":"desktop","origin":"current_connected_chrome"},
+    {"path":"proof/final/cutover/agent-ops-desktop.png","sha256":"e86768203535bc1f5295933759aaeaa94d366dc5c7b5a1114bc05bb82608c925","viewport":"desktop","origin":"current_connected_chrome"},
+    {"path":"proof/final/cutover/jobs-desktop.png","sha256":"853146179da84834b138e3f278e88a65803fa3cb9f98e4267f4855895bc94f54","viewport":"desktop","origin":"current_connected_chrome"},
+    {"path":"proof/final/cutover/repositories-page1-desktop.png","sha256":"5a461ca037704d8d46592224de3647a5e3a50cbc3884841009d6e20f93ff9171","viewport":"desktop","origin":"current_connected_chrome"},
+    {"path":"proof/final/cutover/repositories-page2-desktop.png","sha256":"10133440fd0c01c1dba424c435ff2f52c03e2f9eec884be050bbc082b3400f37","viewport":"desktop","origin":"current_connected_chrome"},
+    {"path":"proof/final/cutover/repositories-page2-last-desktop.png","sha256":"80fb9c1c0310b1fdebd87a0d2315a8a20b0d8fa0076d4f5f16b131e22f443aac","viewport":"desktop","origin":"current_connected_chrome"},
+    {"path":"proof/final/cutover/repositories-page3-desktop.png","sha256":"65ef4bdf770bc98a615e519fef039137d61be6846de3ee2c8426e9bb66534ce8","viewport":"desktop","origin":"current_connected_chrome"},
+    {"path":"proof/final/cutover/repositories-page3-last-desktop.png","sha256":"6cc84a7fe6f70fed1a42131f7bf60967bc44f8553e2645d72203eafacb3a7cbc","viewport":"desktop","origin":"current_connected_chrome"},
+    {"path":"proof/final/cutover/sources-page1-desktop.png","sha256":"ecde5b924e6839fda11b56c12c05977c9768ff6f9ceb5c7e8163c6f74ca4d009","viewport":"desktop","origin":"current_connected_chrome"},
+    {"path":"proof/final/cutover/sources-page2-desktop.png","sha256":"cd9447a6f20a278cb9decdc2adbf508d7654241a92cb7307afde7c961c32b4e9","viewport":"desktop","origin":"current_connected_chrome"},
+    {"path":"proof/final/cutover/media-desktop.png","sha256":"53ba0d198325c6a356848229e2566d8a869f1a5f4d8d24b112284aff15253eae","viewport":"desktop","origin":"current_connected_chrome"},
+    {"path":"proof/final/cutover/obsidian-desktop.png","sha256":"0e6bb4983835bf582b166222bf7f69cd27d61e32c8a266641a70a98c0d09bb8a","viewport":"desktop","origin":"current_connected_chrome"},
+    {"path":"proof/final/cutover/pratikr-desktop.png","sha256":"a194dbc5959a9efb8bff48f8680a4fe36aeba12e5efee33952fd7c1facf1c8d1","viewport":"desktop","origin":"current_connected_chrome"},
+    {"path":"proof/final/cutover/settings-desktop.png","sha256":"f6d637fd8ffbfd535d16e4ad0a3d5972b088383fd38b7479c3f9c8bea857aa48","viewport":"desktop","origin":"current_connected_chrome"},
+    {"path":"proof/final/cutover/home-mobile.png","sha256":"e1f85f0c52fcd798ff14bc4633582a7bf9348a57bf38c94c2c5bd2b312855cc5","viewport":"mobile-390","origin":"verified_connected_chrome"},
+    {"path":"proof/final/cutover/obsidian-mobile.png","sha256":"1f130cd7689eb1a855d71a3fd49908de8caa665fecc35b8049acd610843f4fec","viewport":"mobile-390","origin":"verified_connected_chrome"}
+  ]
+}

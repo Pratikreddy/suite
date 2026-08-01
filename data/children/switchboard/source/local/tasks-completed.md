@@ -2538,3 +2538,67 @@ This clean branch records only Suite v1 backend brics. Historical full-suite arc
 - Brick Entries:
   - suite-v1-redis-palimpsest-cache-finalization-20260702 | backend-cache | programmatic | done | suite-redis-palimpsest-finalization-20260702 | Redis coverage and source-label gaps fixed; live confidence gate granted with Postgres/Palimpsest fallback | wall_id=suite-v1-runtime | parent_wall_id=suite-v1-backend | evidence_path=agent-ops/research.md | closeout_state=green | wall_membership=palimpsest,redis,read-api
   - suite-v1-kafka-consumer-tracked-20260702 | orchestration | programmatic | partial | suite-redis-palimpsest-finalization-20260702 | One action-consumer is tracked and duplicate consumers were removed; full all-tool executor remains not claimed | wall_id=suite-v1-runtime | parent_wall_id=suite-v1-backend | evidence_path=runtime/logs/action-consumer.log | closeout_state=amber | wall_membership=kafka,redpanda,actions
+
+## 2026-07-05T20:20:14+05:30 | Pratikr monitoring production-readiness closeout
+- Tags: pratikr, monitoring, analytics, rybbit, openobserve, vercel, agent-ops, switchboard, proof
+- Owner: Codex manager.
+- Status: deployed foundation; external-provider blocked for full product.
+- Summary: Hardened and deployed the Pratikr monitoring foundation, then recorded the honest done/not-done matrix so the lane is not overclaimed.
+- Repo: `/Users/p/Desktop/main/pratikr`
+- Latest Commit: `eb9ab7b Harden first-party monitoring telemetry`
+- Production: `https://www.pratikr.com`
+- Changed:
+  - First-party telemetry endpoint rejects unknown event names by allowlist.
+  - Browser runtime captures Web Vitals.
+  - Browser runtime captures sanitized frontend errors and unhandled promise rejections.
+  - Earlier same-lane deployed pieces remain: Rybbit/OpenObserve provider wiring, Vercel Speed Insights component, first-party `/api/monitoring/events`, data tab selection highlight, and chart bucket event naming.
+- Verification:
+  - `npm run lint` passed.
+  - `npm run build` passed.
+  - Vercel `pratikr` and `pratikr-96at` statuses passed for `eb9ab7b`.
+  - Production valid `pratikr.web_vital_reported` POST returned `204`.
+  - Production invalid `pratikr.fake_claim` POST returned `400 bad_event_name`.
+  - Desktop and iPhone-emulated production visits posted page view, Web Vital, and frontend error events with `204` responses.
+- Explicit non-claims:
+  - Rybbit is not active because `NEXT_PUBLIC_RYBBIT_SITE_ID` is not configured.
+  - OpenObserve is not active because browser token/application/site env values are not configured.
+  - Vercel Web Analytics is not active because Vercel's project dashboard switch still needs enabling and redeploy/promote; its script returns the documented `404`.
+  - No private owner dashboard or durable first-party analytics database is complete yet.
+  - Session replay, alerts, retention, bot filtering, and client install template are not complete.
+- Proof:
+  - Agent Ops audit: `agent-ops/research/pratikr-monitoring/outputs/2026-07-05-production-readiness-audit.md`
+  - Deploy proof: `agent-ops/research/pratikr-monitoring/outputs/2026-07-05-production-monitoring-deploy.md`
+  - Data tab screenshots: `agent-ops/proof/2026-07-05-pratikr-data-tab-highlight/`
+- Scope Check:
+  - No secrets were written.
+  - User prompt/form text is not logged raw; sensitive property keys are redacted.
+  - Existing unrelated dirty worktree files in Pratikr and Agent Ops were not reverted.
+- Brick Entries:
+  - pratikr-monitoring-foundation-20260705 | website | observability | partial | pratikr-monitoring-production-readiness-20260705 | Production-deployed telemetry foundation with first-party logs, Web Vitals, frontend errors, provider hooks, and honest external-provider blockers | wall_id=pratikr-website | parent_wall_id=personal-suite-public-site | evidence_path=agent-ops/research/pratikr-monitoring/outputs/2026-07-05-production-readiness-audit.md | closeout_state=amber | wall_membership=pratikr,monitoring,vercel,agent-ops
+
+## 2026-07-05T21:45:40+05:30 | Pratikr color mode menu simplification closeout
+- Tags: pratikr, website, ui-polish, color-mode, vercel, proof, agent-ops
+- Owner: Codex.
+- Status: done.
+- Summary: Simplified the color-mode moon menu so the five mode swatches open in a straight vertical stack under the trigger instead of the earlier arced/fan layout.
+- Repo: `/Users/p/Desktop/main/pratikr`
+- Commit: `07f56e2 Simplify color mode menu layout`
+- Production: `https://www.pratikr.com`
+- Changed:
+  - Replaced arced absolute swatch positions with a small vertical grid.
+  - Preserved the existing Dark, Light, Cyber, Ember, and Tokyo mode controls.
+  - Kept the implementation scoped to `frontend/src/app/globals.css`.
+- Verification:
+  - `npm run lint` passed.
+  - `npm run build` passed.
+  - Vercel `pratikr` and `pratikr-96at` statuses passed for `07f56e2`.
+  - Production desktop and iPhone 13 browser proof showed all five swatches visible in one vertical line.
+- Proof:
+  - Closeout: `agent-ops/research/pratikr-monitoring/outputs/2026-07-05-mode-menu-closeout.md`
+  - Screenshots/metrics: `agent-ops/proof/2026-07-05-pratikr-mode-menu-closeout/`
+- Scope Check:
+  - No provider monitoring credentials were added.
+  - No Rybbit/OpenObserve/PostHog/replay/owner dashboard activation was claimed.
+  - Existing unrelated dirty Pratikr and Agent Ops worktree files were not reverted.
+- Brick Entries:
+  - pratikr-mode-menu-vertical-stack-20260705 | website | ui-polish | done | pratikr-mode-menu-closeout-20260705 | Color mode menu opens as a straight vertical stack and is deployed with desktop/mobile proof | wall_id=pratikr-website | parent_wall_id=personal-suite-public-site | evidence_path=agent-ops/research/pratikr-monitoring/outputs/2026-07-05-mode-menu-closeout.md | closeout_state=green | wall_membership=pratikr,vercel,proof

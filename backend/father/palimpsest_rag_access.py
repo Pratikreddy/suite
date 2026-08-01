@@ -77,8 +77,20 @@ def _get_json(path: str, params: Mapping[str, Any], *, base_url: str | None = No
     if query:
         url = f"{url}?{query}"
     req = urllib.request.Request(url, headers={"Accept": "application/json"}, method="GET")
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        body = resp.read().decode("utf-8")
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            body = resp.read().decode("utf-8")
+    except urllib.error.HTTPError as error:
+        raw = error.read().decode("utf-8", "replace")
+        try:
+            payload = json.loads(raw or "{}")
+        except json.JSONDecodeError:
+            raise error
+        if isinstance(payload, dict):
+            payload.setdefault("http_status", error.code)
+            payload.setdefault("http_reason", error.reason)
+            return payload
+        raise error
     payload = json.loads(body or "{}")
     if not isinstance(payload, dict):
         raise ValueError("Palimpsest RAG API returned non-object JSON")
@@ -161,20 +173,29 @@ def local_vector_search(
         rag_root = ROOT / "agent-ops" / "rag"
         if str(rag_root) not in sys.path:
             sys.path.insert(0, str(rag_root))
-        from common import EMBED_MODEL, MEDIA_DIM, TEXT_DIM, embed_texts, gemini_key, gemini_key_source  # type: ignore
+        from common import MEDIA_DIM, TEXT_DIM, MULTIMODAL_EMBED_MODEL, TEXT_EMBED_MODEL, embed_multimodal_texts, embed_texts, openrouter_key  # type: ignore
         from store import Collection  # type: ignore
 
-        key = gemini_key()
-        vector = embed_texts([query], key)[0]
+        key = openrouter_key()
         limit = max(1, min(int(k or 8), 50))
         hits: list[dict[str, Any]] = []
         wanted = _collection_names(collections)
         root = collection_root or DEFAULT_COLLECTION_ROOT
+        text_vector: list[float] | None = None
+        media_vector: list[float] | None = None
         for name in wanted:
             dim = int(MEDIA_DIM if name.endswith("_media") else TEXT_DIM)
             collection = Collection(name, dim, root=root)
             if not collection.count():
                 continue
+            if name.endswith("_media"):
+                if media_vector is None:
+                    media_vector = embed_multimodal_texts([query], key)[0]
+                vector = media_vector
+            else:
+                if text_vector is None:
+                    text_vector = embed_texts([query], key)[0]
+                vector = text_vector
             hits.extend(collection.search(vector, top_k=max(limit * 4, 32)))
         results: list[dict[str, Any]] = []
         for hit in sorted(hits, key=lambda item: float(item.get("score") or 0.0), reverse=True):
@@ -195,8 +216,10 @@ def local_vector_search(
             "vector_backend": True,
             "fallback": False,
             "keyword_fallback": False,
-            "model": EMBED_MODEL,
-            "key_source": gemini_key_source(),
+            "model": TEXT_EMBED_MODEL,
+            "text_model": TEXT_EMBED_MODEL,
+            "media_model": MULTIMODAL_EMBED_MODEL,
+            "key_source": "openrouter",
             "source": "palimpsest",
             "source_label": "source: local Palimpsest sqlite-vec RAG collection",
             "collection_root": str(root),
@@ -247,6 +270,8 @@ def _normalize_api_payload(payload: Mapping[str, Any], *, query: str, k: int, en
                 "media_refs": item.get("media_refs") or [],
                 "image_refs": item.get("image_refs") or [],
                 "video_refs": item.get("video_refs") or [],
+                "media_kind": str(item.get("media_kind") or ""),
+                "media_path": str(item.get("media_path") or item.get("path") or ""),
                 "raw": dict(item),
             }
         )
@@ -283,6 +308,7 @@ def search_palimpsest(
     allow_local_fallback: bool = False,
     collection_root: Path | None = None,
     collections: Iterable[str] | None = None,
+    collection: str = "",
 ) -> dict[str, Any]:
     if not str(query or "").strip():
         return {"schema_version": "suite-palimpsest-retrieval-result-v1", "status": "error", "error": "query required", "results": []}
@@ -290,7 +316,12 @@ def search_palimpsest(
     if not offline:
         try:
             api_base = _private_api_base(endpoint)
-            payload = _get_json("/api/rag/search", {"q": query, "k": limit, "kind": kind}, base_url=api_base, timeout=timeout)
+            payload = _get_json(
+                "/api/rag/search",
+                {"q": query, "k": limit, "kind": kind, "collection": collection},
+                base_url=api_base,
+                timeout=timeout,
+            )
             if "error" not in payload:
                 normalized = _normalize_api_payload(payload, query=query, k=limit, endpoint=api_base)
                 if normalized.get("results") or not allow_local_fallback:
@@ -301,7 +332,8 @@ def search_palimpsest(
             if not allow_local_fallback:
                 return {"schema_version": "suite-palimpsest-retrieval-result-v1", "status": "error", "error": str(error), "results": []}
     if offline or allow_local_fallback:
-        return local_vector_search(query, k=limit, kind=kind, collection_root=collection_root, collections=collections)
+        wanted = [collection] if collection else collections
+        return local_vector_search(query, k=limit, kind=kind, collection_root=collection_root, collections=wanted)
     return {
         "schema_version": "suite-palimpsest-retrieval-result-v1",
         "status": "error",
@@ -316,6 +348,85 @@ def search_palimpsest(
         "fallback": False,
         "keyword_fallback": False,
         "results": [],
+    }
+
+
+def search_palimpsest_sections(
+    query: str,
+    k: int = 3,
+    *,
+    kind: str = "tweet",
+    endpoint: str | None = None,
+    timeout: float = 8.0,
+    offline: bool = False,
+    allow_local_fallback: bool = False,
+    collection_root: Path | None = None,
+) -> dict[str, Any]:
+    """Source-grouped retrieval: each source has bounded text and media lanes."""
+    if not str(query or "").strip():
+        return {"schema_version": "suite-palimpsest-retrieval-sections-v1", "status": "error", "error": "query required", "sections": [], "results": []}
+    limit = max(1, min(int(k or 3), 10))
+    source_id = str(kind or "all").strip() or "all"
+    source_label = "Tweets" if source_id == "tweet" else source_id.replace("_", " ").title()
+    section_specs = [
+        ("text", "Text", "palimpsest_text"),
+        ("multimodal", "Multimodal/media", "palimpsest_media"),
+    ]
+    sections: list[dict[str, Any]] = []
+    combined: list[dict[str, Any]] = []
+    errors: list[dict[str, Any]] = []
+    for lane_id, lane_label, collection in section_specs:
+        payload = search_palimpsest(
+            query,
+            k=limit,
+            kind=("" if source_id == "all" else source_id),
+            endpoint=endpoint,
+            timeout=timeout,
+            offline=offline,
+            allow_local_fallback=allow_local_fallback,
+            collection_root=collection_root,
+            collection=collection,
+        )
+        results = [item for item in (payload.get("results") or []) if isinstance(item, Mapping)][:limit]
+        section = {
+            "id": f"{source_id}_{lane_id}",
+            "source": source_id,
+            "source_label": source_label,
+            "lane": lane_id,
+            "label": f"{source_label} - {lane_label}",
+            "collection": collection,
+            "limit": limit,
+            "status": str(payload.get("status") or ("ok" if results else "empty")),
+            "error": str(payload.get("error") or ""),
+            "results": results,
+            "raw": payload.get("raw") or {},
+        }
+        if section["error"]:
+            errors.append({"section": section["id"], "error": section["error"]})
+        sections.append(section)
+        combined.extend(results)
+    ok_sections = [section for section in sections if section.get("results")]
+    status = "ok" if ok_sections else ("error" if errors and len(errors) == len(sections) else "empty")
+    return {
+        "schema_version": "suite-palimpsest-retrieval-sections-v1",
+        "status": status,
+        "q": query,
+        "query": query,
+        "kind": source_id,
+        "limit": limit,
+        "limit_per_section": limit,
+        "source": source_id,
+        "source_label": source_label,
+        "source_contract": "source grouped retrieval over palimpsest_text and palimpsest_media",
+        "access_method": "endpoint:/api/rag/search:sectioned",
+        "backend": "sqlite-vec",
+        "vector_backend": True,
+        "fallback": False,
+        "keyword_fallback": False,
+        "sections": sections,
+        "errors": errors,
+        "error": "; ".join(item["error"] for item in errors) if errors else "",
+        "results": combined,
     }
 
 

@@ -1,0 +1,24 @@
+{
+  "schema_version": "suite-runtime-comparison-v1",
+  "measurement_scope": "Managed Suite application processes only; Docker infrastructure excluded.",
+  "before": {
+    "managed_app_process_count": 5,
+    "total_app_rss_mb": 187.531,
+    "startup_seconds": 5.675,
+    "source": "Pre-cutover runtime capture"
+  },
+  "after": {
+    "managed_app_process_count": 2,
+    "total_app_rss_mb": 86.156,
+    "startup_seconds": 3.873,
+    "source": "runtime/test-artifacts/final-all-14/runtime-lean.json"
+  },
+  "improvement": {
+    "processes_removed": 3,
+    "process_count_reduction_percent": 60.0,
+    "rss_reduction_mb": 101.375,
+    "rss_reduction_percent": 54.1,
+    "startup_reduction_seconds": 1.802,
+    "startup_reduction_percent": 31.8
+  }
+}
